@@ -8,9 +8,9 @@ defined('BASEPATH') or exit('No direct script access allowed');
  * detalle_caja, detalle_pagocaja) para que los reportes existentes las muestren.
  * Las columnas que no existen en un cliente se omiten (ver insertar/actualizar).
  *
- * Stock: el trigger f_addconsolidado del POS descuenta stock_insumo según la receta
- * al insertar en detalle_venta. Si la base no tiene ese trigger, se descuenta acá
- * con la misma fórmula. Al anular, siempre se revierte con la misma fórmula.
+ * Las comandas de mesa registran su consumo al enviarse. El cobro conserva ese
+ * registro para las devoluciones. Las líneas sin registro consumen al vender,
+ * mediante f_addconsolidado o su equivalente en este modelo.
  */
 class Mcaja extends CI_Model
 {
@@ -880,13 +880,15 @@ class Mcaja extends CI_Model
 	{
 		$r = $this->buscarClientes('', (int)$idCliente);
 		if (!$r) throw new Exception('El cliente no existe', 404);
-		$r[0]['publico'] = (int)$r[0]['id_cliente'] === (int)$this->configuracion($this->conexion())['id_cliente_publico'];
+		$r[0]['publico'] = false;
 		return $r[0];
 	}
 
 	public function buscarClientes($texto, $idCliente = 0)
 	{
 		$db = $this->conexion();
+		$this->load->helper('cliente_publico');
+		$clientePublico = cliente_publico_condicion($db, 'cl');
 		$texto = trim((string)$texto);
 		$binds = array();
 		$q = "SELECT cl.id_cliente, cl.nombre_cliente, COALESCE(cl.rut::text, '') AS rut, COALESCE(cl.dv, '') AS dv,
@@ -894,7 +896,7 @@ class Mcaja extends CI_Model
 				COALESCE(cl.id_comuna, 0) AS id_comuna, COALESCE(co.nombre_comuna, '') AS comuna,
 				COALESCE(cl.telefono, '') AS telefono, COALESCE(cl.mail, '') AS mail
 			FROM cliente cl LEFT JOIN comuna co ON co.id_comuna = cl.id_comuna
-			WHERE cl.nombre_cliente IS NOT NULL";
+			WHERE cl.nombre_cliente IS NOT NULL AND NOT $clientePublico";
 		if ($idCliente > 0) {
 			$q .= " AND cl.id_cliente = ?";
 			$binds[] = (int)$idCliente;
@@ -920,8 +922,9 @@ class Mcaja extends CI_Model
 			if (!$this->q($db, 'SELECT 1 FROM cliente WHERE id_cliente = ?', array($idCliente))->row()) {
 				throw new Exception('El cliente no existe', 404);
 			}
-			if ($idCliente === $this->configuracion($db)['id_cliente_publico']) {
-				throw new Exception('El cliente de venta al público no se puede editar', 400);
+			$this->load->helper('cliente_publico');
+			if (cliente_es_publico($db, $idCliente)) {
+				throw new Exception('El cliente de venta al público no se puede editar', 403);
 			}
 		}
 		// 14-11-2026: comuna inexistente = mensaje claro (antes 500 con el error SQL de la clave foránea)
@@ -2101,7 +2104,7 @@ class Mcaja extends CI_Model
 			$cotMesa = $this->cotizacionDeMesa($db, $idMesa);
 			if (!$cotMesa) throw new Exception('La mesa ya no tiene un pedido abierto', 409);
 			if ((int)$cotMesa->id_lprecio) $idLprecio = (int)$cotMesa->id_lprecio;
-			$lineas = $this->lineasDeCotizacion($db, (int)$cotMesa->id_cotizacion);
+			$lineas = $this->lineasDeCotizacion($db, (int)$cotMesa->id_cotizacion, true);
 			if (!$lineas) throw new Exception('La mesa no tiene productos', 400);
 			$huellaMesa = $this->huellaLineas($lineas);
 			// Cobro de una parte de la mesa: [{id_detalle, cantidad}]; lo demás sigue en la mesa
@@ -2253,7 +2256,7 @@ class Mcaja extends CI_Model
 			$diaVence = $plazoVenta > 0 ? date('Y-m-d', strtotime($dia . ' +' . $plazoVenta . ' days')) : $dia;
 
 			if ($idMesa) {
-				// Lo de la mesa ya se consumió: no se revisa stock, pero sí que el pedido siga igual al que se cobra
+				// El pedido puede tener líneas con consumo registrado y líneas anteriores a la migración.
 				// Bloqueada por un garzón en el POS, o el pedido cambió de mesa mientras se cobraba: no se cobra
 				$this->validarMesaUsable($this->bloquearMesa($db, $idMesa), $db);
 				$actual = $this->cotizacionDeMesa($db, $idMesa);
@@ -2338,6 +2341,7 @@ class Mcaja extends CI_Model
 				$idsVenta[$i] = $this->insertar($db, $cols, 'detalle_venta', self::marcasFila($l, $cols['detalle_venta']) + array(
 					'id_venta' => $idVenta,
 					'id_producto' => $l['id_producto'],
+					'stock_comanda_web' => $l['stock_comanda_web'] ?? null,
 					'nombre_producto' => mb_substr($l['nombre'], 0, 200),
 					'descripcion_general' => $l['nota'] !== '' ? $l['nota'] : null,
 					'cantidad' => $l['cantidad'],
@@ -2386,9 +2390,7 @@ class Mcaja extends CI_Model
 			}
 			$this->anotarUniones($db, $lineas, $idsVenta, (int)$idVenta);   // v1.41.0
 
-			if (!$this->tieneTriggerStock($db)) {
-				$this->descontarStock($db, $cols, $idVenta, (int)$config['id_bodega_caja']);
-			}
+			$this->registrarStockVenta($db, $cols, $idVenta, (int)$config['id_bodega_caja']);
 
 			foreach ($pagos as $pg) {
 				$this->insertar($db, $cols, 'pago_venta', array(
@@ -3245,7 +3247,11 @@ class Mcaja extends CI_Model
 			}
 		}
 
+		$colsDetalle = $this->columnas($db, array('detalle_venta'));
+		$colOrigenStock = isset($colsDetalle['detalle_venta']['id_detalle_venta_origen_stock_web']);
+		$stockComanda = $this->columnaStockComanda($db, 'detalle_venta', 'dv');
 		$lineas =$this->q($db, "SELECT dv.id_detalle_venta, dv.id_producto, COALESCE(dv.id_agregado, 0) AS id_agregado,
+				$stockComanda AS stock_comanda_web,
 				COALESCE(p.nombre_producto, 'Producto ' || dv.id_producto) || COALESCE(' + ' || pa.nombre_producto, '') AS nombre,
 				dv.cantidad, dv.bruto_un, dv.subtotal, (COALESCE(dv.poriva, 1) = 0) AS exento, COALESCE(dv.porila, 0) AS porila
 			FROM detalle_venta dv
@@ -3255,6 +3261,7 @@ class Mcaja extends CI_Model
 
 		// Lo ya devuelto en notas de crédito vigentes que referencian esta venta
 		$devuelto = array();
+		$devueltoPorLinea = array();
 		$montoDevuelto = 0;
 		if ($idsNc) {
 			$ref = 'nc.id_tdocumento ' . $this->sqlEn($idsNc) . ' AND nc.id_tdocumento_referencia = ? AND nc.folio_referencia = ? AND nc.fecha_referencia = ?
@@ -3262,20 +3269,29 @@ class Mcaja extends CI_Model
 			$binds = array((int)$v->id_tdocumento, (int)$v->folio, $v->dia);
 			$r = $this->q($db, "SELECT COALESCE(sum(-nc.total), 0) AS monto FROM venta nc WHERE $ref", $binds)->row();
 			$montoDevuelto = (int)$r->monto;
-			foreach ($this->q($db, "SELECT d.id_producto, COALESCE(d.id_agregado, 0) AS id_agregado, d.bruto_un, sum(-d.cantidad) AS cantidad
+			$origen = $colOrigenStock ? 'd.id_detalle_venta_origen_stock_web' : 'NULL::integer';
+			foreach ($this->q($db, "SELECT d.id_producto, COALESCE(d.id_agregado, 0) AS id_agregado, d.bruto_un,
+					$origen AS origen, sum(-d.cantidad) AS cantidad
 				FROM venta nc JOIN detalle_venta d ON d.id_venta = nc.id_venta
-				WHERE $ref GROUP BY 1, 2, 3", $binds)->result() as $d) {
-				$devuelto[$d->id_producto . ':' . $d->id_agregado . ':' . (int)$d->bruto_un] = (float)$d->cantidad;
+				WHERE $ref GROUP BY 1, 2, 3, 4", $binds)->result() as $d) {
+				if ($d->origen !== null) {
+					$devueltoPorLinea[(int)$d->origen] = (float)$d->cantidad;
+				} else {
+					$devuelto[$d->id_producto . ':' . $d->id_agregado . ':' . (int)$d->bruto_un] = (float)$d->cantidad;
+				}
 			}
 		}
 
 		$res = array();
 		foreach ($lineas as $l) {
-			// Lo devuelto se descuenta de las líneas iguales (producto, agregado y precio) en orden
+			// Las devoluciones antiguas se repartían entre las líneas iguales por orden.
 			$k = $l->id_producto . ':' . $l->id_agregado . ':' . (int)$l->bruto_un;
-			$ya = isset($devuelto[$k]) ? min((float)$l->cantidad, $devuelto[$k]) : 0;
-			if (isset($devuelto[$k])) $devuelto[$k] -= $ya;
-			$res[] = array(
+			$ya = $devueltoPorLinea[(int)$l->id_detalle_venta] ?? 0;
+			if ($l->stock_comanda_web === null && isset($devuelto[$k])) {
+				$ya = min((float)$l->cantidad, $devuelto[$k]);
+				$devuelto[$k] -= $ya;
+			}
+			$res[] = ($bloquear ? array('stock_comanda_web' => $l->stock_comanda_web) : array()) + array(
 				'id_detalle_venta' => (int)$l->id_detalle_venta,
 				'id_producto' => (int)$l->id_producto,
 				'id_agregado' => (int)$l->id_agregado,
@@ -3506,6 +3522,8 @@ class Mcaja extends CI_Model
 				$this->insertar($db, $cols, 'detalle_venta', array(
 					'id_venta' => $idVenta,
 					'id_producto' => $l['id_producto'],
+					'stock_comanda_web' => $l['stock_comanda_web'],
+					'id_detalle_venta_origen_stock_web' => $l['stock_comanda_web'] !== null ? $l['id_detalle_venta'] : null,
 					'nombre_producto' => mb_substr($l['nombre'], 0, 200),
 					'cantidad' => -$l['devolver'],
 					'bruto_un' => $l['bruto_un'],
@@ -3546,11 +3564,7 @@ class Mcaja extends CI_Model
 				) + ($bodegaNc > 0 ? array('id_bodega' => $bodegaNc) : array()), null);
 			}
 
-			// Con trigger: la cantidad negativa devuelve los insumos. Sin trigger: igual, con signo negativo, a la bodega
-			// de donde salieron (la de la caja que vendió, Control de cajas; o la de cada producto, como antes)
-			if (!$this->tieneTriggerStock($db)) {
-				$this->descontarStock($db, $cols, $idVenta, $bodegaNc);
-			}
+			$this->registrarStockVenta($db, $cols, $idVenta, $bodegaNc, true);
 
 			// Pago negativo: sale de la forma de pago elegida (y si es crédito, baja la deuda vía trigger)
 			$this->insertar($db, $cols, 'pago_venta', array(
@@ -3758,41 +3772,60 @@ class Mcaja extends CI_Model
 	private function tieneTriggerStock($db)
 	{
 		$r = $this->q($db, "SELECT 1 FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid
-			WHERE t.tgrelid = 'public.detalle_venta'::regclass AND p.proname = 'f_addconsolidado' AND NOT t.tgisinternal LIMIT 1")->row();
+			WHERE t.tgrelid = 'public.detalle_venta'::regclass AND p.proname = 'f_addconsolidado'
+				AND NOT t.tgisinternal AND t.tgenabled IN ('O', 'A') LIMIT 1")->row();
 		return (bool)$r;
 	}
 
-	/**
-	 * Para bases sin el trigger del POS: mismo efecto que f_addconsolidado.
-	 * $idBodega > 0: todo sale de esa bodega (la de la caja, Control de cajas); 0 = la bodega de cada producto (como antes).
-	 */
-	private function descontarStock($db, $cols, $idVenta, $idBodega = 0)
+	private function columnaStockComanda($db, $tabla, $alias)
 	{
-		foreach ($this->lineasStock($db, $idVenta, $idBodega) as $l) {
+		$cols = $this->columnas($db, array($tabla));
+		return isset($cols[$tabla]['stock_comanda_web']) ? "$alias.stock_comanda_web" : 'NULL';
+	}
+
+	/** Completa el consolidado de las líneas omitidas por el trigger y mueve su stock cuando corresponde. */
+	private function registrarStockVenta($db, $cols, $idVenta, $idBodega, $esDevolucion = false)
+	{
+		$conTrigger = $this->tieneTriggerStock($db);
+		$movimientos = array();
+		foreach ($this->lineasStock($db, $idVenta, $idBodega, false, $conTrigger) as $l) {
+			$registrado = $l->stock_comanda_web !== null;
+			$consumo = $registrado ? json_decode($l->stock_comanda_web, true, 512, JSON_THROW_ON_ERROR) : array();
 			if (isset($cols['consolidado_ventas'])) {
 				$this->insertar($db, $cols, 'consolidado_ventas', array(
 					'id_venta' => $idVenta,
 					'id_dventa' => (int)$l->id_detalle_venta,
 					'cantidad' => (float)$l->cantidad,
 					'id_producto' => (int)$l->id_producto,
-					'id_bodega' => (int)$l->id_bodega,
+					'id_bodega' => (int)($consumo[0]['bodega'] ?? $l->id_bodega),
 				), null);
+			}
+			if ($registrado) {
+				if ($esDevolucion) $movimientos[] = array('stock_comanda_web' => $l->stock_comanda_web, 'cantidad' => (float)$l->cantidad);
+				continue;
 			}
 			$this->moverStock($db, (int)$l->id_receta, (int)$l->id_bodega, (float)$l->cantidad, 1);
 			$this->moverStock($db, (int)$l->id_receta_agregado, (int)$l->id_bodega, (float)$l->cantidad, 1);
 		}
+		$this->moverStockComanda($db, $movimientos);
 	}
 
-	/** Devuelve a la bodega de donde salió cada línea (consolidado_ventas); sin registro, a la del producto (como antes). */
+	/** Invierte el consumo de la comanda o de la venta, según el origen de cada línea. */
 	private function revertirStock($db, $idVenta)
 	{
+		$movimientos = array();
 		foreach ($this->lineasStock($db, $idVenta, 0, true) as $l) {
+			if ($l->stock_comanda_web !== null) {
+				$movimientos[] = array('stock_comanda_web' => $l->stock_comanda_web, 'cantidad' => -(float)$l->cantidad);
+				continue;
+			}
 			$this->moverStock($db, (int)$l->id_receta, (int)$l->id_bodega, (float)$l->cantidad, -1);
 			$this->moverStock($db, (int)$l->id_receta_agregado, (int)$l->id_bodega, (float)$l->cantidad, -1);
 		}
+		$this->moverStockComanda($db, $movimientos);
 	}
 
-	private function lineasStock($db, $idVenta, $idBodega = 0, $segunConsolidado = false)
+	private function lineasStock($db, $idVenta, $idBodega = 0, $segunConsolidado = false, $soloComandas = false)
 	{
 		$bodega = 'COALESCE(p.id_bodega, 0)';
 		if ($idBodega > 0) {
@@ -3804,12 +3837,14 @@ class Mcaja extends CI_Model
 					ORDER BY cv.id_bodega LIMIT 1), p.id_bodega, 0)';
 			}
 		}
-		return $this->q($db, 'SELECT d.id_detalle_venta, d.id_producto, d.cantidad, COALESCE(p.id_receta, 0) AS id_receta,
+		$consumo = $this->columnaStockComanda($db, 'detalle_venta', 'd');
+		return $this->q($db, 'SELECT d.id_detalle_venta, d.id_producto, d.cantidad, ' . $consumo . ' AS stock_comanda_web,
+				COALESCE(p.id_receta, 0) AS id_receta,
 				' . $bodega . ' AS id_bodega, COALESCE(pa.id_receta, 0) AS id_receta_agregado
 			FROM detalle_venta d
 			JOIN producto p ON p.id_producto = d.id_producto
 			LEFT JOIN producto pa ON pa.id_producto = d.id_agregado AND d.id_agregado > 0
-			WHERE d.id_venta = ?', array((int)$idVenta))->result();
+			WHERE d.id_venta = ?' . ($soloComandas ? " AND $consumo IS NOT NULL" : ''), array((int)$idVenta))->result();
 	}
 
 	/**
@@ -3841,6 +3876,75 @@ class Mcaja extends CI_Model
 			$this->q($db, 'UPDATE stock_insumo SET cantidad_salida = COALESCE(cantidad_salida, 0) + ?,
 					saldo = COALESCE(cantidad_entrada, 0) - (COALESCE(cantidad_salida, 0) + ?)
 				WHERE id_bodega = ? AND id_insumo = ?', array($c, $c, $idBodega, (int)$ins->id_insumo));
+		}
+	}
+
+	/** Registra el consumo por unidad de cada línea para conservarlo al dividir, mover o devolver el pedido. */
+	private function guardarStockComanda($db, $lineas, $idBodegaVenta)
+	{
+		$recetas = array();
+		foreach ($lineas as &$linea) {
+			$consumo = array();
+			foreach ($linea['recetas'] as list($idReceta, $idBodega)) {
+				if ($idReceta <= 0) continue;
+				$idBodega = (int)$idBodega ?: $idBodegaVenta;
+				if (!isset($recetas[$idReceta])) $recetas[$idReceta] = $this->consumoInsumos($db, $idReceta, 1);
+				foreach ($recetas[$idReceta] as $insumo) {
+					if ($insumo->cantidad === null) {
+						throw new Exception('Revisa las unidades y el rendimiento de la receta de ' . $linea['nombre'], 409);
+					}
+					if ((float)$insumo->cantidad === 0.0) continue;
+					if ($idBodega <= 0) throw new Exception('Asigna una bodega para descontar los insumos de ' . $linea['nombre'], 409);
+					$consumo[] = array('bodega' => $idBodega, 'insumo' => (int)$insumo->id_insumo,
+						'por_unidad' => (float)$insumo->cantidad, 'nombre' => $insumo->nombre_insumo);
+				}
+			}
+			$linea['stock_comanda_web'] = json_encode($consumo, JSON_THROW_ON_ERROR);
+		}
+		unset($linea);
+		$this->moverStockComanda($db, $lineas);
+		return array_column($lineas, 'stock_comanda_web');
+	}
+
+	/** $signo negativo devuelve lo que salió. Las notas de crédito ya traen su cantidad en negativo. */
+	private function moverStockComanda($db, $lineas, $signo = 1)
+	{
+		$movimientos = array();
+		foreach ($lineas as $linea) {
+			if (!isset($linea['stock_comanda_web'])) continue;
+			foreach (json_decode($linea['stock_comanda_web'], true, 512, JSON_THROW_ON_ERROR) as $consumo) {
+				$clave = $consumo['insumo'] . ':' . $consumo['bodega'];
+				if (!isset($movimientos[$clave])) $movimientos[$clave] = $consumo + array('salida' => 0.0, 'producto' => null);
+				$movimientos[$clave]['salida'] += $signo * $linea['cantidad'] * $consumo['por_unidad'];
+				if ($signo > 0 && !empty($linea['segun_stock'])) $movimientos[$clave]['producto'] = $linea['nombre'];
+			}
+		}
+		ksort($movimientos, SORT_STRING);
+		foreach ($movimientos as $m) {
+			$bodega = (int)$m['bodega'];
+			$insumo = (int)$m['insumo'];
+			$salida = $m['salida'];
+			// El candado también cubre el caso en que todavía no hay una fila de stock para esta bodega.
+			$this->q($db, 'SELECT pg_advisory_xact_lock(hashtext(?), ?)', array('resto_stock_comanda:' . $insumo, $bodega));
+			$filas = $this->q($db, 'SELECT id_stock_insumo, saldo FROM stock_insumo
+				WHERE id_bodega = ? AND id_insumo = ? ORDER BY id_stock_insumo FOR UPDATE', array($bodega, $insumo))->result_array();
+			if ($m['producto'] !== null) {
+				$saldo = (float)array_sum(array_column($filas, 'saldo'));
+				if ($saldo + 0.000000001 < $salida) {
+					throw new Exception('Stock insuficiente de ' . $m['nombre'] . ' para ' . $m['producto']
+						. ' (disponible ' . round($saldo, 3) . ')', 409);
+				}
+			}
+			if ($filas) {
+				$this->q($db, 'UPDATE stock_insumo SET cantidad_salida = COALESCE(cantidad_salida, 0) + ?,
+					saldo = COALESCE(cantidad_entrada, 0) - (COALESCE(cantidad_salida, 0) + ?) WHERE id_stock_insumo = ?',
+					array($salida, $salida, (int)$filas[0]['id_stock_insumo']));
+			} elseif ($salida != 0.0) {
+				$r = $this->q($db, 'INSERT INTO stock_insumo (id_bodega, id_insumo, cantidad_entrada, cantidad_salida, saldo)
+					SELECT id_bodega, ?, 0, ?, ? FROM bodega WHERE id_bodega = ? RETURNING id_stock_insumo',
+					array($insumo, $salida, -$salida, $bodega))->row();
+				if (!$r) throw new Exception('La bodega de ' . $m['nombre'] . ' ya no existe', 409);
+			}
 		}
 	}
 
@@ -4367,8 +4471,8 @@ class Mcaja extends CI_Model
 		}
 	}
 
-	/** Líneas vigentes de un pedido, con la misma forma que armarLineas(). El stock se descuenta al cobrar (trigger de venta). */
-	private function lineasDeCotizacion($db, $idCotizacion)
+	/** Líneas vigentes de un pedido, con la misma forma que armarLineas(). */
+	private function lineasDeCotizacion($db, $idCotizacion, $conStock = false)
 	{
 		// v1.24.0: menús (es_menu / es_detalle_menu) y de qué menú es cada producto elegido
 		$cd = $this->columnas($db, array('detalle_cotizacion'));
@@ -4384,7 +4488,9 @@ class Mcaja extends CI_Model
 			. (isset($cd['es_detalle_promo_web']) ? '(d.es_detalle_promo_web IS TRUE)' : 'false') . ' AS promo_hijo, '
 			. (isset($cd['es_promo_sushi_web']) ? '(d.es_promo_sushi_web IS TRUE)' : 'false') . ' AS sushi_padre, '
 			. (isset($cd['es_detalle_promo_sushi_web']) ? '(d.es_detalle_promo_sushi_web IS TRUE)' : 'false') . ' AS sushi_hijo, ';
-		$rows = $this->q($db, "SELECT $selMenu d.id_detalle_cotizacion, d.id_producto, COALESCE(p.nombre_producto, 'Producto ' || d.id_producto) AS nombre,
+		$stockComanda = $conStock && isset($cd['stock_comanda_web']) ? 'd.stock_comanda_web' : 'NULL';
+		$rows = $this->q($db, "SELECT $selMenu $stockComanda AS stock_comanda_web,
+				d.id_detalle_cotizacion, d.id_producto, COALESCE(p.nombre_producto, 'Producto ' || d.id_producto) AS nombre,
 				pa.nombre_producto AS agregado, d.cantidad, COALESCE(d.bruto_un, 0) AS bruto_un, COALESCE(d.total_bruto, 0) AS total_bruto,
 				COALESCE(d.id_agregado, 0) AS id_agregado, COALESCE(d.mensaje, '') AS nota, " . $this->sqlExento($db, 'p') . " AS exento, " . $this->sqlIla($db, 'p') . " AS ila,
 				to_char(d.fecha_movimiento, 'HH24:MI') AS hora
@@ -4471,6 +4577,7 @@ class Mcaja extends CI_Model
 			}
 			if (isset($agPrimeros[$idFila])) $extra['agregados_tabla'] = $agPrimeros[$idFila];
 			if ($si($r->con_agregados)) $extra['con_agregados'] = true;   // v1.42.0: producto con varios agregados
+			if ($conStock) $extra['stock_comanda_web'] = $r->stock_comanda_web;
 			$notaPartida = self::partirNotaFila((string)$r->nota, (string)$r->agregado);
 			$lineas[] = $extra + array(
 				'es_menu' => $esMenu, 'es_detalle_menu' => $esDetMenu, 'id_menu' => (int)$r->id_menu, 'menu_de' => $menuDe,
@@ -4582,8 +4689,12 @@ class Mcaja extends CI_Model
 			if ($modo === 'directa' && !isset($conMesas[(int)$r->id_recinto])) continue;
 			$sectores[] = array('id' => (int)$r->id_recinto, 'nombre' => $r->nombre_recinto);
 		}
+		$this->load->model('MaparienciaMesas');
+		$apariencia = $this->MaparienciaMesas->obtener($db, isset($cfg['configuracion']['apariencia_mesas_web']));
+		$apariencia['textos'] = $this->MaparienciaMesas->coloresTexto($apariencia['colores']);
+		$apariencia['colores_iniciales'] = array_map(function ($estado) { return $estado['color']; }, MaparienciaMesas::ESTADOS);
 		return array('habilitado' => true, 'mesas' => $res, 'sectores' => $sectores, 'modo' => $modo, 'solo_pendientes' => $modo === 'directa',
-			'tipos_mesa' => $tiposMesa);
+			'tipos_mesa' => $tiposMesa, 'apariencia' => $apariencia);
 	}
 
 	/** Nombre visible de una mesa (ej: "Terraza 2"); sin nombre propio, el de su tipo ("Mesa D1") o "Mesa N". */
@@ -4826,7 +4937,7 @@ class Mcaja extends CI_Model
 	/**
 	 * Agrega productos a la mesa; el primer envío la ocupa y hace correr su tiempo.
 	 * impreso = true: la comanda la imprime la Caja web. Con false, f_manejo_stock_menu descontaría `stock` por su
-	 * cuenta y el POS de escritorio volvería a imprimirla. El stock de insumos se descuenta al cobrar.
+	 * cuenta y el POS de escritorio volvería a imprimirla. El pedido y su consumo se graban en la misma transacción.
 	 */
 	public function enviarMesa($caja, $idUsuario, $p, $idRol = 0)
 	{
@@ -4835,7 +4946,10 @@ class Mcaja extends CI_Model
 		$idMesa = (int)(isset($p['id_mesa']) ? $p['id_mesa'] : 0);
 		if ($this->modoCaja($db) === 'directa') throw new Exception('Este local usa la Caja en modo venta directa: las mesas están desactivadas (Configuraciones)', 409);
 		$config = $this->configuracion($db);
-		$cols = $this->columnas($db, array('cotizacion', 'detalle_cotizacion', 'producto'));
+		$cols = $this->columnas($db, array('cotizacion', 'detalle_cotizacion', 'detalle_venta', 'producto'));
+		if (!isset($cols['detalle_cotizacion']['stock_comanda_web'], $cols['detalle_venta']['stock_comanda_web'])) {
+			throw new Exception('El descuento de insumos está pendiente de actualizar. Vuelve a iniciar sesión e intenta otra vez.', 503);
+		}
 		$idLprecio = !empty($p['id_lprecio']) ? (int)$p['id_lprecio'] : $config['id_lprecio_publico'];
 		$actual = $this->cotizacionDeMesa($db, $idMesa);
 		if ($actual && (int)$actual->id_lprecio) $idLprecio = (int)$actual->id_lprecio;
@@ -4849,9 +4963,9 @@ class Mcaja extends CI_Model
 		try {
 			$this->q($db, 'SET LOCAL TIME ZONE ' . $db->escape(self::TZ));
 			$this->validarMesaUsable($this->bloquearMesa($db, $idMesa), $db);
-			$this->validarStock($db, $lineas);
 			$cot = $this->cotizacionDeMesa($db, $idMesa);
 			if (!$cot) $this->exigirSinReserva($db, $idMesa);   // v1.29.0: mesa libre bloqueada por reserva
+			$consumos = $this->guardarStockComanda($db, $lineas, $config['id_bodega_venta']);
 			if ($cot) {
 				$idCot = (int)$cot->id_cotizacion;
 			} else {
@@ -4889,6 +5003,7 @@ class Mcaja extends CI_Model
 					// v1.42.0: producto con VARIOS agregados y cada uno de sus agregados (como es_menu / es_detalle_menu)
 					'es_con_agregados_web' => !empty($l['con_agregados']) ? true : null, 'es_agregado_web' => isset($l['agregado_de']) ? true : null,
 					'id_cotizacion' => $idCot, 'id_producto' => $l['id_producto'], 'cantidad' => $l['cantidad'],
+					'stock_comanda_web' => $consumos[$iLin],
 					'bruto_un' => $l['unitario'], 'subtotal' => 0, 'descuento' => 0, 'descuento_porcentual' => 0, 'total_bruto' => $l['bruto'],
 					'poriva' => 0, 'id_agregado' => $l['id_agregado'], 'mensaje' => mb_substr($l['nota'], 0, 250),
 					'vigente' => true, 'impreso' => true, 'imprimir' => !isset($l['imprimir']) || $l['imprimir'], 'fecha_hora_impresion' => $ahora,
@@ -5321,13 +5436,14 @@ class Mcaja extends CI_Model
 				throw new Exception('La cantidad a anular debe ser mayor que 0', 400);
 			}
 			$cantidad = $cantTxt === '' ? 0 : (float)$cantTxt;
-			$anuladas = $this->seleccionDeLineas($this->lineasDeCotizacion($db, (int)$cot->id_cotizacion),
+			$anuladas = $this->seleccionDeLineas($this->lineasDeCotizacion($db, (int)$cot->id_cotizacion, true),
 				array(array('id_detalle' => $idDetalle, 'cantidad' => $cantidad > 0 ? $cantidad : null)));
 			// v1.24.0: anular un menú anula también lo elegido en él (en la misma proporción)
 			$this->partirSeleccion($db, $anuladas, (int)$cot->id_cotizacion, array(
 				'vigente' => false, 'esanulado' => true, 'motivo_anulacion' => mb_substr($motivo, 0, 100), 'hora_anulacion' => date('Y-m-d H:i:s'),
 				'id_caja' => (int)$caja->id_caja, 'id_cajero' => (int)$idUsuario,
 			));
+			$this->moverStockComanda($db, $anuladas, -1);
 			$quedan = count($this->lineasDeCotizacion($db, (int)$cot->id_cotizacion));
 			$this->recalcularCotizacion($db, (int)$cot->id_cotizacion);
 			if (!$quedan) {
@@ -5343,7 +5459,7 @@ class Mcaja extends CI_Model
 		return array('liberada' => !$quedan, 'detalle' => $this->detalleMesa($idMesa, false), 'anuladas' => $this->lineasAnulacion($anuladas));
 	}
 
-	/** Anula el pedido completo de una mesa ocupada y la deja libre. El stock no se toca: se descuenta recién al cobrar. */
+	/** Anula el pedido completo de una mesa, devuelve sus insumos y la deja libre. */
 	public function anularPedidoMesa($caja, $idUsuario, $idRol, $p)
 	{
 		$db = $this->conexion();
@@ -5396,7 +5512,8 @@ class Mcaja extends CI_Model
 			$this->validarMesaUsable($this->bloquearMesa($db, $idMesa), $db);
 			$cot = $this->cotizacionDeMesa($db, $idMesa);
 			if (!$cot) throw new Exception('La mesa ya no tiene un pedido abierto', 409);
-			$anuladas = $this->lineasDeCotizacion($db, (int)$cot->id_cotizacion);
+			$anuladas = $this->lineasDeCotizacion($db, (int)$cot->id_cotizacion, true);
+			$this->moverStockComanda($db, $anuladas, -1);
 			$this->q($db, "UPDATE detalle_cotizacion SET vigente = false, esanulado = true, motivo_anulacion = ?, hora_anulacion = now(), id_caja = ?, id_cajero = ?
 				WHERE id_cotizacion = ? AND vigente IS NOT FALSE AND esanulado IS NOT TRUE AND eseliminado IS NOT TRUE",
 				array($motivo, (int)$caja->id_caja, (int)$idUsuario, (int)$cot->id_cotizacion));
@@ -5502,6 +5619,7 @@ class Mcaja extends CI_Model
 		$cols = $this->columnas($db, array('configuracion'));
 		$mapa = array(
 			'id_lpreciopublico' => 'id_lprecio_publico',
+			'id_bodega_venta' => 'id_bodega_venta',
 			'por_iva' => 'por_iva',
 			'id_fpago_defecto' => 'id_fpago_defecto',
 			'id_docventa_defecto' => 'id_tdocumento_defecto',

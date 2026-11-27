@@ -54,6 +54,8 @@
 	#modalReceta .rec-izq fieldset > .rec-agregar { flex-basis: 100%; }
 	#modalReceta .rec-ancho #tabDetalleInsumosReceta .table-responsive { max-height: calc(100vh - 380px); overflow-y: auto; }
 	#modalReceta #tableInsumoReceta td:nth-child(6) { white-space: nowrap; }
+	#modalReceta .rec-acciones-insumos { display: flex; justify-content: flex-end; margin-top: 10px; }
+	#btnVaciarInsumosReceta i { color: var(--t-peligro, #C9372C); margin-right: 4px; }
 	@media (max-width: 1100px) { #modalReceta .h-panel.rec-ancho { grid-template-columns: 1fr; } }
 </style>
 <!--  MODAL NUEVO REGISTRO  -->
@@ -197,8 +199,14 @@
 												<button type="button" class="btn btn-rounded btn-danger" id="btnAgregarInsumoTabla"><i class="fa fa-check-circle"></i> AGREGAR INSUMO</button>
 											</div>
 										</fieldset>
+										<?php $this->load->view('recetas/subrecetas.php'); ?>
 										<fieldset>
-											<div class="table-responsive" style="margin-top:10px; padding:5px;">
+											<div class="rec-acciones-insumos">
+												<button type="button" class="btn btn-default btn-sm" id="btnVaciarInsumosReceta" aria-controls="tableInsumoReceta" disabled>
+													<i class="fa fa-trash-o" aria-hidden="true"></i> Vaciar lista
+												</button>
+											</div>
+											<div class="table-responsive" role="region" aria-label="Detalle de insumos de la receta" tabindex="0" style="margin-top:4px; padding:5px;">
 												<table id="tableInsumoReceta" class="display responsive" style="width: 100%;">
 													<thead>
 														<tr>
@@ -211,9 +219,10 @@
 															<th scope="col">UN. MEDIDA</th>
 															<th scope="col">COSTO PP</th>
 															<th scope="col">COSTO TOTAL</th>
-															<th scope="col"></th>
+														<th scope="col"><span class="sr-only">Acción</span></th>
 														</tr>
 													</thead>
+													<tbody></tbody>
 												</table>
 											</div>
 										</fieldset>
@@ -251,7 +260,7 @@
 		var $form = $('#tabDetalleInsumosReceta').children('fieldset').slice(0, 2);
 		var $card = $('<div class="panel panel-default"><div class="panel-body"><div class="t-card-titulo">Agregar insumo</div></div></div>');
 		$card.children('.panel-body').append($form);
-		$('<div class="rec-izq"></div>').append($paneles.eq(0)).append($card).prependTo($hp);
+		$('<div class="rec-izq"></div>').append($paneles.eq(0), $card, $('#rec-subrecetas')).prependTo($hp);
 		$hp.addClass('rec-ancho');
 	});
 </script>

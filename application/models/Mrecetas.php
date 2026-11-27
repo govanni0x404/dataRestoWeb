@@ -112,21 +112,26 @@ class Mrecetas extends CI_Model
 		return $query;
 	}
 
-	public function getInsumosReceta($id)
+	public function getInsumosReceta($id, $editor = false)
 	{
 		if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
 			redirect(base_url());
 		}
 
 		$this->load->helper('tenant'); $this->db = get_tenant_db($this);
+		$directos = !$editor && $this->db->field_exists('id_subreceta_web', 'detalle_receta') ? ' AND dr.id_subreceta_web IS NULL' : '';
+		$joinUnidad = $editor ? 'LEFT JOIN' : 'JOIN';
 		$q = "SELECT dr.*, i.*, um.*, r.preparacion, " . self::SQL_COSTO_RECETA . " AS costo_receta
 		from detalle_receta dr
 		join receta r on dr.id_receta = r.id_receta
 		join insumo i on dr.id_insumo = i.id_insumo
-		join umedida um on i.id_umedida_receta = um.id_umedida
-		where dr.vigente = true and dr.id_receta =" . (int)$id;
-		$query = $this->db->query($q)->result();
-		return $query;
+		$joinUnidad umedida um on i.id_umedida_receta = um.id_umedida
+		where dr.vigente = true and dr.id_receta = ?" . $directos . ' ORDER BY dr.id_detalle_receta';
+		$insumos = $this->db->query($q, array((int)$id))->result();
+		if (!$editor) return $insumos;
+		$preparacion = $insumos ? $insumos[0]->preparacion
+			: $this->db->query('SELECT preparacion FROM receta WHERE id_receta = ?', array((int)$id))->row()->preparacion ?? '';
+		return array('insumos' => $insumos, 'preparacion' => $preparacion);
 	}
 
 	public function grabarReceta($id, $data)
@@ -147,10 +152,13 @@ class Mrecetas extends CI_Model
 	 * vigentes y después se insertaban los nuevos, sin transacción: si un insumo fallaba la receta quedaba sin insumos.
 	 * $reemplazar = false (la pantalla no mandó la lista) deja los insumos como estaban.
 	 */
-	public function grabarRecetaCompleta($id, $cabecera, $lineas, $reemplazar)
+	public function grabarRecetaCompleta($id, $cabecera, $lineas, $reemplazar, $subrecetas = null)
 	{
 		$this->load->helper('tenant');
 		$db = get_tenant_db($this);
+		$this->load->model('Msubrecetas');
+		$conSubrecetas = $this->Msubrecetas->disponible($db);
+		if (!$conSubrecetas && $subrecetas) throw new RuntimeException('Vuelve a iniciar sesión para actualizar el módulo de Subrecetas.');
 		$debug = $db->db_debug;
 		$db->db_debug = false;
 		$db->trans_begin();
@@ -159,15 +167,18 @@ class Mrecetas extends CI_Model
 				if ($r === false) { $e = $db->error(); throw new Exception('Error de base de datos: ' . $e['message']); }
 				return $r;
 			};
+			if ($conSubrecetas) $this->Msubrecetas->bloquearEdicion($db);
 			if ($id > 0) {
 				$ok($db->where('id_receta', (int)$id)->update('receta', $cabecera));
+				if (!$db->affected_rows()) throw new RuntimeException('La receta ya no existe.');
 				$idReceta = (int)$id;
 			} else {
 				$ok($db->insert('receta', $cabecera));
 				$idReceta = (int)$ok($db->query("SELECT CURRVAL('receta_id_receta_seq'::regclass) AS id"))->row()->id;
 			}
 			if ($reemplazar) {
-				$ok($db->query('UPDATE detalle_receta SET vigente = false WHERE id_receta = ?', array($idReceta)));
+				$directos = $conSubrecetas ? ' AND id_subreceta_web IS NULL' : '';
+				$ok($db->query('UPDATE detalle_receta SET vigente = false WHERE id_receta = ?' . $directos, array($idReceta)));
 				foreach ($lineas as $l) {
 					// v1.34.0: el costo sale del insumo en la base (por unidad de receta), no de lo que mandó la pantalla
 					$c = $ok($db->query('SELECT ' . self::SQL_COSTO_RECETA . ' AS costo, (i.esreceta IS TRUE) AS sub FROM insumo i WHERE i.id_insumo = ?',
@@ -186,10 +197,11 @@ class Mrecetas extends CI_Model
 					)));
 				}
 			}
+			if ($conSubrecetas && $subrecetas !== null) $this->Msubrecetas->reemplazarVinculos($db, $idReceta, $subrecetas);
 			// v1.34.0: costo de la receta, de la porción y margen, igual que el POS (recalculo_rendimiento_insumo). Antes la
 			// web no los calculaba: la lista de recetas mostraba el costo viejo hasta la próxima compra de un insumo.
 			$this->recalcularCostosReceta($db, $idReceta, $ok);
-			$db->trans_commit();
+			if (!$db->trans_commit()) throw new RuntimeException('No se pudo confirmar la receta.');
 			$db->db_debug = $debug;
 			return $idReceta;
 		} catch (Throwable $e) {
@@ -204,13 +216,13 @@ class Mrecetas extends CI_Model
 	private function recalcularCostosReceta($db, $idReceta, $ok)
 	{
 		$ok($db->query('UPDATE receta r SET costo_insumos = COALESCE((SELECT sum(d.costo_total) FROM detalle_receta d
-				WHERE d.id_receta = r.id_receta AND d.vigente = true), 0) WHERE r.id_receta = ?', array((int)$idReceta)));
-		$ok($db->query('UPDATE receta SET costo_porcion = costo_insumos / NULLIF(rendimiento, 0) WHERE id_receta = ?', array((int)$idReceta)));
+				WHERE d.id_receta = r.id_receta AND d.vigente = true), 0) WHERE r.id_receta = ?', array($idReceta)));
+		$ok($db->query('UPDATE receta SET costo_porcion = costo_insumos / NULLIF(rendimiento, 0) WHERE id_receta = ?', array($idReceta)));
 		$iva = '(1 + COALESCE((SELECT c.por_iva FROM configuracion c LIMIT 1), 19) / 100.0)';
 		$ok($db->query("UPDATE receta SET margen_ganancia = precio_venta / $iva - costo_porcion,
 				por_ganancia = CASE WHEN precio_venta > 0 AND costo_porcion > 0 THEN 100 - (costo_porcion / (precio_venta / $iva)) * 100 ELSE por_ganancia END
-			WHERE id_receta = ?", array((int)$idReceta)));
-		$ok($db->query('UPDATE receta SET por_costo = 100 - por_ganancia WHERE id_receta = ? AND por_ganancia IS NOT NULL', array((int)$idReceta)));
+			WHERE id_receta = ?", array($idReceta)));
+		$ok($db->query('UPDATE receta SET por_costo = 100 - por_ganancia WHERE id_receta = ? AND por_ganancia IS NOT NULL', array($idReceta)));
 	}
 
 	public function grabarDetalleReceta($idDetalle, $data)
@@ -241,6 +253,7 @@ class Mrecetas extends CI_Model
 		}
 		$this->load->helper('tenant'); $this->db = get_tenant_db($this);
 		$sql = "UPDATE detalle_receta SET vigente = false where id_receta = ? and id_detalle_receta not in ? and id_insumo not in ?";
+		if ($this->db->field_exists('id_subreceta_web', 'detalle_receta')) $sql .= ' AND id_subreceta_web IS NULL';
 		// Lista vacía: "not in ()" es SQL inválido, se usa (0) que no coincide con ningún id
 		$detalles = $this->listaIds($idDetalle) ?: array(0);
 		$insumos = $this->listaIds($idInsumo) ?: array(0);

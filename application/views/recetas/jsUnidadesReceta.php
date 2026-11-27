@@ -61,6 +61,25 @@ function recNumero(v) {
 	return isFinite(n) ? n : NaN;
 }
 function recDosDecimales(n) { return (Math.round((Number(n) || 0) * 100) / 100).toFixed(2); }
+function recTextoInsumo(valor) { return $('<span>').text(valor == null ? '' : valor).html(); }
+
+/** Carga una cantidad como insumo directo y suma las cantidades cuando el mismo insumo ya está en la tabla. */
+function recAgregarInsumoEnTabla(id, codigo, nombre, esReceta, cantidad, unidad, costo, idDetalle) {
+	var fila = $('#tableInsumoReceta tbody tr').filter(function () {
+		return Number($(this).children('td').eq(1).text()) === Number(id);
+	}).first();
+	if (fila.length) {
+		var campo = fila.find('input');
+		var total = (recNumero(campo.val()) || 0) + Number(cantidad);
+		campo.val(Number(total.toPrecision(14)));
+		calcularDatos(Number(fila.attr('id')));
+		return;
+	}
+	addToTable(Number($('#contador').val()), Number(idDetalle) || 0, Number(id), codigo, nombre, esReceta,
+		Number(Number(cantidad).toPrecision(14)), unidad, costo, 0);
+	$('#cant_lineas').val($('#tableInsumoReceta tbody tr').length);
+}
+
 function recCalcularCostoLinea() {
 	var ins = recInsumoElegido(), costo = recCostoElegido(), enRec = recCantidadEnReceta();
 	var idU = Number($('#unidadLineaReceta').val()), cant = Number(String($('#cantidadInsumoReceta').val()).replace(',', '.')) || 0;

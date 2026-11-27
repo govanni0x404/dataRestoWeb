@@ -57,6 +57,7 @@ try {
         var pCosto = neto > 0 ? porcion / neto * 100 : 0;
         var ganancia = neto - porcion;
         $('#rrCant').text(cant);
+        $('#btnVaciarInsumosReceta').prop('disabled', cant === 0);
         $('#rrTotal').text('$' + n0(total));
         $('#rrPorcion').text(n2(porcion));
         $('#rrPCosto').text(neto > 0 ? n2(pCosto) + '%' : '—');
@@ -100,6 +101,22 @@ try {
         if (window.MutationObserver) new MutationObserver(function () { clearTimeout(calcular._t); calcular._t = setTimeout(calcular, 30); })
             .observe($t[0], { childList: true, subtree: true, characterData: true });
         $(document).on('input change', '#rendimientoReceta, #brutoSugerido', calcular);
+        $('#btnVaciarInsumosReceta').on('click', function () {
+            swal({
+                title: '¿Vaciar la lista de insumos?',
+                text: 'Se quitarán todos los insumos del editor. Los cambios se guardan al pulsar Grabar.',
+                type: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#C9372C',
+                confirmButtonText: 'Vaciar lista',
+                cancelButtonText: 'Cancelar'
+            }, function (confirmado) {
+                if (!confirmado) return;
+                tableInsumoReceta.clear().draw();
+                $('#cant_lineas').val(0);
+                calcular();
+            });
+        });
         calcular();
     });
 })();

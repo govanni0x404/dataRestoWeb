@@ -937,7 +937,8 @@
                         $__showPrivilegiosUsuario = $__isAdmin;   // solo gerencia administra los permisos
                         $__showMesas = $__isAdmin || menu_visible('Mesas');
                         $__showControlCaja = $__isAdmin || menu_visible('ControlCaja');   // 11-11-2026
-                        $__showHerramientas = $__showPrivilegiosUsuario || $__showMesas || $__showControlCaja;
+                        $__showAparienciaMesas = menu_visible('AparienciaMesas');
+                        $__showHerramientas = $__showPrivilegiosUsuario || $__showMesas || $__showControlCaja || $__showAparienciaMesas;
 
                         ?>
                         <ul class="nav navbar-nav navbar-left" data-in="" data-out="">
@@ -964,6 +965,7 @@
                             <?php endif; ?>
                             <?php if ($__showRecetas) : ?>
                                 <li class="active"><a href="<?php echo base_url() ?>index.php/Recetas"><i class="fa fa-book"></i>Recetas</a></li>
+                                <li><a href="<?= site_url('Subrecetas') ?>"><i class="fa fa-list-alt"></i>Subrecetas</a></li>
                             <?php endif; ?>
                             <?php if ($__showCliente) : ?>
                                 <li class="active"><a href="<?php echo base_url() ?>index.php/Cliente"><i class="fa fa-users"></i>Clientes</a></li>
@@ -1325,6 +1327,9 @@
                                         <?php endif; ?>
                                         <?php if ($__showControlCaja) : ?>
                                             <li class="active"><a href="<?php echo base_url() ?>index.php/ControlCaja"><i class="fa fa-desktop"></i>Control de cajas</a></li>
+                                        <?php endif; ?>
+                                        <?php if ($__showAparienciaMesas) : ?>
+                                            <li><a href="<?php echo site_url('AparienciaMesas') ?>"><i class="fa fa-paint-brush" aria-hidden="true"></i>Apariencia de mesas</a></li>
                                         <?php endif; ?>
                                     </ul>
                                 </li>

@@ -85,9 +85,6 @@
 	.caja-mesas { padding: 16px 18px; }
 	.mesas-leyenda { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-bottom: 14px; font-size: 13px; }
 	.mesas-leyenda i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
-	.mesas-leyenda i.libre { background: #E4EFE3; border: 1px solid #5E8C5A; }
-	.mesas-leyenda i.ocupada { background: var(--t-primario, #B4432E); }
-	.mesas-leyenda i.bloqueada { background: #D9D2C9; }
 	.mesas-leyenda i.reservada { background: #eef2ff; border: 1px solid #6366f1; }   /* v1.29.0 */
 	.mesas-barra { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 	.mesas-sectores { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -106,18 +103,13 @@
 	.mesas-plano.editando .mesa-card { cursor: move; touch-action: none; user-select: none; }
 	.mesas-plano .mesa-card.arrastrando { z-index: 5; opacity: .9; box-shadow: 0 10px 22px rgba(58, 42, 34, .3); }
 	.mesa-card { position: absolute; width: 130px; height: 112px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 8px; border-radius: 16px; border: 1px solid #5E8C5A; background: #E4EFE3; color: #2F4F2C; cursor: pointer; box-shadow: 0 2px 6px rgba(58, 42, 34, .12); }
-	.mesa-card:hover, .mesa-card:focus { box-shadow: 0 6px 14px rgba(58, 42, 34, .2); outline: none; }
+	.mesa-card:hover { box-shadow: 0 6px 14px rgba(58, 42, 34, .2); }
+	.mesa-card:focus-visible { outline: 2px solid var(--t-texto, #3A2A22); outline-offset: 2px; }
 	.mesa-card .num { font-size: 20px; font-weight: 800; line-height: 1.1; }
 	.mesa-card .estado, .mesa-card .atiende { font-size: 12px; }
-	.mesa-card .atiende { opacity: .85; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.mesa-card .atiende { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.mesa-card .total { font-size: 15px; font-weight: 700; }
 	.mesa-card .tiempo { font-size: 12px; font-variant-numeric: tabular-nums; }
-	.mesa-card.ocupada { background: var(--t-primario, #B4432E); border-color: var(--t-primario, #B4432E); color: #fff; }
-	/* Ocupadas según el tiempo: ámbar desde 1 hora, rojo desde 2 */
-	.mesa-card.ocupada.demora { background: #C98A12; border-color: #A87210; }
-	.mesa-card.ocupada.critica { background: #B83A2A; border-color: #96291C; }
-	.mesas-leyenda i.demora { background: #C98A12; }
-	.mesas-leyenda i.critica { background: #B83A2A; }
 	.caja-banner-mesa .btn-group .dropdown-menu > li > a { padding: 8px 16px; }
 	.caja-banner-mesa .dropdown-menu .text-danger { color: #C9372C !important; }
 	.caja-cobro-parcial { padding: 4px 10px; border-radius: 14px; background: rgba(255, 255, 255, .2); font-size: 13px; font-weight: 600; }
@@ -149,7 +141,6 @@
 	#modalPago .modal-footer .caja-chk-imprimir label { margin: 0; }
 	#modalPago .modal-footer .caja-chk-comanda { margin-left: 8px !important; }
 	#modalPago .modal-footer .btn-default { margin-left: auto; }
-	.mesa-card.bloqueada { background: #EDE8E1; border-color: #D9D2C9; color: #7A6A5E; }
 	.mesas-vacio { padding: 70px 20px; text-align: center; color: var(--t-texto-suave, #7A6A5E); }
 	html body #mesasOcupadas { background: var(--t-primario, #B4432E) !important; border-color: var(--t-primario, #B4432E) !important; color: #fff !important; }
 	.mesa-card.actual { box-shadow: 0 0 0 3px var(--t-acento, #D9A441); }
@@ -206,8 +197,9 @@
 	.caja-linea .cantidad input { text-align: center; padding: 4px; font-size: 17px; font-weight: 700; color: var(--t-texto-fuerte, #2A1D17); border-color: var(--t-borde, #EADFD2); -moz-appearance: textfield; }
 	.caja-linea .cantidad input::-webkit-inner-spin-button, .caja-linea .cantidad input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 	.caja-linea .quitar, .caja-linea-cab .quitar { width: 28px; flex: 0 0 28px; text-align: center; }
-	.caja-linea .quitar { color: #B4C0CF; background: none; border: 0; padding: 4px; font-size: 16px; }
-	.caja-linea .quitar:hover { color: var(--t-peligro, #C9372C); }
+	.caja-linea .quitar { color: var(--t-peligro, #C9372C); background: none; border: 0; border-radius: 4px; padding: 4px; font-size: 16px; }
+	.caja-linea .quitar:hover, .caja-linea .quitar:focus-visible { background: #FCEAE9; }
+	.caja-linea .quitar:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
 	.caja-carro-vacio { text-align: center; color: var(--t-texto-tenue, #A89A8C); padding: 60px 10px; }
 	.caja-carro-vacio i { display: block; font-size: 44px; margin-bottom: 8px; color: #C9D3E0; }
 	.caja-carro-pie { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 18px; border-top: 1px solid var(--t-borde-suave, #F0E8DD); background: var(--t-fondo-alt, #FBF8F3); }
@@ -248,6 +240,7 @@
 	.caja-cliente .btn[hidden] { display: none; }
 	/* v1.24.16: ventana Cliente más grande, con la edición a la vista */
 	#modalCliente .modal-dialog { width: 680px; max-width: calc(100vw - 24px); }
+	#modalCliente:has(#tabNuevoCliente.active) .modal-dialog { width: min(1080px, calc(100% - 24px)); margin-inline: auto; }
 	#modalCliente .modal-content { border: 0; border-radius: 14px; overflow: hidden; }
 	.cli-cab { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--t-borde, #E5E7EB); background: #fff; }
 	.cli-cab-icono { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: var(--t-primario-suave, #E8F5EC); color: var(--t-primario, #15803D); font-size: 18px; }
@@ -271,6 +264,8 @@
 	.btn-editar-cliente i { margin-right: 5px; }
 	.cli-publico { flex: 0 0 auto; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 10px; background: var(--t-fondo-alt, #F3F4F6); color: var(--t-texto-suave, #4B5563); }
 	#frmCliente label { font-size: 13px; font-weight: 700; }
+	#frmCliente .cli-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr)); gap: 12px 16px; margin-bottom: 14px; }
+	#frmCliente .cli-campos .form-group { margin: 0; min-inline-size: 0; }
 	#frmCliente .form-control { height: 44px; font-size: 15px; border-radius: 8px; }
 	#frmCliente .select2-container .select2-selection--single { height: 44px; border-radius: 8px; }
 	#frmCliente .select2-container .select2-selection--single .select2-selection__rendered { line-height: 42px; font-size: 15px; }
@@ -952,16 +947,23 @@
 		.fav-item.is-agregado .fav-ok, .fav-recargar.is-cargando .fa-refresh { -webkit-animation: none; animation: none; }
 	}
 
-	/* ===== Mesas: las que tienen pedido se destacan en azul; las libres quedan neutras ===== */
-	.mesa-card { background: #fff; border-color: #CFC6B8; color: var(--t-texto, #3A2A22); }
-	.mesa-card.libre:hover { border-color: #8FA88C; }
-	.mesas-leyenda i.libre { background: #fff; border: 1px solid #CFC6B8; }
-	.mesa-card.ocupada, .mesa-card.con-pedido { background: #2563EB; border-color: #1D4ED8; color: #fff; }
-	.mesas-leyenda i.ocupada { background: #2563EB; }
-	/* demora (ámbar) y crítica (rojo) siguen ganando: tienen más clases */
-	.mesa-card.ocupada.demora, .mesa-card.con-pedido.demora { background: #C98A12; border-color: #A87210; }
-	.mesa-card.ocupada.critica, .mesa-card.con-pedido.critica { background: #B83A2A; border-color: #96291C; }
-	.mesa-card.bloqueada { background: #EDE8E1; border-color: #D9D2C9; color: #7A6A5E; }
+	/* ===== Apariencia de mesas (los valores de la empresa llegan con el plano) ===== */
+	.mesa-card.libre, .mesas-leyenda i.libre { --mesa-fondo: var(--mesa-libre, #fff); --mesa-texto: var(--mesa-libre-texto, #000); }
+	.mesa-card.ocupada, .mesas-leyenda i.ocupada { --mesa-fondo: var(--mesa-ocupada, #2563eb); --mesa-texto: var(--mesa-ocupada-texto, #fff); }
+	.mesa-card.ocupada.demora, .mesas-leyenda i.demora { --mesa-fondo: var(--mesa-demora, #c98a12); --mesa-texto: var(--mesa-demora-texto, #000); }
+	.mesa-card.ocupada.critica, .mesas-leyenda i.critica { --mesa-fondo: var(--mesa-critica, #b83a2a); --mesa-texto: var(--mesa-critica-texto, #fff); }
+	.mesa-card.bloqueada, .mesas-leyenda i.bloqueada { --mesa-fondo: var(--mesa-bloqueada, #ede8e1); --mesa-texto: var(--mesa-bloqueada-texto, #000); }
+	.mesa-card, .mesas-leyenda i:not(.reservada) { background-color: var(--mesa-fondo, #fff); border: 1px solid #cfc6b8;
+		border-color: color-mix(in oklab, var(--mesa-fondo, #fff) 75%, var(--mesa-texto, #000));
+		color: var(--mesa-texto, #000); color: contrast-color(var(--mesa-fondo, #fff)); }
+	.caja-mesas:not(.color-libre-personalizado) .mesa-card.libre:not(.reservada) { color: var(--t-texto, #3a2a22); border-color: #cfc6b8; }
+	.caja-mesas:not(.color-libre-personalizado) .mesa-card.libre:not(.reservada):hover { border-color: #8fa88c; }
+	.caja-mesas:not(.color-ocupada-personalizado) .mesa-card.ocupada:not(.demora):not(.critica) { border-color: #1d4ed8; }
+	.caja-mesas:not(.color-demora-personalizado) .mesa-card.ocupada.demora {
+		color: #fff; border-color: #a87210; text-shadow: 0 1px 2px #593900;
+	}
+	.caja-mesas:not(.color-critica-personalizado) .mesa-card.ocupada.critica { border-color: #96291c; }
+	.caja-mesas:not(.color-bloqueada-personalizado) .mesa-card.bloqueada { color: #7a6a5e; border-color: #d9d2c9; }
 
 	/* ===== Drawer de mesa ===== */
 	.mesa-drawer-fondo { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 1036; background: rgba(42, 29, 23, .38);
@@ -1663,8 +1665,8 @@
 						<div class="mesas-leyenda">
 							<span class="leyenda-libre"><i class="libre"></i> Libre</span>
 							<span><i class="ocupada"></i> Con pedido</span>
-							<span><i class="demora"></i> Más de 1 hora</span>
-							<span><i class="critica"></i> Más de 2 horas</span>
+							<span><i class="demora"></i> <span id="leyendaMesaDemora">Desde 1 hora</span></span>
+							<span><i class="critica"></i> <span id="leyendaMesaCritica">Desde 2 horas</span></span>
 							<span><i class="bloqueada"></i> Bloqueada</span>
 							<span class="leyenda-reserva" style="display:none" title="Mesa libre bloqueada por una reserva (Reservas)"><i class="reservada"></i> Reservada</span>
 							<span class="text-muted" id="mesasAyuda">Toca una mesa libre para tomar el pedido, o una con pedido para agregar productos, pedir la precuenta o cobrar.</span>
@@ -2722,14 +2724,14 @@
 						<form id="frmCliente">
 							<input type="hidden" name="id_cliente" value="">
 							<div class="cli-editando" id="cliEditando" hidden><i class="fa fa-pencil"></i> Editando a <b id="cliEditandoNombre"></b>. Los cambios quedan guardados en la ficha del cliente.</div>
-							<div class="row">
-								<div class="col-sm-7 form-group"><label>Nombre / Razón social *</label><input name="nombre_cliente" class="form-control" maxlength="100" required></div>
-								<div class="col-sm-5 form-group"><label>RUT *</label><input name="rut" class="form-control" placeholder="12.345.678-9" maxlength="12" required></div>
-								<div class="col-sm-6 form-group"><label>Giro</label><input name="giro" class="form-control" maxlength="100"></div>
-								<div class="col-sm-6 form-group"><label>Dirección</label><input name="direccion" class="form-control" maxlength="100"></div>
-								<div class="col-sm-6 form-group"><label for="cboComuna">Comuna</label><select name="id_comuna" id="cboComuna" class="form-control"></select></div>
-								<div class="col-sm-6 form-group"><label>Teléfono</label><input name="telefono" class="form-control" maxlength="30"></div>
-								<div class="col-sm-12 form-group"><label>Correo</label><input name="mail" type="email" class="form-control" maxlength="100"></div>
+							<div class="cli-campos">
+								<div class="form-group"><label for="caja-cliente-nombre">Nombre / Razón social *</label><input id="caja-cliente-nombre" name="nombre_cliente" class="form-control" maxlength="100" required></div>
+								<div class="form-group"><label for="caja-cliente-rut">RUT *</label><input id="caja-cliente-rut" name="rut" class="form-control" placeholder="12.345.678-9" maxlength="12" required></div>
+								<div class="form-group"><label for="caja-cliente-giro">Giro</label><input id="caja-cliente-giro" name="giro" class="form-control" maxlength="100"></div>
+								<div class="form-group"><label for="caja-cliente-direccion">Dirección</label><input id="caja-cliente-direccion" name="direccion" class="form-control" maxlength="100"></div>
+								<div class="form-group"><label for="cboComuna">Comuna</label><select name="id_comuna" id="cboComuna" class="form-control"></select></div>
+								<div class="form-group"><label for="caja-cliente-telefono">Teléfono</label><input id="caja-cliente-telefono" name="telefono" class="form-control" maxlength="30"></div>
+								<div class="form-group"><label for="caja-cliente-correo">Correo</label><input id="caja-cliente-correo" name="mail" type="email" class="form-control" maxlength="100"></div>
 							</div>
 							<p class="cli-ayuda"><i class="fa fa-info-circle"></i> Para facturas el cliente necesita RUT, giro, dirección y comuna.</p>
 							<div class="cli-acciones">

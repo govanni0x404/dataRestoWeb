@@ -570,6 +570,8 @@
 
     document.addEventListener('submit', function(e){
       var f = e.target;
+      // method="dialog" cierra la ventana en la página actual.
+      if (f.method === 'dialog') return;
       setTimeout(function(){
         if (e.defaultPrevented) return;
         if (f.target && f.target !== '_self') return;

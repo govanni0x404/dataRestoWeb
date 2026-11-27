@@ -1,4 +1,30 @@
 <style>
+	#ModalNuevoCliente .modal-dialog {
+		inline-size: min(1280px, calc(100% - 24px));
+		margin-inline: auto;
+	}
+	#ModalNuevoCliente .modal-body {
+		max-block-size: calc(100vh - 150px);
+		max-block-size: calc(100dvh - 150px);
+		overflow-y: auto;
+		overscroll-behavior: contain;
+	}
+	#ModalNuevoCliente .cliente-ficha {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+		align-items: start;
+		gap: 14px;
+	}
+	#ModalNuevoCliente .cliente-columna {
+		min-inline-size: 0;
+		padding: 14px 14px 4px;
+		border: 1px solid var(--t-borde, #EADFD2);
+		border-radius: 8px;
+	}
+	#ModalNuevoCliente .cliente-columna .t-card-titulo { margin: 0 0 12px; padding: 0; border: 0; }
+	#ModalNuevoCliente .cliente-factura { grid-column: 1 / -1; }
+	#ModalNuevoCliente #cfListas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 10px; }
+	#ModalNuevoCliente #cfListas .cf-bloque { min-inline-size: 0; }
 	/* Datos para factura del cliente (12-11-2026) */
 	#ModalNuevoCliente [hidden] { display: none !important; }
 	#ModalNuevoCliente .cf-ayuda { margin: -4px 0 10px; font-size: 12.5px; color: var(--t-texto-tenue, #8A7A6E); }
@@ -19,170 +45,174 @@
 	#ModalNuevoCliente .cf-botones { text-align: right; }
 </style>
 <!--  MODAL NUEVO REGISTRO  -->
-<div id="ModalNuevoCliente" class="modal fade t-form-modal" role="dialog" style="overflow-y: scroll;">
+<div id="ModalNuevoCliente" class="modal fade t-form-modal" role="dialog" tabindex="-1" aria-labelledby="titulo-registro-cliente">
 	<div class="modal-dialog">
 		<div class="modal-content">
 			<!-- TITULO  MODAL  -->
 			<div id="tituloModalUsuario" class="modal-header btn-success">
-				<button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-				<h4 class="modal-title text text-center">REGISTRO DE CLIENTES
-				</h4>
+				<button type="button" class="close" data-dismiss="modal" aria-label="Cerrar"><span aria-hidden="true">&times;</span></button>
+				<h4 class="modal-title text text-center" id="titulo-registro-cliente">Registro de clientes</h4>
 			</div>
 			<!-- FIN TITULO  MODAL  -->
 
 			<!-- CONTENIDO  MODAL  -->
 			<div class="modal-body">
 				<div class="h-panel">
-					<ul id="myTab" class="nav nav-with title font">
-						<li class="active"><a href="#tabBodegas" data-toggle="tab" id="tab1" class="text color1"></a></li>
-					</ul>
-					<div class="tab-pane fade active in" id="tabBodegas">
-						<!-- CAMPOS DE REGISTRO  -->
-						<div class="t-card-titulo">Identificación</div>
-						<fieldset>
-							<div class="col-sm-4" style="display:none" data-id-auto="1">
-								<label for="idCliente">ID</label>
-								<input type="number" readonly class="form-control input-sm input-sm" name="idCliente" id="idCliente" requerido="no" value="" />
-							</div>
-						</fieldset>
-						<fieldset>
-							<div class="col-md-8 ">
-								<label for="RutCliente">RUT CLIENTE *</label>
-								<input min="0" type="text" class="form-control input-sm input-sm" maxlength='8' onkeypress="return soloNumeros(event)" onpaste="return false;" ondrop="return false;" autocomplete="off" name="RutCliente" id="RutCliente" requerido="si" value="" placeholder="Rut Cliente" />
-							</div>
-							<div class="col-md-4 ">
-								<label for="DvRutCliente">DV *</label>
-								<input min="0" type="number" disabled class="form-control input-sm input-sm" maxlength='1' onkeypress="return sololetrasyNumeros(event)" onpaste="return false;" ondrop="return false;" autocomplete="off" name="DvRutCliente" id="DvRutCliente" requerido="si" value="" placeholder="Dv Cliente" />
-							</div>
-						</fieldset>
-						<fieldset>
-							<div class="col-md-12 ">
-								<label for="nombreCliente">NOMBRE CLIENTE *</label>
-								<input type="text" class="form-control input-sm input-sm" maxlength='200' onkeypress="return sololetrasyNumeros(event)" onpaste="return false;" ondrop="return false;" autocomplete="off" name="nombreCliente" id="nombreCliente" requerido="si" value="" placeholder="Nombre Cliente" />
-							</div>
-						</fieldset>
-						<div class="t-card-titulo">Dirección y contacto</div>
-						<fieldset>
-							<div class="col-md-12 ">
-								<label for="DireccionCliente">DIRECCION *</label>
-								<input type="text" class="form-control input-sm input-sm" maxlength='100' onkeypress="return sololetrasyNumeros(event)" onpaste="return false;" ondrop="return false;" autocomplete="off" name="DireccionCliente" id="DireccionCliente" requerido="si" value="" placeholder="Direccion Cliente" />
-							</div>
-						</fieldset>
-						<fieldset>
-							<div class="col-md-6">
-								<label for="cboIdComuna">COMUNA *</label>
-								<select id="cboIdComuna" nombre="cboIdComuna" class="form-control input-sm" style="width:100%" requerido="si"></select>
-								<!-- <div class="input-group">
-                                    <select id="cboIdComuna" nombre="cboIdComuna" class="form-control input-sm"
-                                        style="width:100%" requerido="si"></select>
-                                    
-                                        <span class="input-group-btn">
-                                            <button class="btn btn-success btn-sm" type="button" id="btnNuevoComunaCliente" 
-                                                style="height: 30px;" title="Agregar nueva comuna"
-                                                onclick="AbrirModalNuevaComuna()">
-                                                <i class="fa fa-plus"></i>
-                                            </button>
-                                        </span>
-                                </div> -->
-							</div>
-							<div class="col-md-6 ">
-								<label for="ReferenciaDireccionCliente">REFERENIA DIRECCION</label>
-								<input type="text" class="form-control input-sm input-sm" maxlength='200' onkeypress="return sololetrasyNumeros(event)" onpaste="return false;" ondrop="return false;" autocomplete="off" name="ReferenciaDireccionCliente" id="ReferenciaDireccionCliente" requerido="si" value="" placeholder="Referencia Direccion Cliente" />
-							</div>
-						</fieldset>
-						<fieldset>
-							<div class="col-md-6 ">
-								<label for="TelefonoCliente">TELEFONO</label>
-								<input min="0" type="text" class="form-control input-sm input-sm" maxlength='9' onkeypress="return soloNumeros(event)" onpaste="return false;" ondrop="return false;" autocomplete="off" name="TelefonoCliente" id="TelefonoCliente" requerido="si" value="" placeholder="Telefono Cliente" />
-							</div>
+					<div class="cliente-ficha">
+						<section class="cliente-columna" aria-labelledby="cliente-identificacion">
+							<h5 class="t-card-titulo" id="cliente-identificacion">Identificación</h5>
+							<fieldset>
+								<div class="col-sm-4" style="display:none" data-id-auto="1">
+									<label for="idCliente">ID</label>
+									<input type="number" readonly class="form-control input-sm input-sm" name="idCliente" id="idCliente" requerido="no" value="" />
+								</div>
+							</fieldset>
+							<fieldset>
+								<div class="col-xs-8 ">
+									<label for="RutCliente">RUT CLIENTE *</label>
+									<input min="0" type="text" class="form-control input-sm input-sm" maxlength='8' onkeypress="return soloNumeros(event)" onpaste="return false;" ondrop="return false;" autocomplete="off" name="RutCliente" id="RutCliente" requerido="si" value="" placeholder="Rut Cliente" />
+								</div>
+								<div class="col-xs-4 ">
+									<label for="DvRutCliente">DV *</label>
+									<input min="0" type="number" disabled class="form-control input-sm input-sm" maxlength='1' onkeypress="return sololetrasyNumeros(event)" onpaste="return false;" ondrop="return false;" autocomplete="off" name="DvRutCliente" id="DvRutCliente" requerido="si" value="" placeholder="Dv Cliente" />
+								</div>
+							</fieldset>
+							<fieldset>
+								<div class="col-xs-12 ">
+									<label for="nombreCliente">NOMBRE CLIENTE *</label>
+									<input type="text" class="form-control input-sm input-sm" maxlength='200' onkeypress="return sololetrasyNumeros(event)" onpaste="return false;" ondrop="return false;" autocomplete="off" name="nombreCliente" id="nombreCliente" requerido="si" value="" placeholder="Nombre Cliente" />
+								</div>
+							</fieldset>
+						</section>
+						<section class="cliente-columna" aria-labelledby="cliente-contacto">
+							<h5 class="t-card-titulo" id="cliente-contacto">Dirección y contacto</h5>
+							<fieldset>
+								<div class="col-xs-12 ">
+									<label for="DireccionCliente">DIRECCION *</label>
+									<input type="text" class="form-control input-sm input-sm" maxlength='100' onkeypress="return sololetrasyNumeros(event)" onpaste="return false;" ondrop="return false;" autocomplete="off" name="DireccionCliente" id="DireccionCliente" requerido="si" value="" placeholder="Direccion Cliente" />
+								</div>
+							</fieldset>
+							<fieldset>
+								<div class="col-xs-6">
+									<label for="cboIdComuna">COMUNA *</label>
+									<select id="cboIdComuna" nombre="cboIdComuna" class="form-control input-sm" style="width:100%" requerido="si"></select>
+									<!-- <div class="input-group">
+	                                    <select id="cboIdComuna" nombre="cboIdComuna" class="form-control input-sm"
+	                                        style="width:100%" requerido="si"></select>
 
-							<div class="col-md-6 ">
-								<label for="CorreoCliente">CORREO</label>
-								<input type="text" class="form-control input-sm input-sm" maxlength='100' onkeypress="return sololetrasyNumerosCorreo(event)" onpaste="return false;" ondrop="return false;" autocomplete="off" name="CorreoCliente" id="CorreoCliente" requerido="si" value="" placeholder="Correo Cliente" />
-							</div>
-						</fieldset>
-						<div class="t-card-titulo">Datos comerciales</div>
-						<fieldset>
-							<div class="col-md-12 ">
-								<label for="GiroCliente">GIRO *</label>
-								<input type="text" class="form-control input-sm input-sm" maxlength='200' onkeypress="return sololetrasyNumeros(event)" onpaste="return false;" ondrop="return false;" autocomplete="off" name="GiroCliente" id="GiroCliente" requerido="si" value="" placeholder="Giro Cliente" />
-							</div>
-						</fieldset>
-						<fieldset>
-							<div class="col-md-6">
-								<label for="cboIdLprecio">LISTA DE PRECIOS *</label>
-								<select id="cboIdLprecio" nombre="cboIdLprecio" class="form-control input-sm" style="width:100%" requerido="si"></select>
-							</div>
-							<div class="col-md-3 ">
-								<label for="CreditoMaximoCliente">CRÉDITO MÁXIMO</label>
-								<input min="0" type="text" class="form-control input-sm input-sm" maxlength='8' onkeypress="return soloNumeros(event)" onpaste="return false;" ondrop="return false;" autocomplete="off" name="CreditoMaximoCliente" id="CreditoMaximoCliente" requerido="si" value="" placeholder="0 = sin límite" title="Monto máximo que puede deber el cliente (0 = sin límite)" />
-							</div>
-							<div class="col-md-3 ">
-								<label for="PlazoCreditoCliente">PLAZO MÁXIMO</label>
-								<select id="PlazoCreditoCliente" class="form-control input-sm" title="Días que tiene el cliente para pagar cada venta a crédito. Con una deuda vencida no se le vende más a crédito.">
-									<option value="15">15 días</option>
-									<option value="30" selected>30 días</option>
-									<option value="45">45 días</option>
-									<option value="60">60 días</option>
-									<option value="90">90 días</option>
-									<option value="0">Sin plazo</option>
-								</select>
-							</div>
-						</fieldset>
-						<!-- Datos para factura (12-11-2026): direcciones (sucursales), giros y quienes solicitan facturas. En la Caja,
-						     al cobrar con factura, se eligen de estas listas. Ver Mclientefactura y Cliente::guardarDatoFactura -->
-						<div class="t-card-titulo">Datos para factura</div>
-						<p class="cf-ayuda">Direcciones (sucursales), giros y personas que solicitan facturas. En la Caja se eligen de estas listas; lo nuevo que se use en una factura se agrega aquí.</p>
-						<p class="cf-ayuda cf-aviso" id="cfSinGrabar">Graba primero el cliente para agregar sus direcciones, giros y solicitantes.</p>
-						<p class="cf-ayuda cf-aviso" id="cfSinTablas" hidden>Falta actualizar la base de datos para estas listas. Vuelve a ingresar al sistema en unos minutos.</p>
-						<div id="cfListas" hidden>
-							<div class="cf-bloque" data-tipo="direccion">
-								<div class="cf-cab"><span>Direcciones / sucursales</span><button type="button" class="btn btn-default btn-xs cf-agregar"><i class="fa fa-plus"></i> Agregar</button></div>
-								<ul class="cf-lista"></ul>
-								<div class="cf-form" hidden>
-									<div class="row">
-										<div class="col-sm-7"><label>Dirección *</label><input type="text" class="form-control input-sm cf-mayus" data-campo="direccion" maxlength="70" placeholder="Calle y número (máx. 70, SII)" autocomplete="off"></div>
-										<div class="col-sm-5"><label>Comuna *</label><select class="form-control input-sm" data-campo="id_comuna"></select></div>
+	                                        <span class="input-group-btn">
+	                                            <button class="btn btn-success btn-sm" type="button" id="btnNuevoComunaCliente"
+	                                                style="height: 30px;" title="Agregar nueva comuna"
+	                                                onclick="AbrirModalNuevaComuna()">
+	                                                <i class="fa fa-plus"></i>
+	                                            </button>
+	                                        </span>
+	                                </div> -->
+								</div>
+								<div class="col-xs-6 ">
+									<label for="ReferenciaDireccionCliente">REFERENCIA DIRECCIÓN</label>
+									<input type="text" class="form-control input-sm input-sm" maxlength='200' onkeypress="return sololetrasyNumeros(event)" onpaste="return false;" ondrop="return false;" autocomplete="off" name="ReferenciaDireccionCliente" id="ReferenciaDireccionCliente" requerido="si" value="" placeholder="Referencia Direccion Cliente" />
+								</div>
+							</fieldset>
+							<fieldset>
+								<div class="col-xs-6 ">
+									<label for="TelefonoCliente">TELEFONO</label>
+									<input min="0" type="text" class="form-control input-sm input-sm" maxlength='9' onkeypress="return soloNumeros(event)" onpaste="return false;" ondrop="return false;" autocomplete="off" name="TelefonoCliente" id="TelefonoCliente" requerido="si" value="" placeholder="Telefono Cliente" />
+								</div>
+
+								<div class="col-xs-6 ">
+									<label for="CorreoCliente">CORREO</label>
+									<input type="text" class="form-control input-sm input-sm" maxlength='100' onkeypress="return sololetrasyNumerosCorreo(event)" onpaste="return false;" ondrop="return false;" autocomplete="off" name="CorreoCliente" id="CorreoCliente" requerido="si" value="" placeholder="Correo Cliente" />
+								</div>
+							</fieldset>
+						</section>
+						<section class="cliente-columna" aria-labelledby="cliente-comerciales">
+							<h5 class="t-card-titulo" id="cliente-comerciales">Datos comerciales</h5>
+							<fieldset>
+								<div class="col-xs-12 ">
+									<label for="GiroCliente">GIRO *</label>
+									<input type="text" class="form-control input-sm input-sm" maxlength='200' onkeypress="return sololetrasyNumeros(event)" onpaste="return false;" ondrop="return false;" autocomplete="off" name="GiroCliente" id="GiroCliente" requerido="si" value="" placeholder="Giro Cliente" />
+								</div>
+							</fieldset>
+							<fieldset>
+								<div class="col-xs-12">
+									<label for="cboIdLprecio">LISTA DE PRECIOS *</label>
+									<select id="cboIdLprecio" nombre="cboIdLprecio" class="form-control input-sm" style="width:100%" requerido="si"></select>
+								</div>
+							</fieldset>
+							<fieldset>
+								<div class="col-xs-6 ">
+									<label for="CreditoMaximoCliente">CRÉDITO MÁXIMO</label>
+									<input min="0" type="text" class="form-control input-sm input-sm" maxlength='8' onkeypress="return soloNumeros(event)" onpaste="return false;" ondrop="return false;" autocomplete="off" name="CreditoMaximoCliente" id="CreditoMaximoCliente" requerido="si" value="" placeholder="0 = sin límite" title="Monto máximo que puede deber el cliente (0 = sin límite)" />
+								</div>
+								<div class="col-xs-6 ">
+									<label for="PlazoCreditoCliente">PLAZO MÁXIMO</label>
+									<select id="PlazoCreditoCliente" class="form-control input-sm" title="Días que tiene el cliente para pagar cada venta a crédito. Con una deuda vencida no se le vende más a crédito.">
+										<option value="15">15 días</option>
+										<option value="30" selected>30 días</option>
+										<option value="45">45 días</option>
+										<option value="60">60 días</option>
+										<option value="90">90 días</option>
+										<option value="0">Sin plazo</option>
+									</select>
+								</div>
+							</fieldset>
+							<!-- Datos para factura (12-11-2026): direcciones (sucursales), giros y quienes solicitan facturas. En la Caja,
+							     al cobrar con factura, se eligen de estas listas. Ver Mclientefactura y Cliente::guardarDatoFactura -->
+						</section>
+						<section class="cliente-columna cliente-factura" aria-labelledby="cliente-factura-titulo">
+							<h5 class="t-card-titulo" id="cliente-factura-titulo">Datos para factura</h5>
+							<p class="cf-ayuda">Direcciones (sucursales), giros y personas que solicitan facturas. En la Caja se eligen de estas listas; lo nuevo que se use en una factura se agrega aquí.</p>
+							<p class="cf-ayuda cf-aviso" id="cfSinGrabar">Graba primero el cliente para agregar sus direcciones, giros y solicitantes.</p>
+							<p class="cf-ayuda cf-aviso" id="cfSinTablas" hidden>Falta actualizar la base de datos para estas listas. Vuelve a ingresar al sistema en unos minutos.</p>
+							<div id="cfListas" hidden>
+								<div class="cf-bloque" data-tipo="direccion">
+									<div class="cf-cab"><span>Direcciones / sucursales</span><button type="button" class="btn btn-default btn-xs cf-agregar"><i class="fa fa-plus"></i> Agregar</button></div>
+									<ul class="cf-lista"></ul>
+									<div class="cf-form" hidden>
+										<div class="row">
+											<div class="col-sm-7"><label>Dirección *</label><input type="text" class="form-control input-sm cf-mayus" data-campo="direccion" maxlength="70" placeholder="Calle y número (máx. 70, SII)" autocomplete="off"></div>
+											<div class="col-sm-5"><label>Comuna *</label><select class="form-control input-sm" data-campo="id_comuna"></select></div>
+										</div>
+										<div class="row">
+											<div class="col-sm-5"><label>Ciudad</label><input type="text" class="form-control input-sm cf-mayus" data-campo="ciudad" maxlength="20" autocomplete="off"></div>
+											<div class="col-sm-7"><label>Referencia</label><input type="text" class="form-control input-sm cf-mayus" data-campo="referencia" maxlength="80" placeholder="Opcional (ej. local 3, bodega)" autocomplete="off"></div>
+										</div>
+										<div class="cf-botones"><button type="button" class="btn btn-default btn-xs cf-cancelar">Cancelar</button> <button type="button" class="btn btn-primary btn-xs cf-guardar"><i class="fa fa-check"></i> Guardar</button></div>
 									</div>
-									<div class="row">
-										<div class="col-sm-5"><label>Ciudad</label><input type="text" class="form-control input-sm cf-mayus" data-campo="ciudad" maxlength="20" autocomplete="off"></div>
-										<div class="col-sm-7"><label>Referencia</label><input type="text" class="form-control input-sm cf-mayus" data-campo="referencia" maxlength="80" placeholder="Opcional (ej. local 3, bodega)" autocomplete="off"></div>
+								</div>
+								<div class="cf-bloque" data-tipo="giro">
+									<div class="cf-cab"><span>Giros</span><button type="button" class="btn btn-default btn-xs cf-agregar"><i class="fa fa-plus"></i> Agregar</button></div>
+									<ul class="cf-lista"></ul>
+									<div class="cf-form" hidden>
+										<div class="row">
+											<div class="col-sm-8"><label>Giro *</label><input type="text" class="form-control input-sm cf-mayus" data-campo="giro" maxlength="40" placeholder="Máx. 40 caracteres (SII)" autocomplete="off"></div>
+											<div class="col-sm-4"><label>Código actividad</label><input type="text" class="form-control input-sm" data-campo="codigo_sii" maxlength="6" inputmode="numeric" placeholder="Opcional" autocomplete="off"></div>
+										</div>
+										<div class="cf-botones"><button type="button" class="btn btn-default btn-xs cf-cancelar">Cancelar</button> <button type="button" class="btn btn-primary btn-xs cf-guardar"><i class="fa fa-check"></i> Guardar</button></div>
 									</div>
-									<div class="cf-botones"><button type="button" class="btn btn-default btn-xs cf-cancelar">Cancelar</button> <button type="button" class="btn btn-primary btn-xs cf-guardar"><i class="fa fa-check"></i> Guardar</button></div>
+								</div>
+								<div class="cf-bloque" data-tipo="solicitante">
+									<div class="cf-cab"><span>Quienes solicitan facturas</span><button type="button" class="btn btn-default btn-xs cf-agregar"><i class="fa fa-plus"></i> Agregar</button></div>
+									<ul class="cf-lista"></ul>
+									<div class="cf-form" hidden>
+										<div class="row">
+											<div class="col-sm-4"><label>RUT *</label><input type="text" class="form-control input-sm" data-campo="rut" maxlength="12" placeholder="12345678-9" autocomplete="off"></div>
+											<div class="col-sm-8"><label>Nombre *</label><input type="text" class="form-control input-sm cf-mayus" data-campo="nombre" maxlength="80" autocomplete="off"></div>
+										</div>
+										<div class="row">
+											<div class="col-sm-5"><label>Cargo</label><input type="text" class="form-control input-sm cf-mayus" data-campo="cargo" maxlength="60" placeholder="Opcional" autocomplete="off"></div>
+											<div class="col-sm-7"><label>Correo</label><input type="text" class="form-control input-sm" data-campo="mail" maxlength="100" placeholder="Opcional" autocomplete="off"></div>
+										</div>
+										<div class="cf-botones"><button type="button" class="btn btn-default btn-xs cf-cancelar">Cancelar</button> <button type="button" class="btn btn-primary btn-xs cf-guardar"><i class="fa fa-check"></i> Guardar</button></div>
+									</div>
 								</div>
 							</div>
-							<div class="cf-bloque" data-tipo="giro">
-								<div class="cf-cab"><span>Giros</span><button type="button" class="btn btn-default btn-xs cf-agregar"><i class="fa fa-plus"></i> Agregar</button></div>
-								<ul class="cf-lista"></ul>
-								<div class="cf-form" hidden>
-									<div class="row">
-										<div class="col-sm-8"><label>Giro *</label><input type="text" class="form-control input-sm cf-mayus" data-campo="giro" maxlength="40" placeholder="Máx. 40 caracteres (SII)" autocomplete="off"></div>
-										<div class="col-sm-4"><label>Código actividad</label><input type="text" class="form-control input-sm" data-campo="codigo_sii" maxlength="6" inputmode="numeric" placeholder="Opcional" autocomplete="off"></div>
-									</div>
-									<div class="cf-botones"><button type="button" class="btn btn-default btn-xs cf-cancelar">Cancelar</button> <button type="button" class="btn btn-primary btn-xs cf-guardar"><i class="fa fa-check"></i> Guardar</button></div>
-								</div>
-							</div>
-							<div class="cf-bloque" data-tipo="solicitante">
-								<div class="cf-cab"><span>Quienes solicitan facturas</span><button type="button" class="btn btn-default btn-xs cf-agregar"><i class="fa fa-plus"></i> Agregar</button></div>
-								<ul class="cf-lista"></ul>
-								<div class="cf-form" hidden>
-									<div class="row">
-										<div class="col-sm-4"><label>RUT *</label><input type="text" class="form-control input-sm" data-campo="rut" maxlength="12" placeholder="12345678-9" autocomplete="off"></div>
-										<div class="col-sm-8"><label>Nombre *</label><input type="text" class="form-control input-sm cf-mayus" data-campo="nombre" maxlength="80" autocomplete="off"></div>
-									</div>
-									<div class="row">
-										<div class="col-sm-5"><label>Cargo</label><input type="text" class="form-control input-sm cf-mayus" data-campo="cargo" maxlength="60" placeholder="Opcional" autocomplete="off"></div>
-										<div class="col-sm-7"><label>Correo</label><input type="text" class="form-control input-sm" data-campo="mail" maxlength="100" placeholder="Opcional" autocomplete="off"></div>
-									</div>
-									<div class="cf-botones"><button type="button" class="btn btn-default btn-xs cf-cancelar">Cancelar</button> <button type="button" class="btn btn-primary btn-xs cf-guardar"><i class="fa fa-check"></i> Guardar</button></div>
-								</div>
-							</div>
-						</div>
-						<!-- FIN CAMPOS DE REGISTRO  -->
+						</section>
 					</div>
 				</div>
 			</div>
-			<!-- CONTENIDO  MODAL  -->
+<!-- CONTENIDO  MODAL  -->
 
 			<!-- BOTONES  -->
 			<div class="modal-footer">

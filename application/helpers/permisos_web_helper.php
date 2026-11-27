@@ -98,6 +98,7 @@ function permisos_web_catalogo()
 		'Herramientas' => array(
 			'Mesas' => 'Mesas',
 			'ControlCaja' => 'Control de cajas',
+			'AparienciaMesas' => 'Apariencia de mesas',
 		),
 		'Configuración' => array(
 			'Configuraciones' => 'Configuraciones',
@@ -108,7 +109,7 @@ function permisos_web_catalogo()
 /** Módulos que con la regla antigua exigían permiso explícito. */
 function permisos_web_sensibles()
 {
-	return array('usuario', 'privilegiosusuario', 'configuraciones', 'controlcaja', 'pagoelectronico');
+	return array('usuario', 'privilegiosusuario', 'configuraciones', 'controlcaja', 'pagoelectronico', 'aparienciamesas');
 }
 
 /** nombre en minúsculas => true, de todos los módulos del catálogo. */

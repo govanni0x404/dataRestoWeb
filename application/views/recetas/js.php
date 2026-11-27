@@ -171,6 +171,10 @@ function listarRecetas() {
             $("#nombreReceta").val(rowData[0].nombre_receta)
             $('#rendimientoReceta').val(rowData[0].rendimiento);
             $("#brutoSugerido").val(rowData[0].precio_venta)
+            $("#preparacionReceta").val('');
+            var idReceta = String(rowData[0].id_receta);
+            recSubrecetasCargar();
+            $('#btnGrabarInsumo').prop('disabled', true);
 
             $("#tabDetalleInsumosReceta").addClass('active');
             $('#tabDetalleInsumosReceta').addClass('in');
@@ -193,23 +197,21 @@ function listarRecetas() {
             tableInsumoReceta.clear().draw();
 
             $.post(base_url + "index.php/Recetas/getInsumosReceta", {
-                id_receta: rowData[0].id_receta
+                id_receta: rowData[0].id_receta,
+                editor: '1'
             }, function(datos) {
+                if ($('#idReceta').val() !== idReceta) return;
                 var obj = jQuery.parseJSON(datos); // lo convierto a un objeto a json
-                $.each(obj, function(index, v) { // recorro el array
-                    if (v.es_receta == 't') {
-                        es_receta = 'SI'
-                    } else {
-                        es_receta = 'NO'
-                    }
-                    $("#preparacionReceta").val(v.preparacion)
-                    $('#cant_lineas').val(parseInt($('#cant_lineas').val()) + 1);
-                    var rnd = parseInt($("#contador")
-                .val()); //variable que define la row especifica a borrar
-                    addToTable(rnd, v.id_detalle_receta, v.id_insumo, v.cbarra, v.nombre_insumo,
-                        es_receta, v.cantidad, v.nombre_umedida, recRedondear(v.costo_receta, 4), 0);   // v1.34.0: costo de 1 unidad de receta
-                }); //fin each
-            }).done(function() {})
+                $("#preparacionReceta").val(obj.preparacion || '');
+                obj.insumos.forEach(function (v) {
+                    recAgregarInsumoEnTabla(v.id_insumo, v.cbarra, v.nombre_insumo,
+                        v.es_receta === 't' || v.es_receta === true ? 'SI' : 'NO',
+                        v.cantidad, v.nombre_umedida, v.costo_receta, v.id_detalle_receta);
+                });
+                $('#btnGrabarInsumo').prop('disabled', false);
+            }).fail(function () {
+                showAppAlert('error', 'No se pudieron cargar los insumos. Cierra y vuelve a abrir la receta.');
+            });
 
             $('#modalReceta').modal({
                 backdrop: 'static',

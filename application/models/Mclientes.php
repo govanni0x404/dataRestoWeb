@@ -13,9 +13,10 @@ class Mclientes extends CI_Model
 		if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
 			redirect(base_url()); //redireccionar al login
 		}
-		$this->load->helper('tenant'); $this->db = get_tenant_db($this);
+		$this->load->helper(array('tenant', 'cliente_publico')); $this->db = get_tenant_db($this);
     // Plazo del crédito en días (sql/credito_clientes.sql); sin la columna, 30 como valor por defecto
     $plazo = $this->db->field_exists('plazo_credito', 'cliente') ? 'COALESCE(c.plazo_credito, 30)' : '30';
+    $clientePublico = cliente_publico_condicion($this->db, 'c');
     $q = "SELECT c.id_cliente, c.rut, c.dv, c.nombre_cliente, c.giro, c.direccion, co.nombre_comuna, c.telefono, lp.nombre_lprecio,
     c.mail, c.creditomaximo, c.referencia_direccion, $plazo AS plazo_credito
     from cliente c
@@ -23,6 +24,7 @@ class Mclientes extends CI_Model
     -- id_lprecio = 0) no salían en el mantenedor
     left join comuna co on c.id_comuna=co.id_comuna
     left join lprecio lp on c.id_lprecio=lp.id_lprecio
+    where not $clientePublico
     order by c.id_cliente";
 
     $consulta = $this->db->query($q);
@@ -63,9 +65,8 @@ class Mclientes extends CI_Model
 			redirect(base_url()); //redireccionar al login
 		}
 		$this->load->helper('tenant'); $this->db = get_tenant_db($this);
-    $q = "SELECT c.id_cliente, c.rut, c.dv, c.nombre_cliente, c.giro, c.direccion, /*co.nombre_comuna, */c.telefono  from cliente c 
-    /*join comuna co on c.id_comuna=co.id_comuna*/
-    where c.rut=? order by c.id_cliente";
+    // La ficha solo usa el DV para avisar que el RUT ya existe.
+    $q = 'SELECT dv FROM cliente WHERE rut = ? ORDER BY id_cliente';
     $consulta = $this->db->query($q, array($rut));
     return $consulta->result();
   }
@@ -75,8 +76,12 @@ class Mclientes extends CI_Model
 		if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
 			redirect(base_url()); //redireccionar al login
 		}
-		$this->load->helper('tenant'); $this->db = get_tenant_db($this);
+		$this->load->helper(array('tenant', 'cliente_publico')); $this->db = get_tenant_db($this);
     if ($id) {
+      if (cliente_es_publico($this->db, $id)) {
+        set_status_header(403);
+        return array('error' => 'El cliente de venta al público no se puede editar');
+      }
       $this->db->where('id_cliente', $id);
       $this->db->update('cliente', $data);
       // 16-11-2026 (QA): si no se actualizó ninguna fila el registro no existe: error (404) y no "éxito"

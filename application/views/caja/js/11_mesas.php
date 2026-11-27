@@ -5,6 +5,7 @@
 			return (d ? d + 'd ' : '') + p(h) + ':' + p(m) + ':' + p(s % 60);
 		}
 		var mesasLista = [], sectoresLista = [], sectorActual = null, editandoPlano = false, arrastre = null;
+		var tiemposMesas = null;
 		var MESA_W = 130, MESA_H = 112, MESA_GAP = 14, PLANO_PASO = 10;
 		try { var sectorGuardado = localStorage.getItem('cajaWeb.sectorMesas'); if (sectorGuardado !== null) sectorActual = Number(sectorGuardado); } catch (e) {}
 
@@ -28,6 +29,7 @@
 				$('#mesasOcupadas').text(ocupadas).toggle(ocupadas > 0);
 				if (editandoPlano) return;   // no pisar lo que se está moviendo
 				mesasLista = r.mesas;
+				if (r.apariencia) aplicarAparienciaMesas(r.apariencia);
 				$('.leyenda-reserva').toggle($.grep(r.mesas, function (m) { return !!m.reserva; }).length > 0);   // v1.29.0
 				sectoresLista = r.sectores || [];
 				pintarFiltroTipoMesa(r.tipos_mesa || []);
@@ -120,8 +122,8 @@
 				if (m.con_pedido) {
 					$c.append($('<div class="total">').text(fmt(m.total)))
 						.append($('<div class="tiempo">').attr('data-inicio', ahora - m.segundos * 1000).text(fmtTiempo(m.segundos * 1000)))
-						.toggleClass('demora', m.estado === 'ocupada' && m.segundos >= 3600 && m.segundos < 7200).toggleClass('critica', m.estado === 'ocupada' && m.segundos >= 7200)
 						.append($('<div class="atiende">').text(m.atiende));
+					pintarEstadoMesa($c, m.segundos * 1000);
 				} else if (m.reserva) {
 					// v1.29.0: mesa libre bloqueada por una reserva (Reservas)
 					$c.addClass('reservada').attr('data-reserva', m.reserva.id)
@@ -250,15 +252,40 @@
 				if (com.length && $('#mesasGrilla').is(':visible')) cargarMesas();
 			}).always(function () { buscandoComandasApp = false; });
 		}, 10000);
-		// Ocupadas: ámbar desde 1 hora y rojo desde 2
-		function colorPorTiempo($tiempo, ms) {
-			$tiempo.closest('.mesa-card').toggleClass('demora', ms >= 3600000 && ms < 7200000).toggleClass('critica', ms >= 7200000);
+		function etiquetaTiempoMesa(minutos) {
+			var horas = Math.floor(minutos / 60), resto = minutos % 60;
+			if (!horas) return minutos + ' min';
+			return horas + (horas === 1 ? ' hora' : ' horas') + (resto ? ' ' + resto + ' min' : '');
+		}
+		function aplicarAparienciaMesas(apariencia) {
+			var $panel = $('.caja-mesas'), estilo = $panel[0].style;
+			$.each(apariencia.colores, function (estado, color) {
+				estilo.setProperty('--mesa-' + estado, color);
+				estilo.setProperty('--mesa-' + estado + '-texto', apariencia.textos[estado]);
+				$panel.toggleClass('color-' + estado + '-personalizado', color !== apariencia.colores_iniciales[estado]);
+			});
+			tiemposMesas = apariencia.minutos;
+			$('#leyendaMesaDemora').text('Desde ' + etiquetaTiempoMesa(tiemposMesas.demora));
+			$('#leyendaMesaCritica').text('Desde ' + etiquetaTiempoMesa(tiemposMesas.critica));
+		}
+		function pintarEstadoMesa($tarjeta, ms) {
+			var ocupada = $tarjeta.attr('data-estado') === 'ocupada';
+			var critica = ocupada && tiemposMesas && ms >= tiemposMesas.critica * 60000;
+			var demora = ocupada && tiemposMesas && !critica && ms >= tiemposMesas.demora * 60000;
+			$tarjeta.toggleClass('demora', !!demora).toggleClass('critica', !!critica);
+			var texto = critica ? 'Crítica' : demora ? 'Demorada' : ocupada ? 'Con pedido' : 'Bloqueada';
+			if ($tarjeta.attr('data-etapa-pedido') !== texto) {
+				$tarjeta.attr({
+					'data-etapa-pedido': texto,
+					'aria-label': $tarjeta.find('.num').text() + ', ' + texto + ', ' + $tarjeta.find('.total').text()
+				});
+			}
 		}
 		setInterval(function () {
 			$('#mesasGrilla .tiempo').each(function () {
 				var ms = Date.now() - Number($(this).attr('data-inicio'));
 				$(this).text(fmtTiempo(ms));
-				colorPorTiempo($(this), ms);
+				pintarEstadoMesa($(this).closest('.mesa-card'), ms);
 			});
 			if (mesa && mesa.inicio) $('#bannerMesaTiempo').text(fmtTiempo(Date.now() - mesa.inicio));
 		}, 1000);

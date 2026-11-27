@@ -34,12 +34,12 @@
         <div class="modal-content">
             <div class="modal-header">
                 <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar"><span aria-hidden="true">&times;</span></button>
-                <h4 class="modal-title"><i class="fa fa-search"></i> Buscar insumo</h4>
+                <h4 class="modal-title" id="biTitulo"><i class="fa fa-search" aria-hidden="true"></i> Buscar insumo</h4>
             </div>
             <div class="modal-body">
                 <div class="bi-barra">
                     <div class="bi-buscar"><i class="fa fa-search"></i>
-                        <input type="text" class="form-control" id="biBuscar" placeholder="Escribe parte del nombre o el código (ej. har, 12)" autocomplete="off"></div>
+                        <input type="text" class="form-control" id="biBuscar" aria-label="Buscar insumo por nombre o código" placeholder="Escribe parte del nombre o el código (ej. har, 12)" autocomplete="off"></div>
                 </div>
                 <div class="bi-grupos" id="biGrupos"></div>
                 <div class="bi-lista" id="biLista"></div>
@@ -54,12 +54,13 @@
 <script>
 (function () {
     var todos = [], grupo = '', sel = 0, visibles = [];
+    var destino, cantidad, foco;
     var esc = function (t) { return $('<div>').text(t == null ? '' : String(t)).html(); };
     var sinTilde = function (t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); };
     function leer() {
-        todos = $('#cboCodBarraInsumoReceta option').map(function () {
+        todos = destino.find('option').map(function () {
             var id = Number(this.value);
-            if (!id) return null;
+            if (!id || this.dataset.noDisponible === '1') return null;
             var $o = $(this);
             return { id: id, nombre: $o.attr('nombreInsumo') || $o.text(), cbarra: $o.attr('cbarra') || '', grupo: $o.attr('grupo') || '',
                 unidad: $o.attr('umedida') || '', costo: Number($o.attr('costoPP')) || 0, sub: $o.attr('esReceta') === 't' || $o.attr('esReceta') === 'true' };
@@ -88,11 +89,14 @@
         $('#biCuenta').text(visibles.length + ' de ' + todos.length + ' insumos · Enter elige el marcado');
     }
     function elegir(id) {
+        destino.val(String(id)).trigger('change');
+        foco = cantidad;
         $('#ModalBuscarInsumo').modal('hide');
-        $('#cboCodBarraInsumoReceta').val(String(id)).trigger('change');
-        setTimeout(function () { $('#cantidadInsumoReceta').focus().select(); }, 350);
     }
-    window.abrirBuscadorInsumos = function () {
+    window.abrirBuscadorInsumos = function (selector, campoCantidad, boton) {
+        destino = $(selector || '#cboCodBarraInsumoReceta');
+        cantidad = $(campoCantidad || '#cantidadInsumoReceta');
+        foco = $(boton);
         leer();
         if (!todos.length) { toastr.warning('Todavía no se cargan los insumos. Intenta de nuevo en un momento.'); return; }
         grupo = '';
@@ -100,7 +104,14 @@
         pintarGrupos(); pintar();
         $('#ModalBuscarInsumo').modal('show');
     };
-    $('#ModalBuscarInsumo').on('shown.bs.modal', function () { $('#biBuscar').focus(); });
+    $('#ModalBuscarInsumo').attr('aria-labelledby', 'biTitulo')
+        .on('shown.bs.modal', function () { $('#biBuscar').focus(); })
+        .on('hidden.bs.modal', function () {
+            if (foco && foco[0] && foco[0].isConnected) {
+                foco.focus();
+                if (foco[0] === cantidad[0]) foco.select();
+            }
+        });
     $('#biBuscar').on('input', pintar).on('keydown', function (e) {
         if (e.which === 13) { e.preventDefault(); if (visibles[sel]) elegir(visibles[sel].id); return; }
         var cols = Math.max(1, Math.floor(($('#biLista').width() || 600) / 198));
@@ -119,8 +130,9 @@
     $(function () {
         var $s = $('#cboCodBarraInsumoReceta');
         if (!$s.length || $s.parent().find('.bi-boton').length) return;
-        $s.parent().addClass('bi-con-boton').append('<button type="button" class="bi-boton" title="Buscar insumo (por nombre, código o familia)"><i class="fa fa-th-large"></i></button>');
-        $(document).on('click', '.bi-boton', function (e) { e.preventDefault(); abrirBuscadorInsumos(); });
+        var $boton = $('<button type="button" class="bi-boton" title="Buscar insumo (por nombre, código o familia)"><i class="fa fa-th-large"></i></button>');
+        $s.parent().addClass('bi-con-boton').append($boton);
+        $boton.on('click', function () { abrirBuscadorInsumos(null, null, this); });
     });
 })();
 </script>

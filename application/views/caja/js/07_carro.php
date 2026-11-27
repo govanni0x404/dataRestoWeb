@@ -184,7 +184,7 @@
 						+ '<div class="precio">' + fmt(l.precio) + '</div>'
 						+ '<div class="cantidad">' + fmtCant(l.cantidad) + '</div>'
 						+ '<div class="subtotal">' + fmt(l.bruto) + '</div>'
-						+ '<button class="quitar" title="Anular producto"><i class="fa fa-ban"></i></button></div>');
+						+ '<button type="button" class="quitar" title="Anular producto" aria-label="Anular producto"><i class="fa fa-ban" aria-hidden="true"></i></button></div>');
 					return;
 				}
 				var fraccion = esFraccion(l.id_producto);
@@ -240,7 +240,7 @@
 					+ (fraccion && prod.umedida ? '<span class="input-group-addon caja-umedida">' + esc(prod.umedida) + '</span>' : '')
 					+ '<span class="input-group-btn"><button class="btn btn-default mas" type="button" title="Agregar uno"><i class="fa fa-plus"></i></button></span></div>'
 					+ '<div class="subtotal">' + fmt(Math.round(precioLinea(l) * l.cantidad)) + '</div>'
-					+ '<button class="quitar" title="Quitar producto"><i class="fa fa-trash"></i></button></div>');
+					+ '<button type="button" class="quitar" title="Quitar producto" aria-label="Quitar producto"><i class="fa fa-trash" aria-hidden="true"></i></button></div>');
 			});
 			$('#cantItems, #barraItems, #modalProductosItems').text(unidades);
 			$('#barraMovil').toggleClass('visible', carro.length > 0);

@@ -74,7 +74,7 @@ class Recetas extends CI_Controller
 			redirect(base_url());
 		}
 		$id = $this->input->post('id_receta');
-		echo json_encode($this->Mrecetas->getInsumosReceta($id));
+		echo json_encode($this->Mrecetas->getInsumosReceta($id, $this->input->post('editor') === '1'));
 	}
 
 	public function grabarReceta()
@@ -128,10 +128,28 @@ class Recetas extends CI_Controller
 				);
 			}
 
-			if (is_array($detalles) && !$lineas) throw new Exception('La receta no tiene insumos válidos');
+			$subrecetas = null;
+			$enlaces = $this->input->post('subrecetas');
+			if ($enlaces !== null) {
+				$filas = is_string($enlaces) ? json_decode($enlaces, true) : null;
+				if (!is_array($filas)) throw new Exception('No se pudieron leer las subrecetas de la receta.');
+				$subrecetas = array();
+				foreach ($filas as $fila) {
+					$idSubreceta = filter_var($fila['id_subreceta'] ?? null, FILTER_VALIDATE_INT, array('options' => array('min_range' => 1)));
+					$valor = $fila['porciones'] ?? '';
+					$porciones = is_scalar($valor) ? str_replace(',', '.', trim((string)$valor)) : '';
+					if (!$idSubreceta || !preg_match('/^\d{1,8}(?:\.\d{1,6})?$/D', $porciones) || (float)$porciones <= 0) {
+						throw new Exception('Cada subreceta debe tener una cantidad de porciones mayor que 0.');
+					}
+					if (isset($subrecetas[$idSubreceta])) throw new Exception('Agrega una sola vez cada subreceta e indica sus porciones.');
+					$subrecetas[$idSubreceta] = $porciones;
+				}
+			}
+			$reemplazar = is_array($detalles) || $this->input->post('reemplazar_insumos') === '1';
+			if ($reemplazar && !$lineas && !$subrecetas) throw new Exception('Agrega al menos un insumo o una subreceta.');
 
 			// Cabecera e insumos en una sola transacción: si algo falla no se pierden los insumos que ya tenía
-			$id_receta_real = $this->Mrecetas->grabarRecetaCompleta($id, $miData, $lineas, is_array($detalles));
+			$id_receta_real = $this->Mrecetas->grabarRecetaCompleta($id, $miData, $lineas, $reemplazar, $subrecetas);
 			$detalles_guardados = count($lineas);
 
 			echo json_encode(array(

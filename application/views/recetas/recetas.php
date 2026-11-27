@@ -31,7 +31,10 @@
 					<div class="panel-title">
 						<i class="pe-7s-notebook"></i>
 						<h4>Recetas</h4>
-						<div class="t-acciones"><button id="btnNuevaReceta" type="button" class="btn btn-primary"><i class="fa fa-plus"></i> Crear Receta</button></div>
+						<div class="t-acciones">
+							<a href="<?= site_url('Subrecetas') ?>" class="btn btn-default">Subrecetas</a>
+							<button id="btnNuevaReceta" type="button" class="btn btn-primary"><i class="fa fa-plus"></i> Crear Receta</button>
+						</div>
 					</div>
 				</div>
 				<div class="table-responsive" style="margin-top:10px; padding:5px;">

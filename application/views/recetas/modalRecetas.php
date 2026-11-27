@@ -6,7 +6,8 @@
 	var tableInsumoReceta = $("#tableInsumoReceta").on("draw.dt", function() {
 		$(this).find(".dataTables_empty").parents('tbody').empty();
 	}).DataTable({
-		"dom": "t"
+		"dom": "t",
+		"ordering": false
 	});
 
 	$("#tab1").on("click", function() {
@@ -21,6 +22,8 @@
 
 	$("#btnNuevaReceta").on("click", function() {
 		tableInsumoReceta.clear().draw();
+		$('#btnGrabarInsumo').prop('disabled', false);
+		recSubrecetasCargar();
 		
 		$("#tabDetalleInsumosReceta").addClass('active');
 		$('#tabDetalleInsumosReceta').addClass('in');
@@ -214,17 +217,16 @@
 			}
 		});
 
-		console.log('Datos a enviar:', {receta: miJson, detalles: detalleReceta});
+		var datos = { prod: miJson, detalleReceta: detalleReceta, reemplazar_insumos: '1', subrecetas: '[]' };
 
 		// Enviar datos al servidor
+		$('#btnGrabarInsumo').prop('disabled', true);
 		$.ajax({
 			url: base_url + "index.php/Recetas/grabarReceta",
 			type: 'POST',
-			data: {
-				'prod': miJson,
-				'detalleReceta': detalleReceta
-			},
+			data: datos,
 			dataType: 'json',
+			complete: function () { $('#btnGrabarInsumo').prop('disabled', false); },
 			success: function(response) {
 				console.log('Respuesta del servidor:', response);
 				
@@ -320,18 +322,18 @@
 		tbl = "<tr id='" + rnd + "' style='border-width:10px;'>";
 		tbl = tbl + "<td style='display:none;' vertical-align:middle;'>" + id_detalle_receta + "</td>";
 		tbl = tbl + "<td style='display:none;' vertical-align:middle;'>" + id_insumo + "</td>";
-		tbl = tbl + "<td class='text-left'>" + cbarra + "</td>";
-		tbl = tbl + "<td class='text-left'>" + nombre_insumo + "</td>";
+		tbl = tbl + "<td class='text-left'>" + recTextoInsumo(cbarra) + "</td>";
+		tbl = tbl + "<td class='text-left'>" + recTextoInsumo(nombre_insumo) + "</td>";
 		tbl = tbl + "<td class='text-left'>" + subreceta + "</td>";
 		tbl = tbl + "<td style='vertical-align:middle; height:50px;' class='text-left'> <a  onclick='aumentarCantidad(" + rnd + ")' href='#'  class='btn_cantidad'><i class='fa fa-plus-square' style='font-size: 18px;'></i></a>   <input style='width:70px; margin-right:4px' class='text-right' onpaste='return false;' ondrop='return false;' autocomplete='off' onkeyup='actualizarCantidadTXT(" + rnd + ")' onblur='calcularDatos(" + rnd + ", true)'  id='txt" + rnd + "' type='text' pattern='\d*' maxlength='10' style='width: 100px;  margin: 10px;' class='input-sm' name='' onkeypress='validate(event)' value='" + cantidad_insumo + "'><a  onclick='disminuirCantidad(" + rnd + ")' href='#' class='btn_cantidad'><i class='fa fa-minus-square' style='font-size: 18px;'></i></a></td>";
-		tbl = tbl + "<td style='vertical-align:middle;' class='text-left'>" + uMedida + "</td>";
+		tbl = tbl + "<td style='vertical-align:middle;' class='text-left'>" + recTextoInsumo(uMedida) + "</td>";
 		// v1.37.12: el costo se ve con 2 decimales y el exacto queda en data-costo para el cálculo
 		tbl = tbl + "<td style='vertical-align:middle;' class='text-right' data-costo='" + (Number(costoInsumo) || 0) + "'>" + recDosDecimales(costoInsumo) + "</td>";
 		tbl = tbl + "<td style='vertical-align:middle;' class='text-right montoTotal'>" + costoTotal + "</td>";
 		tbl = tbl + "<td style='vertical-align:middle;' class='text-center'><a  onclick='removeRow(" + rnd + ")' href='#' class='btn btn-danger btn-icon'><i class='fa fa-trash-o'></i></a></td>";
 		tbl = tbl + "</tr>";
 		$('#tableInsumoReceta').append(tbl);
-		$("#contador").val(parseInt(rnd + 1));
+		$("#contador").val(Number(rnd) + 1);
 		calcularDatos(rnd);
 	}
 

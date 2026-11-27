@@ -35,7 +35,7 @@ class Permisos
 
 	/** Solo gerencia o un rol autorizado explícitamente en Privilegios de Usuario. */
 	// pagoelectronico (19-11-2026): tiene la clave del programa de pago de las cajas
-	private static $sensibles = array('usuario', 'privilegiosusuario', 'configuraciones', 'controlcaja', 'pagoelectronico');
+	private static $sensibles = array('usuario', 'privilegiosusuario', 'configuraciones', 'controlcaja', 'pagoelectronico', 'aparienciamesas');
 
 	/** Reportes: sin excepción para las consultas, muestran ventas, cajas y propinas. */
 	private static $reportes = array('dashboard', 'cierresdecaja', 'consolidadoventas', 'detalleoperaciones',
@@ -44,7 +44,8 @@ class Permisos
 		'ventasmensualestotalizadas', 'ventasporproducto', 'auditoriacaja', 'anulacionventas');
 
 	/** Controladores sin menú propio: se rigen por el módulo de la pantalla que los usa. */
-	private static $modulo = array('imagenproducto' => 'Productos', 'produccion' => 'Insumos', 'recetaproduccion' => 'Insumos');
+	private static $modulo = array('imagenproducto' => 'Productos', 'produccion' => 'Insumos', 'recetaproduccion' => 'Insumos',
+		'subrecetas' => 'Recetas');
 
 	/**
 	 * Métodos que otras pantallas usan: basta tener cualquiera de los módulos de la lista ('*' = cualquier usuario).
@@ -57,6 +58,7 @@ class Permisos
 		'cierresdecaja/cierrecajapdf' => array('CierresDeCaja', 'Caja'),
 		'insumos/grabarinsumo' => array('Insumos', 'Productos'),
 		'recetas/grabarreceta' => array('Recetas', 'Productos'),
+		'subrecetas/catalogo' => array('Recetas', 'Productos'),
 	);
 
 	/**

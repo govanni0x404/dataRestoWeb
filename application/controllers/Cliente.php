@@ -106,8 +106,8 @@ class Cliente extends CI_Controller
     /** Listas del cliente (consulta: la usa la ficha del cliente). */
     public function listarDatosFactura()
     {
-        $id = (int)$this->input->get_post('id_cliente');
-        $this->responderJson(function () use ($id) {
+        $this->responderJson(function () {
+            $id = $this->clienteEditableParaFactura($this->input->get_post('id_cliente'));
             $this->load->model('Mclientefactura');
             return $this->Mclientefactura->listas($id);
         });
@@ -118,7 +118,7 @@ class Cliente extends CI_Controller
     {
         $this->responderJson(function () {
             $this->load->model('Mclientefactura');
-            $idCliente = (int)$this->input->post('id_cliente');
+            $idCliente = $this->clienteEditableParaFactura($this->input->post('id_cliente'));
             $id = (int)$this->input->post('id');
             $d = $this->input->post('datos');
             if (!is_array($d)) $d = array();
@@ -136,7 +136,7 @@ class Cliente extends CI_Controller
     {
         $this->responderJson(function () {
             $this->load->model('Mclientefactura');
-            $idCliente = (int)$this->input->post('id_cliente');
+            $idCliente = $this->clienteEditableParaFactura($this->input->post('id_cliente'));
             $id = (int)$this->input->post('id');
             switch ((string)$this->input->post('tipo')) {
                 case 'direccion': return $this->Mclientefactura->quitarDireccion($idCliente, $id);
@@ -145,6 +145,15 @@ class Cliente extends CI_Controller
             }
             throw new Exception('Dato no reconocido', 400);
         }, true);
+    }
+
+    private function clienteEditableParaFactura($idCliente)
+    {
+        $this->load->helper(array('tenant', 'cliente_publico'));
+        if (cliente_es_publico(get_tenant_db($this), $idCliente)) {
+            throw new Exception('El cliente de venta al público no se puede editar', 403);
+        }
+        return (int)$idCliente;
     }
 
     private function responderJson($accion, $soloPost = false)
