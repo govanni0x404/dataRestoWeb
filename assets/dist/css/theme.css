@@ -294,7 +294,6 @@ table.dataTable.no-footer { border-bottom: 1px solid var(--t-borde-suave); }
 @media (min-width: 768px) { .modal-dialog { margin-top: 90px; margin-bottom: 40px; } }
 
 /* Verde #558B2F del tema base (component_ui) pasado a azul: mismas reglas, solo el color */
-.animsition-loading{border-top:1px solid #B4432E;border-right:1px solid #B4432E;border-bottom:1px solid #B4432E}
 ::-moz-selection{background:#B4432E}
 ::selection{background:#B4432E}
 .color-green{color:#B4432E!important}
@@ -902,11 +901,11 @@ html body #extras .btn-group { display: flex; width: 100%; }
 html body #extras .btn-group > .btn {
     flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px;
     min-height: 46px; padding: 8px 12px; white-space: normal; line-height: 1.25; text-align: center;
-    background: #fff !important; color: var(--t-primario) !important;
+    background: var(--t-superficie, #fff) !important; color: var(--t-enlace, var(--t-primario)) !important;
     border: 1px solid var(--t-primario-borde) !important; border-radius: 12px !important;
     box-shadow: none !important; font-size: 13px; font-weight: 600; float: none;
 }
-html body #extras .btn-group > .btn i { color: var(--t-primario) !important; font-size: 15px; margin: 0; }
+html body #extras .btn-group > .btn i { color: currentColor !important; font-size: 15px; margin: 0; }
 html body #extras .btn-group > .btn:hover, html body #extras .btn-group > .btn:focus {
     background: var(--t-primario-suave) !important; border-color: var(--t-primario) !important;
 }
@@ -954,9 +953,9 @@ html body table.dataTable thead th.col-n.sorting, html body table.dataTable thea
 .content-wrapper, .content-wrapper > .container, .content-wrapper .content { display: flow-root; }
 .main-footer { position: relative !important; clear: both; margin-top: 0; bottom: auto !important; }
 /* Pie pegado abajo: en páginas cortas el contenido crece y lo empuja hasta el borde inferior de la ventana */
-.wrapper.animsition { display: flex; flex-direction: column; min-height: 100vh; }
-.wrapper.animsition > .content-wrapper { flex: 1 0 auto; min-width: 0; }
-.wrapper.animsition > .main-footer { flex: 0 0 auto; }
+.wrapper.resto-layout { display: flex; flex-direction: column; min-height: 100vh; }
+.wrapper.resto-layout > .content-wrapper { flex: 1 0 auto; min-width: 0; }
+.wrapper.resto-layout > .main-footer { flex: 0 0 auto; }
 
 /* Ventanas de aviso y confirmación (SweetAlert): mismo diseño en todo el sistema.
    El color del botón Confirmar lo pone SweetAlert (por defecto el del tema, ver menuFooter.php). */

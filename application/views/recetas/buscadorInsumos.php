@@ -19,14 +19,14 @@
 .bi-buscar i { position: absolute; left: 12px; top: 12px; color: var(--t-texto-tenue, #9CA3AF); }
 .bi-buscar input { height: 40px; padding-left: 34px; font-size: 15px; }
 .bi-grupos { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-.bi-grupo { padding: 5px 12px; border: 1px solid var(--t-borde, #E5E7EB); border-radius: 16px; background: #fff; font-size: 12.5px; font-weight: 700; color: var(--t-texto, #374151); }
+.bi-grupo { padding: 5px 12px; border: 1px solid var(--t-borde, #E5E7EB); border-radius: 16px; background: var(--t-superficie, #fff); font-size: 12.5px; font-weight: 700; color: var(--t-texto, #374151); }
 .bi-grupo.activo { background: var(--t-primario, #15803D); border-color: var(--t-primario, #15803D); color: #fff; }
 .bi-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; max-height: calc(100vh - 290px); overflow-y: auto; padding: 2px; }
-.bi-ins { text-align: left; padding: 10px 12px; border: 1px solid var(--t-borde, #E5E7EB); border-radius: 10px; background: #fff; cursor: pointer; }
+.bi-ins { text-align: left; padding: 10px 12px; border: 1px solid var(--t-borde, #E5E7EB); border-radius: 10px; background: var(--t-superficie, #fff); cursor: pointer; }
 .bi-ins:hover, .bi-ins.sel { border-color: var(--t-primario, #15803D); background: var(--t-primario-suave, #E8F5EC); }
 .bi-ins b { display: block; font-size: 13.5px; color: var(--t-texto-fuerte, #111827); line-height: 1.25; }
 .bi-ins small { display: block; margin-top: 3px; font-size: 11.5px; color: var(--t-texto-suave, #6B7280); }
-.bi-ins .bi-sub { display: inline-block; margin-top: 4px; padding: 0 6px; border-radius: 8px; background: #EFF6FF; color: #1D4ED8; font-size: 10.5px; font-weight: 700; }
+.bi-ins .bi-sub { display: inline-block; margin-top: 4px; padding: 0 6px; border-radius: 8px; background: var(--t-info-fondo, #EFF6FF); color: var(--t-oscuro-info, #1D4ED8); font-size: 10.5px; font-weight: 700; }
 .bi-vacio { grid-column: 1 / -1; padding: 30px; text-align: center; color: var(--t-texto-tenue, #9CA3AF); }
 </style>
 <div id="ModalBuscarInsumo" class="modal fade" role="dialog" style="overflow-y: auto;">

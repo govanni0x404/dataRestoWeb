@@ -7,6 +7,32 @@
     <meta name="google" content="notranslate">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <script>
+        try {
+            var temaGuardado = localStorage.getItem('restoWeb.apariencia');
+            if (temaGuardado === 'light' || temaGuardado === 'dark') {
+                document.documentElement.dataset.tema = temaGuardado;
+                document.querySelector('meta[name="color-scheme"]').content = temaGuardado;
+            }
+        } catch (e) {}
+    </script>
+    <style media="screen">
+        :root[data-tema="dark"] { --resto-fondo-arranque: #111412; --resto-cubrir-arranque: block; color-scheme: dark; }
+        :root[data-tema="light"] { color-scheme: light; }
+        @media (prefers-color-scheme: dark) {
+            :root:not([data-tema]) { --resto-fondo-arranque: #111412; --resto-cubrir-arranque: block; color-scheme: dark; }
+        }
+        :root { background: var(--resto-fondo-arranque, #f5f6f8); }
+        html body { background: var(--resto-fondo-arranque, var(--t-fondo, #f5f6f8)); }
+        /* El navegador puede pintar la vista antes de terminar de descargar la hoja oscura. */
+        :root::before {
+            display: var(--resto-cubrir-con-tema, var(--resto-cubrir-arranque, none));
+            content: ""; position: fixed; inset: 0; z-index: 2147483646;
+            background: var(--resto-fondo-arranque, #111412);
+        }
+        :root.resto-tema-sin-hoja::before { display: none; }
+    </style>
     <?php $this->load->helper('permisos_web'); ?>
     <meta name="csrf-web" content="<?php echo csrf_web_token($this) ?>">
     <script>
@@ -216,8 +242,23 @@
     <link href="<?php echo base_url() ?>assets/plugins/sweetalert/sweetalert.css" rel="stylesheet" type="text/css" />
     <link href="<?php echo base_url() ?>/assets/plugins/select2/select2.css" rel="stylesheet" />
     <link href="<?php echo base_url() ?>/assets/plugins/date-range-picker/daterangepicker.css" rel="stylesheet" />
-    <link href="<?php echo base_url() ?>assets/dist/css/theme.css?v=29" rel="stylesheet" type="text/css" />
-    <link href="<?php echo base_url() ?>assets/dist/css/tema-f.css?v=7" rel="stylesheet" type="text/css" />
+    <link href="<?php echo base_url() ?>assets/dist/css/theme.css?v=30" rel="stylesheet" type="text/css" />
+    <link href="<?php echo base_url() ?>assets/dist/css/tema-f.css?v=9" rel="stylesheet" type="text/css" />
+    <link id="restoTemaOscuro" href="<?php echo base_url() ?>assets/dist/css/tema-oscuro.css?v=5" rel="stylesheet" media="screen and (prefers-color-scheme: dark)">
+    <script>
+        (function () {
+            var tema = document.documentElement.dataset.tema;
+            var hoja = document.getElementById('restoTemaOscuro');
+            var respaldo = setTimeout(quitarCubierta, 6000);
+            function quitarCubierta() {
+                clearTimeout(respaldo);
+                document.documentElement.classList.add('resto-tema-sin-hoja');
+            }
+            hoja.addEventListener('error', quitarCubierta, { once: true });
+            hoja.addEventListener('load', function () { clearTimeout(respaldo); }, { once: true });
+            if (tema) hoja.media = tema === 'dark' ? 'screen' : 'not all';
+        }());
+    </script>
     <style>
         .container {
             width: 95% !important;
@@ -590,7 +631,7 @@
         }
     }
     ?>
-    <div class="wrapper animsition">
+    <div class="wrapper resto-layout">
         <!-- main header -->
         <header class="main-header">
             <!-- top navigation -->
@@ -720,6 +761,18 @@
                                 <?php if ($this->session->userdata('id_rol') == 1 && menu_visible('Configuraciones')) : ?>
                                     <li class="active"><a href="<?php echo base_url() ?>index.php/Configuraciones"><i class=""></i>Configuraciones</a></li>
                                 <?php endif; ?>
+                                <li class="t-perfil-apariencia" id="restoOpcionApariencia" hidden>
+                                    <label class="sr-only" for="restoApariencia">Apariencia</label>
+                                    <div class="t-perfil-tema">
+                                        <i class="fa fa-moon-o" aria-hidden="true"></i>
+                                        <select id="restoApariencia">
+                                            <option value="">Tema del dispositivo</option>
+                                            <option value="light">Modo claro</option>
+                                            <option value="dark">Modo oscuro</option>
+                                        </select>
+                                        <i class="fa fa-angle-down" aria-hidden="true"></i>
+                                    </div>
+                                </li>
                                 <li><a href="<?php echo base_url() ?>index.php/Login/logout_ci"><i class=" pe-7s-power"></i>&nbsp; Cerrar Sesion</a></li>
                             </ul>
                             <div class="modal fade modal-success" id="modalCambioClienteSucursal" tabindex="-1" role="dialog">

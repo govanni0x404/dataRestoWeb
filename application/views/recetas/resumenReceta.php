@@ -22,15 +22,15 @@ try {
 .rr-fila .rr-total { margin-left: auto; }
 .rr-fila .rr-total b { font-size: 19px; }
 .rr-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
-.rr-kpi { padding: 10px 12px; border: 1px solid var(--t-borde, #E5E7EB); border-radius: 10px; background: #fff; }
+.rr-kpi { padding: 10px 12px; border: 1px solid var(--t-borde, #E5E7EB); border-radius: 10px; background: var(--t-superficie, #fff); }
 .rr-kpi small { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .3px; color: var(--t-texto-suave, #6B7280); }
 .rr-kpi b { font-size: 18px; color: var(--t-texto-fuerte, #111827); }
-.rr-kpi.rr-costo { background: #FFF7ED; border-color: #FED7AA; }
-.rr-kpi.rr-costo b { color: #9A3412; }
+.rr-kpi.rr-costo { background: var(--t-aviso-fondo, #FFF7ED); border-color: var(--t-aviso-borde, #FED7AA); }
+.rr-kpi.rr-costo b { color: var(--t-oscuro-aviso, #9A3412); }
 .rr-kpi.rr-ganancia { background: var(--t-primario-suave, #E8F5EC); border-color: var(--t-primario-borde, #BBE3C8); }
-.rr-kpi.rr-ganancia b { color: var(--t-primario, #15803D); }
-.rr-kpi.rr-perdida { background: #FEF2F2; border-color: #FECACA; }
-.rr-kpi.rr-perdida b { color: #B91C1C; }
+.rr-kpi.rr-ganancia b { color: var(--t-enlace, var(--t-primario, #15803D)); }
+.rr-kpi.rr-perdida { background: var(--t-peligro-fondo, #FEF2F2); border-color: var(--t-peligro-borde, #FECACA); }
+.rr-kpi.rr-perdida b { color: var(--t-oscuro-peligro, #B91C1C); }
 .rr-nota { margin-top: 6px; font-size: 11.5px; color: var(--t-texto-tenue, #9CA3AF); }
 @media (max-width: 768px) { .rr-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>

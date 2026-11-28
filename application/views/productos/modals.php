@@ -4,8 +4,8 @@
 .ag-modo-btn { border: 0; background: transparent; padding: 7px 14px; border-radius: 7px; font-size: 13px; font-weight: 600; color: var(--t-texto-suave, #4B5563); }
 .ag-modo-btn i { margin-right: 5px; }
 .ag-modo-btn:hover { color: var(--t-texto-fuerte, #111827); }
-.ag-modo-btn.activo { background: #fff; color: var(--t-primario, #15803D); box-shadow: 0 1px 3px rgba(17, 24, 39, .12); }
-.ag-varios { border: 1px solid var(--t-borde, #E5E7EB); border-radius: 10px; overflow: hidden; background: #fff; }
+.ag-modo-btn.activo { background: var(--t-superficie, #fff); color: var(--t-enlace, var(--t-primario, #15803D)); box-shadow: 0 1px 3px rgba(17, 24, 39, .12); }
+.ag-varios { border: 1px solid var(--t-borde, #E5E7EB); border-radius: 10px; overflow: hidden; background: var(--t-superficie, #fff); }
 .ag-varios-barra { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px; background: var(--t-tinte, #F7FBF8); border-bottom: 1px solid var(--t-borde, #E5E7EB); }
 .ag-buscar { position: relative; flex: 1 1 200px; }
 .ag-buscar i { position: absolute; left: 10px; top: 50%; margin-top: -7px; color: var(--t-texto-tenue, #6B7280); }
@@ -23,21 +23,21 @@
 .ag-varios-vacio { grid-column: 1 / -1; padding: 18px; text-align: center; color: var(--t-texto-tenue, #6B7280); }
 /* v1.30.3: máximo de agregados por producto */
 .ag-maximo { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-top: 14px; padding: 14px 16px; border: 1px solid var(--t-primario-borde, #BBE3C8); border-radius: 12px; background: var(--t-primario-suave, #E8F5EC); }
-.ag-maximo-icono { flex: 0 0 40px; width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: #fff; color: var(--t-primario, #15803D); font-size: 18px; box-shadow: 0 1px 2px rgba(17, 24, 39, .08); }
+.ag-maximo-icono { flex: 0 0 40px; width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: var(--t-superficie, #fff); color: var(--t-enlace, var(--t-primario, #15803D)); font-size: 18px; box-shadow: 0 1px 2px rgba(17, 24, 39, .08); }
 .ag-maximo-texto { flex: 1 1 220px; min-width: 0; line-height: 1.35; }
 .ag-maximo-texto > b { display: block; font-size: 14px; color: var(--t-texto-fuerte, #111827); }
 .ag-maximo-texto small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--t-texto-suave, #4B5563); }
 .ag-maximo-control { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
-.ag-contador { display: inline-flex; align-items: center; height: 40px; border: 1px solid var(--t-borde, #D1D5DB); border-radius: 10px; background: #fff; overflow: hidden; }
+.ag-contador { display: inline-flex; align-items: center; height: 40px; border: 1px solid var(--t-borde, #D1D5DB); border-radius: 10px; background: var(--t-superficie, #fff); overflow: hidden; }
 .ag-cont-btn { width: 38px; height: 100%; border: 0; background: transparent; color: var(--t-texto-suave, #4B5563); font-size: 12px; }
-.ag-cont-btn:hover:not(:disabled) { background: var(--t-primario-suave, #E8F5EC); color: var(--t-primario, #15803D); }
+.ag-cont-btn:hover:not(:disabled) { background: var(--t-primario-suave, #E8F5EC); color: var(--t-enlace, var(--t-primario, #15803D)); }
 .ag-cont-btn:disabled { opacity: .35; cursor: not-allowed; }
 .ag-contador input { width: 52px; height: 100%; border: 0; border-left: 1px solid var(--t-borde-suave, #EEF0F3); border-right: 1px solid var(--t-borde-suave, #EEF0F3); text-align: center; font-size: 17px; font-weight: 800; color: var(--t-texto-fuerte, #111827); outline: none; }
-.ag-contador input::placeholder { font-size: 20px; color: var(--t-primario, #15803D); }
-.ag-sin-limite { height: 40px; padding: 0 12px; border: 1px solid var(--t-borde, #D1D5DB); border-radius: 10px; background: #fff; font-size: 13px; font-weight: 700; color: var(--t-texto-suave, #4B5563); }
+.ag-contador input::placeholder { font-size: 20px; color: var(--t-enlace, var(--t-primario, #15803D)); }
+.ag-sin-limite { height: 40px; padding: 0 12px; border: 1px solid var(--t-borde, #D1D5DB); border-radius: 10px; background: var(--t-superficie, #fff); font-size: 13px; font-weight: 700; color: var(--t-texto-suave, #4B5563); }
 .ag-sin-limite .ag-inf { font-size: 17px; line-height: 0; vertical-align: -1px; margin-right: 2px; }
 .ag-sin-limite.activo { border-color: var(--t-primario, #15803D); background: var(--t-primario, #15803D); color: #fff; }
-.ag-maximo-estado { min-width: 74px; font-size: 12px; font-weight: 700; color: var(--t-primario, #15803D); }
+.ag-maximo-estado { min-width: 74px; font-size: 12px; font-weight: 700; color: var(--t-enlace, var(--t-primario, #15803D)); }
 .ag-maximo-estado.error { color: #B91C1C; }
 /* v1.35.4: ventana de agregados más simple */
 .agx-grid { display: grid; grid-template-columns: minmax(380px, 5fr) 7fr; gap: 18px; align-items: start; }
@@ -110,7 +110,7 @@
 @media (max-width: 600px) { .agx-num { flex: 1 1 80px; } .agx-grabar { flex: 1 1 100%; } }
 /* v1.35.1: casilla "Extras con cobro" en el recuadro del máximo y categorías en cuadros de color */
 .ag-extras-producto { display: flex; align-items: center; gap: 12px; flex: 1 1 100%; margin-top: 4px; padding-top: 12px; border-top: 1px dashed var(--t-primario-borde, #BBE3C8); }
-.ag-extras-producto .op-switch { flex: 1 1 auto; margin: 0; background: #fff; }
+.ag-extras-producto .op-switch { flex: 1 1 auto; margin: 0; background: var(--t-superficie, #fff); }
 .ag-color-0 { --ag-c: #15803D; --ag-f: #F0FDF4; }
 .ag-color-1 { --ag-c: #C2410C; --ag-f: #FFF7ED; }
 .ag-color-2 { --ag-c: #1D4ED8; --ag-f: #EFF6FF; }
@@ -119,14 +119,14 @@
 .ag-color-5 { --ag-c: #0E7490; --ag-f: #ECFEFF; }
 .ag-color-otros { --ag-c: #6B7280; --ag-f: #F9FAFB; }
 .ag-varios-lista.con-categorias { display: flex; flex-direction: column; gap: 10px; max-height: 340px; }
-.ag-varios-cat { position: relative; border: 2px solid var(--ag-c); border-radius: 10px; background: var(--ag-f); padding: 16px 8px 8px; margin-top: 8px; }
+.ag-varios-cat { position: relative; border: 2px solid var(--ag-c); border-radius: 10px; background: var(--t-oscuro-fondo-alt, var(--ag-f)); padding: 16px 8px 8px; margin-top: 8px; }
 .ag-varios-cat-titulo { position: absolute; top: -11px; left: 10px; padding: 1px 10px; border-radius: 8px; background: var(--ag-c); color: #fff; font-size: 11.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .4px; }
 .ag-varios-cat-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; }
-.ag-varios-cat .ag-op { background: #fff; }
-#tableAgregados tr.ag-grupo td { background: var(--ag-f, #E8F5EC); color: var(--ag-c, #15803D); font-weight: 800; text-transform: uppercase; letter-spacing: .3px; font-size: 12.5px; padding: 6px 10px; border-top: 2px solid var(--ag-c, #BBE3C8); }
+.ag-varios-cat .ag-op { background: var(--t-superficie, #fff); }
+#tableAgregados tr.ag-grupo td { background: var(--t-oscuro-fondo-alt, var(--ag-f, #E8F5EC)); color: var(--t-oscuro-texto, var(--ag-c, #15803D)); font-weight: 800; text-transform: uppercase; letter-spacing: .3px; font-size: 12.5px; padding: 6px 10px; border-top: 2px solid var(--ag-c, #BBE3C8); }
 @media (max-width: 520px) { .ag-maximo-control { width: 100%; } }
 .ag-varios-pie { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; justify-content: space-between; padding: 8px 12px; border-top: 1px solid var(--t-borde, #E5E7EB); background: var(--t-fondo-alt, #F3F4F6); }
-.ag-varios-pie span { font-weight: 700; color: var(--t-primario-osc, #116632); }
+.ag-varios-pie span { font-weight: 700; color: var(--t-enlace, var(--t-primario-osc, #116632)); }
 .ag-varios-pie small { color: var(--t-texto-tenue, #6B7280); }
 
 /* Modales de productos (solo estilos) */
@@ -146,16 +146,16 @@
 .t-modal-form label { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; min-height: 24px; }   /* mismo alto con o sin botón: campos alineados */
 .t-modal-form label sup { top: 0; line-height: 1; }
 .t-modal-form label sup a { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 10px; margin-left: 6px; border-radius: 12px;
-    border: 1px solid var(--t-primario-borde, #BBE3C9); background: var(--t-primario-suave, #E8F5EC); color: var(--t-primario-osc, #116632) !important;
+    border: 1px solid var(--t-primario-borde, #BBE3C9); background: var(--t-primario-suave, #E8F5EC); color: var(--t-enlace, var(--t-primario-osc, #116632)) !important;
     font-size: 12px; font-weight: 700; letter-spacing: 0; text-decoration: none !important; transition: background .12s, color .12s, border-color .12s; }
 .t-modal-form label sup a::before { content: "\f067"; font-family: 'FontAwesome'; font-size: 10px; }
 .t-modal-form label sup a:hover { background: var(--t-primario, #15803D); border-color: var(--t-primario, #15803D); color: #fff !important; }
-.t-modal-form label sup a[onclick^="Quitar"] { border-color: #F5C2C0; background: #FDECEC; color: #B42318 !important; }
+.t-modal-form label sup a[onclick^="Quitar"] { border-color: var(--t-peligro-borde, #F5C2C0); background: var(--t-peligro-fondo, #FDECEC); color: var(--t-oscuro-peligro, #B42318) !important; }
 .t-modal-form label sup a[onclick^="Quitar"]::before { content: "\f00d"; }
 .t-modal-form label sup a[onclick^="Quitar"]:hover { background: #D92D20; border-color: #D92D20; color: #fff !important; }
 .t-modal-form .checkbox label { display: inline-block; }
 .t-modal-form .t-card-titulo { margin-top: 2px; }
-.t-modal-form .t-card-titulo i { color: var(--t-primario, #B4432E); margin-right: 4px; }
+.t-modal-form .t-card-titulo i { color: var(--t-enlace, var(--t-primario, #B4432E)); margin-right: 4px; }
 .t-modal-form .modal-body .panel { box-shadow: none; }
 .t-modal-form .modal-footer .btn { min-width: 110px; }
 
@@ -166,7 +166,7 @@
 .t-prod-modal .h-panel > .row > [class*="col-md-"] > br,
 .t-prod-modal .h-panel > .row > [class*="col-md-"] > .tab-pane > br { display: none; }
 .t-prod-modal .h-panel > .row > [class*="col-md-"] > .tab-pane {
-    background: #fff; border: 1px solid var(--t-borde, #EADFD2); border-radius: var(--t-radio, 10px);
+    background: var(--t-superficie, #fff); border: 1px solid var(--t-borde, #EADFD2); border-radius: var(--t-radio, 10px);
     box-shadow: var(--t-sombra); padding: 16px 18px 4px; margin-bottom: 14px;
 }
 .t-prod-modal .tab-pane > .t-card-titulo:not(:first-child) { margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--t-borde-suave, #F0E8DD); }
@@ -177,7 +177,7 @@
 .t-prod-modal #tabUnidadMedidaInsumo .btn-group:hover { border-color: var(--t-primario-borde, #EFD2C6); background: var(--t-primario-suave, #FBEEE8); }
 .t-prod-modal #extras { margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--t-borde-suave, #F0E8DD); }
 .t-prod-modal #extras .btn-group, .t-prod-modal #extras .btn { display: block; width: 100%; }
-.t-prod-modal #extras .btn { white-space: normal; background: #fff; color: var(--t-primario, #B4432E); border: 1px solid var(--t-primario-borde, #EFD2C6); }
+.t-prod-modal #extras .btn { white-space: normal; background: var(--t-superficie, #fff); color: var(--t-enlace, var(--t-primario, #B4432E)); border: 1px solid var(--t-primario-borde, #EFD2C6); }
 .t-prod-modal #extras .btn:hover, .t-prod-modal #extras .btn:focus { background: var(--t-primario-suave, #FBEEE8); border-color: var(--t-primario, #B4432E); }
 .t-prod-modal #extras .btn[disabled] { opacity: .55; }
 @media (min-width: 992px) {
@@ -187,11 +187,11 @@
 }
 /* v1.24.12: ficha del producto en secciones (Datos / Parámetros / Imagen), una a la vez y a todo el ancho, con letras y
    campos más grandes (antes dos columnas y todo muy chico) */
-.prod-secciones { flex: 0 0 auto; position: relative; z-index: 2; display: flex; gap: 6px; padding: 10px 18px 0; background: #fff; border-bottom: 1px solid var(--t-borde, #E5E7EB); overflow-x: auto; }
+.prod-secciones { flex: 0 0 auto; position: relative; z-index: 2; display: flex; gap: 6px; padding: 10px 18px 0; background: var(--t-superficie, #fff); border-bottom: 1px solid var(--t-borde, #E5E7EB); overflow-x: auto; }
 .prod-sec-btn { flex: 0 0 auto; border: 0; border-bottom: 3px solid transparent; background: transparent; padding: 10px 16px 11px; font-size: 15px; font-weight: 700; color: var(--t-texto-suave, #4B5563); white-space: nowrap; }
 .prod-sec-btn i { margin-right: 6px; }
 .prod-sec-btn:hover { color: var(--t-texto-fuerte, #111827); }
-.prod-sec-btn.activo { color: var(--t-primario, #15803D); border-bottom-color: var(--t-primario, #15803D); }
+.prod-sec-btn.activo { color: var(--t-enlace, var(--t-primario, #15803D)); border-bottom-color: currentColor; }
 .t-prod-modal .prod-seccion { display: none !important; }
 .t-prod-modal .prod-seccion.activa { display: flex !important; flex-direction: column; }
 .t-prod-modal .modal-dialog { max-width: 1180px; }
@@ -229,8 +229,8 @@
 .t-prod-modal #tabUnidadMedidaInsumo .btn-group { padding: 14px 16px; }
 .t-prod-modal #tabUnidadMedidaInsumo .checkbox label { font-size: 15px; font-weight: 600; }
 .t-prod-modal #extras .btn { height: 52px; font-size: 15px; font-weight: 700; border-radius: 10px; }
-/* Imagen: grande, en su tarjeta blanca como las otras secciones */
-.t-prod-modal #tabImagenProducto { background: #fff; border: 1px solid var(--t-borde, #E5E7EB); border-radius: var(--t-radio, 10px); box-shadow: var(--t-sombra); padding: 20px 24px 8px; }
+/* Imagen: grande, con la misma superficie que las otras secciones */
+.t-prod-modal #tabImagenProducto { background: var(--t-superficie, #fff); border: 1px solid var(--t-borde, #E5E7EB); border-radius: var(--t-radio, 10px); box-shadow: var(--t-sombra); padding: 20px 24px 8px; }
 .t-prod-modal [data-seccion="imagen"] .prod-imagen { padding: 6px 0 14px; gap: 22px; }
 .t-prod-modal [data-seccion="imagen"] .prod-imagen-vista { flex-basis: 280px; width: 280px; height: 210px; }
 .t-prod-modal [data-seccion="imagen"] .prod-imagen-vacia { font-size: 14px; }
@@ -353,7 +353,7 @@
                                          v1.39.5: en su propia fila a lo ancho (antes alargaba la columna del destino y dejaba un hueco al lado) -->
                                     <div class="pg-6 destino2-fila">
                                         <label class="destino2-check" title="El producto sale completo en su destino de impresión y también en este (ej. arroz con carne: el arroz en la cocina y la carne en la parrilla). Cada comanda dice dónde más salió.">
-                                            <input type="checkbox" id="ckDestino2"> Imprimir también en otro destino <i class="fa fa-info-circle" style="color:var(--t-primario,#15803D)"></i>
+                                            <input type="checkbox" id="ckDestino2"> Imprimir también en otro destino <i class="fa fa-info-circle" style="color:var(--t-enlace, var(--t-primario,#15803D))"></i>
                                         </label>
                                         <div id="cajaDestino2" style="display:none"><select id="cboDestino2" class="form-control input-sm" style="width:100%" aria-label="Segundo destino de impresión"></select></div>
                                     </div>
@@ -369,7 +369,7 @@
                                     </div>
                                     <div class="pg-3">
                                         <label for="cboMenu">Menu
-                                            <sup><a onclick="AbrirModalListadoMenu()" style="color: var(--t-primario, #B4432E); cursor: pointer;">Nuevo</a></sup>
+                                            <sup><a onclick="AbrirModalListadoMenu()" style="color: var(--t-enlace, var(--t-primario, #B4432E)); cursor: pointer;">Nuevo</a></sup>
                                             <sup><a onclick="QuitarMenuDeProducto()" style="color: var(--t-peligro, #C9372C); cursor: pointer;">Quitar</a></sup>
                                         </label>
                                         <select id="cboMenu" class="form-control input-sm" style="width:100%"
@@ -520,7 +520,7 @@
                                             <div class="checkbox checkbox-success checkbox-circle">
                                                 <input id="ckConAgregado" type="checkbox">
                                                 <label for="ckConAgregado">
-                                                    Con Agregado (1 a 1) <i class="fa fa-info-circle" style="color:var(--t-primario,#15803D);cursor:help" title="Uno a uno, como siempre: en la Caja el cliente elige UN agregado de este producto (se guarda en el mismo producto).&#10;No se puede marcar junto con Con Varios Agregados."></i>
+                                                    Con Agregado (1 a 1) <i class="fa fa-info-circle" style="color:var(--t-enlace, var(--t-primario,#15803D));cursor:help" title="Uno a uno, como siempre: en la Caja el cliente elige UN agregado de este producto (se guarda en el mismo producto).&#10;No se puede marcar junto con Con Varios Agregados."></i>
                                                 </label>
                                             </div>
                                         </div>
@@ -531,7 +531,7 @@
                                             <div class="checkbox checkbox-success checkbox-circle">
                                                 <input id="ckConVariosAgregados" type="checkbox">
                                                 <label for="ckConVariosAgregados">
-                                                    Con Varios Agregados <i class="fa fa-info-circle" style="color:var(--t-primario,#15803D);cursor:help" title="En la Caja el cliente elige VARIOS agregados de este producto, hasta el máximo que pongas en Agregados del producto (también extras con cobro y categorías). Se guardan en sus propias tablas.&#10;No se puede marcar junto con Con Agregado (1 a 1)."></i>
+                                                    Con Varios Agregados <i class="fa fa-info-circle" style="color:var(--t-enlace, var(--t-primario,#15803D));cursor:help" title="En la Caja el cliente elige VARIOS agregados de este producto, hasta el máximo que pongas en Agregados del producto (también extras con cobro y categorías). Se guardan en sus propias tablas.&#10;No se puede marcar junto con Con Agregado (1 a 1)."></i>
                                                 </label>
                                             </div>
                                         </div>
@@ -748,7 +748,7 @@
                                     requerido="si" value="" placeholder="Ej: BEBIDAS" />
                             </div>
                             <div class="col-sm-4">
-                                <label for="ordenFamilia">ORDEN <i class="fa fa-info-circle" style="color:var(--t-primario,#15803D);cursor:help" title="Posición de la familia en la Caja: las de número más bajo salen primero."></i></label>
+                                <label for="ordenFamilia">ORDEN <i class="fa fa-info-circle" style="color:var(--t-enlace, var(--t-primario,#15803D));cursor:help" title="Posición de la familia en la Caja: las de número más bajo salen primero."></i></label>
                                 <input type="number" min="0" class="form-control input-sm input-sm" autocomplete="off" name="ordenFamilia" id="ordenFamilia"
                                     requerido="si" value="" placeholder="0" />
                             </div>
@@ -892,26 +892,26 @@
 #ModalAgregadosDelProducto .ag-destino-propio { min-width: 150px; }
 #ModalAgregadosDelProducto .ag-destino-propio small { white-space: nowrap; }
 #ModalCopiarAgregados .modal-content { border: 0; border-radius: 14px; overflow: hidden; }
-.ca-cab { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--t-borde, #E5E7EB); background: #fff; }
-.ca-cab-icono { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: var(--t-primario-suave, #E8F5EC); color: var(--t-primario, #15803D); font-size: 18px; }
+.ca-cab { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--t-borde, #E5E7EB); background: var(--t-superficie, #fff); }
+.ca-cab-icono { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: var(--t-primario-suave, #E8F5EC); color: var(--t-enlace, var(--t-primario, #15803D)); font-size: 18px; }
 .ca-cab h4 { margin: 0; font-size: 18px; font-weight: 800; text-align: left; }
 .ca-cab small { display: block; font-size: 12px; color: var(--t-texto-tenue, #6B7280); }
 .ca-cab .close { margin-left: auto; font-size: 26px; }
 #ModalCopiarAgregados .modal-body { padding: 16px 18px; background: var(--t-fondo, #F5F6F8); }
-.ca-origen { background: #fff; border: 1px solid var(--t-borde, #E5E7EB); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }
+.ca-origen { background: var(--t-superficie, #fff); border: 1px solid var(--t-borde, #E5E7EB); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }
 .ca-origen-tit { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .3px; color: var(--t-texto-suave, #4B5563); margin-bottom: 8px; }
 .ca-chips { display: flex; flex-wrap: wrap; gap: 6px; max-height: 88px; overflow-y: auto; }
-.ca-chip { padding: 4px 10px; border-radius: 14px; background: var(--t-primario-suave, #E8F5EC); color: var(--t-primario-osc, #116632); font-size: 13px; font-weight: 600; }
+.ca-chip { padding: 4px 10px; border-radius: 14px; background: var(--t-primario-suave, #E8F5EC); color: var(--t-enlace, var(--t-primario-osc, #116632)); font-size: 13px; font-weight: 600; }
 .ca-chip small { opacity: .75; font-weight: 500; }
 #ModalCopiarAgregados .ag-varios-lista { max-height: 300px; }
 #ModalCopiarAgregados .ag-op { font-size: 14px; padding: 9px 10px; }
 #ModalCopiarAgregados .ag-buscar input { height: 40px; font-size: 15px; }
-.ca-modo { background: #fff; border: 1px solid var(--t-borde, #E5E7EB); border-radius: 12px; padding: 10px 14px; margin-top: 12px; }
+.ca-modo { background: var(--t-superficie, #fff); border: 1px solid var(--t-borde, #E5E7EB); border-radius: 12px; padding: 10px 14px; margin-top: 12px; }
 .ca-modo-tit { font-size: 13px; font-weight: 700; margin-bottom: 4px; }
 .ca-modo label { display: flex; gap: 8px; align-items: flex-start; font-weight: 500; font-size: 14px; margin: 6px 0 0; cursor: pointer; }
 .ca-modo label input { margin-top: 3px; accent-color: var(--t-primario, #15803D); }
 .ca-modo small { display: block; color: var(--t-texto-tenue, #6B7280); font-size: 12px; }
-#ModalCopiarAgregados .modal-footer { background: #fff; }
+#ModalCopiarAgregados .modal-footer { background: var(--t-superficie, #fff); }
 #ModalCopiarAgregados .modal-footer .btn { height: 42px; min-width: 120px; font-weight: 700; border-radius: 10px; }
 #btnCopiarAgregados { float: right; height: 40px; padding: 0 14px; border-radius: 10px; font-weight: 700; }
 #btnCopiarAgregados:hover { background: var(--t-primario, #15803D); border-color: var(--t-primario, #15803D); color: #fff; }
@@ -1191,17 +1191,17 @@
 <style>
 #ModalListadoMenus .modal-dialog { width: 820px; max-width: calc(100vw - 32px); }
 #ModalListadoMenus .modal-content { border: 0; border-radius: 14px; overflow: hidden; box-shadow: 0 24px 60px rgba(17, 24, 39, .28); }
-.lm-cab { display: flex; align-items: center; gap: 14px; padding: 16px 20px; border-bottom: 1px solid var(--t-borde, #E5E7EB); background: #fff; }
-.lm-cab-icono { width: 42px; height: 42px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: var(--t-primario-suave, #E8F5EC); color: var(--t-primario, #15803D); font-size: 18px; }
+.lm-cab { display: flex; align-items: center; gap: 14px; padding: 16px 20px; border-bottom: 1px solid var(--t-borde, #E5E7EB); background: var(--t-superficie, #fff); }
+.lm-cab-icono { width: 42px; height: 42px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: var(--t-primario-suave, #E8F5EC); color: var(--t-enlace, var(--t-primario, #15803D)); font-size: 18px; }
 .lm-cab h4 { margin: 0; font-size: 18px; font-weight: 800; color: var(--t-texto-fuerte, #111827); }
 .lm-cab small { display: block; margin-top: 2px; font-size: 12px; color: var(--t-texto-tenue, #6B7280); }
 .lm-cab .close { margin-left: auto; font-size: 26px; }
 .lm-cuerpo { padding: 18px 20px; background: var(--t-fondo, #F5F6F8); }
-.lm-tarjeta { background: #fff; border: 1px solid var(--t-borde, #E5E7EB); border-radius: 12px; padding: 16px; }
+.lm-tarjeta { background: var(--t-superficie, #fff); border: 1px solid var(--t-borde, #E5E7EB); border-radius: 12px; padding: 16px; }
 .lm-tarjeta + .lm-tarjeta { margin-top: 14px; }
 .lm-titulo { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 .lm-titulo span { font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: .4px; color: var(--t-texto-suave, #4B5563); }
-.lm-titulo span i { margin-right: 6px; color: var(--t-primario, #15803D); }
+.lm-titulo span i { margin-right: 6px; color: var(--t-enlace, var(--t-primario, #15803D)); }
 .lm-titulo .btn { height: 34px; border-radius: 8px; font-weight: 700; }
 .lm-titulo .btn i { margin-right: 5px; }
 #ModalListadoMenus .select2-container .select2-selection--single { height: 44px; border-radius: 8px; }
@@ -1215,10 +1215,10 @@
 #tableCategoriasMenuModal tbody tr:hover td { background: var(--t-tinte, #F7FBF8); }
 #tableCategoriasMenuModal_wrapper .dataTables_empty { padding: 30px 10px; color: var(--t-texto-tenue, #6B7280); }
 .lm-btn-productos { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--t-primario-borde, #BBE3C9);
-    background: var(--t-primario-suave, #E8F5EC); color: var(--t-primario-osc, #116632); font-weight: 700; font-size: 13px; white-space: nowrap; }
+    background: var(--t-primario-suave, #E8F5EC); color: var(--t-enlace, var(--t-primario-osc, #116632)); font-weight: 700; font-size: 13px; white-space: nowrap; }
 .lm-btn-productos:hover { background: var(--t-primario, #15803D); border-color: var(--t-primario, #15803D); color: #fff; }
 .lm-ayuda { margin: 10px 0 0; font-size: 12px; color: var(--t-texto-tenue, #6B7280); }
-#ModalListadoMenus .modal-footer { padding: 12px 20px; background: #fff; border-top: 1px solid var(--t-borde, #E5E7EB); }
+#ModalListadoMenus .modal-footer { padding: 12px 20px; background: var(--t-superficie, #fff); border-top: 1px solid var(--t-borde, #E5E7EB); }
 #ModalListadoMenus .modal-footer .btn { min-width: 120px; height: 40px; border-radius: 9px; font-weight: 700; }
 </style>
 <div id="ModalListadoMenus" class="modal fade t-modal-form" role="dialog" tabindex="-1">
@@ -1407,7 +1407,7 @@
                 <div class="row">
                     <div class="col-md-12">
                         <label>Nombre del Menú</label>
-                        <select id="cboMenusModalCategorias" class="form-control input" style="background-color: #FFF4DF; color: var(--t-texto, #3A2A22); width: 100%;"></select>
+                        <select id="cboMenusModalCategorias" class="form-control input" style="background-color: var(--t-aviso-fondo, #FFF4DF); color: var(--t-texto, #3A2A22); width: 100%;"></select>
                     </div>
                 </div>
                 <br>
@@ -1435,7 +1435,7 @@
                             <div class="table-responsive">
                                 <table id="tableCategoriasAbajo" class="table table-bordered table-condensed">
                                     <thead>
-                                        <tr style="background-color: #fff;">
+                                        <tr style="background-color: var(--t-superficie, #fff);">
                                             <th>Código</th>
                                             <th>Nombre de la categoría</th>
                                             <th>Vigente</th>
@@ -1463,21 +1463,21 @@
 #ModalAgregarProductosAcategorias.in { display: flex !important; align-items: center; justify-content: center; }
 #ModalAgregarProductosAcategorias .modal-dialog { width: 1100px; max-width: calc(100vw - 32px); margin: 16px auto; }
 #ModalAgregarProductosAcategorias .modal-content { border: 0; border-radius: 14px; overflow: hidden; box-shadow: 0 24px 60px rgba(17, 24, 39, .28); }
-.pc-cab { display: flex; align-items: center; gap: 14px; padding: 16px 20px; border-bottom: 1px solid var(--t-borde, #E5E7EB); background: #fff; }
-.pc-cab-icono { width: 42px; height: 42px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: var(--t-primario-suave, #E8F5EC); color: var(--t-primario, #15803D); font-size: 18px; }
+.pc-cab { display: flex; align-items: center; gap: 14px; padding: 16px 20px; border-bottom: 1px solid var(--t-borde, #E5E7EB); background: var(--t-superficie, #fff); }
+.pc-cab-icono { width: 42px; height: 42px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: var(--t-primario-suave, #E8F5EC); color: var(--t-enlace, var(--t-primario, #15803D)); font-size: 18px; }
 .pc-cab h4 { margin: 0; font-size: 18px; font-weight: 800; color: var(--t-texto-fuerte, #111827); }
 .pc-ruta { display: inline-block; margin-top: 3px; padding: 2px 10px; border-radius: 20px; background: var(--t-fondo-alt, #F3F4F6); color: var(--t-texto-suave, #4B5563); font-size: 12px; font-weight: 700; letter-spacing: .3px; }
 .pc-cab .close { margin-left: auto; font-size: 26px; }
 .pc-cuerpo { padding: 18px 20px; background: var(--t-fondo, #F5F6F8); }
 .pc-cols { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 16px; }
-.pc-tarjeta { background: #fff; border: 1px solid var(--t-borde, #E5E7EB); border-radius: 12px; padding: 16px; }
+.pc-tarjeta { background: var(--t-superficie, #fff); border: 1px solid var(--t-borde, #E5E7EB); border-radius: 12px; padding: 16px; }
 .pc-tarjeta-titulo { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 12px; font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: .4px; color: var(--t-texto-suave, #4B5563); }
-.pc-tarjeta-titulo i { margin-right: 6px; color: var(--t-primario, #15803D); }
+.pc-tarjeta-titulo i { margin-right: 6px; color: var(--t-enlace, var(--t-primario, #15803D)); }
 .pc-campo { margin-bottom: 12px; }
 .pc-campo label { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .3px; color: var(--t-texto-suave, #4B5563); }
 .pc-campo .form-control { height: 38px; border-radius: 8px; }
 .pc-par { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.pc-receta { padding: 1px 8px; border-radius: 10px; font-size: 10px; letter-spacing: .3px; background: var(--t-primario-suave, #E8F5EC); color: var(--t-primario-osc, #116632); border: 1px solid var(--t-primario-borde, #BBE3C9); }
+.pc-receta { padding: 1px 8px; border-radius: 10px; font-size: 10px; letter-spacing: .3px; background: var(--t-primario-suave, #E8F5EC); color: var(--t-enlace, var(--t-primario-osc, #116632)); border: 1px solid var(--t-primario-borde, #BBE3C9); }
 .pc-opciones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
 .pc-opcion { display: flex; align-items: center; gap: 8px; margin: 0; padding: 9px 10px; border: 1px solid var(--t-borde, #E5E7EB); border-radius: 9px; cursor: pointer; font-weight: 600; color: var(--t-texto, #1F2937); }
 .pc-opcion input { margin: 0; accent-color: var(--t-primario, #15803D); }
@@ -1490,10 +1490,10 @@
 #tableDetalleCategoria thead th { position: sticky; top: 0; z-index: 1; background: var(--t-fondo-alt, #F3F4F6); font-size: 11px; text-transform: uppercase; letter-spacing: .3px; color: var(--t-texto-suave, #4B5563); border-bottom: 1px solid var(--t-borde, #E5E7EB); white-space: nowrap; }
 #tableDetalleCategoria td { vertical-align: middle; border-color: var(--t-borde-suave, #EEF0F3); }
 #tableDetalleCategoria tr:not(.pc-sin) > td:first-child, #tableDetalleCategoria th:first-child { display: none; }
-#tableDetalleCategoria tr.pc-sin, #tableDetalleCategoria tr.pc-sin td { cursor: default; background: #fff !important; }
+#tableDetalleCategoria tr.pc-sin, #tableDetalleCategoria tr.pc-sin td { cursor: default; background: var(--t-superficie, #fff) !important; }
 #tableDetalleCategoria tbody tr { cursor: pointer; }
 #tableDetalleCategoria tbody tr:hover td { background: var(--t-tinte, #F7FBF8); }
-#tableDetalleCategoria tbody tr.selected td { background: var(--t-primario-suave, #E8F5EC) !important; color: var(--t-primario-osc, #116632); font-weight: 700; }
+#tableDetalleCategoria tbody tr.selected td { background: var(--t-primario-suave, #E8F5EC) !important; color: var(--t-enlace, var(--t-primario-osc, #116632)); font-weight: 700; }
 .pc-vacio { padding: 40px 10px; text-align: center; color: var(--t-texto-tenue, #6B7280); }
 .pc-vacio i { display: block; margin-bottom: 8px; font-size: 28px; }
 .pc-contador { min-width: 26px; padding: 2px 9px; border-radius: 12px; background: var(--t-primario, #15803D); color: #fff; font-size: 12px; text-align: center; letter-spacing: 0; }
@@ -1505,8 +1505,8 @@
 .pc-ayuda { flex: 1 1 260px; margin: 0; font-size: 12px; color: var(--t-texto-tenue, #6B7280); }
 .pc-promedio { display: flex; flex-direction: column; justify-content: center; text-align: center; }
 .pc-promedio small { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .4px; color: var(--t-texto-suave, #4B5563); }
-.pc-promedio b { font-size: 28px; color: var(--t-primario-osc, #116632); }
-#ModalAgregarProductosAcategorias .modal-footer { padding: 12px 20px; background: #fff; border-top: 1px solid var(--t-borde, #E5E7EB); }
+.pc-promedio b { font-size: 28px; color: var(--t-enlace, var(--t-primario-osc, #116632)); }
+#ModalAgregarProductosAcategorias .modal-footer { padding: 12px 20px; background: var(--t-superficie, #fff); border-top: 1px solid var(--t-borde, #E5E7EB); }
 #ModalAgregarProductosAcategorias .modal-footer .btn { min-width: 120px; height: 40px; border-radius: 9px; font-weight: 700; }
 @media (max-width: 900px) { .pc-cols, .pc-pie { grid-template-columns: 1fr; } }
 </style>

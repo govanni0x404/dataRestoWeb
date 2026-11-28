@@ -2,9 +2,9 @@
 <style>
 	/* v1.34.0: equivalencia de las unidades del insumo */
 	.ins-equiv { margin: 2px 0 6px; padding: 8px 12px; border-radius: 8px; background: var(--t-primario-suave, #E8F5EC); color: var(--t-texto, #1F2937); font-size: 13px; }
-	.ins-equiv i { margin-right: 4px; color: var(--t-primario, #15803D); }
-	.ins-equiv.aviso { background: #FFF7E6; color: #7A5410; }
-	.ins-equiv.aviso i { color: #B7791F; }
+	.ins-equiv i { margin-right: 4px; color: var(--t-enlace, var(--t-primario, #15803D)); }
+	.ins-equiv.aviso { background: var(--t-aviso-fondo, #FFF7E6); color: var(--t-oscuro-aviso, #7A5410); }
+	.ins-equiv.aviso i { color: var(--t-oscuro-aviso, #B7791F); }
 	/* Formularios en modales (.t-form): filas flexibles en vez de floats + <br>, etiquetas claras y móvil a una columna */
 	.t-form fieldset { display: flex; flex-wrap: wrap; align-items: flex-end; margin: 0 -8px; min-width: 0; }
 	.t-form fieldset > * { flex: 0 0 100%; max-width: 100%; padding-left: 8px; padding-right: 8px; }
@@ -30,7 +30,7 @@
 	/* Modal de insumo: datos generales a la izquierda en tarjeta suave, pestañas a la derecha */
 	#modalInsumo .ins-datos { background: var(--t-fondo-alt); border: 1px solid var(--t-borde-suave); border-radius: var(--t-radio); padding: 4px 14px 6px; margin-bottom: 12px; }
 	#modalInsumo .ins-datos .nav-tabs { border-bottom-color: var(--t-borde); }
-	#modalInsumo .ins-datos .form-control { background-color: #fff; }
+	#modalInsumo .ins-datos .form-control { background-color: var(--t-campo, #fff); }
 	#modalInsumo .ins-datos .form-control[disabled] { background-color: var(--t-fondo-alt); }
 	#modalInsumo #myTab2 { display: flex; flex-wrap: wrap; }
 	#modalInsumo #myTab2 > li { float: none; }
@@ -236,13 +236,13 @@
 										<label class="t-card-titulo" style="display:inline-block; border:0; margin-bottom:0;">Receta de producción</label>
 										<button type="button" class="btn btn-sm" 
 												id="btnCrearRecetaProduccion" 
-												title="Crear nueva receta de producción" style="color: #B4432E; text-decoration: underline;
+												title="Crear nueva receta de producción" style="color: var(--t-enlace, #B4432E); text-decoration: underline;
 												background: none; border: none; background-color: transparent;">
 											<i class="fa fa-plus"></i> Nueva
 										</button>
 										<!-- v1.37.0: editar la receta elegida (sus insumos, rendimiento y costo) -->
 										<button type="button" class="btn btn-sm" id="btnEditarRecetaProduccion" title="Ver y editar la receta elegida: sus insumos y cuánto cuesta"
-												style="color: #B4432E; text-decoration: underline; background: none; border: none; background-color: transparent;">
+												style="color: var(--t-enlace, #B4432E); text-decoration: underline; background: none; border: none; background-color: transparent;">
 											<i class="fa fa-pencil"></i> Editar
 										</button>
 									</div>

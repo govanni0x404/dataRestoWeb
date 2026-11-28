@@ -126,7 +126,7 @@
 					conRendido = true;
 					tr += f.rendido;
 					var x = f.rendido - f.esperado;
-					dd = x === 0 ? '<span style="color:#006300"><i class="fa fa-check"></i> $0</span>' : '<span style="color:#b42318"><i class="fa fa-exclamation-triangle"></i> ' + fmt(x) + '</span>';
+					dd = x === 0 ? '<span class="aud-diferencia ok"><i class="fa fa-check"></i> $0</span>' : '<span class="aud-diferencia mal"><i class="fa fa-exclamation-triangle"></i> ' + fmt(x) + '</span>';
 				}
 				$a.append('<tr><td>' + esc(f.nombre) + '</td><td class="num">' + fmt(f.esperado) + '</td><td class="num">' + (f.rendido === null ? '—' : fmt(f.rendido)) + '</td><td class="num">' + (dd || '—') + '</td></tr>');
 			});

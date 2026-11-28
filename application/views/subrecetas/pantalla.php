@@ -127,13 +127,13 @@ $filaInsumo = function ($fila, $n) use ($insumos, $numeroVisible) {
 	.subreceta-listado { margin-bottom: 0; }
 	.subreceta-listado > tbody > tr { cursor: pointer; }
 	.subreceta-listado > tbody > tr > * { padding: 13px 16px; vertical-align: middle; }
-	.subreceta-listado > tbody > tr:hover > *, .subreceta-listado > tbody > tr:focus-within > * { background-color: #f3f7f4; }
+	.subreceta-listado > tbody > tr:hover > *, .subreceta-listado > tbody > tr:focus-within > * { background-color: var(--t-oscuro-fondo-alt, #f3f7f4); }
 	.subreceta-listado > tbody > tr.subreceta-activa > * { background-color: var(--t-primario-suave, #e8f5ec); }
 	.subreceta-listado > tbody > tr.subreceta-activa > th { box-shadow: inset 3px 0 var(--t-primario, #15803d); }
 	.subreceta-listado th a { color: var(--t-texto, #374151); overflow-wrap: anywhere; }
 	.subreceta-listado th a:focus-visible { outline: 2px solid var(--t-primario, #15803d); outline-offset: 3px; }
 	.subreceta-costo { white-space: nowrap; font-variant-numeric: tabular-nums; }
-	.subreceta-flecha { width: 1%; color: var(--t-primario, #15803d); }
+	.subreceta-flecha { width: 1%; color: var(--t-enlace, var(--t-primario, #15803d)); }
 	.subreceta-quitar { padding-top: 24px; }
 	.subreceta-preparacion { margin-top: 16px; }
 	@media (max-width: 991px) { .subreceta-vista { grid-template-columns: minmax(0, 1fr); gap: 0; } }

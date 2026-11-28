@@ -46,7 +46,7 @@
                     </div>
                     <div class="inv-scroll" style="max-height: 500px;">
                         <table class="table table-hover table-bordered table-condensed" style="margin-bottom: 0;">
-                            <thead style="background: #fff;">
+                            <thead>
                                 <tr>
                                     <th class="text-center" style="width: 50px;">N. Inventario</th>
                                     <th>Fecha/Hora</th>
@@ -99,7 +99,7 @@
                         <table class="table table-striped table-bordered table-condensed" 
                                id="tablaDetalle" 
                                style="margin-bottom: 0; font-size: 11px;">
-                            <thead style="background: #B4432E; color: white;">
+                            <thead>
                                 <tr>
                                     <th style="vertical-align: middle;">Producto</th>
                                     <!-- <th class="text-center" style="width: 80px; vertical-align: middle;">Un. Med.</th> -->
@@ -112,7 +112,7 @@
                             </thead>
                             <tbody>
                                 <tr>
-                                    <td colspan="8" class="text-center" style="padding: 40px;">
+                                    <td colspan="6" class="text-center" style="padding: 40px;">
                                         <em class="text-muted">
                                             Seleccione un inventario de la lista para ver el detalle
                                         </em>
@@ -125,16 +125,14 @@
                     <!-- Barra de búsqueda y total -->
                     <div class="inv-pie">
                         <div class="row">
-                            <div class="col-md-5">
-                                <label class="inv-etiqueta">Nombre Insumo</label>
+                            <div class="col-xs-12 col-sm-7 col-md-5">
+                                <label class="inv-etiqueta" for="txtBuscarInsumo">Nombre insumo</label>
                                 <div class="input-group input-group-sm">
                                     <input type="text" class="form-control" 
                                            id="txtBuscarInsumo" 
                                            placeholder="Buscar...">
-                                    <span class="input-group-btn">
-                                        <button class="btn btn-default" type="button">
-                                            <i class="fa fa-search"></i>
-                                        </button>
+                                    <span class="input-group-addon" aria-hidden="true">
+                                        <i class="fa fa-search"></i>
                                     </span>
                                 </div>
                             </div>
@@ -144,12 +142,10 @@
                                     <i class=""></i> Eliminar
                                 </button>
                             </div> -->
-                            <div class="col-md-4 col-md-offset-3 text-right">
-                                <div class="t-kpi inv-total">
+                            <div class="col-xs-12 col-sm-5 col-md-4 text-right">
+                                <div class="inv-total">
                                     <small>Total Dif. Costo</small>
-                                    <b><span class="badge badge-danger" id="totalDifCosto">
-                                        0
-                                    </span></b>
+                                    <strong id="totalDifCosto">0</strong>
                                 </div>
                             </div>
                         </div>
@@ -173,10 +169,10 @@
     @media (max-width: 480px) { .inv-vista .inv-botones, .inv-vista .inv-botones .btn { width: 100%; } }
 
     /* Inventario: dos tarjetas (historial y detalle) con cabecera suave y pie con búsqueda + total */
-    .inv-vista .inv-caja { border: 1px solid var(--t-borde); border-radius: var(--t-radio); background: #fff; overflow: hidden; margin-bottom: 14px; }
+    .inv-vista .inv-caja { border: 1px solid var(--t-borde); border-radius: var(--t-radio); background: var(--t-superficie, #fff); overflow: hidden; margin-bottom: 14px; }
     .inv-vista .inv-caja-titulo { background: var(--t-fondo-alt); border-bottom: 1px solid var(--t-borde-suave); padding: 10px 14px;
         font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: var(--t-texto-suave); }
-    .inv-vista .inv-caja-titulo i { color: var(--t-primario); margin-right: 4px; }
+    .inv-vista .inv-caja-titulo i { color: var(--t-enlace, var(--t-primario)); margin-right: 4px; }
     .inv-vista .inv-caja-titulo-flex { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; }
     .inv-vista .inv-check { margin: 0; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--t-texto); font-size: 13px; cursor: pointer; }
     .inv-vista .inv-check input { margin: 0 4px 0 0; vertical-align: -2px; }
@@ -184,15 +180,15 @@
     .inv-vista .inv-scroll .table { margin-bottom: 0; border: 0; }
     .inv-vista .inv-scroll .table > thead > tr > th { position: sticky; top: 0; z-index: 1; background: var(--t-fondo-alt) !important; color: var(--t-texto) !important; }
     .inv-vista #tablaDetalle { font-size: 12px; }
-    .inv-vista .inv-pie { border-top: 1px solid var(--t-borde-suave); padding: 12px 14px 2px; background: #fff; }
-    .inv-vista .inv-pie [class*="col-"] { margin-bottom: 10px; }
+    .inv-vista .inv-pie { border-top: 1px solid var(--t-borde-suave); padding: 12px 14px; }
+    .inv-vista .inv-pie > .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; row-gap: 10px; }
     .inv-vista .inv-etiqueta { font-size: 12px; text-transform: uppercase; letter-spacing: .3px; color: var(--t-texto-suave); font-weight: 700; margin-bottom: 5px; }
-    .inv-vista .inv-total { display: inline-block; min-width: 200px; text-align: right; box-shadow: none; }
-    .inv-vista .inv-total #totalDifCosto { background: none; color: var(--t-peligro); font-size: 22px; font-weight: 800; padding: 0; border-radius: 0; }
-    .inv-vista .inv-total b { line-height: 1.2; }
-    @media (max-width: 991px) {
-        .inv-vista .inv-total { display: block; min-width: 0; text-align: left; }
-        .inv-vista .text-right .inv-total { text-align: left; }
+    .inv-vista .inv-total { display: inline-block; min-width: 150px; padding: 8px 14px;
+        background: var(--t-fondo-alt); border: 1px solid var(--t-borde); border-radius: var(--t-radio-sm); }
+    .inv-vista .inv-total small { color: var(--t-texto-suave); }
+    .inv-vista .inv-total strong { display: block; color: var(--t-texto-fuerte); font-size: 22px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+    @media (max-width: 767px) {
+        .inv-vista .inv-total { display: block; text-align: left; }
     }
     @media (max-width: 991px) {
         #tablaDetalle th,
@@ -206,13 +202,9 @@
         background-color: var(--t-primario-suave) !important;
     }
     
-    .inventario-row.selected {
-        background-color: var(--t-primario) !important;
-        color: white !important;
-    }
-    
-    .inventario-row.selected td {
-        color: white !important;
+    .inv-vista #tbodyInventarios .inventario-row.selected > td {
+        background-color: var(--t-primario);
+        color: #fff;
         font-weight: bold;
     }
 
@@ -237,18 +229,10 @@
         margin-bottom: 20px;
     }
 
-    /* Filas con diferencias en VERDE (positivo) */
-    tr.diferencia-positiva {
-        background-color: #EEF3E4 !important;
-    }
-
-    /* Filas con diferencias en AMARILLO (negativo) */
-    tr.diferencia-negativa {
-        background-color: #FFF4DF !important;
-    }
-
-    /* Filas SIN diferencias */
-    tr.sin-diferencia {
-        background-color: white !important;
+    .inv-vista #tablaDetalle .diferencia-positiva { --inv-fondo-fila: var(--t-primario-suave, #EEF3E4); }
+    .inv-vista #tablaDetalle .diferencia-negativa { --inv-fondo-fila: var(--t-aviso-fondo, #FFF4DF); }
+    .inv-vista #tablaDetalle .sin-diferencia { --inv-fondo-fila: var(--t-superficie, #fff); }
+    .inv-vista #tablaDetalle tbody tr > td {
+        background-color: var(--inv-fondo-fila, transparent);
     }
 </style>

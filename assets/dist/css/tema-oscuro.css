@@ -1,0 +1,286 @@
+/* Paleta de pantalla. Los documentos e impresiones conservan su hoja de estilos. */
+:root {
+    color-scheme: dark;
+    --resto-cubrir-con-tema: none;
+    --t-fondo: #111412;
+    --t-superficie: #1b201d;
+    --t-fondo-alt: #222924;
+    --t-campo: #151a17;
+    --t-texto-fuerte: #f0f5f1;
+    --t-texto: #e2ebe4;
+    --t-texto-suave: #bccac0;
+    --t-texto-tenue: #9eafa3;
+    --t-placeholder: #bfcec4;
+    --t-perfil-tema-icono: #f5ce78;
+    --t-marino: var(--t-texto-fuerte);
+    --t-borde: #39463d;
+    --t-borde-suave: #2d3830;
+    --t-borde-campo: #65776a;
+    --t-primario: #197542;
+    --t-primario-osc: #156035;
+    --t-primario-suave: #1d3929;
+    --t-primario-borde: #37654b;
+    --t-enlace: #7cdda0;
+    --t-ok: var(--t-enlace);
+    --t-tinte: #1b2b21;
+    --t-tinte-2: #25382c;
+    --t-peligro: #ffa59f;
+    --t-peligro-fondo: #3a2424;
+    --t-peligro-borde: #704443;
+    --t-aviso: #f5ce78;
+    --t-aviso-fondo: #372e20;
+    --t-aviso-borde: #695631;
+    --t-info: #9dc9ff;
+    --t-info-fondo: #1c2d41;
+    --t-info-borde: #395676;
+    --t-sombra: 0 1px 3px rgb(0 0 0 / .3);
+    --t-sombra-alta: 0 14px 38px rgb(0 0 0 / .45);
+    --tf-lateral: #151a17;
+    --tf-lateral-borde: #2c3630;
+    --t-oscuro-fondo-alt: var(--t-fondo-alt);
+    --t-oscuro-primario-suave: var(--t-primario-suave);
+    --t-oscuro-texto: var(--t-texto);
+    --t-oscuro-texto-fuerte: var(--t-texto-fuerte);
+    --t-oscuro-texto-suave: var(--t-texto-suave);
+    --t-oscuro-peligro: var(--t-peligro);
+    --t-oscuro-aviso: var(--t-aviso);
+    --t-oscuro-info: var(--t-info);
+    accent-color: var(--t-primario);
+}
+
+html, body, html body .wrapper, html body .content-wrapper, html body .main-footer {
+    background: var(--t-fondo) !important;
+    color: var(--t-texto);
+}
+
+body a, body a:hover, body a:focus, html body .main-footer a { color: var(--t-enlace); }
+html body :is(h1, h2, h3, h4, h5, h6) { color: var(--t-texto-fuerte); }
+html body .content-header .header-title h1 { color: #f7f4ee; }
+html body .content-header::before { background-color: rgb(0 0 0 / .2); }
+html body :is(.text-muted, .help-block, .close, .sorting_disabled) { color: var(--t-texto-tenue); }
+html body :is(a, button, input, select, textarea):focus-visible {
+    outline: 2px solid var(--t-enlace);
+    outline-offset: 2px;
+}
+html body .close { opacity: 1; text-shadow: none; }
+
+html body :is(.panel, .box, .t-card, .t-kpi, .t-filtros, .nav.nav-tabs[class*="filtros"], .well,
+    .modal-content, .page-loader-box, .list-group-item, .panel-footer, .jumbotron, .thumbnail, .popover) {
+    background-color: var(--t-superficie);
+    color: var(--t-texto);
+    border-color: var(--t-borde);
+}
+html body .panel-body { background: var(--t-superficie); color: var(--t-texto); }
+html body .panel-heading .panel-title i { color: var(--t-enlace); }
+html body :is(.panel > .panel-heading, .panel-heading.btn-success, .modal-header, .modal-header.btn-success,
+    .modal-header.btn-success:hover, .popover-title) {
+    background: var(--t-fondo-alt) !important;
+    color: var(--t-texto-fuerte) !important;
+    border-bottom-color: var(--t-borde) !important;
+    box-shadow: none;
+}
+html body .modal-footer { background: var(--t-fondo-alt); color: var(--t-texto); border-top-color: var(--t-borde); }
+html body .modal-backdrop.in { background: #000; opacity: .65; }
+html body a.list-group-item:hover, html body a.list-group-item:focus { background: var(--t-tinte-2); color: var(--t-texto); }
+html body .list-group-item.active { background: var(--t-primario); color: #fff; }
+html body fieldset { border-color: var(--t-borde); }
+html body legend { color: var(--t-texto-fuerte); border-bottom-color: var(--t-borde); }
+
+html body :is(.form-control, select:where(:not(#restoApariencia)), [contenteditable="true"], .dataTables_filter input, .dataTables_length select,
+    .select2-container--default .select2-selection--single, .select2-container--default .select2-selection--multiple,
+    .select2-search--dropdown .select2-search__field) {
+    background: var(--t-campo);
+    color: var(--t-texto);
+    border-color: var(--t-borde-campo);
+}
+html body :is(input, textarea)::placeholder { color: var(--t-placeholder) !important; opacity: 1; }
+html body :is(.form-control[readonly], .form-control[disabled], select:disabled, fieldset:disabled .form-control,
+    .select2-container--default.select2-container--disabled .select2-selection--single) {
+    background: var(--t-fondo-alt);
+    color: var(--t-texto-suave);
+}
+html body select :is(option, optgroup) { background-color: var(--t-campo); color: var(--t-texto); }
+html body select :is(option:disabled, optgroup:disabled, optgroup:disabled option) { color: var(--t-placeholder); }
+html body .input-group-addon { background: var(--t-fondo-alt); color: var(--t-texto-suave); border-color: var(--t-borde-campo); }
+html body .checkbox label::before, html body .radio label::before {
+    background: var(--t-campo); border-color: var(--t-borde-campo);
+}
+html body .checkbox input:checked + label::before, html body .radio input:checked + label::before { background: var(--t-primario); }
+html body .checkbox input:checked + label::after { color: #fff; }
+
+html body :is(.btn-default, .btn-editar-cliente, .pagination > li:not(.active) > a, .pagination > li:not(.active) > span),
+html body .dataTables_wrapper .dataTables_paginate .paginate_button:not(.current) {
+    background: var(--t-fondo-alt) !important;
+    border-color: var(--t-borde-campo) !important;
+    color: var(--t-texto) !important;
+    box-shadow: none;
+}
+html body :is(.btn-default, .btn-editar-cliente, .pagination > li:not(.active) > a):hover,
+html body .dataTables_wrapper .dataTables_paginate .paginate_button:not(.current):not(.disabled):hover {
+    background: var(--t-tinte-2) !important;
+}
+html body .dataTables_wrapper .dataTables_paginate .paginate_button.disabled { color: var(--t-texto-tenue) !important; opacity: .65; }
+html body .btn-info { background: var(--t-info-fondo); border-color: var(--t-info-borde); color: var(--t-info); }
+html body .btn-warning { background: #8a5b18; border-color: #bc8c43; color: #fff; }
+html body .btn-danger { background: #a53636; border-color: #b95250; color: #fff; }
+html body :is(.btn-warning, .btn-danger):hover { filter: brightness(1.12); }
+html body :is(.text-danger, .text-danger:hover) { color: var(--t-peligro) !important; }
+html body :is(.text-warning, .text-warning:hover) { color: var(--t-aviso) !important; }
+html body :is(.text-info, .text-info:hover) { color: var(--t-info) !important; }
+html body :is(.color-green, .text-success, .btn-link, sup > a[onclick]) { color: var(--t-enlace) !important; }
+html body sup > a[onclick]:hover { color: #fff !important; }
+html body :is(.alert-success, .bg-success) { background: var(--t-primario-suave); border-color: var(--t-primario-borde); color: var(--t-enlace); }
+html body :is(.alert-info, .bg-info) { background: var(--t-info-fondo); border-color: var(--t-info-borde); color: var(--t-info); }
+html body :is(.alert-warning, .bg-warning) { background: var(--t-aviso-fondo); border-color: var(--t-aviso-borde); color: var(--t-aviso); }
+html body :is(.alert-danger, .bg-danger) { background: var(--t-peligro-fondo); border-color: var(--t-peligro-borde); color: var(--t-peligro); }
+
+html body :is(.table, table.dataTable, .dataTables_wrapper) { color: var(--t-texto); }
+html body :is(.table, table.dataTable) thead :is(th, td),
+html body :is(.table, table.dataTable) tfoot :is(th, td) {
+    background: var(--t-fondo-alt) !important; color: var(--t-texto) !important; border-color: var(--t-borde) !important;
+}
+html body :is(.table, table.dataTable) tbody :is(th, td) { border-color: var(--t-borde); }
+html body table.dataTable tbody :is(th, td) { border-bottom-color: var(--t-borde) !important; }
+html body :is(.table, table.dataTable) tbody tr { background-color: var(--t-superficie); }
+html body :is(.table-striped > tbody > tr:nth-of-type(odd), table.dataTable.stripe tbody tr.odd,
+    table.dataTable.display tbody tr.odd, table.dataTable.display tbody tr.odd > .sorting_1,
+    table.dataTable.order-column.stripe tbody tr.odd > .sorting_1) { background-color: var(--t-fondo-alt); }
+html body :is(table.dataTable.display tbody tr.even > .sorting_1, table.dataTable.order-column.stripe tbody tr.even > .sorting_1) {
+    background-color: var(--t-superficie);
+}
+html body :is(.table-hover, table.dataTable.display, table.dataTable.hover) tbody tr:hover > :is(td, th) {
+    background-color: var(--t-tinte-2);
+}
+html body :is(.table, table.dataTable) tbody tr.selected > :is(td, th) { background-color: var(--t-primario-suave); color: var(--t-texto); }
+html body .table-bordered, html body .table-responsive { border-color: var(--t-borde); }
+html body :is(.nav-tabs, .nav-tabs > li > a) { border-bottom-color: var(--t-borde); }
+html body .nav-tabs > li > a { color: var(--t-texto-suave); }
+html body .nav-tabs > li > a:hover { background-color: var(--t-fondo-alt); }
+html body .nav-tabs > li.active > a { background-color: var(--t-fondo-alt); color: var(--t-enlace) !important; }
+
+html body :is(.dropdown-menu, .select2-dropdown, .daterangepicker, .ui-autocomplete, .ui-datepicker) {
+    background: var(--t-superficie); color: var(--t-texto); border-color: var(--t-borde); box-shadow: var(--t-sombra-alta);
+}
+html body .dropdown-menu > li > a, html body .select2-container--default .select2-selection--single .select2-selection__rendered { color: var(--t-texto); }
+html body .dropdown-menu > li > a:hover, html body .dropdown-menu > li > a:focus { background: var(--t-tinte-2); color: var(--t-texto-fuerte); }
+html body .dropdown-menu .divider { background: var(--t-borde); }
+html body .select2-container--default :is(.select2-results__option[aria-selected="true"], .select2-results__option--selected) {
+    background: var(--t-tinte-2); color: var(--t-texto);
+}
+html body .select2-container--default .select2-results__option--highlighted { background: var(--t-primario); color: #fff; }
+html body .select2-container--default :is(.select2-results__option[aria-disabled="true"], .select2-results__option--disabled, .select2-results__message) {
+    background: var(--t-fondo-alt); color: var(--t-placeholder);
+}
+html body .select2-container--default .select2-selection--single .select2-selection__placeholder { color: var(--t-placeholder); }
+/* Los formularios antiguos usan Select2 3 y los más nuevos usan la selección moderna. */
+html body .select2-container :is(.select2-choice, .select2-choices),
+html body .select2-drop .select2-search input {
+    background: var(--t-campo); color: var(--t-texto); border-color: var(--t-borde-campo);
+}
+html body .select2-container .select2-choice .select2-arrow { background: transparent; }
+html body .select2-container .select2-choice .select2-arrow b {
+    width: 6px; height: 6px; margin: 8px 0 0 4px; background: none;
+    border: solid var(--t-placeholder); border-width: 0 1px 1px 0; transform: rotate(45deg);
+}
+html body .select2-container .select2-choice.select2-default { color: var(--t-placeholder) !important; }
+html body .select2-container:has(+ select > option:is([value=""], [value="0"]):checked) .select2-chosen { color: var(--t-placeholder); }
+html body .select2-container.select2-container-disabled :is(.select2-choice, .select2-choices) {
+    background: var(--t-fondo-alt); color: var(--t-texto-suave); border-color: var(--t-borde-campo);
+}
+html body .select2-container.select2-container-disabled .select2-choice .select2-arrow { background: transparent; }
+html body .select2-drop { background: var(--t-superficie); color: var(--t-texto); border-color: var(--t-borde-campo); }
+html body .select2-drop .select2-results .select2-highlighted { background: var(--t-primario); color: #fff; }
+html body .select2-drop .select2-results .select2-highlighted ul { background: transparent; color: inherit; }
+html body .select2-drop .select2-results li em { background: transparent; color: inherit; font-weight: 700; }
+html body .select2-drop .select2-results :is(.select2-disabled, .select2-disabled.select2-highlighted,
+    .select2-no-results, .select2-searching, .select2-selection-limit, .select2-more-results) {
+    background-color: var(--t-fondo-alt); color: var(--t-placeholder);
+}
+html body :is(.daterangepicker .calendar-date, .daterangepicker .calendar-table,
+    .daterangepicker .ranges li, .daterangepicker .input-mini, .ui-datepicker .ui-widget-header) {
+    background: var(--t-fondo-alt); color: var(--t-texto); border-color: var(--t-borde);
+}
+html body :is(.daterangepicker td.in-range, .daterangepicker td.available:hover, .daterangepicker th.available:hover,
+    .daterangepicker .ranges li:hover) { background: var(--t-tinte-2); color: var(--t-texto-fuerte); }
+html body .daterangepicker :is(td.active, td.active:hover, .ranges li.active) { background: var(--t-primario); color: #fff; }
+html body .daterangepicker :is(td.off:not(.active), td.disabled, td.week, th.week) { color: var(--t-texto-tenue); }
+html body .daterangepicker .daterangepicker_input label, html body .daterangepicker .range_inputs label { color: var(--t-texto-suave); }
+html body .daterangepicker::after { border-bottom-color: var(--t-superficie); }
+
+html body :is(.sweet-alert, #toast-container .toast, .page-loader-box) { background: var(--t-superficie) !important; color: var(--t-texto); }
+html body .sweet-alert :is(p, input) { color: var(--t-texto); }
+html body .sweet-alert input { background: var(--t-campo); border-color: var(--t-borde-campo); }
+html body .sweet-alert button.cancel { background: var(--t-fondo-alt) !important; border-color: var(--t-borde-campo); }
+html body .sweet-alert button.cancel:hover { background: var(--t-tinte-2) !important; }
+html body .sweet-alert .sa-icon.sa-success :is(.sa-fix) { background: var(--t-superficie); }
+html body .sweet-alert .sa-icon.sa-success::before, html body .sweet-alert .sa-icon.sa-success::after { background: var(--t-superficie); }
+html body #toast-container :is(.toast-title, .toast-message, .toast-close-button) { color: var(--t-texto-fuerte) !important; text-shadow: none; }
+html body #toast-container > .toast { border-color: var(--t-borde); border-left-color: var(--tc); }
+html body #toast-container > .toast-success { --tc: var(--t-enlace); --tc-suave: var(--t-primario-suave); }
+html body #toast-container > .toast-error { --tc: var(--t-peligro); --tc-suave: var(--t-peligro-fondo); }
+html body #toast-container > .toast-warning { --tc: var(--t-aviso); --tc-suave: var(--t-aviso-fondo); }
+html body #toast-container > .toast-info { --tc: var(--t-info); --tc-suave: var(--t-info-fondo); }
+html body .page-loader.visible { background: var(--t-fondo); }
+html body .page-loader.visible.solo-datos { background: rgb(0 0 0 / .18); }
+
+/* Extensiones del tema sobre Bootstrap y los módulos con superficies propias. */
+html body :is(.t-kpi.destacado, .rep-kpis .statistic-box.rep-kpi-destacado, .dash .dash-kpi.destacado) {
+    background: var(--t-primario-suave) !important;
+}
+html body :is(.rep-kpis .statistic-box, .dash .dash-filtros, .dash .dash-kpi, .dash .dsa-kpi, .dash .dsa-card) {
+    background-color: var(--t-superficie) !important;
+}
+html body .rep-kpis .statistic-box.rep-kpi-destacado :is(h2, .statistic_icon i) { color: var(--t-enlace); }
+html body :is(label.op-switch, .cc-tabla .cc-chip.no) { background: var(--t-fondo-alt); color: var(--t-texto); }
+html body label.op-switch:has(input:checked) { background: var(--t-primario-suave); }
+html body nav.navbar.bootsnav li.dropdown ul.dropdown-menu { background-color: var(--t-superficie); }
+@media (max-width: 992px) {
+    html body nav.navbar.bootsnav, html body .main-header .top-nav { background: var(--t-superficie) !important; }
+    html body .navbar-top-links li a .dropdowm-icon { background: var(--t-fondo-alt); border-color: var(--t-borde); color: var(--t-aviso); }
+    html body .navbar-top-links .dropdown-user { border-top-color: var(--t-primario-borde); }
+    html body .navbar-top-links .dropdown-user > li > a { border-color: var(--t-borde); }
+    html body .navbar-top-links .dropdown-user > li.active > a {
+        background: var(--t-primario-suave); color: var(--t-enlace) !important;
+    }
+}
+
+/* Caja: se adaptan el plano y las mesas neutras. Los colores escogidos en Herramientas se respetan. */
+html body .mesas-plano { background-color: var(--t-campo); }
+html body .mesas-plano.editando {
+    background: var(--t-campo) radial-gradient(rgb(124 221 160 / .18) 1px, transparent 1px) 0 0 / 20px 20px;
+}
+html body .caja-mesas:not(.color-libre-personalizado) :is(.mesa-card.libre:not(.reservada), .mesas-leyenda i.libre) {
+    background: var(--t-fondo-alt);
+    border-color: var(--t-borde-campo);
+    color: var(--t-texto);
+}
+html body .caja-mesas:not(.color-bloqueada-personalizado) :is(.mesa-card.bloqueada, .mesas-leyenda i.bloqueada) {
+    background: #303632;
+    border-color: #778278;
+    color: var(--t-texto-suave);
+}
+html body :is(.mesa-card.reservada, .mesas-leyenda i.reservada) { background: var(--t-info-fondo); border-color: var(--t-info); color: var(--t-info); }
+html body .mesa-card.reservada .estado, html body .mesa-drawer-titulo i { color: var(--t-info); }
+html body :is(.caja-linea .cantidad input, .caja-chk-imprimir .cbo-papel) {
+    background: var(--t-campo); color: var(--t-texto-fuerte); border-color: var(--t-borde-campo);
+}
+html body .caja-linea .cantidad input:disabled { background: var(--t-fondo-alt); color: var(--t-texto-suave); }
+html body .caja-panel-selector .caja-espera-badge { background: var(--t-aviso-fondo); color: var(--t-aviso); }
+html body .mesa-drawer-fondo.visible { background: rgb(0 0 0 / .64); }
+
+html body .dsa {
+    --dsa-grilla: var(--t-borde);
+    --dsa-tenue: var(--t-texto-tenue);
+    --dsa-sube: var(--t-enlace);
+    --dsa-baja: var(--t-peligro);
+}
+html body :is(.rep-panel-filtros, .rep-filtros, .rep-card) {
+    background-color: var(--t-superficie); color: var(--t-texto);
+}
+html body .rep-exportar .btn { background-color: var(--t-fondo-alt) !important; }
+html body .rep-exportar .btn:hover, html body .rep-exportar .btn:focus {
+    background-color: var(--t-tinte-2) !important; color: var(--t-enlace) !important;
+}
+html body .rep-exportar .btn-danger i { color: var(--t-peligro) !important; }
+html body .rep-exportar .btn-success i { color: var(--t-enlace) !important; }
+html body .t-config .t-config-footer { background: var(--t-superficie); }

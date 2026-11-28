@@ -7,7 +7,7 @@
 	   ===================================================================== */
 	(function ($) {
 		var URL = "<?php echo base_url(); ?>index.php/Dashboard/analitica";
-		var AZUL = '#2a78d6', NARANJO = '#eb6834', GRILLA = '#e1e0d9', TENUE = '#898781';
+		var AZUL = '#2a78d6', NARANJO = '#eb6834';
 		var DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 		var graficos = {};
 		var pedido = 0;
@@ -246,9 +246,11 @@
 			graficos[id] = new Chart(document.getElementById(id), config);
 		}
 		function ejes() {
+			var colorEje = function () { return getComputedStyle(document.querySelector('.dsa')).getPropertyValue('--dsa-tenue').trim(); };
+			var colorGrilla = function () { return getComputedStyle(document.querySelector('.dsa')).getPropertyValue('--dsa-grilla').trim(); };
 			return {
-				x: { grid: { display: false }, ticks: { color: TENUE, font: { size: 11 } } },
-				y: { beginAtZero: true, grid: { color: GRILLA, lineWidth: 1, drawBorder: false }, ticks: { color: TENUE, font: { size: 11 }, maxTicksLimit: 5, callback: function (v) { return compacto(v); } } }
+				x: { grid: { display: false }, ticks: { color: colorEje, font: { size: 11 } } },
+				y: { beginAtZero: true, grid: { color: colorGrilla, lineWidth: 1, drawBorder: false }, ticks: { color: colorEje, font: { size: 11 }, maxTicksLimit: 5, callback: function (v) { return compacto(v); } } }
 			};
 		}
 		function tooltipBase() {

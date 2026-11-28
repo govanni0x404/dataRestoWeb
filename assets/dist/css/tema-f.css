@@ -186,3 +186,35 @@ label.op-switch:has(input:checked) { border-color: var(--t-primario); background
 .op-switch-texto b { display: block; font-size: 14px; font-weight: 700; color: var(--t-texto-fuerte, #1F2937); }
 .op-switch-texto b i { margin-right: 4px; color: var(--t-primario); }
 .op-switch-texto small { display: block; margin-top: 3px; font-size: 12px; line-height: 1.4; color: var(--t-texto-suave, #6B7280); }
+
+/* Selector de apariencia dentro del menú del perfil. */
+:root { color-scheme: light dark; }
+html body .navbar-top-links .dropdown-user > li { border-bottom-color: var(--t-borde); }
+html body .navbar-top-links .dropdown-user > li:last-child { border-bottom: 0; }
+html body .navbar-top-links .dropdown-user > .t-perfil-apariencia { padding: 0; color: var(--t-texto); }
+html body .navbar-top-links .dropdown-user > .t-perfil-apariencia[hidden] { display: none; }
+.t-perfil-tema { position: relative; }
+.t-perfil-tema > i {
+    position: absolute; top: 50%; transform: translateY(-50%); pointer-events: none;
+    color: var(--t-perfil-tema-icono, #805600);
+}
+.t-perfil-tema > .fa-moon-o { inset-inline-start: 10px; }
+.t-perfil-tema > .fa-angle-down { inset-inline-end: 11px; }
+.t-perfil-tema > select {
+    appearance: none; display: block; width: 100%; min-height: 38px;
+    padding: 6px 28px 6px 32px; border: 0; border-radius: 8px;
+    background: transparent; color: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
+}
+.t-perfil-tema > select:hover { background: var(--t-perfil-tema-hover, var(--t-fondo-alt)); }
+.t-perfil-tema > select:focus-visible { outline: 2px solid var(--t-perfil-tema-icono, #805600); outline-offset: -2px; }
+@media (min-width: 993px) {
+    html body .navbar-top-links .dropdown-user > li { border-bottom-color: rgb(255 255 255 / .14); }
+    html body .navbar-top-links .dropdown-user > .t-perfil-apariencia {
+        color: #f3eee7; --t-perfil-tema-hover: rgb(255 255 255 / .08); --t-perfil-tema-icono: #e3b04b;
+    }
+    .t-perfil-tema > select { color-scheme: dark; }
+}
+@media (max-width: 992px) {
+    .main-header:has(.navbar-top-links > .dropdown.open > .dropdown-user) { position: relative; z-index: 1041; }
+    .main-header .top-nav:has(.navbar-top-links > .dropdown.open > .dropdown-user) { z-index: 101; }
+}

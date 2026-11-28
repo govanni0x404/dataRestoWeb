@@ -25,10 +25,13 @@ $fechaActual = date('d-m-Y');
 	#modalVerDetalleDeOperaciones fieldset { padding: 14px 8px 4px; overflow: hidden; background: var(--t-fondo-alt, #FBF8F3); border-bottom: 1px solid var(--t-borde, #EADFD2); border-radius: 14px 14px 0 0; }
 	#modalVerDetalleDeOperaciones fieldset label, #ModalCambioFormaDePago fieldset label { font-size: 12px; color: var(--t-texto-suave, #7A6A5E); letter-spacing: .3px; font-weight: 600; margin-bottom: 5px; }
 	#modalVerDetalleDeOperaciones fieldset > div { margin-bottom: 10px; }
-	#modalVerDetalleDeOperaciones fieldset input[disabled] { background: #fff; font-weight: 600; color: var(--t-texto, #3A2A22); }
-	#modalVerDetalleDeOperaciones fieldset sup { top: 0; margin-left: 6px; }
-	#modalVerDetalleDeOperaciones fieldset sup a { cursor: pointer; display: inline-block; font-size: 10px; padding: 2px 8px; border-radius: 999px; background: var(--t-primario-suave, #FBEEE8); border: 1px solid var(--t-primario-borde, #EFD2C6); color: var(--t-primario, #B4432E); text-decoration: none; }
-	#modalVerDetalleDeOperaciones fieldset sup a:hover { background: var(--t-primario, #B4432E); border-color: var(--t-primario, #B4432E); color: #fff; }
+	#modalVerDetalleDeOperaciones fieldset input[disabled] { background: var(--t-campo, #fff); font-weight: 600; color: var(--t-texto-fuerte, #3A2A22); }
+	.detalle-pago-cab { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; margin-bottom: 5px; }
+	#modalVerDetalleDeOperaciones fieldset .detalle-pago-cab label { margin-bottom: 0; }
+	.detalle-cambiar-pago { font-size: 10px; font-weight: 700; line-height: 1; padding: 2px 8px; border-radius: 999px;
+		background: var(--t-primario-suave, #FBEEE8); border: 1px solid var(--t-primario-borde, #EFD2C6); color: var(--t-enlace, var(--t-primario-osc)); }
+	.detalle-cambiar-pago:hover { background: var(--t-primario); border-color: var(--t-primario); color: #fff; }
+	.detalle-cambiar-pago:focus-visible { outline: 2px solid var(--t-enlace, var(--t-primario)); outline-offset: 2px; }
 	#modalVerDetalleDeOperaciones .modal-body .modal-footer { margin: 16px -20px -18px; }
 	#ModalCambioFormaDePago fieldset { overflow: hidden; margin: 0 -10px; }
 	#ModalCambioFormaDePago fieldset > div { margin-bottom: 12px; }
@@ -169,13 +172,14 @@ $fechaActual = date('d-m-Y');
                                 </div>
                                 <div class="col-md-4 ">
                                     <label for="folioDte">FOLIO</label>
-                                    <input type="number" disabled class="form-control input-sm input-sm" name="folioDte"
+                                    <input type="text" disabled class="form-control input-sm input-sm" name="folioDte"
                                         id="folioDte" requerido="no" value="">
                                 </div>
                                 <div class="col-md-4 ">
-                                    <label for="idFormaDePago">FORMA DE PAGO
-                                        <sup onclick="AbrirModalCambioFpago()"><a>CAMBIAR</a></sup>
-                                    </label>
+                                    <div class="detalle-pago-cab">
+                                        <label for="idFormaDePago">FORMA DE PAGO</label>
+                                        <button type="button" class="detalle-cambiar-pago" onclick="AbrirModalCambioFpago()">CAMBIAR</button>
+                                    </div>
                                     <input type="text" disabled class="form-control input-sm input-sm"
                                         name="idFormaDePago" id="idFormaDePago" requerido="no" value="">
                                 </div>

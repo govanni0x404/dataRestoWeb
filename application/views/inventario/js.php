@@ -50,7 +50,7 @@ $(document).ready(function(){
                 $('#tbodyInventarios').html(html);
                 $('#tablaDetalle tbody').html(`
                     <tr>
-                        <td colspan="8" class="text-center" style="padding: 40px;">
+                        <td colspan="6" class="text-center" style="padding: 40px;">
                             <em class="text-muted">Seleccione un inventario</em>
                         </td>
                     </tr>

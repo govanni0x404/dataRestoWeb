@@ -48,8 +48,6 @@
 </script>
 <!-- lobipanel js -->
 <script src="<?php echo base_url() ?>assets/plugins/lobipanel/lobipanel.js"></script>
-<!-- animsition js -->
-<script src="<?php echo base_url() ?>assets/plugins/animsition/js/animsition.min.js"></script>
 <!-- bootsnav js -->
 <script src="<?php echo base_url() ?>assets/plugins/bootsnav/js/bootsnav.min.js"></script>
 <!-- SlimScroll js -->
@@ -159,7 +157,7 @@
 <!-- Start Theme label Script
         =====================================================================-->
 <!-- Dashboard js -->
-<script src="<?php echo base_url() ?>assets/dist/js/dashboard.js"></script>
+<script src="<?php echo base_url() ?>assets/dist/js/dashboard.js?v=2"></script>
 <!-- Redirect js -->
 <script src="<?php echo base_url() ?>/assets/redirect/jquery.redirect.js"></script>
 <!-- Sweet Alert -->
@@ -400,7 +398,7 @@
 
   // menuTop abre un div más de los que cierra este archivo, por lo que el pie quedaba dentro de .content-wrapper
   // (con su margen lateral duplicado). Se deja al final de .wrapper, donde theme.css lo pega al borde inferior.
-  $(function(){ $('.main-footer').appendTo('.wrapper.animsition'); });
+  $(function(){ $('.main-footer').appendTo('.wrapper.resto-layout'); });
 
   // Algunas secciones (p. ej. Compras) cargan su vista después de menuFooter: su contenido quedaba fuera de
   // .content-wrapper, arriba del pie y debajo de la barra lateral. Se mueve al área de contenido antes de que
@@ -448,6 +446,59 @@
       $nav.find('.dropdown-menu li.dropdown.t-actual').addClass('open');
     }
   });
+
+  // La preferencia de apariencia se aplica al documento abierto y se comparte entre pestañas de este navegador.
+  (function () {
+    var clave = 'restoWeb.apariencia', raiz = document.documentElement;
+    var opcion = document.getElementById('restoApariencia'), grupo = document.getElementById('restoOpcionApariencia');
+    if (!opcion || !grupo) return;
+    var meta = document.querySelector('meta[name="color-scheme"]'), hoja = document.getElementById('restoTemaOscuro');
+    var sistema = window.matchMedia('(prefers-color-scheme: dark)');
+    var chart = window.Chart, colorGrafico = chart && chart.defaults.color, bordeGrafico = chart && chart.defaults.borderColor;
+    function actualizarGraficos() {
+      if (!chart) return;
+      var css = getComputedStyle(raiz);
+      var oscuro = !!css.getPropertyValue('--t-superficie').trim();
+      var color = oscuro ? css.getPropertyValue('--t-texto-suave').trim() : colorGrafico;
+      if (chart.defaults.color === color) return;
+      chart.defaults.color = color;
+      chart.defaults.borderColor = oscuro ? css.getPropertyValue('--t-borde').trim() : bordeGrafico;
+      Object.values(chart.instances).forEach(function (grafico) { grafico.update('none'); });
+    }
+    function aplicar(valor) {
+      var tema = valor === 'light' || valor === 'dark' ? valor : '';
+      if (tema) raiz.dataset.tema = tema;
+      else delete raiz.dataset.tema;
+      meta.content = tema || 'light dark';
+      hoja.media = tema === 'dark' ? 'screen' : tema === 'light' ? 'not all' : 'screen and (prefers-color-scheme: dark)';
+      opcion.value = tema;
+      requestAnimationFrame(actualizarGraficos);
+    }
+    opcion.value = raiz.dataset.tema || '';
+    grupo.hidden = false;
+    grupo.addEventListener('click', function (e) { e.stopPropagation(); });
+    opcion.addEventListener('change', function () {
+      aplicar(opcion.value);
+      try {
+        if (opcion.value) localStorage.setItem(clave, opcion.value);
+        else localStorage.removeItem(clave);
+      } catch (e) {}
+    });
+    opcion.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape' && e.key !== 'Tab') e.stopPropagation();
+    });
+    window.addEventListener('storage', function (e) {
+      if (e.key === clave || e.key === null) aplicar(e.key === clave ? e.newValue : '');
+    });
+    function marcarSistema() {
+      opcion.options[0].title = 'El dispositivo está en modo ' + (sistema.matches ? 'oscuro' : 'claro');
+      requestAnimationFrame(actualizarGraficos);
+    }
+    if (sistema.addEventListener) sistema.addEventListener('change', marcarSistema);
+    else if (sistema.addListener) sistema.addListener(marcarSistema);
+    hoja.addEventListener('load', actualizarGraficos);
+    marcarSistema();
+  }());
 
   // Barra lateral contraída (solo íconos), escritorio. El botón de arriba la oculta o la muestra y queda recordado en
   // este navegador (menuTop pone la clase t-lateral-mini en <html> antes de pintar). Contraída, al abrir un grupo o el

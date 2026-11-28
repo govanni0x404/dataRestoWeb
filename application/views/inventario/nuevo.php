@@ -101,7 +101,7 @@
     .inv-vista .inv-botones .btn { font-weight: 600; }
     .inv-vista .inv-botones .btn i { color: inherit; margin-right: 4px; }
     .inv-vista .inv-etiqueta { font-size: 12px; text-transform: uppercase; letter-spacing: .3px; color: var(--t-texto-suave); font-weight: 700; margin-bottom: 5px; }
-    .inv-vista .inv-caja { border: 1px solid var(--t-borde); border-radius: var(--t-radio); background: #fff; margin-bottom: 14px; }
+    .inv-vista .inv-caja { border: 1px solid var(--t-borde); border-radius: var(--t-radio); background: var(--t-superficie, #fff); margin-bottom: 14px; }
     .inv-vista .inv-scroll { overflow: auto; }
     .inv-vista .inv-scroll .table { margin-bottom: 0; border: 0; }
     .inv-vista .inv-scroll .table > thead > tr > th { position: sticky; top: 0; z-index: 1; background: var(--t-fondo-alt) !important; color: var(--t-texto) !important; }
@@ -110,7 +110,7 @@
         border-radius: var(--t-radio-sm); background: var(--t-fondo-alt); cursor: pointer; font-weight: 400; }
     .inv-vista .inv-modo input { margin: 0; }
     .inv-vista .inv-modo small { flex-basis: 100%; color: var(--t-texto-tenue); font-size: 12px; padding-left: 20px; }
-    .inv-vista .inv-modo:has(input:checked) { border-color: var(--t-primario); background: var(--t-primario-suave); }
+    .inv-vista .inv-modo:has(input:checked) { border-color: var(--t-enlace, var(--t-primario)); background: var(--t-primario-suave); }
     .inv-vista .inv-nuevo { margin-top: 16px; }
     .inv-vista .inv-agregar { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; padding: 14px; border-bottom: 1px solid var(--t-borde-suave); }
     .inv-vista .inv-buscador { position: relative; flex: 2 1 300px; }
@@ -121,7 +121,7 @@
     .inv-vista .inv-cantidad { flex: 0 1 140px; }
     .inv-vista .inv-cantidad input { font-size: 16px; font-weight: 700; text-align: right; }
     .inv-vista .inv-boton { flex: 0 1 130px; }
-    .inv-vista .inv-resultados { display: none; position: absolute; left: 0; right: 0; top: 100%; z-index: 30; max-height: 300px; overflow: auto; background: #fff;
+    .inv-vista .inv-resultados { display: none; position: absolute; left: 0; right: 0; top: 100%; z-index: 30; max-height: 300px; overflow: auto; background: var(--t-superficie, #fff);
         border: 1px solid var(--t-borde); border-radius: 0 0 var(--t-radio-sm) var(--t-radio-sm); box-shadow: 0 8px 20px rgba(0,0,0,.12); }
     .inv-vista .inv-resultados .inv-res { display: flex; justify-content: space-between; gap: 10px; padding: 8px 12px; cursor: pointer; border-bottom: 1px solid var(--t-borde-suave); }
     .inv-vista .inv-resultados .inv-res:hover, .inv-vista .inv-resultados .inv-res.activo { background: var(--t-primario-suave); }
@@ -130,7 +130,7 @@
     .inv-vista #tablaNuevo { font-size: 13px; }
     .inv-vista #tablaNuevo td { vertical-align: middle; }
     .inv-vista #tablaNuevo .inv-cant { width: 110px; margin-left: auto; text-align: right; font-weight: 700; height: 30px; padding: 4px 8px; }
-    .inv-vista #tablaNuevo .positivo { color: #2e7d32; font-weight: 700; }
+    .inv-vista #tablaNuevo .positivo { color: var(--t-enlace, #2e7d32); font-weight: 700; }
     .inv-vista #tablaNuevo .negativo { color: var(--t-peligro); font-weight: 700; }
     .inv-vista .inv-pie-nuevo { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; padding: 12px 14px; border-top: 1px solid var(--t-borde-suave); }
     .inv-vista .inv-obs { flex: 1 1 280px; }

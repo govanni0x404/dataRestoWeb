@@ -864,9 +864,9 @@ En la Caja las salsas y los extras siempre son opcionales."); ?></div>
     .emp-nombre { font-weight: 600; color: var(--t-texto-fuerte); }
     .emp-rut { white-space: nowrap; }
     .emp-sub { display: block; font-size: 12px; color: var(--t-texto-tenue); }
-    .emp-chip { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; white-space: nowrap; border: 1px solid var(--t-borde); background: #f6f7f9; color: var(--t-texto-tenue); }
-    .emp-chip.ok { background: var(--t-primario-suave); color: var(--t-primario-osc); border-color: var(--t-primario-borde); }
-    .emp-chip.aviso { background: #fff7e0; color: #8a6200; border-color: #f0dc9c; }
+    .emp-chip { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; white-space: nowrap; border: 1px solid var(--t-borde); background: var(--t-oscuro-fondo-alt, #f6f7f9); color: var(--t-texto-tenue); }
+    .emp-chip.ok { background: var(--t-primario-suave); color: var(--t-enlace, var(--t-primario-osc)); border-color: var(--t-primario-borde); }
+    .emp-chip.aviso { background: var(--t-aviso-fondo, #fff7e0); color: var(--t-oscuro-aviso, #8a6200); border-color: #f0dc9c; }
     .emp-acciones { white-space: nowrap; text-align: right; }
     .emp-acciones .btn { margin-left: 4px; }
     .emp-acciones .btn i { margin-right: 3px; color: inherit; }
@@ -877,7 +877,7 @@ En la Caja las salsas y los extras siempre son opcionales."); ?></div>
     .emp-ayuda i { margin-right: 4px; }
     .emp-form label { font-size: 12px; color: var(--t-texto-suave); text-transform: uppercase; letter-spacing: .3px; }
     .emp-form .form-control[disabled] { background: var(--t-fondo-alt); color: var(--t-texto); cursor: not-allowed; }
-    .emp-form .emp-de-intranet { margin-left: 6px; font-size: 10px; text-transform: none; letter-spacing: 0; color: var(--t-primario-osc); }
+    .emp-form .emp-de-intranet { margin-left: 6px; font-size: 10px; text-transform: none; letter-spacing: 0; color: var(--t-enlace, var(--t-primario-osc)); }
     .emp-sucursales tr.emp-no-vigente td { color: var(--t-texto-tenue); background: var(--t-fondo-alt); }
     .emp-sucursales select.form-control, .emp-sucursales input.form-control { height: 32px; padding: 4px 8px; min-width: 150px; }
     .emp-sucursales input.emp-codigo { min-width: 110px; max-width: 130px; }
@@ -908,8 +908,8 @@ En la Caja las salsas y los extras siempre son opcionales."); ?></div>
     }
     .t-config .tablink i { margin-right: 6px; color: var(--t-texto-tenue); }
     .t-config .tablink:hover { color: var(--t-texto); }
-    .t-config .tablink.active { color: var(--t-primario); border-bottom-color: var(--t-primario); }
-    .t-config .tablink.active i { color: var(--t-primario); }
+    .t-config .tablink.active { color: var(--t-enlace, var(--t-primario)); border-bottom-color: var(--t-primario); }
+    .t-config .tablink.active i { color: var(--t-enlace, var(--t-primario)); }
     .t-config .tablink:focus { outline: none; }
     .t-config .tablink:focus-visible { box-shadow: inset 0 0 0 2px rgba(180, 67, 46, .25); }
 
@@ -921,7 +921,7 @@ En la Caja las salsas y los extras siempre son opcionales."); ?></div>
 
     /* Tarjetas de configuración */
     .t-config .config-card {
-        background: #fff; border: 1px solid var(--t-borde); border-radius: var(--t-radio); box-shadow: var(--t-sombra);
+        background: var(--t-superficie, #fff); border: 1px solid var(--t-borde); border-radius: var(--t-radio); box-shadow: var(--t-sombra);
         margin-bottom: 18px; align-self: start;
     }
     .t-config .config-grid .config-card { margin-bottom: 0; }
@@ -931,7 +931,7 @@ En la Caja las salsas y los extras siempre son opcionales."); ?></div>
     .t-config .config-card .panel-title {
         margin: 0; font-size: 12px; font-weight: 700; color: var(--t-texto-suave); text-transform: uppercase; letter-spacing: .4px;
     }
-    .t-config .config-card .panel-title i { margin-right: 6px; color: var(--t-primario); font-size: 14px; }
+    .t-config .config-card .panel-title i { margin-right: 6px; color: var(--t-enlace, var(--t-primario)); font-size: 14px; }
     .t-config .config-card > .panel-body { padding: 10px 16px 14px; }
 
     /* Cada casilla es una fila clicable */
@@ -970,7 +970,7 @@ En la Caja las salsas y los extras siempre son opcionales."); ?></div>
     .t-config .panel-title .cfg-info { margin-left: 6px; text-transform: none; letter-spacing: 0; }
     .cfg-info {
         flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0;
-        border-radius: 50%; border: 1.5px solid var(--t-primario, #15803D); background: transparent; color: var(--t-primario, #15803D);
+        border-radius: 50%; border: 1.5px solid var(--t-primario, #15803D); background: transparent; color: var(--t-enlace, var(--t-primario, #15803D));
         font-size: 11px; line-height: 1; cursor: help; vertical-align: middle; transition: background-color .15s, color .15s;
     }
     .t-config .panel-title .cfg-info i { margin: 0; font-size: 11px; color: inherit; }
@@ -986,10 +986,10 @@ En la Caja las salsas y los extras siempre son opcionales."); ?></div>
     .t-config .p { font-size: 12px; color: var(--t-texto-tenue); margin: 6px 0 0; }
 
     .t-config .btn-orange {
-        background: #fff; color: var(--t-texto); border: 1px solid var(--t-borde, #EADFD2); border-radius: var(--t-radio-sm);
+        background: var(--t-superficie, #fff); color: var(--t-texto); border: 1px solid var(--t-borde, #EADFD2); border-radius: var(--t-radio-sm);
         padding: 6px 12px; font-weight: 600; font-size: 12px; margin-top: 6px;
     }
-    .t-config .btn-orange:hover { border-color: var(--t-primario); color: var(--t-primario); }
+    .t-config .btn-orange:hover { border-color: var(--t-primario); color: var(--t-enlace, var(--t-primario)); }
 
     /* Grilla de tarjetas: se acomodan fila por fila sin huecos */
     /* Mosaico en columnas: cada tarjeta ocupa su alto real y la siguiente se ubica justo debajo, sin huecos */

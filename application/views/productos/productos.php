@@ -8,7 +8,7 @@ $fechaActual = date('Y-m-d');
 	/* Estrella de favoritos de la Caja en el listado de la Carta */
 	#tableCartaProductos .btn-favorito { width: 34px; height: 34px; padding: 0; border: 1px solid transparent; border-radius: 50%; background: transparent;
 		color: #C9BBAA; font-size: 18px; line-height: 32px; cursor: pointer; transition: color .15s, background .15s; }
-	#tableCartaProductos .btn-favorito:hover { background: #FFF6E3; color: #E3A008; }
+	#tableCartaProductos .btn-favorito:hover { background: var(--t-aviso-fondo, #FFF6E3); color: #E3A008; }
 	#tableCartaProductos .btn-favorito.activo { color: #E3A008; }
 	#tableCartaProductos .btn-favorito:focus-visible { outline: 2px solid #E3A008; outline-offset: 1px; }
 	#tableCartaProductos .btn-favorito[disabled] { opacity: .5; cursor: progress; }
