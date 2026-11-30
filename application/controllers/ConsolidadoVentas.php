@@ -23,6 +23,60 @@ class ConsolidadoVentas extends CI_Controller
         $this->load->view('consolidadoVentas/js.php');
     }
 
+    public function documento()
+    {
+        $this->mostrarConsulta('documento', 'Ventas por tipo de documento', 'Tipo de documento', 'Documentos');
+    }
+
+    public function horario()
+    {
+        $this->mostrarConsulta('horario', 'Ventas por horario', 'Horario', 'Documentos');
+    }
+
+    public function familia()
+    {
+        $this->mostrarConsulta('familia', 'Ventas por familia', 'Familia', 'Unidades');
+    }
+
+    private function mostrarConsulta($tipo, $titulo, $columnaGrupo, $columnaCantidad)
+    {
+        $desde = $this->input->get('desde') ?? date('Y-m-d', strtotime('-6 days'));
+        $hasta = $this->input->get('hasta') ?? date('Y-m-d');
+        $desde = is_string($desde) ? $desde : '';
+        $hasta = is_string($hasta) ? $hasta : '';
+
+        $modelo = $this->MconsolidadoVentas;
+        $filas = array();
+        $error = '';
+        if (!$this->fechaValida($desde) || !$this->fechaValida($hasta)) {
+            $error = 'Ingresa las dos fechas del período.';
+        } elseif ($desde > $hasta) {
+            $error = 'La fecha Desde debe ser anterior o igual a Hasta.';
+        } elseif ($tipo === 'documento') {
+            $filas = $modelo->VentasPorDocumento($desde, $hasta);
+        } elseif ($tipo === 'horario') {
+            $filas = $modelo->VentasPorHorario($desde, $hasta);
+        } else {
+            $filas = $modelo->ResumenVentasPorFamilia($desde, $hasta);
+        }
+
+        $this->load->view('menuTop.php', array('nombreUsuario' => $this->session->userdata('nombre_usuario')));
+        $this->load->view('consolidadoVentas/consulta.php', compact(
+            'tipo', 'titulo', 'columnaGrupo', 'columnaCantidad', 'desde', 'hasta', 'filas', 'error'
+        ));
+        $this->load->view('menuFooter.php');
+    }
+
+    private function fechaValida($fecha)
+    {
+        // El atributo date del formulario envía fechas ISO. También se valida al entrar directamente por URL.
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/D', $fecha)) {
+            return false;
+        }
+        $partes = explode('-', $fecha);
+        return checkdate((int)$partes[1], (int)$partes[2], (int)$partes[0]);
+    }
+
     public function ResumenConsolidadoVentas()
     {
         if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {

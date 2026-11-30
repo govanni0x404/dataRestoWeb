@@ -3,187 +3,140 @@ defined('BASEPATH') or exit('No direct script access allowed');
 
 class MconsolidadoVentas extends CI_Model
 {
-    function __construct()
+    private function consultarVentas($sql, $desde, $hasta, $agrupacion = '', $parametros = array())
     {
-        parent::__construct();
+        if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
+            redirect(base_url());
+        }
+
+        $inicio = strtotime((string)$desde);
+        $fin = strtotime((string)$hasta);
+        $de = date('Y-m-d', $inicio !== false ? $inicio : time());
+        $a = $fin !== false ? date('Y-m-d', $fin) : $de;
+        $zona = date_default_timezone_get();
+
+        $this->load->helper('tenant');
+        $db = get_tenant_db($this);
+
+        // Se incluye el día final completo en la zona horaria de la aplicación.
+        // EXISTS evita contar una venta varias veces si tuvo más de una forma de pago.
+        $filtro = "
+            WHERE v.fecha >= (?::date::timestamp AT TIME ZONE ?)
+              AND v.fecha < ((?::date + 1)::timestamp AT TIME ZONE ?)
+              AND COALESCE(v.mensaje_pedido, '') NOT LIKE 'ANULADA%'
+              AND EXISTS (
+                  SELECT 1
+                  FROM pago_venta pv
+                  JOIN fpago fp ON fp.id_fpago = pv.id_fpago
+                  WHERE pv.id_venta = v.id_venta AND fp.escortesia = false
+              )";
+
+        return $db->query($sql . $filtro . $agrupacion, array_merge($parametros, array($de, $zona, $a, $zona)))->result();
     }
 
     public function ResumenConsolidadoVentas($desde, $hasta)
     {
-		if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
-			redirect(base_url()); //redireccionar al login
-		}
+        // Venta.total ya trae el descuento aplicado.
+        $sql = "SELECT COUNT(*) AS cantidad_ventas,
+                       COALESCE(ROUND(SUM(v.neto)), 0) AS total_neto,
+                       COALESCE(ROUND(SUM(v.iva)), 0) AS total_iva,
+                       COALESCE(ROUND(SUM(v.ila)), 0) AS total_ila,
+                       COALESCE(ROUND(SUM(v.monto_descuento)), 0) AS total_descuento,
+                       COALESCE(ROUND(SUM(v.total + COALESCE(v.monto_descuento, 0))), 0) AS total_ventas,
+                       COALESCE(ROUND(SUM(v.total)), 0) AS total_general
+                FROM venta v";
 
-        $jsDateTS = strtotime((string)$desde);
-        $de = date('Y-m-d', $jsDateTS !== false ? $jsDateTS : time());
-
-        $jsDateTS = strtotime((string)$hasta);
-        $a = date('Y-m-d', $jsDateTS !== false ? $jsDateTS : time());$this->load->helper('tenant'); $this->db = get_tenant_db($this);
-        $q = "SELECT count(v.id_venta) as cantidad_ventas, round(sum(v.neto)) as total_neto, round(sum(v.iva)) as total_iva, round(sum(COALESCE(v.ila, 0))) as total_ila, round(sum(v.monto_descuento)) as total_descuento, round(sum(v.total)) as total_ventas,
-		round(sum(v.total + v.monto_descuento)) as total_general
-		from venta v 
-		join canal_venta cv on v.id_canal_venta = cv.id_canal_venta
-		where EXISTS (SELECT 1 FROM pago_venta pv JOIN fpago fp ON fp.id_fpago = pv.id_fpago WHERE pv.id_venta = v.id_venta AND fp.escortesia = false) AND COALESCE(v.mensaje_pedido, '') NOT LIKE 'ANULADA%' and v.fecha between ? and ?";
-        $query = $this->db->query($q, array($de, $a))->result();
-        return $query;
+        return $this->consultarVentas($sql, $desde, $hasta);
     }
 
     public function MontoTotalventas($desde = null, $hasta = null)
     {
-        if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
-            redirect(base_url()); //redireccionar al login
-        }
-        $this->load->helper('tenant'); $this->db = get_tenant_db($this);
-        // 14-11-2026: antes sumaba TODA la historia de ventas ("MONTO TOTAL VENTAS" de $2.349 millones).
-        // Ahora solo el período elegido, sin anuladas ni cortesías, una vez por venta.
-        $de = ($desde !== null && strtotime($desde) !== false) ? date('Y-m-d', strtotime($desde)) : date('Y-m-d');
-        $a = ($hasta !== null && strtotime($hasta) !== false) ? date('Y-m-d', strtotime($hasta)) : $de;
-        $q = "SELECT coalesce(round(sum(v.total)), 0) as monto_total_ventas from venta v
-              where EXISTS (SELECT 1 FROM pago_venta pv JOIN fpago fp ON fp.id_fpago = pv.id_fpago WHERE pv.id_venta = v.id_venta AND fp.escortesia = false) AND COALESCE(v.mensaje_pedido, '') NOT LIKE 'ANULADA%' and v.fecha between ? and ?";
-        $query = $this->db->query($q, array($de, $a))->result();
-        return $query;
-    }
+        $sql = "SELECT COALESCE(ROUND(SUM(v.total)), 0) AS monto_total_ventas
+                FROM venta v";
 
+        return $this->consultarVentas($sql, $desde, $hasta);
+    }
 
     public function ResumenVentasPorFamilia($desde, $hasta)
     {
-        if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
-            redirect(base_url()); //redireccionar al login
-        }
+        $sql = "SELECT f.id_familia,
+                       f.nombre_familia,
+                       SUM(dv.cantidad) AS cantidad,
+                       COALESCE(SUM(dv.total_bruto_con_descuento), 0) AS monto_total,
+                       COALESCE(ROUND(SUM(dv.subtotal_neto_con_descuento)), 0) AS monto_neto,
+                       COALESCE(ROUND(SUM(dv.monto_iva)), 0) AS monto_iva
+                FROM venta v
+                JOIN detalle_venta dv ON dv.id_venta = v.id_venta
+                JOIN producto p ON p.id_producto = dv.id_producto
+                JOIN familia f ON f.id_familia = p.id_familia";
 
-        $jsDateTS = strtotime((string)$desde);
-        $de = date('Y-m-d', $jsDateTS !== false ? $jsDateTS : time());
-
-        $jsDateTS = strtotime((string)$hasta);
-        $a = date('Y-m-d', $jsDateTS !== false ? $jsDateTS : time());$this->load->helper('tenant'); $this->db = get_tenant_db($this);
-
-        $q = "SELECT f.id_familia, f.nombre_familia, sum(dv.cantidad) as cantidad, 
-		COALESCE(sum(dv.total_bruto_con_descuento), 0) as monto_total, round(sum(dv.subtotal_neto_con_descuento)) as monto_neto, 
-		round(sum(dv.monto_iva)) as monto_iva
-		from detalle_venta dv 
-		join venta v on dv.id_venta = v.id_venta
-		join producto p on dv.id_producto = p.id_producto
-		join familia f on p.id_familia = f.id_familia
-		join caja ca on v.id_caja = ca.id_caja
-		where EXISTS (SELECT 1 FROM pago_venta pv JOIN fpago fp ON fp.id_fpago = pv.id_fpago WHERE pv.id_venta = v.id_venta AND fp.escortesia = false) AND COALESCE(v.mensaje_pedido, '') NOT LIKE 'ANULADA%' and v.fecha between ? and ?
-		group by f.id_familia";
-        $query = $this->db->query($q, array($de, $a))->result();
-        return $query;
+        return $this->consultarVentas($sql, $desde, $hasta, " GROUP BY f.id_familia ORDER BY f.nombre_familia");
     }
 
     public function ResumenVentasPorCanal($desde, $hasta)
     {
-        if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
-            redirect(base_url()); //redireccionar al login
-        }
+        // Hay ventas antiguas cuyo canal ya no existe en el catálogo.
+        $sql = "SELECT COALESCE(NULLIF(BTRIM(cv.nombre_canal_venta), ''), 'Sin canal asignado') AS nombre_canal_venta,
+                       COALESCE(ROUND(SUM(v.neto)), 0) AS total_neto,
+                       COALESCE(ROUND(SUM(v.iva)), 0) AS total_iva,
+                       COALESCE(ROUND(SUM(v.total)), 0) AS total_ventas,
+                       COUNT(*) AS cantidad_ventas
+                FROM venta v
+                LEFT JOIN canal_venta cv ON cv.id_canal_venta = v.id_canal_venta";
 
+        return $this->consultarVentas($sql, $desde, $hasta, " GROUP BY 1 ORDER BY 1");
+    }
 
-        $jsDateTS = strtotime((string)$desde);
-        $de = date('Y-m-d', $jsDateTS !== false ? $jsDateTS : time());
+    public function VentasPorDocumento($desde, $hasta)
+    {
+        $sql = "SELECT COALESCE(NULLIF(BTRIM(td.nombre_tdocumento), ''), 'Sin tipo de documento') AS nombre_documento,
+                       COUNT(*) AS cantidad,
+                       COALESCE(SUM(v.total), 0) AS monto_total
+                FROM venta v
+                LEFT JOIN tdocumento td ON td.id_tdocumento = v.id_tdocumento";
 
-        $jsDateTS = strtotime((string)$hasta);
-        $a = date('Y-m-d', $jsDateTS !== false ? $jsDateTS : time());$this->load->helper('tenant'); $this->db = get_tenant_db($this);
-        $q = "SELECT cv.nombre_canal_venta, round(sum(dv.subtotal_neto_con_descuento)) as total_neto, round(sum(dv.monto_iva)) as total_iva, round(sum(dv.total_bruto_con_descuento)) as total_ventas, count(DISTINCT v.id_venta) as cantidad_ventas
-		from venta v
-		join detalle_venta dv on v.id_venta = dv.id_venta
-		join canal_venta cv on v.id_canal_venta = cv.id_canal_venta
-		where EXISTS (SELECT 1 FROM pago_venta pv JOIN fpago fp ON fp.id_fpago = pv.id_fpago WHERE pv.id_venta = v.id_venta AND fp.escortesia = false) AND COALESCE(v.mensaje_pedido, '') NOT LIKE 'ANULADA%' and v.fecha between ? and ?
-		group by cv.nombre_canal_venta";
+        return $this->consultarVentas($sql, $desde, $hasta, " GROUP BY 1 ORDER BY 1");
+    }
 
-        $query = $this->db->query($q, array($de, $a))->result();
-        return $query;
+    public function VentasPorHorario($desde, $hasta)
+    {
+        $sql = "SELECT EXTRACT(HOUR FROM v.fecha_transaccion AT TIME ZONE ?)::int AS hora,
+                       COUNT(*) AS cantidad,
+                       COALESCE(SUM(v.total), 0) AS monto_total
+                FROM venta v";
+
+        return $this->consultarVentas($sql, $desde, $hasta, " GROUP BY 1 ORDER BY 1 NULLS LAST", array(date_default_timezone_get()));
     }
 
     public function datosEmpresa()
     {
         if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
-            redirect(base_url()); //redireccionar al login
-        }$this->load->helper('tenant'); $this->db = get_tenant_db($this);
-        $q = "SELECT * from empresa";
-        $consulta = $this->db->query($q);
-        return $consulta->result();
+            redirect(base_url());
+        }
+
+        $this->load->helper('tenant');
+        $db = get_tenant_db($this);
+
+        return $db->query("SELECT * FROM empresa")->result();
     }
 
     public function datosVentasPorFamilia($desde, $hasta)
     {
-        if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
-            redirect(base_url()); //redireccionar al login
-        }
-
-        $jsDateTS = strtotime((string)$desde);
-        $de = date('Y-m-d', $jsDateTS !== false ? $jsDateTS : time());
-        $jsDateTS = strtotime((string)$hasta);
-        $a = date('Y-m-d', $jsDateTS !== false ? $jsDateTS : time());$this->load->helper('tenant'); $this->db = get_tenant_db($this);
-        $q = "SELECT  f.nombre_familia, sum(dv.cantidad) as cantidad, 
-		COALESCE(sum(dv.total_bruto), 0) as monto_total, round(sum(dv.neto)) as monto_neto, 
-		round(sum(dv.iva)) as monto_iva
-		from detalle_venta dv 
-		join venta v on dv.id_venta = v.id_venta
-		join producto p on dv.id_producto = p.id_producto
-		join familia f on p.id_familia = f.id_familia
-		join caja ca on v.id_caja = ca.id_caja
-		where EXISTS (SELECT 1 FROM pago_venta pv JOIN fpago fp ON fp.id_fpago = pv.id_fpago WHERE pv.id_venta = v.id_venta AND fp.escortesia = false) AND COALESCE(v.mensaje_pedido, '') NOT LIKE 'ANULADA%' and v.fecha between ? and ?
-		group by f.nombre_familia
-		order by f.nombre_familia";
-        $query = $this->db->query($q, array($de, $a))->result();
-        return $query;
+        return $this->ResumenVentasPorFamilia($desde, $hasta);
     }
 
     public function datosCanalDeVentas($desde, $hasta)
     {
-        if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
-            redirect(base_url()); //redireccionar al login
-        }
-
-        $jsDateTS = strtotime((string)$desde);
-        $de = date('Y-m-d', $jsDateTS !== false ? $jsDateTS : time());
-        $jsDateTS = strtotime((string)$hasta);
-        $a = date('Y-m-d', $jsDateTS !== false ? $jsDateTS : time());
-
-      $this->load->helper('tenant'); $this->db = get_tenant_db($this);
-        $q = "SELECT cv.nombre_canal_venta, round(sum(dv.neto)) as total_neto, round(sum(dv.iva)) as total_iva, round(sum(dv.total_bruto)) as total_ventas, count(DISTINCT v.id_venta) as cantidad_ventas,
-		round(sum(v.total / (SELECT count(*) FROM detalle_venta x WHERE x.id_venta = v.id_venta))) as monto_total_ventas
-		from venta v
-		join detalle_venta dv on v.id_venta = dv.id_venta
-		join canal_venta cv on v.id_canal_venta = cv.id_canal_venta
-		where EXISTS (SELECT 1 FROM pago_venta pv JOIN fpago fp ON fp.id_fpago = pv.id_fpago WHERE pv.id_venta = v.id_venta AND fp.escortesia = false) AND COALESCE(v.mensaje_pedido, '') NOT LIKE 'ANULADA%' and v.fecha between ? and ?
-		group by cv.nombre_canal_venta";
-        $query = $this->db->query($q, array($de, $a))->result();
-        return $query;
+        return $this->ResumenVentasPorCanal($desde, $hasta);
     }
 
     public function detalleConsolidado($desde, $hasta)
     {
-        if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
-            redirect(base_url()); //redireccionar al login
-        }
-
-        $jsDateTS = strtotime((string)$desde);
-        $de = date('Y-m-d', $jsDateTS !== false ? $jsDateTS : time());
-        $jsDateTS = strtotime((string)$hasta);
-        $a = date('Y-m-d', $jsDateTS !== false ? $jsDateTS : time());$this->load->helper('tenant'); $this->db = get_tenant_db($this);
-        $q = "SELECT count(v.id_venta) as cantidad_ventas, round(sum(v.neto)) as total_neto, round(sum(v.iva)) as total_iva, round(sum(COALESCE(v.ila, 0))) as total_ila, round(sum(v.monto_descuento)) as total_descuento, round(sum(v.total)) as total_ventas,
-		round(sum(v.total + v.monto_descuento)) as total_general
-		from venta v 
-		join canal_venta cv on v.id_canal_venta = cv.id_canal_venta
-		where EXISTS (SELECT 1 FROM pago_venta pv JOIN fpago fp ON fp.id_fpago = pv.id_fpago WHERE pv.id_venta = v.id_venta AND fp.escortesia = false) AND COALESCE(v.mensaje_pedido, '') NOT LIKE 'ANULADA%' and v.fecha between ? and ?";
-        $query = $this->db->query($q, array($de, $a))->result();
-        return $query;
+        return $this->ResumenConsolidadoVentas($desde, $hasta);
     }
 
     public function totalSistema($desde = null, $hasta = null)
     {
-        if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
-            redirect(base_url()); //redireccionar al login
-        }
-        $this->load->helper('tenant'); $this->db = get_tenant_db($this);
-        // 14-11-2026: antes sumaba TODA la historia de ventas ("MONTO TOTAL VENTAS" de $2.349 millones).
-        // Ahora solo el período elegido, sin anuladas ni cortesías, una vez por venta.
-        $de = ($desde !== null && strtotime($desde) !== false) ? date('Y-m-d', strtotime($desde)) : date('Y-m-d');
-        $a = ($hasta !== null && strtotime($hasta) !== false) ? date('Y-m-d', strtotime($hasta)) : $de;
-        $q = "SELECT coalesce(round(sum(v.total)), 0) as monto_total_ventas from venta v
-              where EXISTS (SELECT 1 FROM pago_venta pv JOIN fpago fp ON fp.id_fpago = pv.id_fpago WHERE pv.id_venta = v.id_venta AND fp.escortesia = false) AND COALESCE(v.mensaje_pedido, '') NOT LIKE 'ANULADA%' and v.fecha between ? and ?";
-        $query = $this->db->query($q, array($de, $a))->result();
-        return $query;
+        return $this->MontoTotalventas($desde, $hasta);
     }
 }

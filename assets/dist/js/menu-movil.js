@@ -29,7 +29,15 @@
         menu.setAttribute('aria-modal', 'true');
         menu.setAttribute('aria-labelledby', 'tituloMenuMovil');
         boton.setAttribute('aria-expanded', 'true');
-        cerrar.focus();
+        cerrar.focus({ preventScroll: true });
+        const actual = menu.querySelector('[aria-current="page"]');
+        if (actual) {
+            const enlace = actual.getBoundingClientRect();
+            const arriba = menu.querySelector('.t-menu-movil-cabecera').getBoundingClientRect().bottom;
+            const abajo = menu.getBoundingClientRect().bottom;
+            if (enlace.bottom > abajo) menu.scrollTop += enlace.bottom - abajo + 8;
+            else if (enlace.top < arriba) menu.scrollTop += enlace.top - arriba - 8;
+        }
         zonasFueraDelMenu().forEach(function (zona) { zona.inert = true; });
     }
 

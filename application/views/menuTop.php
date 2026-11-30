@@ -199,7 +199,7 @@
     <link href="<?php echo base_url() ?>assets/plugins/sweetalert/sweetalert.css" rel="stylesheet" type="text/css" />
     <link href="<?php echo base_url() ?>/assets/plugins/select2/select2.css" rel="stylesheet" />
     <link href="<?php echo base_url() ?>/assets/plugins/date-range-picker/daterangepicker.css" rel="stylesheet" />
-    <link href="<?php echo base_url() ?>assets/dist/css/theme.css?v=31" rel="stylesheet" type="text/css" />
+    <link href="<?php echo base_url() ?>assets/dist/css/theme.css?v=32" rel="stylesheet" type="text/css" />
     <link href="<?php echo base_url() ?>assets/dist/css/tema-f.css?v=9" rel="stylesheet" type="text/css" />
     <link id="restoTemaOscuro" href="<?php echo base_url() ?>assets/dist/css/tema-oscuro.css?v=8" rel="stylesheet" media="screen and (prefers-color-scheme: dark)">
     <link href="<?php echo base_url() ?>assets/dist/css/diseno-responsivo.css?v=3" rel="stylesheet" media="screen">
@@ -1284,6 +1284,9 @@
                                         <?php endif; ?>
                                         <?php if ($__showConsolidadoVentas) : ?>
                                             <li><a href="<?php echo base_url() ?>index.php/ConsolidadoVentas"><i class="fa fa-line-chart"></i>Consolidado De Ventas</a></li>
+                                            <li><a href="<?= site_url('ConsolidadoVentas/documento') ?>"><i class="fa fa-file-text-o"></i>Ventas por tipo de documento</a></li>
+                                            <li><a href="<?= site_url('ConsolidadoVentas/horario') ?>"><i class="fa fa-clock-o"></i>Ventas por horario</a></li>
+                                            <li><a href="<?= site_url('ConsolidadoVentas/familia') ?>"><i class="fa fa-th-large"></i>Ventas por familia</a></li>
                                         <?php endif; ?>
                                         <?php if ($__showVentasPorProducto) : ?>
                                             <li><a href="<?php echo base_url() ?>index.php/VentasPorProducto"><i class="fa fa-bar-chart"></i>Ventas Por Producto</a></li>
