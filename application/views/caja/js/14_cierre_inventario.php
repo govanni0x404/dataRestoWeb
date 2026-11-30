@@ -172,6 +172,18 @@
 				}
 				cargarMesas().always(function () {
 					var conPedido = $.map($.grep(mesasLista || [], function (m) { return m.con_pedido; }), function (m) { return nombreMesa(m.id_mesa); });
+					// v1.57.0: Configuraciones > Cierre de caja > "No cerrar la caja con mesas abiertas" (el servidor también lo impide)
+					if (conPedido.length && catalogo && catalogo.config.cierre_sin_mesas) {
+						swal({
+							title: 'Hay mesas abiertas',
+							text: 'No se puede cerrar la caja con mesas con pedido: ' + conPedido.join(', ') + '. Cóbralas o anúlalas y vuelve a cerrar.',
+							type: 'warning',
+							showCancelButton: true,
+							confirmButtonText: 'Ver mesas',
+							cancelButtonText: 'Cerrar'
+						}, function (ok) { if (ok) setTimeout(function () { $('#lnkMesas').tab('show'); }, 150); });
+						return;
+					}
 					pedirInventarioCierreTras(function (inventario) { continuar(inventario, conPedido); });
 				});
 			});

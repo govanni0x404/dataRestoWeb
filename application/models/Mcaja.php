@@ -4721,6 +4721,22 @@ class Mcaja extends CI_Model
 			'tipos_mesa' => $tiposMesa, 'apariencia' => $apariencia);
 	}
 
+	/**
+	 * v1.57.0: Configuraciones > Cierre de caja > "No cerrar la caja con mesas abiertas". Marcada, devuelve los nombres
+	 * de las mesas con pedido (las mismas que la Caja muestra ocupadas); apagada o sin mesas, [].
+	 */
+	public function mesasQueImpidenCierre()
+	{
+		if (empty($this->configuracion($this->conexion())['cierre_sin_mesas'])) return array();
+		$r = $this->mesas();
+		$nombres = array();
+		foreach ($r['mesas'] ?? array() as $m) {
+			if (!$m['con_pedido']) continue;
+			$nombres[] = $m['nombre'] !== '' ? $m['nombre'] : ($m['nombre_tipo'] !== '' ? $m['nombre_tipo'] : 'Mesa ' . $m['id_mesa']);
+		}
+		return $nombres;
+	}
+
 	/** Nombre visible de una mesa (ej: "Terraza 2"); sin nombre propio, el de su tipo ("Mesa D1") o "Mesa N". */
 	public function etiquetaMesa($idMesa)
 	{
@@ -5743,6 +5759,8 @@ class Mcaja extends CI_Model
 			'agregados_categorias_web' => 'agregados_categorias',
 			// v1.52.0: insumos al enviar la comanda de la mesa (migración 20261130100000; sin la columna = al cobrar)
 			'stock_al_enviar_comanda_web' => 'stock_al_enviar_comanda',
+			// v1.57.0: no cerrar la caja con mesas abiertas (migración 20261130140000; sin la columna = se cierra igual, como antes)
+			'cierre_sin_mesas_abiertas_web' => 'cierre_sin_mesas',
 		);
 		// Opciones de texto (impresora del cierre, impresora de documentos, papel 58/80)
 		$textos = array(

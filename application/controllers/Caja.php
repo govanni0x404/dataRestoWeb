@@ -1070,7 +1070,14 @@ class Caja extends CI_Controller
 	{
 		$this->ejecutar(function () {
 			$caja = $this->cajaRequerida();
-			// No se cierra con ventas en espera pendientes (las mesas con pedido sí: siguen abiertas para el próximo turno)
+			// v1.57.0: con Configuraciones > Cierre de caja > "No cerrar la caja con mesas abiertas", tampoco con mesas con pedido
+			$mesas = $this->Mcaja->mesasQueImpidenCierre();
+			if ($mesas) {
+				throw new Exception('No se puede cerrar la caja con mesas abiertas (' . implode(', ', array_slice($mesas, 0, 8))
+					. (count($mesas) > 8 ? ' y ' . (count($mesas) - 8) . ' más' : '') . '). Cóbralas o anúlalas y vuelve a cerrar.', 409);
+			}
+			// No se cierra con ventas en espera pendientes. Las mesas con pedido, si la opción de arriba está apagada, sí:
+			// siguen abiertas para el próximo turno
 			$this->load->model('Mventasespera');
 			$pendientes = $this->Mventasespera->bloqueanCierre($caja->id_caja);
 			if ($pendientes) {
