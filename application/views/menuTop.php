@@ -9,13 +9,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
     <script>
-        try {
-            var temaGuardado = localStorage.getItem('restoWeb.apariencia');
-            if (temaGuardado === 'light' || temaGuardado === 'dark') {
+        // v1.52.1: sin nada elegido, modo claro. "Tema del dispositivo" (system) sigue al celular o al computador.
+        (function () {
+            var temaGuardado = 'light';
+            try {
+                var elegido = localStorage.getItem('restoWeb.apariencia');
+                if (elegido === 'dark' || elegido === 'system') temaGuardado = elegido;
+            } catch (e) {}
+            if (temaGuardado !== 'system') {
                 document.documentElement.dataset.tema = temaGuardado;
                 document.querySelector('meta[name="color-scheme"]').content = temaGuardado;
             }
-        } catch (e) {}
+        }());
     </script>
     <style media="screen">
         :root[data-tema="dark"] { --resto-fondo-arranque: #111412; --resto-cubrir-arranque: block; color-scheme: dark; }
@@ -771,7 +776,7 @@
                                     <div class="t-perfil-tema">
                                         <i class="fa fa-moon-o" aria-hidden="true"></i>
                                         <select id="restoApariencia">
-                                            <option value="">Tema del dispositivo</option>
+                                            <option value="system">Tema del dispositivo</option>
                                             <option value="light">Modo claro</option>
                                             <option value="dark">Modo oscuro</option>
                                         </select>

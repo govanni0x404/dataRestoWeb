@@ -467,29 +467,29 @@
       Object.values(chart.instances).forEach(function (grafico) { grafico.update('none'); });
     }
     function aplicar(valor) {
-      var tema = valor === 'light' || valor === 'dark' ? valor : '';
-      if (tema) raiz.dataset.tema = tema;
+      // v1.52.1: sin nada elegido, modo claro; 'system' = tema del dispositivo
+      var tema = valor === 'dark' || valor === 'system' ? valor : 'light';
+      if (tema !== 'system') raiz.dataset.tema = tema;
       else delete raiz.dataset.tema;
-      meta.content = tema || 'light dark';
+      meta.content = tema === 'system' ? 'light dark' : tema;
       hoja.media = tema === 'dark' ? 'screen' : tema === 'light' ? 'not all' : 'screen and (prefers-color-scheme: dark)';
       opcion.value = tema;
       requestAnimationFrame(actualizarGraficos);
     }
-    opcion.value = raiz.dataset.tema || '';
+    opcion.value = raiz.dataset.tema || 'system';
     grupo.hidden = false;
     grupo.addEventListener('click', function (e) { e.stopPropagation(); });
     opcion.addEventListener('change', function () {
       aplicar(opcion.value);
       try {
-        if (opcion.value) localStorage.setItem(clave, opcion.value);
-        else localStorage.removeItem(clave);
+        localStorage.setItem(clave, opcion.value);
       } catch (e) {}
     });
     opcion.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape' && e.key !== 'Tab') e.stopPropagation();
     });
     window.addEventListener('storage', function (e) {
-      if (e.key === clave || e.key === null) aplicar(e.key === clave ? e.newValue : '');
+      if (e.key === clave || e.key === null) aplicar(e.key === clave ? e.newValue : null);
     });
     function marcarSistema() {
       opcion.options[0].title = 'El dispositivo está en modo ' + (sistema.matches ? 'oscuro' : 'claro');

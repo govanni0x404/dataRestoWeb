@@ -16,6 +16,7 @@ $pruebas = array(
 	'caja_js_test.php' => array($base),                  // la Caja dividida completa y el JavaScript de cada pantalla
 	'respaldo_test.php' => array($base),                 // respaldos de la base y fotos en webp
 	'navegador_test.mjs' => array($base),                // cada pantalla abre en un navegador sin errores de JavaScript (Node + Chrome)
+	'tema_claro_test.mjs' => array($base),               // v1.52.1: modo claro por defecto aunque el dispositivo esté en oscuro (Node + Chrome)
 );
 if ($copia) {
 	$pruebas['venta_caja_test.php'] = array($base, 'COPIA');   // abrir, cobrar, anular y cerrar (graba)
