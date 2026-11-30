@@ -17,10 +17,12 @@ class Minsumos extends CI_Model
 		$this->load->helper('tenant'); $this->db = get_tenant_db($this);
 		$q = "SELECT i.*, (select im.nombre_impuesto from impuesto im where id_impuesto = i.id_impto_iva) as iva, (select im.nombre_impuesto from impuesto im where id_impuesto = i.id_impto_adicional) as iva_adicional,
 			(select um.nombre_umedida from umedida um where um.id_umedida = i.id_umedida_inventario) as u_medida_inv, (select um.nombre_umedida from umedida um where um.id_umedida = i.id_umedida_receta) as u_medida_receta,
-			gi.nombre_grupo_insumo, COALESCE(dit.cantidad, 0) as inv_c_caja
+			gi.nombre_grupo_insumo,
+			-- v1.56.2: lo último contado al cierre. Antes era un JOIN y cada cierre con inventario repetía el insumo en la lista
+			COALESCE((SELECT dit.cantidad FROM detalle_inventario_turno dit WHERE dit.id_insumo = i.id_insumo
+				ORDER BY dit.id_detalle_inventario_turno DESC LIMIT 1), 0) as inv_c_caja
 			from insumo i
-			join grupo_insumo gi on i.id_grupo_insumo = gi.id_grupo_insumo
-			left outer join detalle_inventario_turno dit on i.id_insumo = dit.id_insumo";
+			join grupo_insumo gi on i.id_grupo_insumo = gi.id_grupo_insumo";
 
 		$consulta = $this->db->query($q);
 		$sampleData = $consulta->result();

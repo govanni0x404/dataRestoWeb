@@ -3073,14 +3073,18 @@ class Mcaja extends CI_Model
 		$c = $this->columnas($db, array('insumo', 'stock_insumo', 'bodega', 'inventario_turno', 'detalle_inventario_turno'));
 		if (!isset($c['insumo']['inventario_cierre_turno'], $c['stock_insumo'], $c['bodega'], $c['inventario_turno'], $c['detalle_inventario_turno'])) return array();
 
+		// v1.56.2: una sola fila por insumo y bodega con la suma de sus filas de stock (como Inventario y la Caja al vender).
+		// Antes, si un insumo tenía dos filas en la misma bodega, salía dos veces con la misma clave y al cerrar solo se
+		// corregía la primera: el stock total no quedaba igual a lo contado.
 		$filas = $this->q($db, "SELECT i.id_insumo, i.nombre_insumo, COALESCE(um.nombre_umedida, '') AS umedida,
-				s.id_bodega, b.nombre_bodega, COALESCE(s.saldo, 0) AS saldo,
-				(s.id_stock_insumo IS NOT NULL AND (COALESCE(s.cantidad_entrada, 0) <> 0 OR COALESCE(s.cantidad_salida, 0) <> 0 OR COALESCE(s.saldo, 0) <> 0)) AS con_mov
+				s.id_bodega, b.nombre_bodega, COALESCE(sum(s.saldo), 0) AS saldo,
+				COALESCE(bool_or(COALESCE(s.cantidad_entrada, 0) <> 0 OR COALESCE(s.cantidad_salida, 0) <> 0 OR COALESCE(s.saldo, 0) <> 0), false) AS con_mov
 			FROM insumo i
 			LEFT JOIN umedida um ON um.id_umedida = i.id_umedida_inventario
 			LEFT JOIN stock_insumo s ON s.id_insumo = i.id_insumo
 			LEFT JOIN bodega b ON b.id_bodega = s.id_bodega
 			WHERE i.vigente IS NOT FALSE AND i.inventario_cierre_turno IS TRUE
+			GROUP BY i.id_insumo, i.nombre_insumo, um.nombre_umedida, s.id_bodega, b.nombre_bodega
 			ORDER BY b.nombre_bodega, i.nombre_insumo, i.id_insumo")->result();
 
 		$porInsumo = array();
@@ -3147,6 +3151,9 @@ class Mcaja extends CI_Model
 		$ahora = date('Y-m-d H:i:s');
 		$turnos = array();
 		$conDiferencia = 0;
+		// Mismo orden de candados que moverStockComanda (clave "insumo:bodega" como texto): una venta que se cobra justo
+		// al cerrar no se cruza con el cierre esperando cada uno al otro
+		usort($filas, function ($a, $b) { return strcmp($a['clave'], $b['clave']); });
 		foreach ($filas as $f) {
 			$idBodega = $f['id_bodega'];
 			if (!isset($turnos[$idBodega])) {
@@ -3154,17 +3161,27 @@ class Mcaja extends CI_Model
 					array('id_bodega' => $idBodega, 'id_caja' => $idCaja, 'fecha_hora' => $ahora), 'id_inventario_turno');
 			}
 			$contado = $contados[$f['clave']];
-			// Se bloquea la fila: el stock puede haber cambiado por ventas desde que se abrió el cuadro de inventario
-			$s = $this->q($db, 'SELECT id_stock_insumo, COALESCE(cantidad_entrada, 0) AS entrada, COALESCE(cantidad_salida, 0) AS salida
-				FROM stock_insumo WHERE id_insumo = ? AND id_bodega = ? ORDER BY id_stock_insumo LIMIT 1 FOR UPDATE',
-				array($f['id_insumo'], $idBodega))->row();
-			$actual = $s ? round((float)$s->entrada - (float)$s->salida, 6) : 0.0;
-			$dif = round($contado - $actual, 6);
-			if (abs($dif) > 0.0005) $conDiferencia++;
+			// Mismo candado que usa la Caja al descontar una venta (moverStockComanda), y se bloquean las filas:
+			// el stock puede haber cambiado por ventas desde que se abrió el cuadro de inventario
+			$this->q($db, 'SELECT pg_advisory_xact_lock(hashtext(?), ?)', array('resto_stock_comanda:' . (int)$f['id_insumo'], (int)$idBodega));
+			$filasStock = $this->q($db, 'SELECT id_stock_insumo, COALESCE(cantidad_entrada, 0) AS entrada, COALESCE(cantidad_salida, 0) AS salida,
+					COALESCE(saldo, 0) AS saldo
+				FROM stock_insumo WHERE id_insumo = ? AND id_bodega = ? ORDER BY id_stock_insumo FOR UPDATE',
+				array($f['id_insumo'], $idBodega))->result();
+			// v1.56.2: el stock del sistema es la suma de los saldos (lo que vio el cajero y lo que usa el resto del sistema).
+			// La primera fila absorbe la diferencia para que la suma quede igual a lo contado; las demás no se tocan.
+			$actual = 0.0;
+			foreach ($filasStock as $x) $actual += (float)$x->saldo;
+			$actual = round($actual, 6);
+			if (abs(round($contado - $actual, 6)) > 0.0005) $conDiferencia++;
+			$s = $filasStock ? $filasStock[0] : null;
 			if ($s) {
+				$meta = round($contado - ($actual - (float)$s->saldo), 6);    // saldo que debe quedar en la primera fila
+				$dif = round($meta - ((float)$s->entrada - (float)$s->salida), 6);   // se conserva saldo = entrada - salida
 				$this->q($db, 'UPDATE stock_insumo SET cantidad_entrada = ?, cantidad_salida = ?, saldo = ? WHERE id_stock_insumo = ?',
-					array(round((float)$s->entrada + max($dif, 0), 6), round((float)$s->salida + max(-$dif, 0), 6), $contado, (int)$s->id_stock_insumo));
+					array(round((float)$s->entrada + max($dif, 0), 6), round((float)$s->salida + max(-$dif, 0), 6), $meta, (int)$s->id_stock_insumo));
 			} else {
+				$dif = $contado;
 				$this->insertar($db, $cols, 'stock_insumo', array('id_insumo' => $f['id_insumo'], 'id_bodega' => $idBodega,
 					'cantidad_entrada' => max($dif, 0), 'cantidad_salida' => max(-$dif, 0), 'saldo' => $contado), null);
 			}
