@@ -9,6 +9,8 @@ class MaparienciaMesas extends CI_Model
         'demora' => ['nombre' => 'Demorada', 'color' => '#c98a12', 'minutos' => 60],
         'critica' => ['nombre' => 'Crítica', 'color' => '#b83a2a', 'minutos' => 120],
         'bloqueada' => ['nombre' => 'Bloqueada', 'color' => '#ede8e1'],
+        // v1.54.0: mesa libre bloqueada por una reserva (antes un lila muy suave, casi igual a Libre)
+        'reservada' => ['nombre' => 'Reservada', 'color' => '#6d28d9'],
     ];
 
     public function obtener($db, $disponible)

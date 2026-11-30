@@ -259,8 +259,8 @@ html body .caja-mesas:not(.color-bloqueada-personalizado) :is(.mesa-card.bloquea
     border-color: #778278;
     color: var(--t-texto-suave);
 }
-html body :is(.mesa-card.reservada, .mesas-leyenda i.reservada) { background: var(--t-info-fondo); border-color: var(--t-info); color: var(--t-info); }
-html body .mesa-card.reservada .estado, html body .mesa-drawer-titulo i { color: var(--t-info); }
+/* v1.54.0: la mesa reservada usa su color de Apariencia de mesas también en modo oscuro */
+html body .mesa-drawer-titulo i { color: var(--t-info); }
 html body :is(.caja-linea .cantidad input, .caja-chk-imprimir .cbo-papel) {
     background: var(--t-campo); color: var(--t-texto-fuerte); border-color: var(--t-borde-campo);
 }

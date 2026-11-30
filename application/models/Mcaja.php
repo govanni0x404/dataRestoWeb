@@ -4669,6 +4669,13 @@ class Mcaja extends CI_Model
 				if ($mm['estado'] === 'libre' && isset($reservas[$mm['id_mesa']])) $res[$i]['reserva'] = $reservas[$mm['id_mesa']];
 			}
 		}
+		// v1.54.0: reserva más tarde hoy (aún sin bloquear): etiqueta en la mesa para verla desde temprano
+		$hoy = $this->reservasDeHoy($db);
+		if ($hoy) {
+			foreach ($res as $i => $mm) {
+				if (isset($hoy[$mm['id_mesa']])) $res[$i]['prox_reserva'] = $hoy[$mm['id_mesa']];
+			}
+		}
 		// 19-11-2026: filtro "Tipo de mesa" arriba de las mesas: los tipos vigentes y los que tenga alguna mesa
 		$usados = array();
 		foreach ($res as $m) $usados[$m['id_tipo_mesa']] = true;
@@ -4897,6 +4904,30 @@ class Mcaja extends CI_Model
 					AND (now() AT TIME ZONE ?) BETWEEN (r.fecha + r.hora) - k.minutos * interval '1 minute' AND (r.fecha + r.hora) + interval '60 minutes'
 				ORDER BY r.id_mesa, r.fecha, r.hora", array(self::TZ))->result() as $r) {
 			$res[(int)$r->id_mesa] = array('id' => (int)$r->id_reserva, 'nombre' => $r->nombre, 'hora' => $r->hora, 'personas' => (int)$r->personas);
+		}
+		return $res;
+	}
+
+	/**
+	 * v1.54.0: la próxima reserva "por llegar" de hoy de cada mesa, aunque todavía no la bloquee (Configuraciones > minutos
+	 * antes). Se muestra hasta 1 hora después de su hora, como el bloqueo. Con reservas apagadas o sin la tabla: nada.
+	 * Devuelve id_mesa => [id, nombre, hora, personas, bloquea_min].
+	 */
+	private function reservasDeHoy($db)
+	{
+		$c = $this->columnas($db, array('reserva_web'));
+		if (!isset($c['reserva_web'])) return array();
+		$res = array();
+		foreach ($this->q($db, "SELECT DISTINCT ON (r.id_mesa) r.id_mesa, r.id_reserva, r.nombre, to_char(r.hora, 'HH24:MI') AS hora, r.personas, k.minutos
+				FROM reserva_web r,
+					(SELECT COALESCE((to_jsonb(c) ->> 'usar_reservas_web')::boolean, false) AS activa,
+						COALESCE((to_jsonb(c) ->> 'minutos_bloqueo_reserva_web')::int, 60) AS minutos, (now() AT TIME ZONE ?) AS ahora
+					FROM configuracion c LIMIT 1) k
+				WHERE k.activa AND r.estado = 'pendiente' AND r.id_mesa > 0 AND r.fecha = k.ahora::date
+					AND (r.fecha + r.hora) + interval '60 minutes' >= k.ahora
+				ORDER BY r.id_mesa, r.hora", array(self::TZ))->result() as $r) {
+			$res[(int)$r->id_mesa] = array('id' => (int)$r->id_reserva, 'nombre' => $r->nombre, 'hora' => $r->hora,
+				'personas' => (int)$r->personas, 'bloquea_min' => (int)$r->minutos);
 		}
 		return $res;
 	}

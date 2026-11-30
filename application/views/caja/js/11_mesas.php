@@ -31,6 +31,7 @@
 				mesasLista = r.mesas;
 				if (r.apariencia) aplicarAparienciaMesas(r.apariencia);
 				$('.leyenda-reserva').toggle($.grep(r.mesas, function (m) { return !!m.reserva; }).length > 0);   // v1.29.0
+				$('.leyenda-prox-reserva').toggle($.grep(r.mesas, function (m) { return !!m.prox_reserva && !m.reserva; }).length > 0);   // v1.54.0
 				sectoresLista = r.sectores || [];
 				pintarFiltroTipoMesa(r.tipos_mesa || []);
 				$('#btnAnularVariasMesas').toggle(!!(catalogo && catalogo.config && catalogo.config.anular_varias_mesas) && !anularMesas);
@@ -128,10 +129,17 @@
 					// v1.29.0: mesa libre bloqueada por una reserva (Reservas)
 					$c.addClass('reservada').attr('data-reserva', m.reserva.id)
 						.attr('title', 'Bloqueada por reserva: ' + m.reserva.nombre + ' a las ' + m.reserva.hora + ' (' + m.reserva.personas + ')')
-						.append($('<div class="estado">').text('Reservada ' + m.reserva.hora))
+						.append($('<div class="estado">').append('<i class="fa fa-calendar-check-o" aria-hidden="true"></i>', document.createTextNode('Reservada ' + m.reserva.hora)))
 						.append($('<div class="atiende">').text(m.reserva.nombre + ' · ' + m.reserva.personas + ' pers.'));
 				} else {
 					$c.append($('<div class="estado">').text(m.estado === 'libre' ? 'Libre' : 'Bloqueada'));
+				}
+				// v1.54.0: reserva más tarde hoy (todavía no bloquea la mesa): etiqueta para que se vea desde temprano
+				if (m.prox_reserva && !m.reserva) {
+					var pr = m.prox_reserva, txtPr = 'Reserva ' + pr.hora + ': ' + pr.nombre + ' (' + pr.personas + ' pers.)';
+					$c.addClass('con-prox-reserva').attr('title', txtPr + '. Se bloquea ' + (pr.bloquea_min > 0 ? pr.bloquea_min + ' min antes.' : 'solo al marcarla en Reservas.'))
+						.append($('<div class="prox-reserva">').append('<i class="fa fa-calendar" aria-hidden="true"></i>', document.createTextNode('Reserva ' + pr.hora)))
+						.append($('<span class="sr-only">').text(txtPr));
 				}
 				$g.append($c);
 			});

@@ -85,7 +85,6 @@
 	.caja-mesas { padding: 16px 18px; }
 	.mesas-leyenda { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-bottom: 14px; font-size: 13px; }
 	.mesas-leyenda i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
-	.mesas-leyenda i.reservada { background: #eef2ff; border: 1px solid #6366f1; }   /* v1.29.0 */
 	.mesas-barra { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 	.mesas-sectores { display: flex; flex-wrap: wrap; gap: 6px; }
 	.mesas-sectores button { padding: 8px 16px; border: 1px solid var(--t-borde, #EADFD2); border-radius: 20px; background: var(--t-superficie, #fff); color: var(--t-texto, #3A2A22); font-weight: 600; font-size: 14px; }
@@ -949,7 +948,9 @@
 	.mesa-card.ocupada.demora, .mesas-leyenda i.demora { --mesa-fondo: var(--mesa-demora, #c98a12); --mesa-texto: var(--mesa-demora-texto, #000); }
 	.mesa-card.ocupada.critica, .mesas-leyenda i.critica { --mesa-fondo: var(--mesa-critica, #b83a2a); --mesa-texto: var(--mesa-critica-texto, #fff); }
 	.mesa-card.bloqueada, .mesas-leyenda i.bloqueada { --mesa-fondo: var(--mesa-bloqueada, #ede8e1); --mesa-texto: var(--mesa-bloqueada-texto, #000); }
-	.mesa-card, .mesas-leyenda i:not(.reservada) { background-color: var(--mesa-fondo, #fff); border: 1px solid #cfc6b8;
+	/* v1.54.0: reservada con su color en Apariencia de mesas (le gana al de Libre: la mesa reservada también es libre) */
+	.mesa-card.libre.reservada, .mesas-leyenda i.reservada { --mesa-fondo: var(--mesa-reservada, #6d28d9); --mesa-texto: var(--mesa-reservada-texto, #fff); }
+	.mesa-card, .mesas-leyenda i { background-color: var(--mesa-fondo, #fff); border: 1px solid #cfc6b8;
 		border-color: color-mix(in oklab, var(--mesa-fondo, #fff) 75%, var(--mesa-texto, #000));
 		color: var(--mesa-texto, #000); color: contrast-color(var(--mesa-fondo, #fff)); }
 	.caja-mesas:not(.color-libre-personalizado) .mesa-card.libre:not(.reservada) { color: var(--t-texto, #3a2a22); border-color: #cfc6b8; }
@@ -1449,10 +1450,18 @@
 	.stock-bajo .sb-cerrar { flex: 0 0 auto; border: 0; background: transparent; color: var(--t-oscuro-peligro, #8a1c10); font-size: 18px; line-height: 1; padding: 2px 4px; cursor: pointer; opacity: .7; }
 	.stock-bajo .sb-cerrar:hover, .stock-bajo .sb-cerrar:focus { opacity: 1; }
 
-	/* v1.29.0: mesa libre bloqueada por una reserva */
-	.mesa-card.reservada { background: #eef2ff; border-color: #6366f1; color: #3730a3; }
-	.mesa-card.reservada .estado { font-weight: 800; color: #3730a3; }
-	.mesa-card.reservada .atiende { font-size: 11px; opacity: .9; }
+	/* v1.29.0: mesa libre bloqueada por una reserva (v1.54.0: color de Apariencia de mesas, ícono y borde marcado) */
+	.mesa-card.reservada { border-width: 2px; }
+	.mesa-card.reservada .estado { font-weight: 800; white-space: nowrap; font-size: 12px; }
+	.mesa-card.reservada .estado .fa { margin-right: 4px; }
+	.mesa-card.reservada .atiende { font-size: 11px; opacity: .95; }
+	/* v1.54.0: reserva más tarde hoy (la mesa todavía no se bloquea): etiqueta abajo de la mesa */
+	.mesa-card .prox-reserva { position: absolute; left: 50%; top: -10px; transform: translateX(-50%); max-width: calc(100% - 12px); padding: 1px 8px;
+		border-radius: 10px; box-shadow: 0 1px 3px rgba(0, 0, 0, .25);
+		background: var(--mesa-reservada, #6d28d9); color: var(--mesa-reservada-texto, #fff); font-size: 11px; font-weight: 700;
+		line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.mesa-card .prox-reserva .fa { margin-right: 3px; }
+	.mesas-leyenda i.prox-reserva { --mesa-fondo: #fff; border: 2px solid var(--mesa-reservada, #6d28d9); border-top-width: 5px; }
 </style>
 
 <div class="row caja">
@@ -1755,6 +1764,7 @@
 							<span><i class="critica"></i> <span id="leyendaMesaCritica">Desde 2 horas</span></span>
 							<span><i class="bloqueada"></i> Bloqueada</span>
 							<span class="leyenda-reserva" style="display:none" title="Mesa libre bloqueada por una reserva (Reservas)"><i class="reservada"></i> Reservada</span>
+							<span class="leyenda-prox-reserva" style="display:none" title="La mesa tiene una reserva más tarde hoy; todavía no se bloquea"><i class="prox-reserva"></i> Reserva hoy</span>
 							<span class="text-muted" id="mesasAyuda">Toca una mesa libre para tomar el pedido, o una con pedido para agregar productos, pedir la precuenta o cobrar.</span>
 						</div>
 						<!-- v1.33.0: barra al elegir mesas para anular -->
