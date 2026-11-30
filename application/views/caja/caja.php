@@ -403,8 +403,21 @@
 	.caja .panel-body.table-responsive > .table > thead > tr > th { font-size: 12px; color: var(--t-texto-suave, #7A6A5E); text-transform: uppercase; letter-spacing: .3px; padding-top: 10px; padding-bottom: 10px; }
 	.caja .panel-body.table-responsive > .table > tbody > tr > td { padding-top: 10px; padding-bottom: 10px; }
 	#tablaVentas td.caja-num, #tablaMovimientos td.caja-num { font-weight: 700; color: var(--t-texto-fuerte, #2A1D17); font-size: 14px; }
-	#tablaVentas td.acciones { text-align: center; }
-	#tablaVentas td.acciones .btn-xs { border-radius: 5px; padding: 3px 8px; margin: 1px 0; }
+	#tablaVentas td.acciones { text-align: left; vertical-align: middle; }
+	.caja-acciones-venta { display: grid; grid-template-columns: 30px 30px 84px max-content; gap: 4px; align-items: center; justify-items: start; }
+	.caja-acciones-venta .btn-xs { border-radius: 5px; padding: 4px 8px; margin: 0 !important; }
+	.caja-acciones-venta .accion-ticket,
+	.caja-acciones-venta .accion-pdf { display: inline-flex; align-items: center; justify-content: center; width: 100%; min-height: 28px; padding-inline: 0; }
+	.caja-acciones-venta .accion-ticket { grid-area: 1 / 1; }
+	.caja-acciones-venta .accion-pdf { grid-area: 1 / 2; }
+	.caja-acciones-venta :is(.reenviar, .devolver:not([data-anular])) { grid-area: 1 / 3; }
+	.caja-acciones-venta :is(.anular, .devolver[data-anular], .label) { grid-area: 1 / 4; }
+
+	@media (max-width: 767px) {
+		.caja-acciones-venta { grid-template-columns: 36px 36px max-content; }
+		.caja-acciones-venta :is(.anular, .devolver[data-anular], .label) { grid-area: 2 / 1 / 3 / -1; }
+		.caja-acciones-venta .btn-xs { min-height: 36px; }
+	}
 	#tablaVentas td .label { font-size: 11px; }
 	/* La fila "sin datos" que arma js.php (td con colspan) se ve como estado vacío */
 	#tablaVentas td[colspan], #tablaMovimientos td[colspan] { padding: 44px 10px !important; color: var(--t-texto-tenue, #A89A8C); font-size: 14px; background: var(--t-superficie, #fff); }

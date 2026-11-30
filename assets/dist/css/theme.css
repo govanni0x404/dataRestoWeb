@@ -769,6 +769,7 @@ html body .main-header .top-nav .navbar-brand { display: none !important; }
     html body nav.navbar.bootsnav, html body nav.navbar.bootsnav.sticked {
         top: 0 !important; bottom: 0 !important; padding: 18px 12px 74px !important;
         overflow-y: auto !important; overflow-x: hidden !important;
+        scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .26) transparent;
     }
     html body nav.navbar.bootsnav::-webkit-scrollbar { width: 6px; }
     html body nav.navbar.bootsnav::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .18); border-radius: 3px; }

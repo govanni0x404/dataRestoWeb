@@ -107,7 +107,7 @@
 <script src="<?php echo base_url() ?>assets/plugins/datatables/dataTables.min.js"></script>
 <script src="<?php echo base_url() ?>assets/plugins/datatables/dataTables.responsive.js"></script>
 <script src="<?php echo base_url() ?>assets/dist/js/tablas-responsivas.js?v=1"></script>
-<script src="<?php echo base_url() ?>assets/dist/js/menu-movil.js?v=1"></script>
+<script src="<?php echo base_url() ?>assets/dist/js/menu-movil.js?v=2"></script>
 <!-- 14-11-2026: las celdas de texto de todas las tablas se muestran como texto (XSS guardado) -->
 <script src="<?php echo base_url() ?>assets/js/dt-escapar.js?v=20261114"></script>
 <!-- v1.30.3: librerías desde el propio servidor (antes de internet: si el CDN iba lento, la página quedaba en "Cargando…") -->
@@ -360,17 +360,21 @@
   })();
   </script>
  <script>
-  // Barra lateral: marca la sección actual (todas las opciones traen class="active", por eso se usa una clase propia).
-  // Si la página está como opción directa de la barra (p. ej. "Carta") solo se marca esa; si no, se marca la ruta de submenús.
   (function(){
-    var actual = (location.pathname.split('/index.php/')[1] || '').split('/')[0].toLowerCase();
-    if (!actual) return;
-    function destino(a){ return ((a.getAttribute('href') || '').split('/index.php/')[1] || '').split('/')[0].toLowerCase(); }
-    var $nav = $('nav.bootsnav ul.nav.navbar-nav').first();
-    var $directo = $nav.children('li').children('a[href*="/index.php/"]').filter(function(){ return destino(this) === actual; }).first();
-    if ($directo.length) { $directo.parent().addClass('t-actual'); return; }
-    var $sub = $nav.find('.dropdown-menu a[href*="/index.php/"]').filter(function(){ return destino(this) === actual; }).first();
-    $sub.parents('li').addClass('t-actual');
+    var ruta = <?= json_encode(strtolower(trim(uri_string(), '/')), JSON_HEX_TAG) ?>;
+    if (!ruta) return;
+    var prefijo = new URL(<?= json_encode(base_url(), JSON_HEX_TAG) ?>, location.href).pathname.replace(/\/?$/, '/');
+    var $enlaces = $('nav.bootsnav ul.nav.navbar-nav a[href]');
+    function buscar(destino) {
+      return $enlaces.filter(function(){
+        return this.getAttribute('href').charAt(0) !== '#' && this.origin === location.origin
+          && this.pathname.indexOf(prefijo) === 0
+          && this.pathname.slice(prefijo.length).replace(/^index\.php\//i, '').replace(/\/+$/, '').toLowerCase() === destino;
+      }).first();
+    }
+    var $actual = buscar(ruta);
+    if (!$actual.length) $actual = buscar(ruta.split('/')[0]);
+    $actual.attr('aria-current', 'page').parents('li').addClass('t-actual');
   })();
 
   // menuTop abre un div más de los que cierra este archivo, por lo que el pie quedaba dentro de .content-wrapper
@@ -417,11 +421,29 @@
       $menu.stop(true, true)[abrir ? 'slideDown' : 'slideUp'](160);
     });
 
-    // Al entrar, deja abierto el grupo de la sección actual
-    if (esEscritorio()) {
+    var vistaEscritorio = window.matchMedia('(min-width: 993px)');
+    function mostrarSeccionActual() {
+      if (!vistaEscritorio.matches) return;
       $nav.find('ul.nav.navbar-nav > li.dropdown.t-actual').addClass('t-abierto').children('.dropdown-menu').show();
       $nav.find('.dropdown-menu li.dropdown.t-actual').addClass('open');
+      requestAnimationFrame(function () {
+        var barra = $nav[0];
+        if (!barra) return;
+        var $enlace = $nav.find('[aria-current="page"]:visible').first();
+        if (!$enlace.length) $enlace = $nav.find('.navbar-nav > li.t-actual > a:visible').first();
+        if (!$enlace.length) return;
+        var limites = barra.getBoundingClientRect();
+        var margen = getComputedStyle(barra);
+        var enlace = $enlace[0].getBoundingClientRect();
+        var arriba = limites.top + parseFloat(margen.paddingTop);
+        var abajo = limites.bottom - parseFloat(margen.paddingBottom);
+        if (enlace.bottom > abajo) barra.scrollTop += enlace.bottom - abajo + 6;
+        else if (enlace.top < arriba) barra.scrollTop += enlace.top - arriba;
+      });
     }
+    mostrarSeccionActual();
+    if (vistaEscritorio.addEventListener) vistaEscritorio.addEventListener('change', mostrarSeccionActual);
+    else vistaEscritorio.addListener(mostrarSeccionActual);
   });
 
   // La preferencia de apariencia se aplica al documento abierto y se comparte entre pestañas de este navegador.

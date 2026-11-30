@@ -7,8 +7,8 @@
 					// 19-11-2026: "Anular Boleta electronica", "Anular Comprobante"...: el botón dice qué documento anula
 					var docNombre = String(v.nombre_tdocumento || 'documento').toLowerCase();
 					var anularTxt = 'Anular ' + docNombre.charAt(0).toUpperCase() + docNombre.slice(1);
-					var acciones = '<a class="btn btn-xs btn-default" target="_blank" href="' + base + 'ticket/' + v.id_venta + '?imprimir=1" title="Ticket"><i class="fa fa-print"></i></a> '
-						+ '<a class="btn btn-xs btn-default" target="_blank" href="' + base + 'pdf/' + v.id_venta + '" title="PDF"><i class="fa fa-file-pdf-o"></i></a> '
+					var acciones = '<a class="btn btn-xs btn-default accion-ticket" target="_blank" href="' + base + 'ticket/' + v.id_venta + '?imprimir=1" title="Ticket" aria-label="Ticket"><i class="fa fa-print" aria-hidden="true"></i></a> '
+						+ '<a class="btn btn-xs btn-default accion-pdf" target="_blank" href="' + base + 'pdf/' + v.id_venta + '" title="PDF" aria-label="PDF"><i class="fa fa-file-pdf-o" aria-hidden="true"></i></a> '
 						+ (v.anulada ? '<span class="label label-danger">Anulada</span>'
 							: (v.pendiente_dte
 								? '<button class="btn btn-xs btn-info reenviar" data-id="' + v.id_venta + '" title="Reintentar la emisión ante el SII"><i class="fa fa-refresh"></i> Reenviar</button> ' : '')
@@ -25,7 +25,7 @@
 						+ (v.es_nc && v.referencia ? '<br><small class="text-muted">Ref. ' + esc(v.referencia) + '</small>' : '')
 						+ (v.pendiente_dte ? ' <span class="label label-danger">Pendiente SII</span>' : '') + '</td>'
 						+ '<td>' + esc(v.folio) + '</td><td>' + esc(v.nombre_cliente) + '</td><td>' + esc(v.pagos) + '</td>'
-						+ '<td class="caja-num">' + fmt(v.total) + '</td><td class="acciones" style="white-space:nowrap">' + acciones + '</td></tr>');
+						+ '<td class="caja-num">' + fmt(v.total) + '</td><td class="acciones"><div class="caja-acciones-venta">' + acciones + '</div></td></tr>');
 				});
 			});
 		}
