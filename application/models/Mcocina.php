@@ -6,6 +6,8 @@ defined('BASEPATH') or exit('No direct script access allowed');
  *
  * - Mesas y delivery: detalle_cotizacion (cada envío a la mesa = una comanda: misma cotización y misma hora de impresión).
  * - Venta directa: detalle_venta de ventas directas no anuladas (cada venta = una comanda).
+ * - v1.53.0: una mesa pagada sale de la pantalla aunque no la marquen "Listo" (ya comieron). Con pago de una parte, sale
+ *   solo lo cobrado (queda en el pedido hijo, pagado). El delivery y la venta directa se pagan antes y siguen saliendo.
  * - Solo lo de las últimas HORAS horas, lo que no está anulado, y lo que sale en la comanda impresa (los menús salen por
  *   sus productos elegidos; un producto del menú con "Imprimir" apagado no sale).
  * - Destino: el de impresión de cada producto (COCINA, BARRA...). La pantalla filtra por uno o muestra todos.
@@ -73,7 +75,7 @@ class Mcocina extends CI_Model
 			$nombreMesa = "COALESCE(NULLIF(trim(pl.nombre), ''), $nombreMesa)";
 		}
 
-		// Mesas y delivery (pedido abierto o ya cobrado: igual hay que prepararlo)
+		// Mesas y delivery. v1.53.0: la mesa pagada ya no se muestra; el delivery sí (se paga antes de prepararlo)
 		$mesas = $db->query("SELECT 'c' AS origen, d.id_detalle_cotizacion AS id, d.id_cotizacion AS grupo,
 				to_char(d.fecha_hora_impresion, 'YYYY-MM-DD HH24:MI:SS') AS envio, d.cantidad, p.nombre_producto AS nombre,
 				COALESCE(d.mensaje, '') AS nota, COALESCE(dp.nombre_dimpresion, '') AS destino, $selD2 AS destino2,
@@ -95,6 +97,7 @@ class Mcocina extends CI_Model
 			LEFT JOIN usuario u ON u.id_usuario = d.id_garzon
 			WHERE d.fecha_hora_impresion >= ? AND d.vigente IS NOT FALSE AND d.esanulado IS NOT TRUE AND d.eseliminado IS NOT TRUE
 				AND c.esanulado IS NOT TRUE AND c.eseliminado IS NOT TRUE
+				AND (c.pagado IS NOT TRUE OR c.esdelivery IS TRUE)
 				AND d.es_menu IS NOT TRUE AND d.imprimir IS NOT FALSE $sinPromoC
 				AND NOT EXISTS (SELECT 1 FROM cocina_listo_web k WHERE k.origen = 'c' AND k.id_detalle = d.id_detalle_cotizacion)
 				$filtroC
