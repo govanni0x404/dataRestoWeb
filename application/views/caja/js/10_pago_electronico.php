@@ -150,7 +150,7 @@
 			pagoPos.cobrando = { monto: monto };
 			enviando = true;
 			actualizarResumenPago();
-			mostrarBloqueoPos(monto, 'Conectando con la máquina…', 'Revisando el programa de pago de este equipo', false);
+			mostrarBloqueoPos(monto, 'Conectando con la máquina…', m.directo ? 'Enviando el cobro por internet a ' + (m.tipo_nombre || m.nombre) : 'Revisando el programa de pago de este equipo', false);
 			var fallarAntes = function (html) {
 				pagoPos.cobrando = null;
 				ocultarBloqueoPos();
@@ -158,7 +158,8 @@
 				actualizarResumenPago();
 				avisoHtml('No se pudo cobrar en la máquina', html);
 			};
-			if (!m.usuario_api || !m.clave_api) {
+			// v1.55.0: con envío directo no se usa el programa del equipo (ni su usuario y clave)
+			if (!m.directo && (!m.usuario_api || !m.clave_api)) {
 				fallarAntes('Falta el <b>usuario</b> o la <b>clave de la API</b> del programa de pago en <b>Configuraciones &rsaquo; General &rsaquo; Pago electrónico</b>.');
 				return;
 			}

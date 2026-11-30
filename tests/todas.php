@@ -33,6 +33,8 @@ if ($copia) {
 	$pruebas['unidades_volumen_test.php'] = array($base, 'COPIA');   // v1.37.16: litros y mililitros en insumos, recetas y producción
 	$pruebas['tablas_union_test.php'] = array($base, 'COPIA');   // v1.41.0: tablas de agregados varios y promos (revisa la base con PRUEBA_PSQL)
 	$pruebas['stock_comanda_test.php'] = array($base, 'COPIA');   // v1.52.0: insumos al enviar la comanda o al cobrar (revisa la base con PRUEBA_PSQL)
+	// v1.55.0: envío directo a Mercado Pago / TUU, con el simulador (ver el comentario de pago_directo_test.php)
+	if (getenv('PRUEBA_SIMULADOR') && getenv('PRUEBA_PSQL')) $pruebas['pago_directo_test.php'] = array($base, 'COPIA');
 	if (is_file(__DIR__ . '/cocina_reservas_test.php')) $pruebas['cocina_reservas_test.php'] = array($base, 'COPIA');   // pantalla de cocina y reservas (rama de prueba)
 }
 

@@ -42,6 +42,7 @@ class Mpagoelectronico extends CI_Model
 	private $db2 = null;
 	private $hay = null;
 	private $hayCaja = null;
+	private $hayDirecto = null;
 
 	/** ¿Están las tablas de la migración 20261119100000? */
 	public function disponible()
@@ -105,7 +106,7 @@ class Mpagoelectronico extends CI_Model
 		foreach (self::MODELOS as $k => $v) $modelos[] = array('id' => $k, 'tipo' => $v[0], 'nombre' => $v[1]);
 		// El usuario y la clave van a esta pantalla (módulo sensible) solo para "Probar conexión"
 		return array('maquinas' => $maquinas, 'modelos' => $modelos, 'tarjetas' => $this->formasTarjeta(),
-			'credenciales' => $this->credenciales());
+			'credenciales' => $this->credenciales(), 'directo_disponible' => $this->conDirecto());
 	}
 
 	/** Crea (id 0) o edita una máquina. La API key no se devuelve a esta pantalla: vacía al editar = se mantiene. */
@@ -116,12 +117,16 @@ class Mpagoelectronico extends CI_Model
 		$modelo = strtoupper(trim((string)($d['modelo'] ?? '')));
 		if (!isset(self::MODELOS[$modelo])) throw new Exception('Elige la máquina', 400);
 		list($tipo, $nombre) = self::MODELOS[$modelo];
+		// v1.55.0: Mercado Pago y TUU pueden ir directo desde el servidor (Mpagodirecto), sin el programa del equipo
+		$directo = $this->conDirecto() && Mpagodirecto::admite($tipo) && !empty($d['envio_directo'])
+			&& !in_array((string)$d['envio_directo'], array('0', 'false'), true);
 		$idSucursal = $this->texto($d, 'id_sucursal_pos', 30);
-		if ($idSucursal === '') throw new Exception('Escribe el ID de sucursal (el mismo ID_SUCURSAL del panel del programa)', 400);
+		if ($idSucursal === '' && !$directo) throw new Exception('Escribe el ID de sucursal (el mismo ID_SUCURSAL del panel del programa)', 400);
 		$caja = strtoupper($this->texto($d, 'nombre_caja_pos', 60));
-		if ($caja === '') throw new Exception('Escribe el nombre de la caja (el mismo NOMBRE_CAJA del panel del programa)', 400);
+		if ($caja === '' && !$directo) throw new Exception('Escribe el nombre de la caja (el mismo NOMBRE_CAJA del panel del programa)', 400);
 		$terminal = $this->texto($d, 'terminal_id', 100);
-		if ($terminal === '') throw new Exception('Escribe el terminal ID (el mismo del panel del programa)', 400);
+		if ($terminal === '') throw new Exception($directo ? ($tipo === 'MERCADOPAGO' ? 'Escribe el terminal ID de la máquina Point' : 'Escribe el número de serie de la máquina TUU')
+			: 'Escribe el terminal ID (el mismo del panel del programa)', 400);
 		$timeout = (int)($d['timeout_seg'] ?? 120);
 		if ($timeout < 30 || $timeout > 300) throw new Exception('El tiempo de espera debe estar entre 30 y 300 segundos', 400);
 		// La casilla en Formas de pago controla qué tarjetas se envían a cualquier máquina.
@@ -134,8 +139,13 @@ class Mpagoelectronico extends CI_Model
 		$valores = array('modelo' => $modelo, 'nombre' => $nombre, 'tipo' => $tipo,
 			'id_sucursal_pos' => $idSucursal, 'nombre_caja_pos' => $caja, 'terminal_id' => $terminal, 'timeout_seg' => $timeout,
 			'formas_pago' => implode(',', $formas), 'vigente' => $vigente ? 't' : 'f');
+		if ($this->conDirecto()) $valores['envio_directo'] = $directo ? 't' : null;
 		if ($id > 0) {
-			if (!$this->q('SELECT 1 FROM pago_electronico_web WHERE id_pago_electronico_web = ?', array($id))->row()) throw new Exception('La máquina no existe', 404);
+			$antes = $this->q('SELECT api_key FROM pago_electronico_web WHERE id_pago_electronico_web = ?', array($id))->row();
+			if (!$antes) throw new Exception('La máquina no existe', 404);
+			if ($directo && $apiKey === '' && (!empty($d['borrar_api_key']) || (string)$antes->api_key === '')) {
+				throw new Exception('Con "Enviar directo a la máquina" la API key es obligatoria: el sistema la usa para hablar con ' . self::TIPOS[$tipo] . '.', 400);
+			}
 			// Getnet y Transbank no usan API key: se borra si cambió a una de ellas
 			if (!$usaKey) $valores['api_key'] = '';
 			elseif ($apiKey !== '' || !empty($d['borrar_api_key'])) $valores['api_key'] = $apiKey;
@@ -144,6 +154,9 @@ class Mpagoelectronico extends CI_Model
 			$this->q('UPDATE pago_electronico_web SET ' . implode(', ', $sets) . ', fecha_modificacion = now() WHERE id_pago_electronico_web = ?',
 				array_merge(array_values($valores), array($id)));
 		} else {
+			if ($directo && $apiKey === '') {
+				throw new Exception('Con "Enviar directo a la máquina" la API key es obligatoria: el sistema la usa para hablar con ' . self::TIPOS[$tipo] . '.', 400);
+			}
 			$valores['api_key'] = $usaKey ? $apiKey : '';
 			$valores['url_servicio'] = self::URL_PROGRAMA;
 			$r = $this->q('INSERT INTO pago_electronico_web (' . implode(', ', array_keys($valores)) . ') VALUES (' . implode(', ', array_fill(0, count($valores), '?')) . ')
@@ -194,7 +207,24 @@ class Mpagoelectronico extends CI_Model
 		if ((int)$idControlCaja <= 0 || !$this->conControlCaja()) return null;
 		$f = $this->q('SELECT pe.* FROM control_caja cc JOIN pago_electronico_web pe ON pe.id_pago_electronico_web = cc.id_pago_electronico_web
 			WHERE cc.id_control_caja = ? AND pe.vigente IS TRUE', array((int)$idControlCaja))->row();
-		return $f ? $this->fila($f, true) + $this->credenciales() : null;
+		if (!$f) return null;
+		$m = $this->fila($f, true);
+		// v1.55.0: envío directo: el servidor habla con Mercado Pago / TUU; la API key no va al navegador
+		if ($m['directo']) {
+			unset($m['api_key']);
+			return $m + array('usuario_api' => '', 'clave_api' => '');
+		}
+		return $m + $this->credenciales();
+	}
+
+	/** ¿Corrió la migración del envío directo (20261130120000)? */
+	public function conDirecto()
+	{
+		if ($this->hayDirecto === null) {
+			$this->load->model('Mpagodirecto');
+			$this->hayDirecto = $this->disponible() && $this->Mpagodirecto->disponible();
+		}
+		return $this->hayDirecto;
 	}
 
 	/** Cobros sin terminar de la caja (los muestra la barra de arriba de la Caja). */
@@ -292,6 +322,8 @@ class Mpagoelectronico extends CI_Model
 			'formas_pago' => $this->formasTarjeta(),
 			'vigente' => $this->bool($f->vigente),
 			'tiene_api_key' => (string)$f->api_key !== '',
+			// v1.55.0: solo Mercado Pago y TUU pueden ir directo
+			'directo' => isset($f->envio_directo) && $this->bool($f->envio_directo) && in_array($f->tipo, array('MERCADOPAGO', 'HAULMER'), true),
 		);
 		if ($conSecretos) $m['api_key'] = (string)$f->api_key;
 		return $m;

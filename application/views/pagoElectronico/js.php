@@ -11,6 +11,11 @@
 		var AYUDA = {
 			GETNET: { terminal: 'El <code>GETNET_TERMINAL_ID</code> del programa.' },
 			TRANSBANK: { terminal: 'El <code>TRANSBANK_TERMINAL_ID</code> del programa.' },
+			// v1.55.0: con "Enviar directo a la máquina" no hay programa: los datos van a Mercado Pago / TUU
+			MERCADOPAGO_DIRECTO: { terminal: 'El terminal Point de la máquina (ej. <code>NEWLAND_N950__XXXX</code>). Debe estar en <b>modo PDV</b> (integrado). Usa <b>Probar conexión</b> para ver los terminales de la cuenta.',
+				apiKey: 'El <b>access token</b> de producción de Mercado Pago (<code>APP_USR-…</code>). Lo usa solo el servidor: no se muestra en la Caja.' },
+			HAULMER_DIRECTO: { terminal: 'El <b>número de serie</b> de la máquina TUU. La máquina debe estar en <b>Modo Integración</b> para tomar el cobro.',
+				apiKey: 'La <b>API key</b> de TUU (Espacio de trabajo › Integraciones). La usa solo el servidor: no se muestra en la Caja.' },
 			MERCADOPAGO: { terminal: 'El terminal Point (ej. <code>NEWLAND_N950__XXXX</code>), uno de los <code>MP_TERMINAL_ID</code> del programa. La caja debe estar en <code>ALLOWED_MP</code>.',
 				apiKey: 'El <b>access token</b> de Mercado Pago. El programa lo usa si tiene <code>ALLOW_MP_TOKEN_IN_REQUEST=true</code>; si no, usa el de su panel.' },
 			HAULMER: { terminal: 'El número de serie de la máquina TUU, uno de los <code>TUU_DEVICES</code> del programa.',
@@ -32,7 +37,9 @@
 
 		function pintar() {
 			var c = datos.credenciales || {};
-			$('#avisoCredenciales').toggle(!c.usuario_api || !c.clave_api);
+			// Las máquinas con envío directo no usan el programa (ni su usuario y clave)
+			var conPrograma = !datos.maquinas.length || $.grep(datos.maquinas, function (m) { return !m.directo; }).length > 0;
+			$('#avisoCredenciales').toggle(conPrograma && (!c.usuario_api || !c.clave_api));
 			if (!datos.maquinas.length) {
 				$('#cuerpoPagoElectronico').html('<tr><td colspan="5" class="pe-vacio"><i class="fa fa-credit-card"></i>Aún no hay máquinas.<br>Pulsa <b>Nueva máquina</b> para agregar la primera.</td></tr>');
 				return;
@@ -40,8 +47,9 @@
 			var h = '';
 			$.each(datos.maquinas, function (i, m) {
 				h += '<tr data-id="' + m.id + '" class="' + (m.vigente ? '' : 'pe-no-vigente') + '">' +
-					'<td><span class="pe-nombre">' + esc(m.nombre) + '</span>' + (m.tiene_api_key ? '<span class="pe-sub"><i class="fa fa-key"></i> Con API key</span>' : '') + '</td>' +
-					'<td>' + esc(m.id_sucursal_pos) + ' / ' + esc(m.nombre_caja_pos) + '</td>' +
+					'<td><span class="pe-nombre">' + esc(m.nombre) + '</span>' + (m.directo ? ' <span class="pe-chip dir" title="El sistema envía el cobro directo a la máquina, sin el programa del equipo"><i class="fa fa-bolt"></i> Directo</span>' : '')
+						+ (m.tiene_api_key ? '<span class="pe-sub"><i class="fa fa-key"></i> Con API key</span>' : '') + '</td>' +
+					'<td>' + (m.directo ? '<span class="pe-sub">No usa el programa</span>' : esc(m.id_sucursal_pos) + ' / ' + esc(m.nombre_caja_pos)) + '</td>' +
 					'<td>' + esc(m.terminal_id) + '</td>' +
 					'<td class="text-center">' + m.cajas + '</td>' +
 					'<td class="text-center"><span class="pe-chip ' + (m.vigente ? 'si">Sí' : 'no">No') + '</span></td>' +
@@ -67,13 +75,27 @@
 			var x = modelo($('#peModelo').val());
 			return x ? x.tipo : '';
 		}
+		function admiteDirecto(tipo) { return !!datos.directo_disponible && (tipo === 'MERCADOPAGO' || tipo === 'HAULMER'); }
+		function esDirecto() { return admiteDirecto(tipoElegido()) && $('#peDirecto').is(':checked'); }
 		function aplicarModelo() {
-			var a = AYUDA[tipoElegido()] || {};
+			var tipo = tipoElegido(), directo;
+			$('#grupoDirecto').toggle(admiteDirecto(tipo));
+			directo = esDirecto();
+			var a = AYUDA[tipo + (directo ? '_DIRECTO' : '')] || AYUDA[tipo] || {};
 			$('#ayudaTerminal').html(a.terminal || 'El terminal de la máquina, igual que en el panel del programa.');
 			$('#grupoApiKey').toggle(!!a.apiKey);
 			$('#ayudaApiKey').html(a.apiKey || '');
+			// Directo: sin programa no hay ID de sucursal ni nombre de caja que calzar
+			$('.pe-solo-programa').toggle(!directo).find('input').prop('required', !directo);
+			$('#peTituloDatos').contents().first()[0].textContent = directo ? 'Datos de la máquina ' : 'Datos de la petición ';
+			$('#peTerminal').prev('label').contents().first()[0].textContent = directo && tipo === 'HAULMER' ? 'N° de serie ' : 'Terminal ID ';
+			$('#btnProbarPos').html(directo ? '<i class="fa fa-plug"></i> Probar conexión' : '<i class="fa fa-plug"></i> Probar máquina')
+				.attr('title', directo ? 'Revisa la API key y la máquina con ' + (tipo === 'MERCADOPAGO' ? 'Mercado Pago' : 'TUU') + ' desde el servidor, sin cobrar nada'
+					: 'Comprueba ApiPagoElectronico y permite enviar un cobro real de $100 desde este equipo');
+			$('#btnRegistroPos').toggle(!!(editando && datos.directo_disponible && admiteDirecto(tipo)));
 		}
 		$('#peModelo').on('change', aplicarModelo);
+		$('#peDirecto').on('change', function () { $('#resultadoPrueba').empty(); aplicarModelo(); });
 
 		function abrir(m) {
 			editando = m || null;
@@ -88,6 +110,8 @@
 			$('#peApiKey').val('').attr('placeholder', m && m.tiene_api_key ? '•••••• (guardada; escribe otra para cambiarla)' : '');
 			$('#btnBorrarApiKey').toggle(!!(m && m.tiene_api_key)).data('borrar', false);
 			$('#peVigente').prop('checked', m ? m.vigente : true);
+			$('#peDirecto').prop('checked', !!(m && m.directo));
+			$('#registroDirecto').hide().empty();
 			aplicarModelo();
 			$('#modalPagoElectronico').modal('show');
 		}
@@ -109,8 +133,9 @@
 			e.preventDefault();
 			if (pruebaEnCurso) return;
 			// La casilla desmarcada no viaja: vigente se manda siempre (1 o 0)
-			var d = $.grep($(this).serializeArray(), function (x) { return x.name !== 'vigente'; });
+			var d = $.grep($(this).serializeArray(), function (x) { return x.name !== 'vigente' && x.name !== 'envio_directo'; });
 			d.push({ name: 'vigente', value: $('#peVigente').is(':checked') ? 1 : 0 });
+			d.push({ name: 'envio_directo', value: esDirecto() ? 1 : 0 });
 			if ($('#btnBorrarApiKey').data('borrar')) d.push({ name: 'borrar_api_key', value: 1 });
 			var $b = $('#btnGuardarPos').prop('disabled', true);
 			$.ajax({ url: base + 'guardar', type: 'POST', dataType: 'json', data: $.param(d) }).done(function (r) {
@@ -142,9 +167,53 @@
 			}
 		}
 
+		// v1.55.0: envío directo: el servidor prueba la API key (y el terminal de Mercado Pago) sin cobrar nada
+		function probarDirecto() {
+			var tipo = tipoElegido(), terminal = $.trim($('#peTerminal').val());
+			if (!terminal) { aviso('warning', 'Escribe el ' + (tipo === 'HAULMER' ? 'número de serie' : 'terminal ID') + ' de la máquina.'); return; }
+			var datosPrueba = { id: editando && editando.tipo === tipo ? editando.id : 0, tipo: tipo, terminal_id: terminal, api_key: $.trim($('#peApiKey').val()) };
+			if ($('#btnBorrarApiKey').data('borrar')) datosPrueba.borrar_api_key = 1;
+			var $b = $('#btnProbarPos').add('#btnGuardarPos').prop('disabled', true);
+			aviso('info', '<i class="fa fa-spinner fa-spin"></i> Probando la conexión con ' + (tipo === 'MERCADOPAGO' ? 'Mercado Pago' : 'TUU') + ' desde el servidor…');
+			$.ajax({ url: base + 'probarDirecto', type: 'POST', dataType: 'json', data: datosPrueba }).done(function (r) {
+				aviso(r.ok ? 'success' : 'danger', '<i class="fa ' + (r.ok ? 'fa-check-circle' : 'fa-times-circle') + '"></i> ' + esc(r.mensaje)
+					+ (r.ok ? '<br><small>No se cobró nada. Recuerda <b>Guardar</b> la máquina.</small>' : ''));
+				if (editando && $('#registroDirecto').is(':visible')) cargarRegistro();
+			}).fail(function (xhr) {
+				aviso('danger', esc((xhr.responseJSON && xhr.responseJSON.error) || 'No se pudo probar la conexión.'));
+			}).always(function () { $b.prop('disabled', false); });
+		}
+
+		// v1.55.0: el registro de las peticiones directas de esta máquina (lo guarda el servidor)
+		var EVENTOS = { crear_orden: 'Enviar cobro', crear_solicitud: 'Enviar cobro', verificar_solicitud: 'Verificar envío',
+			consultar_estado: 'Consultar estado', cancelar_orden: 'Cancelar', probar_conexion: 'Probar conexión' };
+		function cargarRegistro() {
+			var $r = $('#registroDirecto').show().html('<div class="pe-vacio"><i class="fa fa-spinner fa-spin"></i> Cargando el registro…</div>');
+			$.ajax({ url: base + 'registro', data: { id: editando.id }, dataType: 'json', cache: false }).done(function (r) {
+				if (!r.registro.length) { $r.html('<div class="pe-vacio"><i class="fa fa-list-alt"></i>Aún no hay peticiones directas de esta máquina.</div>'); return; }
+				var h = '<div class="pe-sep" style="margin-bottom:8px">Registro de peticiones <small style="text-transform:none;font-weight:400">(las últimas ' + r.registro.length + ', la más nueva arriba)</small></div>'
+					+ '<div class="table-responsive"><table class="table table-condensed table-striped"><thead><tr><th>Fecha</th><th>Acción</th><th>HTTP</th><th>Resultado</th></tr></thead><tbody>';
+				$.each(r.registro, function (i, x) {
+					h += '<tr><td style="white-space:nowrap">' + esc(x.fecha) + (x.tx_id ? '<br><span class="pe-tx">' + esc(x.tx_id) + '</span>' : '') + '</td>'
+						+ '<td>' + esc(EVENTOS[x.evento] || x.evento) + '</td><td>' + (x.http === null ? '—' : x.http) + '</td>'
+						+ '<td>' + esc(x.mensaje) + (x.detalle ? '<details><summary>Ver datos</summary><pre>' + esc(JSON.stringify(x.detalle, null, 2)) + '</pre></details>' : '') + '</td></tr>';
+				});
+				$r.html(h + '</tbody></table></div>');
+			}).fail(function (xhr) {
+				$r.html('<div class="alert alert-danger" style="margin:0">' + esc((xhr.responseJSON && xhr.responseJSON.error) || 'No se pudo cargar el registro.') + '</div>');
+			});
+		}
+		$('#btnRegistroPos').on('click', function () {
+			if (!editando) return;
+			if ($('#registroDirecto').is(':visible')) { $('#registroDirecto').hide(); return; }
+			cargarRegistro();
+		});
+
 		$('#btnProbarPos').on('click', async function () {
 			var $guardar = $('#btnGuardarPos');
-			if (pruebaEnCurso || $guardar.prop('disabled') || !$('#frmPagoElectronico')[0].reportValidity()) return;
+			if (pruebaEnCurso || $guardar.prop('disabled')) return;
+			if (esDirecto()) { probarDirecto(); return; }
+			if (!$('#frmPagoElectronico')[0].reportValidity()) return;
 			var c = datos.credenciales || {};
 			var m = {
 				tipo: tipoElegido(), url_servicio: 'http://localhost:5005', usuario_api: c.usuario_api, clave_api: c.clave_api,

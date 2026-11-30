@@ -51,6 +51,32 @@ class PagoElectronico extends CI_Controller
 		}, true);
 	}
 
+	/**
+	 * v1.55.0, envío directo: prueba la API key (y el terminal de Mercado Pago) desde el servidor, sin cobrar. Sin API
+	 * key escrita, usa la guardada de esa máquina.
+	 */
+	public function probarDirecto()
+	{
+		$this->output->set_header('Cache-Control: no-store');
+		$this->ejecutar(function () {
+			$id = (int)$this->input->post('id');
+			$tipo = (string)$this->input->post('tipo');
+			$clave = trim((string)$this->input->post('api_key'));
+			if ($clave === '' && $id > 0 && !$this->input->post('borrar_api_key')) $clave = $this->Mpagoelectronico->clavePrueba($id, $tipo);
+			$this->load->model('Mpagodirecto');
+			return $this->Mpagodirecto->probar($id, $tipo, (string)$this->input->post('terminal_id'), $clave);
+		}, true);
+	}
+
+	/** v1.55.0: el registro (log) de las peticiones directas de una máquina a Mercado Pago / TUU. */
+	public function registro()
+	{
+		$this->ejecutar(function () {
+			$this->load->model('Mpagodirecto');
+			return array('registro' => $this->Mpagodirecto->registro((int)$this->input->get('id')));
+		});
+	}
+
 	/** Responde JSON; los errores salen como {error} con su código HTTP. */
 	private function ejecutar($accion, $soloPost = false)
 	{

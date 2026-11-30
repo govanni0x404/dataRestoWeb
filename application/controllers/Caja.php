@@ -310,6 +310,47 @@ class Caja extends CI_Controller
 		});
 	}
 
+	// ---------------- envío directo a la máquina (30-11-2026, v1.55.0) ----------------
+	// Mercado Pago y TUU con la casilla "Enviar directo a la máquina": el servidor le habla al proveedor (Mpagodirecto)
+	// en vez del programa del equipo. La Caja usa estos tres igual que /pago, /pago/estado y /pago/cancelar del programa.
+	// Sueltan la sesión al tiro: la Caja pregunta el estado cada pocos segundos mientras se cobra.
+
+	/** Manda a la máquina el cobro ya registrado por pagoElectronicoIniciar. Responde enseguida (PENDIENTE). */
+	public function pagoDirectoCobrar()
+	{
+		$this->ejecutar(function () {
+			$b = $this->cuerpoJson();
+			$caja = $this->cajaRequerida();
+			$this->soltarSesion();
+			$this->load->model('Mpagodirecto');
+			return $this->Mpagodirecto->cobrar($caja, isset($b['tx_id']) ? (string)$b['tx_id'] : '', !empty($b['credito']));
+		}, true);
+	}
+
+	/** Qué dice Mercado Pago / TUU del cobro (APROBADO, RECHAZADO o PENDIENTE; 404 = no se envió). */
+	public function pagoDirectoEstado()
+	{
+		$this->ejecutar(function () {
+			$caja = $this->cajaRequerida();
+			$this->soltarSesion();
+			$this->output->set_header('Cache-Control: no-store');
+			$this->load->model('Mpagodirecto');
+			return $this->Mpagodirecto->estado($caja, (string)$this->input->get('tx_id'));
+		});
+	}
+
+	/** Mercado Pago: pide cancelar la orden. TUU: responde que se cancela en la máquina. */
+	public function pagoDirectoCancelar()
+	{
+		$this->ejecutar(function () {
+			$b = $this->cuerpoJson();
+			$caja = $this->cajaRequerida();
+			$this->soltarSesion();
+			$this->load->model('Mpagodirecto');
+			return $this->Mpagodirecto->cancelar($caja, isset($b['tx_id']) ? (string)$b['tx_id'] : '');
+		}, true);
+	}
+
 	// ---------------- delivery (18-11-2026) ----------------
 	// Módulo aparte de venta directa y mesas (Mcaja, sección Delivery). Cobrar ahora = vender con body.delivery;
 	// cobrar al entregar = deliveryGuardar; cobrarlo después = vender con body.id_delivery.

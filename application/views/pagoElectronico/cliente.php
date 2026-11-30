@@ -8,8 +8,79 @@
 	 * Rutas del programa: GET /status (sin clave), POST /pago (la petición queda abierta hasta que la
 	 * máquina responde), GET /pago/estado/<tx>, POST /pago/cancelar/<tx> y POST /pago/resolver/<tx>, con Basic Auth.
 	 * El programa compara id_sucursal y terminal_id con los de su panel y, si no son iguales, responde cuál no calza.
+	 *
+	 * v1.55.0 (pedido del usuario): máquina con "Enviar directo a la máquina" (m.directo, solo Mercado Pago y TUU): no se
+	 * llama al programa. El servidor web le habla a Mercado Pago / TUU (Caja/pagoDirecto*, modelo Mpagodirecto) y guarda
+	 * el registro. Aquí se imitan las mismas respuestas del programa, así la Caja sigue igual: cobrar() crea el cobro y
+	 * pregunta el estado cada 2,5 s hasta el resultado o el tiempo de espera de la máquina.
 	 */
 	window.PagoPos = (function () {
+		var BASE_CAJA = "<?php echo base_url(); ?>index.php/Caja/";
+		var CONSULTA_MS = 2500;
+
+		/** Petición al servidor web (envío directo). Nunca falla: {red: true} o {status, json}, como llamar(). */
+		function servidor(metodo, accion, datos, timeoutMs) {
+			return new Promise(function (ok) {
+				$.ajax({
+					url: BASE_CAJA + accion, type: metodo, dataType: 'json', cache: false, global: false, timeout: timeoutMs || 0,
+					contentType: metodo === 'POST' ? 'application/json' : undefined,
+					data: metodo === 'POST' ? JSON.stringify(datos || {}) : datos
+				}).done(function (j, t, xhr) {
+					ok({ status: xhr.status, json: j || {} });
+				}).fail(function (xhr) {
+					if (!xhr.status) { ok({ red: true }); return; }
+					// 401 = venció la sesión de la web (no es la clave del programa de pago)
+					if (xhr.status === 401) { ok({ status: 400, json: { error: 'Tu sesión expiró. Vuelve a ingresar al sistema.' } }); return; }
+					ok({ status: xhr.status, json: xhr.responseJSON || { error: 'El servidor respondió con error ' + xhr.status } });
+				});
+			});
+		}
+		function esperar(ms, signal) {
+			return new Promise(function (ok) {
+				var t = setTimeout(ok, ms);
+				if (signal) signal.addEventListener('abort', function () { clearTimeout(t); ok(); });
+			});
+		}
+		var FINALES = ['APROBADO', 'RECHAZADO', 'CANCELADO', 'ERROR', 'TIMEOUT'];
+		function esFinal(r) {
+			return !r.red && r.status === 200 && FINALES.indexOf(String((r.json || {}).estado || '').toUpperCase()) >= 0;
+		}
+		/**
+		 * Envío directo: crea el cobro en el servidor y pregunta el estado hasta tener el resultado. Al acabarse la espera,
+		 * Mercado Pago se cancela (si el cliente no alcanzó a pagar); TUU no se puede cancelar y queda sin confirmar.
+		 */
+		async function cobrarDirecto(m, txId, credito, signal) {
+			var r = await servidor('POST', 'pagoDirectoCobrar', { tx_id: txId, credito: !!credito }, 90000);
+			// Sin respuesta del servidor: pudo haberse enviado. No se da por rechazado (queda sin confirmar).
+			if (r.red || r.status !== 200) return r;
+			var limite = Date.now() + Math.max(30, Number(m.timeout_seg) || 120) * 1000;
+			var ultimo = r;
+			while (Date.now() < limite) {
+				if (signal && signal.aborted) return { red: true, abortado: true };
+				await esperar(CONSULTA_MS, signal);
+				if (signal && signal.aborted) return { red: true, abortado: true };
+				var e = await servidor('GET', 'pagoDirectoEstado', { tx_id: txId }, 20000);
+				if (esFinal(e)) return e;
+				if (!e.red && e.status === 200) ultimo = e;
+			}
+			if (m.tipo === 'MERCADOPAGO') {
+				// Se acabó el tiempo: se cancela la orden para que el cliente no pague después sin quedar registrado
+				await servidor('POST', 'pagoDirectoCancelar', { tx_id: txId }, 20000);
+				for (var i = 0; i < 4; i++) {
+					await esperar(CONSULTA_MS, signal);
+					var f = await servidor('GET', 'pagoDirectoEstado', { tx_id: txId }, 20000);
+					if (esFinal(f)) {
+						if (String(f.json.estado).toUpperCase() === 'RECHAZADO') f.json.result.message = 'Se acabó el tiempo de espera y se canceló el cobro en la máquina';
+						return f;
+					}
+				}
+			}
+			var j = $.extend(true, {}, ultimo.json || {});
+			j.estado = 'PENDIENTE';
+			j.message = 'Se acabó el tiempo de espera sin respuesta de la máquina.';
+			return { status: 200, json: j };
+		}
+
 		function auth(m) {
 			var txt = (m.usuario_api || '') + ':' + (m.clave_api || '');
 			// btoa solo acepta latin1: la clave puede tener tildes o ñ
@@ -47,6 +118,8 @@
 		}
 
 		async function status(m) {
+			// Envío directo: no hay programa en el equipo; el servidor revisa todo al cobrar
+			if (m.directo) return { status: 200, json: { status: 'ok', directo: true } };
 			if (window.isSecureContext === false) {
 				return { red: true, mensaje: 'El navegador bloqueó el acceso a ApiPagoElectronico (puerto 5005). Abre esta página por HTTPS o, si la web está instalada en este mismo equipo, por localhost.' };
 			}
@@ -118,7 +191,8 @@
 		function interpretar(r) {
 			if (r.red) return { resultado: 'red', mensaje: '' };
 			var j = r.json || {};
-			var msg = j.message || j.error || '';
+			// Envío directo: el motivo viene en result.message (igual que el programa en sus respuestas finales)
+			var msg = j.message || j.error || (j.directo && j.result && j.result.message) || '';
 			if (r.status === 401) {
 				return { resultado: 'error', mensaje: 'El usuario o la clave de la API no coinciden con los del programa de pago (Configuraciones > General > Pago electrónico).' };
 			}
@@ -162,6 +236,7 @@
 		}
 
 		function sinPrograma(m) {
+			if (m.directo) return 'No se pudo hablar con el servidor de la web para consultar a ' + (m.tipo === 'MERCADOPAGO' ? 'Mercado Pago' : 'TUU') + '. Revisa la conexión a internet de este equipo.';
 			return 'ApiPagoElectronico no respondió en ' + url(m, '') + '. Revisa que el programa esté iniciado y que el navegador permita acceder a este equipo.';
 		}
 
@@ -169,11 +244,20 @@
 			url: url,
 			status: status,
 			cobrar: function (m, monto, txId, credito, signal, timeoutMs) {
+				if (m.directo) return cobrarDirecto(m, txId, credito, signal);
 				return llamar(m, 'POST', '/pago', cuerpoPago(m, monto, txId, credito), { signal: signal, timeoutMs: timeoutMs });
 			},
-			estado: function (m, txId) { return llamar(m, 'GET', '/pago/estado/' + encodeURIComponent(txId), undefined, { timeoutMs: 10000 }); },
-			cancelar: function (m, txId) { return llamar(m, 'POST', '/pago/cancelar/' + encodeURIComponent(txId), {}, { timeoutMs: 40000 }); },
+			estado: function (m, txId) {
+				if (m.directo) return servidor('GET', 'pagoDirectoEstado', { tx_id: txId }, 20000);
+				return llamar(m, 'GET', '/pago/estado/' + encodeURIComponent(txId), undefined, { timeoutMs: 10000 });
+			},
+			cancelar: function (m, txId) {
+				if (m.directo) return servidor('POST', 'pagoDirectoCancelar', { tx_id: txId }, 20000);
+				return llamar(m, 'POST', '/pago/cancelar/' + encodeURIComponent(txId), {}, { timeoutMs: 40000 });
+			},
 			resolver: function (m, txId, estado, por, nota) {
+				// Envío directo: no hay programa que liberar; lo resuelve la Caja en su registro
+				if (m.directo) return Promise.resolve({ status: 200, json: {} });
 				return llamar(m, 'POST', '/pago/resolver/' + encodeURIComponent(txId), { estado: estado, resuelto_por: por || 'caja web', nota: nota || '' }, { timeoutMs: 10000 });
 			},
 			interpretar: interpretar,
