@@ -137,7 +137,15 @@ $filaInsumo = function ($fila, $n) use ($insumos, $numeroVisible) {
 	.subreceta-quitar { padding-top: 24px; }
 	.subreceta-preparacion { margin-top: 16px; }
 	@media (max-width: 991px) { .subreceta-vista { grid-template-columns: minmax(0, 1fr); gap: 0; } }
-	@media (max-width: 767px) { .subreceta-quitar { padding-top: 0; } }
+	@media (max-width: 767px) {
+		.subreceta-insumo { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; margin: 0 0 12px; }
+		.subreceta-insumo > .form-group { width: auto; min-inline-size: 0; margin: 0; padding: 0; }
+		.subreceta-insumo > .bi-con-boton { grid-column: 1 / -1; }
+		.subreceta-insumo .bi-boton { right: 0; min-block-size: 44px; }
+		.subreceta-vista .form-control { min-block-size: 44px; font-size: 16px; }
+		.subreceta-vista .btn { min-block-size: 44px; white-space: normal; }
+		.subreceta-listado > tbody > tr > * { padding-inline: 8px; }
+	}
 </style>
 <script>
 	document.addEventListener('DOMContentLoaded', function () {

@@ -236,7 +236,9 @@
 			cargarCatalogo(listaActual || 0).always(function () { $b.prop('disabled', false).removeClass('is-cargando'); });
 		});
 		$('#barraMovil').on('click', function () {
-			$('html, body').animate({ scrollTop: $('.caja-carro').offset().top - 10 }, 250);
+			var carroVisible = document.getElementById('cajaCarro');
+			carroVisible.focus({ preventScroll: true });
+			carroVisible.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 		});
 		$('[data-tipo-desc]').on('click', function () {
 			tipoDesc = $(this).data('tipo-desc');

@@ -7,7 +7,8 @@
 		$(this).find(".dataTables_empty").parents('tbody').empty();
 	}).DataTable({
 		"dom": "t",
-		"ordering": false
+		"ordering": false,
+		"responsive": false // v1.51.1: Responsive escondía los títulos COSTO TOTAL y el del botón borrar
 	});
 
 	$("#tab1").on("click", function() {

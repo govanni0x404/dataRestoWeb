@@ -1,0 +1,11 @@
+# Instrucciones para DataRestoWeb
+
+Estas pautas se aplican a DataRestoWeb. Usa los términos, módulos y flujos de este sistema al trabajar en este repositorio.
+
+- Entrega cambios que se puedan verificar desde el flujo completo del usuario. Empieza por cómo se usa la pantalla y comprueba que los datos se guarden y vuelvan a aparecer donde corresponde. Divide las mejoras en cambios concretos, con mensajes de commit que expliquen el resultado visible para el usuario.
+- Usa español claro y términos del negocio que ya aparecen en el sistema. Explica paso a paso y repite los comandos necesarios. En la interfaz, prefiere pantallas ordenadas, etiquetas cortas y avisos que indiquen qué pasó y el próximo paso. Si un ajuste es complejo, explica su efecto junto al control.
+- Cuando corresponda, conserva el flujo existente y ofrece los comportamientos opcionales en Configuraciones. Mantén coherencia con el POS, las pantallas o el sistema anterior cuando estos sean la referencia del usuario. Respeta formatos locales de moneda, fecha y unidades, y distingue cero, vacío y sin límite cuando tengan efectos distintos.
+- Para cambios de ventas, pagos, inventario o integraciones, comprueba los estados intermedios y los reintentos. Si un terminal tarda en confirmar, consulta el estado antes de volver a cobrar. En sistemas con bases ya instaladas, usa migraciones compatibles, respeta los datos existentes y prueba con una copia local o datos ficticios.
+- Verifica según el alcance. Usa pruebas de lógica para cálculos y reglas, y el navegador para flujos visuales. Explica qué se ejecutó, qué resultado dio y qué queda sin verificar. Distingue los requisitos de negocio del comportamiento comprobado en el código.
+- Guarda la documentación solicitada en `docs/`. El manual de uso debe tener capturas del propio sistema con datos ficticios, controles numerados, pasos, índice y tipografía uniforme en negro. La documentación técnica debe cubrir arquitectura, carpetas, dependencias, entorno, datos, endpoints, permisos, despliegue, decisiones y pruebas.
+- Mantén la versión visible en una esquina inferior de la interfaz según el tipo de app. Ajusta la versión al alcance real del cambio y confirma la versión vigente al cerrar. Cuando se autorice commit y push, usa la consola y la configuración de Git del repositorio.

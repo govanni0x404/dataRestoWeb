@@ -49,7 +49,13 @@
 .agx-izq .agx-num { flex: 1 1 90px; }
 .agx-izq .agx-grabar { flex: 1 1 120px; }
 #ModalAgregadosDelProducto .agx-izq .ag-varios-lista { max-height: calc(100vh - 610px); min-height: 150px; }
-@media (max-width: 991px) { .agx-grid { grid-template-columns: 1fr; } .agx-der .agx-tabla { max-height: none; } }
+@media (max-width: 991px) {
+    .agx-grid { grid-template-columns: minmax(0, 1fr); }
+    .agx-der .agx-tabla { max-height: none; }
+    #ModalAgregadosDelProducto .modal-content { display: flex; flex-direction: column; max-block-size: calc(100vh - 32px); max-block-size: calc(100dvh - 32px); }
+    #ModalAgregadosDelProducto .modal-body { min-block-size: 0; max-block-size: none; overflow-y: auto; overscroll-behavior: contain; }
+    #ModalAgregadosDelProducto .modal-footer, #ModalAgregadosDelProducto .modal-header { flex: 0 0 auto; }
+}
 .agx-reglas { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; padding: 10px 14px; margin-bottom: 14px; border-radius: 10px;
     background: var(--t-primario-suave, #E8F5EC); border: 1px solid var(--t-primario-borde, #BBE3C8); }
 .agx-regla { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-weight: 400; }
@@ -107,7 +113,13 @@
 .agx-fila .form-control, .agx-fila .select2-container .select2-selection--single { height: 36px !important; }
 .agx-fila .select2-container .select2-selection--single .select2-selection__rendered { line-height: 34px !important; }
 .agx-grabar { height: 36px; }
-@media (max-width: 600px) { .agx-num { flex: 1 1 80px; } .agx-grabar { flex: 1 1 100%; } }
+@media (max-width: 600px) {
+    .agx-fila .agx-num { flex: 1 1 80px; min-inline-size: 0; }
+    .agx-fila .agx-grabar { flex: 1 1 100%; min-block-size: 44px; }
+    .agx-regla, .agx-caja-cab .ag-modo { flex-wrap: wrap; }
+    .agx-regla { max-inline-size: 100%; }
+    .ag-varios-lista, .ag-varios-cat-lista { grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); }
+}
 /* v1.35.1: casilla "Extras con cobro" en el recuadro del máximo y categorías en cuadros de color */
 .ag-extras-producto { display: flex; align-items: center; gap: 12px; flex: 1 1 100%; margin-top: 4px; padding-top: 12px; border-top: 1px dashed var(--t-primario-borde, #BBE3C8); }
 .ag-extras-producto .op-switch { flex: 1 1 auto; margin: 0; background: var(--t-superficie, #fff); }
@@ -247,24 +259,38 @@
 @media (min-width: 768px) {
     .t-modal-form.in { display: flex !important; }
     .t-modal-form .modal-dialog { margin: auto !important; padding: 16px 0; }
-    .t-prod-modal .modal-dialog { width: calc(100% - 48px); }
-    .t-prod-modal .modal-content { max-height: calc(100vh - 32px); display: flex; flex-direction: column; }
-    .t-prod-modal .modal-header, .t-prod-modal .modal-footer { flex: 0 0 auto; }
-    .t-prod-modal .modal-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+    .t-prod-modal .modal-dialog { flex: 0 1 calc(100% - 48px); }
+}
+.t-prod-modal .modal-content { max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; }
+.t-prod-modal .modal-header, .t-prod-modal .modal-footer { flex: 0 0 auto; }
+.t-prod-modal .modal-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+@media (max-width: 767px) {
+    .t-prod-modal .modal-dialog { width: auto; max-inline-size: none; }
+    .t-prod-modal .modal-body { padding: 12px; }
+    .t-prod-modal .prod-secciones { padding: 4px 6px 0; gap: 4px; }
+    .t-prod-modal .prod-sec-btn { flex: 1 1 0; min-inline-size: 0; min-block-size: 44px; padding: 6px 4px; font-size: 13px; white-space: normal; }
+    .t-prod-modal .prod-sec-btn i { margin-right: 3px; }
+    .t-prod-modal .h-panel > .row > [class*="col-md-"] > .tab-pane { min-inline-size: 0; padding: 12px 12px 4px; }
+    .t-prod-modal .prod-grid .destino2-fila #cajaDestino2 { flex-basis: 100%; min-inline-size: 0; }
+    .t-prod-modal [data-seccion="imagen"] .prod-imagen-vista { flex-basis: auto; max-inline-size: 100%; height: auto; aspect-ratio: 4 / 3; }
+    .t-prod-modal .form-control, .t-prod-modal .form-control.input-sm { font-size: 16px; }
+    .t-prod-modal .modal-footer { padding: 8px 12px; }
+    #modalNuevoProducto .modal-footer { flex-flow: row wrap; justify-content: flex-end; gap: 8px; }
+    #modalNuevoProducto .modal-footer .btn { flex: 1 1 130px; width: auto; min-width: 0; height: auto; min-height: 44px; margin: 0; white-space: normal; }
 }
 @media (max-width: 480px) {
     .t-modal-form .modal-footer { display: flex; flex-direction: column-reverse; gap: 8px; }
     .t-modal-form .modal-footer .btn { width: 100%; margin: 0 !important; }
 }
 </style>
-<div id="modalNuevoProducto" class="modal fade t-modal-form t-prod-modal" role="dialog" style="overflow-y: scroll;">
+<div id="modalNuevoProducto" class="modal fade t-modal-form t-prod-modal" role="dialog" tabindex="-1" aria-labelledby="titulo-ficha-producto">
     <div class="modal-dialog modal-xl">
         <div class="modal-content">
             <!-- TITULO  MODAL  -->
             <div id="tituloModalInsumo" class="modal-header btn-success">
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span
+                <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar"><span
                         aria-hidden="true">&times;</span></button>
-                <h4 class="modal-title text text-center">CARTA DE PRODUCTOS
+                <h4 id="titulo-ficha-producto" class="modal-title text text-center">CARTA DE PRODUCTOS
                 </h4>
             </div>
             <!-- FIN TITULO  MODAL  -->
@@ -1059,7 +1085,7 @@
                         <div class="agx-der">
                         <!-- 3. Lista de agregados del producto (cantidad y valor se guardan al cambiarlos) -->
                         <div class="agx-lista-cab"><b>Agregados de este producto</b> <span id="lblCuantosAg"></span></div>
-                        <div class="table-responsive agx-tabla">
+                        <div class="table-responsive agx-tabla" role="region" aria-label="Agregados del producto" tabindex="0">
                             <table id="tableAgregados" class="table table-hover" style="width:100%">
                                 <thead>
                                     <tr>
@@ -1220,6 +1246,11 @@
 .lm-ayuda { margin: 10px 0 0; font-size: 12px; color: var(--t-texto-tenue, #6B7280); }
 #ModalListadoMenus .modal-footer { padding: 12px 20px; background: var(--t-superficie, #fff); border-top: 1px solid var(--t-borde, #E5E7EB); }
 #ModalListadoMenus .modal-footer .btn { min-width: 120px; height: 40px; border-radius: 9px; font-weight: 700; }
+@media (max-width: 767px) {
+    .lm-cab, .lm-cuerpo { padding: 12px; }
+    .lm-titulo { flex-wrap: wrap; }
+    .lm-titulo .btn { min-block-size: 40px; white-space: normal; }
+}
 </style>
 <div id="ModalListadoMenus" class="modal fade t-modal-form" role="dialog" tabindex="-1">
     <div class="modal-dialog">
@@ -1508,7 +1539,17 @@
 .pc-promedio b { font-size: 28px; color: var(--t-enlace, var(--t-primario-osc, #116632)); }
 #ModalAgregarProductosAcategorias .modal-footer { padding: 12px 20px; background: var(--t-superficie, #fff); border-top: 1px solid var(--t-borde, #E5E7EB); }
 #ModalAgregarProductosAcategorias .modal-footer .btn { min-width: 120px; height: 40px; border-radius: 9px; font-weight: 700; }
-@media (max-width: 900px) { .pc-cols, .pc-pie { grid-template-columns: 1fr; } }
+@media (max-width: 900px) {
+    #ModalAgregarProductosAcategorias.in { align-items: flex-start; }
+    #ModalAgregarProductosAcategorias .modal-content { display: flex; flex-direction: column; max-block-size: calc(100vh - 32px); max-block-size: calc(100dvh - 32px); }
+    #ModalAgregarProductosAcategorias .pc-cuerpo { min-block-size: 0; overflow-y: auto; overscroll-behavior: contain; }
+    #ModalAgregarProductosAcategorias .pc-cab, #ModalAgregarProductosAcategorias .modal-footer { flex: 0 0 auto; }
+    .pc-cols, .pc-pie { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 480px) {
+    .pc-par, .pc-opciones { grid-template-columns: minmax(0, 1fr); }
+    #ModalAgregarProductosAcategorias .modal-footer .btn { min-width: 0; height: auto; min-block-size: 44px; white-space: normal; margin-block: 3px; }
+}
 </style>
 <div id="ModalAgregarProductosAcategorias" class="modal fade" role="dialog" tabindex="-1">
     <div class="modal-dialog">

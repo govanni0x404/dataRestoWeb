@@ -110,11 +110,13 @@ $fechaActual = date('Y-m-d');
                                 </div>
                                 <div class="table-responsive" style="margin-top:10px; padding:5px;">
                                     <table class="table">
-                                        <tr>
-                                            <th class="text text-center">Nombre Insumo</th>
-                                            <th class="text text-center">Saldo</th>
-                                            <th class="text text-center">Nombre Bodega</th>
-                                        </tr>
+                                        <thead>
+                                            <tr>
+                                                <th class="text text-center">Nombre Insumo</th>
+                                                <th class="text text-center">Saldo</th>
+                                                <th class="text text-center">Nombre Bodega</th>
+                                            </tr>
+                                        </thead>
                                         <tbody id="tableDetalleInsumos">
 
                                         </tbody>

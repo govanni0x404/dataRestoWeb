@@ -43,6 +43,21 @@
 	#ModalNuevoCliente .cf-form label { margin-bottom: 3px; font-size: 11px; text-transform: uppercase; letter-spacing: .3px; color: var(--t-texto-suave, #7A6A5E); }
 	#ModalNuevoCliente .cf-mayus { text-transform: uppercase; }
 	#ModalNuevoCliente .cf-botones { text-align: right; }
+	@media (max-width: 1100px) {
+		#ModalNuevoCliente .modal-dialog { margin-block: 12px; }
+		#ModalNuevoCliente .modal-content { display: flex; flex-direction: column; max-block-size: calc(100vh - 24px); max-block-size: calc(100dvh - 24px); }
+		#ModalNuevoCliente .modal-body { min-block-size: 0; max-block-size: none; }
+		#ModalNuevoCliente .modal-header, #ModalNuevoCliente .modal-footer { flex: 0 0 auto; }
+		#ModalNuevoCliente .modal-footer .btn { min-block-size: 44px; }
+	}
+	@media (max-width: 575px) {
+		#ModalNuevoCliente .modal-dialog { margin-inline: 10px; }
+		#ModalNuevoCliente .modal-body, #ModalNuevoCliente .modal-footer { padding: 10px 12px; }
+		#ModalNuevoCliente .cliente-columna { padding-inline: 10px; }
+		#ModalNuevoCliente .form-control { font-size: 16px; }
+		#ModalNuevoCliente .cf-lista li { flex-wrap: wrap; }
+		#ModalNuevoCliente .cf-texto { flex: 1 1 140px; }
+	}
 </style>
 <!--  MODAL NUEVO REGISTRO  -->
 <div id="ModalNuevoCliente" class="modal fade t-form-modal" role="dialog" tabindex="-1" aria-labelledby="titulo-registro-cliente">

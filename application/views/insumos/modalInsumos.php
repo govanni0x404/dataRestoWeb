@@ -37,15 +37,34 @@
 	#modalInsumo #myTab2 > li > a { padding: 10px 10px 8px; font-size: 12px; letter-spacing: .3px; }
 	#modalInsumo #btnCrearRecetaProduccion { padding: 0 4px; font-weight: 600; }
 	#modalHistoricoCompras .historico-cuerpo { padding: 14px 20px; float: none; }
+	@media (max-width: 1100px) {
+		:is(#modalInsumo, #modalHistoricoCompras) { overscroll-behavior: contain; }
+		:is(#modalInsumo, #modalHistoricoCompras) .modal-dialog { width: min(1040px, calc(100% - 24px)); max-width: calc(100% - 24px); margin: 12px auto; }
+		:is(#modalInsumo, #modalHistoricoCompras) .modal-content { display: flex; flex-direction: column; max-block-size: calc(100vh - 24px); max-block-size: calc(100dvh - 24px); }
+		:is(#modalInsumo, #modalHistoricoCompras) :is(.modal-header, .modal-footer) { flex: 0 0 auto; }
+		#modalInsumo .modal-body, #modalHistoricoCompras .historico-cuerpo { min-block-size: 0; overflow-y: auto; }
+		#modalInsumo .nav-tabs > li > a { min-block-size: 40px; }
+		#modalInsumo .btn { max-inline-size: 100%; white-space: normal; }
+		:is(#modalInsumo, #modalHistoricoCompras) .modal-footer .btn { min-block-size: 44px; }
+	}
+	@media (max-width: 991px) {
+		#modalInsumo .h-panel > .row > [class*="col-"] { float: none; width: 100%; min-inline-size: 0; }
+	}
+	@media (max-width: 767px) {
+		:is(#modalInsumo, #modalHistoricoCompras) .modal-dialog { margin-inline: 10px; }
+		#modalInsumo .modal-body { padding: 12px; }
+		#modalInsumo .ins-datos { padding-inline: 10px; }
+		#modalInsumo .form-control, #modalInsumo .form-control.input-sm { font-size: 16px; }
+	}
 </style>
 <!--  MODAL NUEVO REGISTRO  -->
-<div id="modalInsumo" class="modal fade" role="dialog" style="overflow-y: scroll;">
+<div id="modalInsumo" class="modal fade" role="dialog" tabindex="-1" aria-labelledby="titulo-registro-insumo">
 	<div class="modal-dialog modal-xl">
 		<div class="modal-content">
 			<!-- TITULO  MODAL  -->
 			<div id="tituloModalInsumo" class="modal-header btn-success">
-				<button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-				<h4 class="modal-title text text-center">REGISTRO INSUMOS
+				<button type="button" class="close" data-dismiss="modal" aria-label="Cerrar"><span aria-hidden="true">&times;</span></button>
+				<h4 id="titulo-registro-insumo" class="modal-title text text-center">REGISTRO INSUMOS
 				</h4>
 			</div>
 			<!-- FIN TITULO  MODAL  -->
@@ -356,13 +375,13 @@
 
 
 <!--  MODAL NUEVO REGISTRO  -->
-<div id="modalHistoricoCompras" class="modal fade" role="dialog" style="overflow-y: scroll;">
+<div id="modalHistoricoCompras" class="modal fade" role="dialog" tabindex="-1" aria-labelledby="titulo-historico-compras-insumo">
 	<div class="modal-dialog modal-xl">
 		<div class="modal-content">
 			<!-- TITULO  MODAL  -->
 			<div id="titulomodalHistoricoCompras" class="modal-header btn-success">
-				<button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-				<h4 class="modal-title text text-center">HISTORICO COMPRAS POR INSUMO
+				<button type="button" class="close" data-dismiss="modal" aria-label="Cerrar"><span aria-hidden="true">&times;</span></button>
+				<h4 id="titulo-historico-compras-insumo" class="modal-title text text-center">HISTORICO COMPRAS POR INSUMO
 				</h4>
 			</div>
 			<!-- FIN TITULO  MODAL  -->
@@ -370,7 +389,7 @@
 			<!-- CONTENIDO  MODAL  -->
 			<div class="col-md-12 historico-cuerpo">
 				<fieldset>
-					<div class="table-responsive" style="margin-top:10px; padding:5px;">
+					<div class="table-responsive" role="region" aria-label="Compras por insumo" tabindex="0" style="margin-top:10px; padding:5px;">
 						<table id="tableHistoricoCompras" class="display responsive" style="width: 100%">
 							<thead>
 								<tr>

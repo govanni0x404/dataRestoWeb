@@ -12,24 +12,32 @@
     background: var(--t-primario, #15803D); color: #fff; font-size: 16px; }
 .bi-boton:hover { filter: brightness(1.08); }
 #ModalBuscarInsumo { z-index: 1070; }
-#ModalBuscarInsumo .modal-dialog { width: 1000px; max-width: calc(100vw - 24px); margin-top: 30px; }
+#ModalBuscarInsumo .modal-dialog { width: min(1000px, calc(100% - 24px)); margin: 16px auto; }
+#ModalBuscarInsumo .modal-content { display: flex; flex-direction: column; max-block-size: calc(100vh - 32px); max-block-size: calc(100dvh - 32px); }
+#ModalBuscarInsumo .modal-body { min-block-size: 0; overflow-y: auto; overscroll-behavior: contain; }
+#ModalBuscarInsumo .modal-header, #ModalBuscarInsumo .modal-footer { flex: 0 0 auto; }
 #ModalBuscarInsumo .modal-header { border-top: 3px solid var(--t-primario, #15803D); }
 .bi-barra { display: flex; gap: 8px; margin-bottom: 10px; }
-.bi-buscar { position: relative; flex: 1 1 auto; }
+.bi-buscar { position: relative; flex: 1 1 auto; min-inline-size: 0; }
 .bi-buscar i { position: absolute; left: 12px; top: 12px; color: var(--t-texto-tenue, #9CA3AF); }
-.bi-buscar input { height: 40px; padding-left: 34px; font-size: 15px; }
+.bi-buscar input { min-block-size: 44px; padding-left: 34px; font-size: 16px; }
 .bi-grupos { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .bi-grupo { padding: 5px 12px; border: 1px solid var(--t-borde, #E5E7EB); border-radius: 16px; background: var(--t-superficie, #fff); font-size: 12.5px; font-weight: 700; color: var(--t-texto, #374151); }
 .bi-grupo.activo { background: var(--t-primario, #15803D); border-color: var(--t-primario, #15803D); color: #fff; }
-.bi-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; max-height: calc(100vh - 290px); overflow-y: auto; padding: 2px; }
-.bi-ins { text-align: left; padding: 10px 12px; border: 1px solid var(--t-borde, #E5E7EB); border-radius: 10px; background: var(--t-superficie, #fff); cursor: pointer; }
+.bi-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); gap: 8px; padding: 2px; }
+.bi-ins { text-align: left; padding: 10px 12px; border: 1px solid var(--t-borde, #E5E7EB); border-radius: 10px; background: var(--t-superficie, #fff); cursor: pointer; min-inline-size: 0; overflow-wrap: anywhere; }
 .bi-ins:hover, .bi-ins.sel { border-color: var(--t-primario, #15803D); background: var(--t-primario-suave, #E8F5EC); }
 .bi-ins b { display: block; font-size: 13.5px; color: var(--t-texto-fuerte, #111827); line-height: 1.25; }
 .bi-ins small { display: block; margin-top: 3px; font-size: 11.5px; color: var(--t-texto-suave, #6B7280); }
 .bi-ins .bi-sub { display: inline-block; margin-top: 4px; padding: 0 6px; border-radius: 8px; background: var(--t-info-fondo, #EFF6FF); color: var(--t-oscuro-info, #1D4ED8); font-size: 10.5px; font-weight: 700; }
 .bi-vacio { grid-column: 1 / -1; padding: 30px; text-align: center; color: var(--t-texto-tenue, #9CA3AF); }
+@media (max-width: 767px) {
+    #ModalBuscarInsumo .modal-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; }
+    #ModalBuscarInsumo .modal-footer .btn { min-block-size: 44px; }
+    #biCuenta { line-height: 1.35; }
+}
 </style>
-<div id="ModalBuscarInsumo" class="modal fade" role="dialog" style="overflow-y: auto;">
+<div id="ModalBuscarInsumo" class="modal fade" role="dialog" tabindex="-1" aria-labelledby="biTitulo">
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
@@ -45,7 +53,7 @@
                 <div class="bi-lista" id="biLista"></div>
             </div>
             <div class="modal-footer">
-                <span class="pull-left text-muted" id="biCuenta" style="line-height:34px; font-size:12.5px"></span>
+                <span class="pull-left text-muted" id="biCuenta" style="font-size:12.5px"></span>
                 <button type="button" class="btn btn-default" data-dismiss="modal"><i class="fa fa-times"></i> Salir</button>
             </div>
         </div>
@@ -104,7 +112,7 @@
         pintarGrupos(); pintar();
         $('#ModalBuscarInsumo').modal('show');
     };
-    $('#ModalBuscarInsumo').attr('aria-labelledby', 'biTitulo')
+    $('#ModalBuscarInsumo')
         .on('shown.bs.modal', function () { $('#biBuscar').focus(); })
         .on('hidden.bs.modal', function () {
             if (foco && foco[0] && foco[0].isConnected) {
@@ -114,7 +122,7 @@
         });
     $('#biBuscar').on('input', pintar).on('keydown', function (e) {
         if (e.which === 13) { e.preventDefault(); if (visibles[sel]) elegir(visibles[sel].id); return; }
-        var cols = Math.max(1, Math.floor(($('#biLista').width() || 600) / 198));
+        var cols = getComputedStyle(document.getElementById('biLista')).gridTemplateColumns.split(' ').length;
         var paso = { 37: -1, 39: 1, 38: -cols, 40: cols }[e.which];
         if (paso && visibles.length) {
             e.preventDefault();

@@ -96,7 +96,7 @@
 	.mesas-herramientas { display: flex; flex-wrap: wrap; gap: 6px; }
 	#filtroTipoMesa { width: auto; min-width: 170px; height: 30px; }
 	/* Fondo: hexágonos tenues en verde, distinto de los puntos del modo Organizar */
-	.mesas-plano { position: relative; min-height: 340px; overflow: auto; border: 1px solid var(--t-borde, #EADFD2); border-radius: 12px;
+	.mesas-plano { position: relative; height: var(--mesas-alto-plano, auto); min-height: 340px; overflow: auto; border: 1px solid var(--t-borde, #EADFD2); border-radius: 12px;
 		background-color: #F4F6EF;
 		background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='56' height='98' viewBox='0 0 56 98' fill='none' stroke='%232E5A3C' stroke-opacity='.10'><path d='M28 0L56 16V49L28 65L0 49V16ZM28 65V98M0 16V0M56 16V0'/></svg>"); }
 	.mesas-plano.editando { border: 2px dashed var(--t-primario, #B4432E); background: var(--t-fondo-alt, #FBF8F3) radial-gradient(rgba(58, 42, 34, .2) 1px, transparent 1px) 0 0 / 20px 20px; }
@@ -173,6 +173,7 @@
 	.caja-lineas { flex: 1; min-height: 160px; max-height: 45vh; overflow-y: auto; }
 	.caja-linea { display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-bottom: 1px solid var(--t-borde-suave, #F0E8DD); }
 	.caja-linea .info, .caja-linea-cab .info { flex: 1; min-width: 0; }
+	.caja-linea .info { overflow-wrap: anywhere; }
 	/* v1.32.0: flechas para cambiar el orden de los productos */
 	.caja-linea .mover-linea { display: flex; flex-direction: column; gap: 2px; flex: 0 0 22px; margin-left: -10px; }
 	.caja-linea .mover-linea button { width: 22px; height: 20px; padding: 0; border: 1px solid var(--t-borde, #EADFD2); border-radius: 5px; background: var(--t-superficie, #fff); color: var(--t-texto-suave, #7A6A5E); font-size: 10px; line-height: 1; }
@@ -342,9 +343,10 @@
 	/* Celular: barra fija para ir a la venta cuando el carro queda abajo de los productos */
 	.caja-barra-movil { display: none; }
 	@media (max-width: 991px) {
-		.caja-barra-movil.visible { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 1030; align-items: center; justify-content: space-between;
-			background: var(--t-primario, #B4432E); color: #fff; padding: 12px 16px; font-size: 16px; font-weight: 600; box-shadow: 0 -2px 8px rgba(0,0,0,.15); cursor: pointer; }
-		.caja.con-barra { padding-bottom: 60px; }
+		#panelCaja:has(#tabVenta.active) > .caja-barra-movil.visible { display: flex; position: fixed; inset: auto 0 0; z-index: 1030; align-items: center; justify-content: space-between; gap: 8px;
+			background: var(--t-primario, #B4432E); color: #fff; border: 0; width: 100%; min-height: 48px; padding: 12px 16px; font-size: 16px; font-weight: 600;
+			padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); box-shadow: 0 -2px 8px rgba(0,0,0,.15); cursor: pointer; }
+		.caja.con-barra:has(#tabVenta.active) { padding-bottom: calc(60px + env(safe-area-inset-bottom, 0px)); }
 	}
 
 	/* Tablas y paneles de las otras pestañas */
@@ -691,13 +693,7 @@
 	}
 	@media (max-width: 480px) {
 		.caja-tabs > li > a { padding: 10px 8px; font-size: 12px; }
-		.caja-productos { grid-template-columns: repeat(2, 1fr); }
-		.caja-linea .subtotal { width: 64px; }
-		.caja-linea-cab .precio, .caja-linea .precio { display: none; }
-		.caja-linea .unitario { display: block; }
-		.caja-linea .cantidad, .caja-linea-cab .cantidad { width: 96px; flex-basis: 96px; }
-		.caja-carro-pie { flex-wrap: wrap; }
-		.caja-carro-pie select { max-width: none; width: 100%; }
+		.caja-productos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 	}
 
 	/* ===== Capa final "Perla y azul" (estilo mockup): tarjetas blancas radio 14px, borde #EADFD2 sobre fondo perla ===== */
@@ -1151,8 +1147,21 @@
 	@media (max-width: 991px) {
 		.mesa-drawer, .mesa-drawer.sin-pedido { width: 100%; max-width: 100%; }
 		.mesa-drawer-tirador { display: none; }
-		.mesa-drawer-cuerpo { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+		.mesa-drawer-cab { padding-top: max(12px, env(safe-area-inset-top, 0px)); }
+		.mesa-drawer-cuerpo { overflow-y: auto; overscroll-behavior-y: contain; padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
 		.mesa-drawer-cuerpo > .caja-venta { height: auto; }
+		.mesa-drawer .caja-venta-lateral { flex: 0 0 auto; min-width: 0; }
+		body.mesa-drawer-abierto:not(.modal-open) #toast-container.toast-top-right { top: calc(76px + env(safe-area-inset-top, 0px)); }
+		.mesas-plano:not(.editando) {
+			display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 116px), 1fr));
+			align-content: start; gap: 10px; padding: 10px; height: auto; min-height: 0;
+		}
+		.mesas-plano:not(.editando) .mesa-card { position: relative; inset: auto !important; min-width: 0; width: 100%; height: auto; min-height: 96px; }
+		.mesas-plano:not(.editando) .mesas-vacio { grid-column: 1 / -1; padding: 24px 10px; }
+	}
+	@media (min-width: 992px) and (max-height: 620px) {
+		.mesa-drawer-cuerpo { overflow-y: auto; }
+		.mesa-drawer-cuerpo > .caja-venta { height: auto; min-height: 100%; }
 	}
 	@media (prefers-reduced-motion: reduce) { .mesa-drawer, .mesa-drawer-fondo { transition: none; } }
 
@@ -1226,6 +1235,7 @@
 	.salida-bloque p { margin: 0 0 6px; }
 	.salida-bloque .form-group { margin: 8px 0 0; }
 	@media (max-width: 767px) {
+		body.modal-open:has(#panelCaja) #toast-container.toast-top-right { z-index: 1035; }
 		.esp-item { grid-template-columns: 1fr; }
 		.esp-total { text-align: left; }
 		.esp-acciones { grid-column: 1; grid-row: auto; justify-content: flex-start; }
@@ -1274,7 +1284,7 @@
 	.caja-delivery-lista { padding: 14px; }
 	.caja-delivery-lista .del-barra { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
 	.caja-delivery-lista .del-filtro { margin-left: auto; }
-	.del-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+	.del-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
 	.del-vacio { grid-column: 1 / -1; padding: 30px; text-align: center; color: var(--t-texto-suave, #7A6A5E); }
 	.del-pedido { border: 1px solid #EADFD2; border-left: 5px solid #A89A8C; border-radius: 12px; background: var(--t-superficie, #fff); padding: 12px; display: flex; flex-direction: column; gap: 6px; }
 	.del-pedido.est-preparando { border-left-color: #d97706; }
@@ -1299,6 +1309,82 @@
 	.del-pedido .del-pago.pendiente { background: var(--t-peligro-fondo, #fee2e2); color: var(--t-oscuro-peligro, #991b1b); }
 	.del-pedido .del-acciones { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 	.del-pedido .del-acciones .btn { flex: 1 1 auto; }
+
+	/* El carro puede quedar angosto incluso en escritorio al redimensionar la mesa. */
+	.caja-carro { container: carro / inline-size; }
+	@container carro (max-width: 560px) {
+		.caja-linea-cab .precio, .caja-linea .precio { display: none; }
+		.caja-linea .unitario { display: block; }
+	}
+	@container carro (max-width: 410px) {
+		.caja-linea-cab > :not(.info) { display: none; }
+		.caja-linea-cab, .caja-linea { padding-inline: 10px; }
+		.caja-linea { display: grid; grid-template-columns: minmax(0, 1fr) max-content 44px; gap: 6px 8px; }
+		.caja-linea .info { grid-area: 1 / 1 / 2 / 3; }
+		.caja-linea:not(:has(.mover-linea)) .info { grid-column-end: -1; }
+		.caja-linea .mover-linea { grid-area: 1 / 3; margin: 0; align-items: center; }
+		.caja-linea .mover-linea button { width: 32px; height: 26px; }
+		.caja-linea .cantidad, .caja-linea.enviada .cantidad { grid-area: 2 / 1; width: 100%; max-width: 180px; }
+		.caja-linea.enviada .cantidad { text-align: left; }
+		.caja-linea .cantidad .form-control, .caja-linea .cantidad .btn { height: 44px; }
+		.caja-linea .cantidad .btn { width: 44px; padding-inline: 0; }
+		.caja-linea .cantidad .cant.fraccion { min-width: 0; }
+		.caja-linea .cantidad .caja-umedida { padding-inline: 4px; }
+		.caja-linea .subtotal { grid-area: 2 / 2; width: auto; font-size: 15px; }
+		.caja-linea .quitar, .caja-linea .quitar-hueco { grid-area: 2 / 3; }
+		.caja-linea .quitar { width: 44px; height: 44px; }
+		.caja-linea:has(.cant.fraccion) .cantidad { grid-column: 1 / -1; }
+		.caja-linea:has(.cant.fraccion) :is(.subtotal, .quitar) { grid-row: 3; }
+		.caja-carro-pie { flex-wrap: wrap; gap: 8px; padding: 10px; justify-content: flex-end; }
+		.caja-carro-pie select { flex: 1 1 100%; min-width: 0; max-width: none; }
+		.caja-carro-pie .total b { font-size: 24px; }
+		#btnEnviarMesaBarra { flex: 1 1 100%; min-width: 0; justify-content: center; }
+		.caja-banner-mesa { flex-wrap: wrap; gap: 8px; padding-inline: 10px; }
+		.caja-banner-mesa .caja-mensaje-mesa { max-width: 100%; }
+	}
+
+	@media (max-width: 767px) {
+		.caja-venta-lateral .caja-tarjeta, .caja-mesas { padding: 12px; }
+		.caja-estado { gap: 8px 14px; }
+		.caja-estado > div { white-space: normal; overflow-wrap: break-word; }
+		.caja-tab-ayuda { line-height: 1.35; }
+		.mesas-herramientas { width: 100%; }
+		#filtroTipoMesa { width: 100%; min-width: 0; }
+		.mesas-leyenda { gap: 6px 10px; }
+		#mesasAyuda { flex-basis: 100%; }
+		.mesa-drawer-cuerpo { padding-inline: 10px; }
+		.mesa-drawer-titulo h3 { white-space: normal; overflow-wrap: anywhere; }
+		.caja-acciones { flex-wrap: wrap; }
+		.caja-acciones #btnEnviarMesa, .caja-acciones #btnCobrar { flex: 1 1 auto; min-height: 44px; height: auto; white-space: normal; font-size: 16px; }
+		.fav-head, .cli-acciones, .doc-vista-acciones, .dc-acciones, .dc-iguales-n { flex-wrap: wrap; }
+		.cli-acciones .btn { flex: 1 1 115px; min-width: 0; }
+		.cli-tabs > li > a { padding-inline: 8px; font-size: 14px; }
+		#modalPago .modal-body { padding: 12px; }
+		.pago-montos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+		.pago-montos > div { padding-inline: 8px; }
+		.pago-montos b { font-size: clamp(15px, 5vw, 23px); white-space: normal; overflow-wrap: anywhere; }
+		.pago-fila { flex-wrap: wrap; }
+		.pago-fila input { width: min(100%, 130px); }
+		.dc-modos button, .dc-vacio .btn { white-space: normal; }
+		.dc-cliente .form-control, .dc-nuevo input { min-width: 0; }
+		#modalMesaProductos .mp-linea { flex-wrap: wrap; gap: 6px 8px; }
+		#modalMesaProductos .mp-linea .mp-nombre { flex: 1 1 100%; overflow-wrap: anywhere; }
+		#modalMesaProductos .mp-linea .mp-de, #modalMesaProductos .mp-linea .mp-monto { width: auto; }
+		#modalMesaProductos .mp-linea .mp-monto { flex: 1 1 auto; }
+		.doc-filtros .doc-fecha { flex: 1 1 100%; }
+		.doc-filtros .doc-fecha input { min-width: 0; width: auto; flex: 1; }
+		.doc-lista { max-height: 45dvh; }
+		#docFrame { height: 60dvh; }
+		.caja-productos { max-height: 55dvh; }
+		.del-lista .del-pedido { min-width: 0; overflow-wrap: anywhere; }
+	}
+	@media (pointer: coarse) {
+		.mesas-herramientas .btn, .mesas-sectores button, #filtroTipoMesa,
+		.caja-tabs > li > a, .mesa-drawer-cerrar, .caja-btn-cierre,
+		.caja-familias .btn, .dc-modos button { min-height: 44px; }
+		.mesa-drawer-cerrar { min-width: 44px; }
+		#buscarProducto, #filtroProductos, #docBuscar { font-size: 16px; }
+	}
 
 	/* 18-11-2026: pantalla "Imprimiendo…" (js.php, bloquearImpresion): tapa todo mientras salen boleta, precuenta o comanda */
 	#bloqueoImpresion { position: fixed; inset: 0; z-index: 20000; display: flex; align-items: center; justify-content: center; padding: 16px;
@@ -1409,10 +1495,10 @@
 
 		<!-- Caja abierta -->
 		<div id="panelCaja" style="display:none;">
-			<div class="caja-barra-movil" id="barraMovil">
-				<span><i class="pe-7s-cart"></i> Ver venta (<span id="barraItems">0</span>)</span>
+			<button type="button" class="caja-barra-movil" id="barraMovil" aria-controls="cajaCarro">
+				<span><i class="pe-7s-cart" aria-hidden="true"></i> Ver venta (<span id="barraItems">0</span>)</span>
 				<span id="barraTotal">$0</span>
-			</div>
+			</button>
 			<!-- 19-11-2026: cobros con tarjeta sin terminar (pago electrónico): cancelar, volver a enviar o aprobar -->
 			<div class="pe-pendientes" id="pePendientes" style="display:none" aria-live="polite"></div>
 			<!-- v1.27.0: insumos con poco stock (Insumos > stock mínimo). Solo avisa: no tapa nada ni impide vender -->
@@ -1454,7 +1540,7 @@
 								<select id="cboLista" class="form-control" title="Lista de precios"></select>
 							</div>
 
-							<div class="caja-tarjeta caja-carro">
+							<div class="caja-tarjeta caja-carro" id="cajaCarro" tabindex="-1" role="region" aria-label="Productos de la venta">
 								<div class="caja-banner-mesa" id="bannerMesa" style="display:none">
 									<span class="nombre"><i class="fa fa-th"></i> <b id="bannerMesaNum"></b></span>
 									<span class="tiempo"><i class="fa fa-clock-o"></i> <span id="bannerMesaTiempo">Sin enviar</span></span>
@@ -1681,7 +1767,7 @@
 								<button type="button" class="btn btn-danger btn-sm" id="btnAnularMesasConfirmar" disabled><i class="fa fa-ban"></i> Anular</button>
 							</span>
 						</div>
-						<div id="mesasGrilla"></div>
+						<div id="mesasGrilla" tabindex="0" role="region" aria-label="Mesas del recinto"></div>
 					</div>
 				</div>
 
@@ -1926,7 +2012,7 @@
 					<span class="doc-resumen text-muted" id="docResumen"></span>
 				</div>
 				<div class="doc-cuerpo">
-					<div class="doc-lista">
+					<div class="doc-lista" tabindex="0" role="region" aria-label="Lista de documentos emitidos">
 						<table class="table table-hover no-alinear" id="tablaDocumentos">
 							<thead><tr><th>Hora</th><th>Documento</th><th>Folio</th><th>Cliente</th><th class="caja-num">Total</th><th class="text-center">Acciones</th></tr></thead>
 							<tbody></tbody>
@@ -1995,11 +2081,13 @@
 						<input type="number" class="form-control" id="dcPartesN" min="2" max="30" step="1" value="2">
 						<button type="button" class="btn btn-default" id="dcPartesMas" aria-label="Una parte más"><i class="fa fa-plus"></i></button>
 					</div>
-					<table class="dc-partes" id="dcPartes">
-						<thead><tr><th>Desglose</th><th></th><th class="num" id="dcPorPersona"></th><th></th></tr></thead>
-						<tbody></tbody>
-						<tfoot></tfoot>
-					</table>
+					<div class="table-responsive" tabindex="0" role="region" aria-label="Desglose de las partes">
+						<table class="dc-partes" id="dcPartes">
+							<thead><tr><th>Desglose</th><th></th><th class="num" id="dcPorPersona"></th><th></th></tr></thead>
+							<tbody></tbody>
+							<tfoot></tfoot>
+						</table>
+					</div>
 					<p class="dc-nota">Cada parte lleva la misma fracción de cada producto (por ejemplo 0,5 de cada uno) y se cobra con su propio documento. Por el redondeo de las cantidades, las partes pueden diferir en unos pesos.</p>
 				</section>
 

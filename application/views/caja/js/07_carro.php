@@ -166,7 +166,8 @@
 					if (l.menu_de) {
 						var qCobro = cobroParcial ? (cobroParcial[l.id_detalle] || (cobroParcial[l.menu_de] ? cantidadHijoMenu(l, cobroParcial[l.menu_de]) : 0)) : null;
 						$t.append('<div class="caja-linea enviada hijo-menu' + (cobroParcial && !qCobro ? ' fuera-cobro' : '') + '" data-i="' + i + '"><div class="info">'
-							+ '<div class="nombre">+ ' + esc(l.nombre) + '</div>' + (l.nota ? '<div class="detalle-linea"><i>' + esc(l.nota) + '</i></div>' : '') + '</div>'
+							+ '<div class="nombre">+ ' + esc(l.nombre) + '</div>' + (l.nota ? '<div class="detalle-linea"><i>' + esc(l.nota) + '</i></div>' : '')
+							+ (l.bruto ? '<div class="unitario">Precio unitario: ' + fmt(l.precio) + '</div>' : '') + '</div>'
 							+ '<div class="precio">' + (l.bruto ? fmt(l.precio) : '') + '</div>'
 							+ '<div class="cantidad">' + fmtCant(l.cantidad) + '</div>'
 							+ '<div class="subtotal">' + (l.bruto ? fmt(l.bruto) : '') + '</div><span class="quitar-hueco" aria-hidden="true"></span></div>');
@@ -180,7 +181,8 @@
 						// v1.30.3: el mensaje del producto junto al producto y el del agregado junto al agregado
 						+ (l.nota ? '<div class="detalle-linea"><i>» ' + esc(l.nota) + '</i></div>' : '')
 						+ (l.agregado ? '<div class="detalle-linea">+ ' + esc(l.agregado) + (l.nota_agregado ? ' <i>» ' + esc(l.nota_agregado) + '</i>' : '') + '</div>' : '')
-						+ '<div class="hora">Enviado ' + esc(l.hora) + parte + '<a href="#" class="reenviar-linea" title="Vuelve a imprimir este producto en su destino (cocina, barra…)"><i class="fa fa-repeat"></i> Volver a enviar</a></div></div>'
+						+ '<div class="hora">Enviado ' + esc(l.hora) + parte + '<a href="#" class="reenviar-linea" title="Vuelve a imprimir este producto en su destino (cocina, barra…)"><i class="fa fa-repeat"></i> Volver a enviar</a></div>'
+						+ '<div class="unitario">Precio unitario: ' + fmt(l.precio) + '</div></div>'
 						+ '<div class="precio">' + fmt(l.precio) + '</div>'
 						+ '<div class="cantidad">' + fmtCant(l.cantidad) + '</div>'
 						+ '<div class="subtotal">' + fmt(l.bruto) + '</div>'
@@ -236,7 +238,7 @@
 					+ '<div class="precio">' + fmt(precioLinea(l)) + '</div>'
 					+ '<div class="input-group input-group-sm cantidad">'
 					+ '<span class="input-group-btn"><button class="btn btn-default menos" type="button" title="Quitar uno"><i class="fa fa-minus"></i></button></span>'
-					+ '<input type="number" class="form-control cant' + (fraccion ? ' fraccion' : '') + '" min="' + (fraccion ? '0.001' : '1') + '" step="' + (fraccion ? '0.001' : '1') + '" inputmode="' + (fraccion ? 'decimal' : 'numeric') + '" value="' + l.cantidad + '"' + (fraccion ? ' title="Cantidad con decimales (ej: 0,350)"' : '') + '>'
+					+ '<input type="number" aria-label="Cantidad" class="form-control cant' + (fraccion ? ' fraccion' : '') + '" min="' + (fraccion ? '0.001' : '1') + '" step="' + (fraccion ? '0.001' : '1') + '" inputmode="' + (fraccion ? 'decimal' : 'numeric') + '" value="' + l.cantidad + '"' + (fraccion ? ' title="Cantidad con decimales (ej: 0,350)"' : '') + '>'
 					+ (fraccion && prod.umedida ? '<span class="input-group-addon caja-umedida">' + esc(prod.umedida) + '</span>' : '')
 					+ '<span class="input-group-btn"><button class="btn btn-default mas" type="button" title="Agregar uno"><i class="fa fa-plus"></i></button></span></div>'
 					+ '<div class="subtotal">' + fmt(Math.round(precioLinea(l) * l.cantidad)) + '</div>'
@@ -395,13 +397,13 @@
 		function ajustarAltoVenta() {
 			var $v = $('.caja-venta');
 			// Dentro del drawer de mesa el alto lo da el drawer (CSS): solo se marca el modo de escritorio
-			if ($v.closest('#mesaDrawer').length) { $v.toggleClass('alto-fijo', window.innerWidth >= 992).css('height', ''); return; }
+			if ($v.closest('#mesaDrawer').length) { $v.toggleClass('alto-fijo', window.innerWidth >= 992 && window.innerHeight > 620).css('height', ''); return; }
 			if (!$v.is(':visible') || window.innerWidth < 992) { $v.removeClass('alto-fijo').css('height', ''); return; }
 			// El pie del sistema queda fijo abajo y taparía el botón Cobrar
 			var $pie = $('.main-footer');
 			var pie = $pie.length && $pie.css('position') === 'fixed' ? $pie.outerHeight() : 0;
-			var alto = Math.max(440, window.innerHeight - $v.offset().top - pie - 16);
-			$v.addClass('alto-fijo').css('height', alto);
+			var alto = window.innerHeight - $v.offset().top - pie - 16;
+			$v.toggleClass('alto-fijo', alto >= 440).css('height', alto >= 440 ? alto : '');
 		}
 		$(window).on('resize', ajustarAltoVenta);
 		$('#lnkVenta').on('shown.bs.tab', ajustarAltoVenta);

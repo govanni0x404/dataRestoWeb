@@ -35,10 +35,10 @@
             -o-background-size: cover;
             background-size: cover;
             min-height: 100vh;
+            min-height: 100dvh;
             display: flex;
             justify-content: center;
             position: relative;
-            overflow-x: hidden;
             overflow-y: auto;
         }
 
@@ -371,6 +371,10 @@
             .lg-features li { font-size: 12px; padding: 7px 10px; }
             .dm-ad { padding: 12px 14px; }
         }
+        @media (max-width: 440px) {
+            .lg-brand { flex-wrap: wrap; }
+            .lg-brand-text { min-width: 0; padding-left: 0; border-left: 0; }
+        }
         @media (prefers-reduced-motion: reduce) {
             .lg-anuncio, .lg-dot::before, .lg-anuncio-cta { transition: none; }
         }
@@ -394,7 +398,8 @@
         .lg-modal { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 16px; }
         .lg-modal[hidden] { display: none; }
         .lg-modal__bg { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: rgba(15,23,42,.6); }
-        .lg-modal__panel { position: relative; width: 100%; max-width: 480px; max-height: calc(100vh - 32px); overflow-y: auto; background: #fff; border-radius: 20px; padding: 28px 26px 22px; box-shadow: 0 24px 60px rgba(0,0,0,.35); animation: slideUp .3s ease-out; text-align: left; }
+        .lg-modal__panel { position: relative; width: 100%; max-width: 480px; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain;
+            background: #fff; border-radius: 20px; padding: 28px 26px 22px; box-shadow: 0 24px 60px rgba(0,0,0,.35); animation: slideUp .3s ease-out; text-align: left; }
         .lg-modal__close { position: absolute; top: 10px; right: 12px; width: 38px; height: 38px; border: 0; border-radius: 10px; background: transparent; color: #718096; font-size: 26px; line-height: 1; cursor: pointer; }
         .lg-modal__close:hover { background: #f7fafc; color: #2d3748; }
         .lg-modal h2 { display: flex; align-items: center; gap: 10px; margin: 0 40px 6px 0; font-family: 'Poppins', sans-serif; font-size: 22px; font-weight: 700; color: #2d3748; }

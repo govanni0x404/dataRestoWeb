@@ -62,7 +62,7 @@
                         <button type="button" class="btn btn-success btn-block" id="invAgregar" disabled><i class="fa fa-arrow-down"></i> Agregar</button>
                     </div>
                 </div>
-                <div class="inv-scroll" style="max-height: 460px;">
+                <div class="inv-scroll" data-tabla-scroll="Insumos del inventario nuevo">
                     <table class="table table-bordered table-condensed" id="tablaNuevo">
                         <thead>
                             <tr>
@@ -102,7 +102,7 @@
     .inv-vista .inv-botones .btn i { color: inherit; margin-right: 4px; }
     .inv-vista .inv-etiqueta { font-size: 12px; text-transform: uppercase; letter-spacing: .3px; color: var(--t-texto-suave); font-weight: 700; margin-bottom: 5px; }
     .inv-vista .inv-caja { border: 1px solid var(--t-borde); border-radius: var(--t-radio); background: var(--t-superficie, #fff); margin-bottom: 14px; }
-    .inv-vista .inv-scroll { overflow: auto; }
+    .inv-vista .inv-scroll { max-height: 460px; overflow: auto; }
     .inv-vista .inv-scroll .table { margin-bottom: 0; border: 0; }
     .inv-vista .inv-scroll .table > thead > tr > th { position: sticky; top: 0; z-index: 1; background: var(--t-fondo-alt) !important; color: var(--t-texto) !important; }
     .inv-vista .inv-modos { display: flex; gap: 10px; flex-wrap: wrap; }
@@ -121,13 +121,19 @@
     .inv-vista .inv-cantidad { flex: 0 1 140px; }
     .inv-vista .inv-cantidad input { font-size: 16px; font-weight: 700; text-align: right; }
     .inv-vista .inv-boton { flex: 0 1 130px; }
+    .inv-vista .inv-boton .btn { margin: 0; }
     .inv-vista .inv-resultados { display: none; position: absolute; left: 0; right: 0; top: 100%; z-index: 30; max-height: 300px; overflow: auto; background: var(--t-superficie, #fff);
         border: 1px solid var(--t-borde); border-radius: 0 0 var(--t-radio-sm) var(--t-radio-sm); box-shadow: 0 8px 20px rgba(0,0,0,.12); }
     .inv-vista .inv-resultados .inv-res { display: flex; justify-content: space-between; gap: 10px; padding: 8px 12px; cursor: pointer; border-bottom: 1px solid var(--t-borde-suave); }
     .inv-vista .inv-resultados .inv-res:hover, .inv-vista .inv-resultados .inv-res.activo { background: var(--t-primario-suave); }
     .inv-vista .inv-resultados .inv-res small { color: var(--t-texto-suave); white-space: nowrap; }
     .inv-vista .inv-resultados .inv-nada { padding: 10px 12px; color: var(--t-texto-tenue); }
-    .inv-vista #tablaNuevo { font-size: 13px; }
+    .inv-vista #tablaNuevo { min-width: 650px; font-size: 13px; }
+    .inv-vista #tablaNuevo th:first-child, .inv-vista #tablaNuevo td:first-child:not([colspan]) { min-width: 130px; overflow-wrap: anywhere; }
+    @media (pointer: coarse) {
+        .inv-vista #tablaNuevo :is(.inv-cant, .btn), .inv-vista .inv-acciones .btn,
+        .inv-vista .inv-agregar .form-control, .inv-vista .inv-agregar .btn { min-height: 44px; }
+    }
     .inv-vista #tablaNuevo td { vertical-align: middle; }
     .inv-vista #tablaNuevo .inv-cant { width: 110px; margin-left: auto; text-align: right; font-weight: 700; height: 30px; padding: 4px 8px; }
     .inv-vista #tablaNuevo .positivo { color: var(--t-enlace, #2e7d32); font-weight: 700; }
@@ -140,6 +146,8 @@
     .inv-vista #invTraspasar { padding: 8px 18px; }
     .inv-vista .inv-cuenta { color: var(--t-texto-suave); font-size: 13px; margin-right: 4px; }
     @media (max-width: 767px) {
+        .inv-vista #tablaNuevo:has(tbody > tr:only-child > td[colspan]) { min-width: 0; }
+        .inv-vista .inv-scroll > table:has(tbody > tr:only-child > td[colspan]) > thead { display: none; }
         .inv-vista .inv-cantidad, .inv-vista .inv-boton { flex: 1 1 45%; }
         .inv-vista .inv-acciones, .inv-vista .inv-acciones .btn, .inv-vista .inv-botones, .inv-vista .inv-botones .btn { width: 100%; }
     }

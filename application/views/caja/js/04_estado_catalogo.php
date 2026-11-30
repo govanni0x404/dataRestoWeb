@@ -217,7 +217,7 @@
 				if (favoritosVisible()) renderFavoritos();
 				// v1.24.11: la actualización automática no mueve el cursor (el cajero puede estar escribiendo)
 				if (silencioso) { toastr.info('Productos y precios actualizados', '', { timeOut: 2000 }); return; }
-				$('#buscarProducto').focus();
+				if (!window.matchMedia('(pointer: coarse)').matches) $('#buscarProducto').focus();
 			});
 		}
 
@@ -463,18 +463,21 @@
 			var abrir = !favoritosVisible();
 			mostrarPanel(abrir ? 'favoritos' : 'pago');
 			// En pantallas angostas la columna derecha queda bajo la venta: se lleva el panel a la vista
-			if (abrir && window.innerWidth < 992) $('html, body').animate({ scrollTop: $('#panelFavoritos').offset().top - 10 }, 250);
+			if (abrir && window.innerWidth < 992) $('#panelFavoritos')[0].scrollIntoView({ block: 'start' });
 		});
 		// Mesa sin pedido (sin panel lateral): la ★ de la barra de búsqueda abre el panel solo con Favoritos y lo vuelve a cerrar
 		$('#btnFavMesa').on('click', function () {
 			var abrir = !favoritosVisible();
 			mostrarPanel(abrir ? 'favoritos' : 'pago');
-			if (abrir && window.innerWidth < 992) $('#panelFavoritos')[0].scrollIntoView({ behavior: 'smooth', block: 'start' });
+			if (abrir && window.innerWidth < 992) $('#panelFavoritos')[0].scrollIntoView({ block: 'start' });
 		});
-		$('#modalProductos').on('shown.bs.modal', function () { $('#filtroProductos').focus(); })
+		$('#modalProductos').on('shown.bs.modal', function () {
+			if (!window.matchMedia('(pointer: coarse)').matches) $('#filtroProductos').focus();
+		})
 			.on('hidden.bs.modal', function () {
 				// Producto con opciones elegido en la grilla: su modal se abre cuando este ya cerró
 				if (opcionPendiente) { var id = opcionPendiente; opcionPendiente = null; abrirOpciones(id, null); }
+				else if (window.matchMedia('(pointer: coarse)').matches) $('#btnCatalogo').focus();
 				else $('#buscarProducto').focus();
 			});
 		var opcionPendiente = null;

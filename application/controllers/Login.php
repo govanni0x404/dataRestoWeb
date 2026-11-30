@@ -107,7 +107,7 @@ class Login extends CI_Controller
 		$token = bin2hex(random_bytes(16));
 		$this->session->set_userdata('dev_login_token', $token);
 		$h = function ($t) { return htmlspecialchars((string)$t, ENT_QUOTES, 'UTF-8'); };
-		echo '<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Login desarrollo</title>'
+		echo '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Login desarrollo</title>'
 			. '<style>body{font-family:sans-serif;max-width:520px;margin:40px auto;padding:0 16px}'
 			. 'button{display:block;width:100%;margin:6px 0;padding:10px;text-align:left;cursor:pointer}'
 			. '.aviso{background:#fff3cd;padding:10px;border-radius:6px}</style></head><body>'

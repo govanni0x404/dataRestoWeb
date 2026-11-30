@@ -155,15 +155,11 @@
             "info": false,
             "footer": false,
             "order": [[1, 'desc']],
-            "responsive": {
-                details: {
-                    type: 'column',
-                    target: -1
-                }
-            },
+            "responsive": true,
             "columns": [
                 {
                     mData: "nombre_producto",
+                    responsivePriority: 1,
                     className: "text-left"
                 },
                 {
@@ -182,6 +178,7 @@
                 },*/
                 {
                     mData: "total_vendido",
+                    responsivePriority: 2,
                     className: "text-center",
                     render: $.fn.dataTable.render.number(',', '.', 0, '$')
                 },

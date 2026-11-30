@@ -219,14 +219,10 @@
             "filter": true,
             "info": false,
             "footer": true,
-            "responsive": {
-                details: {
-                    type: 'column',
-                    target: -1
-                }
-            },
+            "responsive": true,
             "columns": [{
                 mData: "id_venta",
+                responsivePriority: 1,
                 className: "text-center"
             },
             {
@@ -252,11 +248,13 @@
             },
             {
                 mData: "total",
+                responsivePriority: 3,
                 className: "text-center",
                 render: $.fn.dataTable.render.number(',', '.', 0, '$')
             },
             {
                 mData: "btn_ver_detalle",
+                responsivePriority: 2,
                 className: "text-center"
             },
             ],
@@ -333,14 +331,10 @@
             "filter": true,
             "info": false,
             "footer": true,
-            "responsive": {
-                details: {
-                    type: 'column',
-                    target: -1
-                }
-            },
+            "responsive": true,
             "columns": [{
                 mData: "nombre_producto",
+                responsivePriority: 1,
                 className: "text-center"
             },
             {
@@ -354,6 +348,7 @@
             },
             {
                 mData: "total_bruto",
+                responsivePriority: 2,
                 className: "text-center",
                 render: $.fn.dataTable.render.number(',', '.', 0, '$')
             },

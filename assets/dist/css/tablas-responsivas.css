@@ -1,0 +1,95 @@
+@media screen {
+    .tabla-desplazable {
+        clear: both;
+        max-width: 100%;
+        overflow-x: auto;
+    }
+
+    .tabla-desplazable-aviso {
+        clear: both;
+        margin: 0;
+        padding: 6px 8px;
+        color: var(--t-texto-suave, #4b5563);
+        font-size: 12px;
+    }
+
+    .dataTables_wrapper {
+        min-width: 0;
+        max-width: 100%;
+        container: tabla / inline-size;
+    }
+
+    .dataTables_wrapper > .dataTables_scroll,
+    .table-responsive {
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    [data-tabla-enfocable]:focus-visible {
+        outline: 2px solid var(--t-enlace, var(--t-primario, #15803d));
+        outline-offset: -2px;
+    }
+
+    .dataTables_wrapper table.dataTable > tbody > tr.child .dtr-details {
+        max-width: 100%;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .dataTables_wrapper table.dataTable > tbody > tr.child .dtr-title {
+        min-width: 0;
+        margin-inline-end: 6px;
+    }
+
+    .dataTables_wrapper .dataTables_filter input {
+        max-width: 100%;
+    }
+
+    @container tabla (max-width: 540px) {
+        .dataTables_wrapper :is(.dataTables_filter, .dataTables_length, .dataTables_info, .dataTables_paginate, .dt-buttons) {
+            float: none;
+            max-width: 100%;
+            text-align: start;
+        }
+
+        .dataTables_wrapper :is(.dataTables_filter, .dataTables_length) {
+            margin: 8px 0;
+        }
+
+        .dataTables_wrapper .dataTables_filter label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .dataTables_wrapper .dataTables_filter input {
+            flex: 1 1 auto;
+            min-width: 0;
+            margin-left: 0;
+        }
+
+        .dataTables_wrapper :is(.dt-buttons, .dataTables_paginate, .dataTables_paginate > span) {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+        }
+
+        .dataTables_wrapper .dataTables_paginate .paginate_button {
+            margin: 0;
+        }
+    }
+
+    @media (pointer: coarse) {
+        .dataTables_wrapper :is(.dataTables_filter input, .dataTables_length select, .dataTables_paginate .paginate_button, .dt-buttons .dt-button) {
+            min-height: 44px;
+        }
+
+        .dataTables_wrapper :is(.dataTables_filter input, .dataTables_length select) {
+            font-size: 16px;
+        }
+    }
+}
+
+@media print {
+    .tabla-desplazable-aviso { display: none; }
+}

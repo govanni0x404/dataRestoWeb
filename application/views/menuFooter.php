@@ -5,8 +5,7 @@
 
 <footer class="main-footer">
 	<div class="container">
-		<!-- 18-11-2026: margen a la derecha para que el botón verde de "subir" (abajo a la derecha) no tape la versión -->
-		<div class="pull-right hidden-xs" style="margin-right:70px"> <b>Version</b>
+		<div class="pull-right t-version-pie"> <b>Versión</b>
         <?php echo app_version_short(); ?><?php if (defined('RESTO_MODO_LOCAL') && RESTO_MODO_LOCAL): ?> <span class="label label-warning" title="RESTO_CONEXION=2: base de este computador, sin intranet">LOCAL</span><?php endif; ?>
   </div>
 		<strong>Copyright &copy; <a href="https://datamaule.cl/">DAT@MAULE</a>.</strong> All rights reserved. <i class="fa fa-heart color-green"></i>
@@ -128,6 +127,8 @@
 <script src="<?php echo base_url() ?>assets/plugins/amcharts/plugins/export/libs/jszip/jszip.min.js"></script>
 <script src="<?php echo base_url() ?>assets/plugins/datatables/dataTables.min.js"></script>
 <script src="<?php echo base_url() ?>assets/plugins/datatables/dataTables.responsive.js"></script>
+<script src="<?php echo base_url() ?>assets/dist/js/tablas-responsivas.js?v=1"></script>
+<script src="<?php echo base_url() ?>assets/dist/js/menu-movil.js?v=1"></script>
 <!-- 14-11-2026: las celdas de texto de todas las tablas se muestran como texto (XSS guardado) -->
 <script src="<?php echo base_url() ?>assets/js/dt-escapar.js?v=20261114"></script>
 <!-- v1.30.3: librerías desde el propio servidor (antes de internet: si el CDN iba lento, la página quedaba en "Cargando…") -->

@@ -4,7 +4,7 @@ $desde = date('d-m-Y', strtotime('-6 days'));
 $hasta = date('d-m-Y');
 ?>
 <link href="<?php echo base_url() ?>assets/dist/css/reportes.css" rel="stylesheet" type="text/css" />
-<link href="<?php echo base_url() ?>assets/dist/css/auditoria.css?v=2" rel="stylesheet" type="text/css" />
+<link href="<?php echo base_url() ?>assets/dist/css/auditoria.css?v=3" rel="stylesheet" type="text/css" />
 <div class="content-header rep-encabezado">
 	<div class="header-icon"><i class="pe-7s-close-circle"></i></div>
 	<div class="header-title">
@@ -56,7 +56,7 @@ $hasta = date('d-m-Y');
 						<h4>Anulaciones</h4>
 						<div class="aud-buscar no-imprimir"><i class="fa fa-search"></i><input type="text" id="anBuscar" class="form-control" placeholder="Buscar por nombre, folio, motivo o usuario" autocomplete="off"></div>
 					</header>
-					<div class="aud-scroll" style="max-height: 560px">
+					<div class="aud-scroll" data-tabla-scroll="Anulaciones" style="max-height: 560px">
 						<table class="aud-tabla" id="anTabla">
 							<thead><tr><th>Fecha</th><th>Qué se anuló</th><th>Justificación</th><th>Usuario</th><th class="num">Monto</th></tr></thead>
 							<tbody><tr><td colspan="5" class="aud-vacio">Cargando…</td></tr></tbody>

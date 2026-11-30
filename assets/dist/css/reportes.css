@@ -108,7 +108,7 @@
 .rep-panel-filtros .rep-exportar .btn i { color: var(--t-texto-suave, #7A6A5E); }
 .rep-panel-filtros .rep-exportar .btn-danger i { color: var(--t-peligro, #C9372C); }
 @media (max-width: 767px) {
-    .rep-panel-filtros { padding: 16px; }
+    .rep-panel-filtros, .nav.nav-tabs.rep-panel-filtros { padding: 14px; }
     .rep-panel-filtros > .rep-exportar { grid-column: 1 / -1; justify-content: stretch; }
     .rep-panel-filtros .rep-exportar .btn { flex: 1 1 150px; }
 }
@@ -132,6 +132,14 @@
 .panel > .t-lista-tabla,
 .panel > .reporte-tabla { padding: 8px 18px 16px !important; margin: 0 !important; border: 0; }
 .panel > .table-responsive > .table { margin-bottom: 0; }
+@media (max-width: 767px) {
+    .panel > .table-responsive, .panel > .t-lista-tabla, .panel > .reporte-tabla {
+        padding: 8px 12px 12px !important;
+    }
+}
+@media (pointer: coarse) {
+    .rep-panel-filtros .btn, .rep-panel-filtros .form-control { min-height: 44px; }
+}
 .panel .table > tfoot > tr > th, .panel .table > tfoot > tr > td,
 .panel table.dataTable tfoot th { color: var(--t-texto, #3A2A22); font-weight: 700; }
 .rep-grafico canvas { max-width: 100%; }

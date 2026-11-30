@@ -1,0 +1,288 @@
+.t-menu-movil-boton,
+.t-menu-movil-cabecera,
+.t-menu-movil-fondo {
+    display: none;
+}
+
+.main-footer .t-version-pie {
+    margin-right: 70px;
+}
+
+@media (max-width: 992.98px) {
+    .wrapper.resto-layout {
+        min-height: 100dvh;
+    }
+
+    .resto-layout > .main-header {
+        margin-bottom: 0;
+    }
+
+    html body .main-header .top-nav {
+        min-height: 56px;
+        height: auto;
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+
+    html body .main-header .top-nav > .container {
+        min-height: 56px;
+        padding: 0 12px !important;
+    }
+
+    .t-menu-movil-boton {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-width: 44px;
+        min-height: 44px;
+        padding: 0 12px;
+        border: 1px solid var(--t-borde);
+        border-radius: var(--t-radio-sm);
+        background: var(--t-fondo-alt);
+        color: var(--t-texto);
+        font: inherit;
+        font-weight: 700;
+    }
+
+    .main-header .top-nav .navbar-top-links > li > a {
+        display: grid;
+        place-items: center;
+        min-width: 44px;
+        min-height: 44px;
+    }
+
+    html body .main-header .top-nav .navbar-top-links > .dropdown > .dropdown-user {
+        position: absolute !important;
+        top: calc(100% + 6px);
+        right: 0 !important;
+        left: auto !important;
+        width: min(280px, calc(100vw - 24px)) !important;
+        min-width: 0 !important;
+        max-height: calc(100vh - 66px) !important;
+        max-height: calc(100dvh - 66px) !important;
+        animation: none;
+        overflow-y: auto !important;
+        overscroll-behavior: contain;
+    }
+
+    html body .main-header .wrap-sticky,
+    html body .main-header nav.navbar.bootsnav.navbar-mobile {
+        height: 0 !important;
+        min-height: 0;
+        margin: 0;
+        border: 0;
+    }
+
+    html body .main-header nav.navbar.bootsnav.navbar-mobile #navbar-menu {
+        position: fixed;
+        inset: 0 auto 0 0;
+        z-index: 1045;
+        display: none !important;
+        width: min(320px, calc(100% - 40px));
+        height: 100% !important;
+        height: 100dvh !important;
+        max-height: none;
+        margin: 0;
+        padding: 0 12px 12px;
+        overflow-y: auto !important;
+        overscroll-behavior: contain;
+        background: var(--t-superficie, #fff);
+        box-shadow: var(--t-sombra-alta);
+        color: var(--t-texto);
+    }
+
+    html.t-menu-movil-abierto body .main-header nav.navbar.bootsnav.navbar-mobile #navbar-menu,
+    html.t-menu-movil-abierto .t-menu-movil-fondo {
+        display: block !important;
+    }
+
+    html.t-menu-movil-abierto body {
+        overflow: hidden;
+    }
+
+    html.t-menu-movil-abierto .main-header {
+        z-index: 1045;
+    }
+
+    .t-menu-movil-fondo {
+        position: fixed;
+        inset: 0;
+        z-index: 1044;
+        background: rgb(0 0 0 / .52);
+    }
+
+    .t-menu-movil-cabecera {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 8px 4px;
+        border-bottom: 1px solid var(--t-borde);
+        background: var(--t-superficie, #fff);
+        font-size: 16px;
+    }
+
+    html body .main-header nav.navbar.bootsnav #navbar-menu .navbar-nav {
+        width: 100%;
+        margin: 6px 0 0;
+        padding: 0;
+        border: 0;
+    }
+
+    html body .main-header nav.navbar.bootsnav #navbar-menu .navbar-nav li > a {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 44px;
+        padding: 8px 10px;
+        border: 0;
+        border-radius: var(--t-radio-sm);
+        color: var(--t-texto) !important;
+        white-space: normal;
+        text-align: left;
+    }
+
+    html body .main-header nav.navbar.bootsnav #navbar-menu .navbar-nav li > a > i {
+        flex: 0 0 18px;
+        margin: 0;
+        color: var(--t-enlace, var(--t-primario)) !important;
+        text-align: center;
+    }
+
+    html body .main-header nav.navbar.bootsnav #navbar-menu .navbar-nav li > a:hover,
+    html body .main-header nav.navbar.bootsnav #navbar-menu .navbar-nav li > a:focus,
+    html body .main-header nav.navbar.bootsnav #navbar-menu .navbar-nav li.t-actual > a {
+        background: var(--t-primario-suave) !important;
+        color: var(--t-texto) !important;
+        box-shadow: none;
+    }
+
+    html body .main-header nav.navbar.bootsnav #navbar-menu .navbar-nav .dropdown-menu {
+        position: static !important;
+        display: none !important;
+        float: none;
+        width: auto;
+        min-width: 0;
+        max-height: none;
+        margin: 0 0 4px 10px;
+        padding: 0 0 0 8px;
+        border: 0 !important;
+        border-left: 1px solid var(--t-borde) !important;
+        background: transparent;
+        box-shadow: none !important;
+    }
+
+    html body .main-header nav.navbar.bootsnav #navbar-menu .dropdown-toggle[aria-expanded="true"] + .dropdown-menu {
+        display: block !important;
+    }
+
+    html body .main-header nav.navbar.bootsnav #navbar-menu .dropdown-toggle::before {
+        display: none;
+    }
+
+    html body .main-header nav.navbar.bootsnav #navbar-menu .dropdown-toggle::after {
+        content: "›";
+        position: static;
+        margin-left: auto;
+        transform: none;
+    }
+
+    html body .main-header nav.navbar.bootsnav #navbar-menu .dropdown-toggle[aria-expanded="true"]::after {
+        transform: rotate(90deg);
+    }
+
+    .resto-layout .modal-dialog,
+    body > .modal .modal-dialog {
+        max-width: calc(100% - 20px);
+    }
+
+    .modal-footer > .btn {
+        max-width: 100%;
+        white-space: normal;
+    }
+}
+
+@media (min-width: 769px) and (max-width: 1199px) and (max-height: 600px) {
+    html body .daterangepicker {
+        position: fixed !important;
+        inset: 12px 12px auto !important;
+        width: max-content;
+        max-width: calc(100% - 24px);
+        max-height: calc(100vh - 24px);
+        max-height: calc(100dvh - 24px);
+        margin-inline: auto;
+        overflow: auto;
+        overscroll-behavior: contain;
+    }
+
+    html body .daterangepicker::before,
+    html body .daterangepicker::after {
+        display: none;
+    }
+}
+
+@media (max-width: 767px) {
+    .resto-layout .content-header .header-title {
+        min-width: 0;
+        margin-left: 0;
+        overflow-wrap: break-word;
+    }
+
+    .resto-layout .content-header .header-title h1 {
+        white-space: normal;
+    }
+
+    html body .resto-layout > .main-footer > .container {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 4px 8px;
+        padding-right: 52px !important;
+    }
+
+    .main-footer .t-version-pie {
+        flex: 1 0 100%;
+        order: 1;
+        margin: 0;
+    }
+
+    html body .daterangepicker {
+        max-height: calc(100dvh - 82px) !important;
+        overscroll-behavior: contain;
+    }
+
+    html body .daterangepicker .ranges ul {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+        margin-bottom: 8px;
+    }
+
+    html body .daterangepicker .ranges li {
+        display: grid;
+        place-items: center;
+        min-height: 36px;
+        margin: 0;
+    }
+
+    html body .daterangepicker .ranges .range_inputs {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+    }
+
+    html body .daterangepicker .range_inputs .btn {
+        min-height: 44px;
+        white-space: normal;
+    }
+}
+
+@media (max-width: 767px) and (pointer: coarse) {
+    .resto-layout .content-wrapper :is(input, textarea, select).form-control:not([readonly]) {
+        font-size: 16px;
+    }
+}

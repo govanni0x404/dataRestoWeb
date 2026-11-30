@@ -10,7 +10,7 @@
  */
 ?>
 <style>
-#ModalRecetaProduccion .modal-dialog { width: 1320px; max-width: calc(100vw - 24px); margin-top: 16px; }
+#ModalRecetaProduccion .modal-dialog { width: min(1320px, calc(100% - 24px)); margin: 16px auto; }
 #ModalRecetaProduccion .modal-header { border-top: 3px solid var(--t-primario, #15803D); }
 .rp-grid { display: grid; grid-template-columns: minmax(250px, 3fr) 9fr; gap: 18px; align-items: start; }
 .rp-caja { padding: 12px 14px; border: 1px solid var(--t-borde, #E5E7EB); border-radius: 10px; margin-bottom: 12px; }
@@ -35,7 +35,7 @@
 .rp-receta { text-align: left; padding: 8px 10px; border: 1px solid var(--t-borde, #E5E7EB); border-radius: 8px; background: #fff; font-size: 13px; cursor: pointer; }
 .rp-receta.activa { border-color: var(--t-primario, #15803D); background: var(--t-primario-suave, #E8F5EC); font-weight: 700; }
 .rp-receta.inactiva { opacity: .55; }
-.rp-tabla { border: 1px solid var(--t-borde, #E5E7EB); border-radius: 10px; overflow: hidden; }
+.rp-tabla { border: 1px solid var(--t-borde, #E5E7EB); border-radius: 10px; overflow-x: auto; }
 .rp-tabla table { margin: 0; }
 .rp-tabla th { font-size: 11.5px; text-transform: uppercase; letter-spacing: .3px; color: var(--t-texto-suave, #6B7280); background: var(--t-fondo-alt, #F9FAFB); }
 .rp-tabla td { vertical-align: middle !important; }
@@ -49,14 +49,27 @@
 .rp-total small { flex: 1 1 100%; font-size: 12px; color: var(--t-texto-suave, #4B5563); }
 .rp-aviso { color: #B45309; }
 .rp-vacio { padding: 18px; text-align: center; color: var(--t-texto-tenue, #9CA3AF); }
-@media (max-width: 900px) { .rp-grid { grid-template-columns: 1fr; } }
+@media (max-width: 900px) {
+    .rp-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    #ModalRecetaProduccion .modal-content { display: flex; flex-direction: column; max-block-size: calc(100vh - 32px); max-block-size: calc(100dvh - 32px); }
+    #ModalRecetaProduccion .modal-body { min-block-size: 0; overflow-y: auto; overscroll-behavior: contain; }
+    #ModalRecetaProduccion .modal-header, #ModalRecetaProduccion .modal-footer { flex: 0 0 auto; }
+    #ModalRecetaProduccion .modal-footer .btn { min-block-size: 44px; white-space: normal; }
+}
+@media (max-width: 575px) {
+    .rp-fila .rp-campo { min-inline-size: 0; flex: 1 1 min(100%, 120px); }
+    .rp-fila .rp-crece { flex-basis: 100%; }
+    .rp-campo .form-control { font-size: 16px; }
+    .rp-campo .rp-stock { position: static; }
+    #rpAgregar { width: 100%; min-block-size: 44px; }
+}
 </style>
-<div id="ModalRecetaProduccion" class="modal fade" role="dialog" style="overflow-y: auto;">
+<div id="ModalRecetaProduccion" class="modal fade" role="dialog" tabindex="-1" aria-labelledby="titulo-receta-produccion">
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
                 <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar"><span aria-hidden="true">&times;</span></button>
-                <h4 class="modal-title"><i class="fa fa-flask"></i> Receta de producción</h4>
+                <h4 class="modal-title" id="titulo-receta-produccion"><i class="fa fa-flask" aria-hidden="true"></i> Receta de producción</h4>
             </div>
             <div class="modal-body">
                 <div class="rp-grid">
@@ -96,7 +109,7 @@
                                     <select class="form-control" id="rpBodega"></select><span class="rp-stock" id="rpBodegaStock"></span></div>
                                 <button type="button" class="btn btn-success" id="rpAgregar" style="height:36px"><i class="fa fa-plus"></i> Agregar</button>
                             </div>
-                            <div class="rp-tabla" style="margin-top:24px">
+                            <div class="rp-tabla" style="margin-top:24px" role="region" aria-label="Insumos de la receta de producción" tabindex="0">
                                 <table class="table table-hover">
                                     <thead><tr><th>Insumo</th><th class="text-right">Cantidad</th><th>Unidad</th><th>Bodega</th><th class="text-right">Costo</th><th></th></tr></thead>
                                     <tbody id="rpLineas"></tbody>

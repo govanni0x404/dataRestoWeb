@@ -42,8 +42,11 @@
 	#rec-subestado { margin: 6px 0; }
 	#rec-subestado:empty { margin: 0; }
 	#rec-sub-dialogo:not([open]) { display: none; }
-	#rec-sub-dialogo { width: 980px; max-width: calc(100vw - 24px); max-height: calc(100vh - 24px); padding: 0;
+	#rec-sub-dialogo { width: min(980px, calc(100% - 24px)); max-block-size: calc(100vh - 24px); max-block-size: calc(100dvh - 24px); padding: 0;
 		border: 0; border-top: 3px solid var(--t-primario, #15803D); border-radius: 12px; box-shadow: 0 15px 45px #0004; }
+	#rec-sub-dialogo[open] { display: flex; flex-direction: column; }
+	#rec-sub-dialogo .modal-header, #rec-sub-dialogo .modal-footer { flex: 0 0 auto; }
+	#rec-sub-dialogo .modal-body { min-block-size: 0; overflow-y: auto; overscroll-behavior: contain; }
 	#rec-sub-dialogo:modal { overscroll-behavior: contain; }
 	#rec-sub-dialogo::backdrop { background: #0006; overflow: hidden; overscroll-behavior: contain; }
 	#rec-sub-dialogo .bi-ins:focus-visible { outline: 2px solid var(--t-primario, #15803D); outline-offset: 2px; }

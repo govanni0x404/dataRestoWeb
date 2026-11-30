@@ -173,7 +173,7 @@
 		// ---------------- tablas de detalle ----------------
 		function tabla(cabeza, filas, textoVacio, pie) {
 			if (!filas.length) return vacio(textoVacio);
-			return '<div class="aud-scroll"><table class="aud-tabla"><thead><tr>' + $.map(cabeza, function (h) {
+			return '<div class="aud-scroll" data-tabla-scroll><table class="aud-tabla"><thead><tr>' + $.map(cabeza, function (h) {
 				return '<th' + (h.charAt(0) === '$' ? ' class="num">' + esc(h.substr(1)) : '>' + esc(h)) + '</th>';
 			}).join('') + '</tr></thead><tbody>' + filas.join('') + '</tbody>' + (pie || '') + '</table></div>';
 		}

@@ -45,7 +45,6 @@
         }
         tablaClientes = $("#tablaClientes").DataTable({
             autoWidth: false,
-            responsive:true,
             columnDefs: [
                 {width: "2px", targets: 0},
                 { width: "50px", targets: 3 },
@@ -73,7 +72,7 @@
             "bPaginate": true,
             "bProcessing": false,
             "pageLength": 10,
-            "select": true,
+            "select": { selector: 'td:not(.dtr-control)' },
             "dom": "Bfrtip",
             "ordering": true,
             "filter": true,
@@ -101,10 +100,12 @@
             },
             {
                 mData: "rut_completo",
+                responsivePriority: 2,
                 className: "text-center"
             },
             {
                 mData: "nombre_cliente",
+                responsivePriority: 1,
                 className: "text-left"
             },
             {
@@ -142,6 +143,13 @@
                 mData: "referencia_direccion",
                 className: "text-center",
                 visible: false
+            },
+            {
+                data: null,
+                defaultContent: '<span class="sr-only">Ver más datos del cliente</span>',
+                className: 'dtr-control',
+                orderable: false,
+                searchable: false
             },
             ],
             'language': {

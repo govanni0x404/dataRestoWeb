@@ -165,10 +165,6 @@ select {
 }
 
 @media (max-width: 768px) {
-    body {
-        overflow-x: hidden;
-    }
-
     .content-header h1,
     .content-header .header-title,
     .page-header {

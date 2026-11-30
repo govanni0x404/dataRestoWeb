@@ -1,31 +1,37 @@
 <?php /* v1.28.0: reservas de mesas (en main desde v1.29.0). Controlador Reservas, modelo Mreservas. */ ?>
 <style>
 	.r-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 14px; }
-	.r-barra h1 { margin: 0 auto 0 0; font-size: 22px; font-weight: 800; color: #2A1D17; display: flex; align-items: center; gap: 10px; }
+	.r-barra h1 { margin: 0 auto 0 0; font-size: 22px; font-weight: 800; color: var(--t-texto-fuerte, #2A1D17); display: flex; align-items: center; gap: 10px; }
 	.r-barra h1 .r-prueba { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 6px; background: #fef3c7; color: #a16207; }
 	.r-barra .btn, .r-barra input { height: 40px; }
 	.r-dia { display: flex; align-items: center; gap: 6px; }
 	.r-dia input { width: 160px; }
-	.r-resumen { color: #7A6A5E; margin: 0 0 10px; }
+	.r-resumen { color: var(--t-texto-suave, #7A6A5E); margin: 0 0 10px; }
 	.r-lista { display: flex; flex-direction: column; gap: 10px; }
-	.r-res { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 14px; border-radius: 12px; background: #fff;
-		border: 1px solid #e5ddd3; border-left: 6px solid #1f5fa8; box-shadow: 0 3px 10px rgba(42, 29, 23, .05); }
+	.r-res { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 14px; border-radius: 12px; background: var(--t-superficie, #fff);
+		border: 1px solid var(--t-borde, #e5ddd3); border-left: 6px solid #1f5fa8; box-shadow: 0 3px 10px rgba(42, 29, 23, .05); }
 	.r-res.llego { border-left-color: #15803d; }
 	.r-res.cancelada, .r-res.no_vino { border-left-color: #9a8b80; opacity: .65; }
 	.r-hora { font-size: 22px; font-weight: 800; min-width: 64px; font-variant-numeric: tabular-nums; }
 	.r-info { flex: 1 1 220px; min-width: 0; }
 	.r-info b { font-size: 16px; }
-	.r-info small { display: block; color: #7A6A5E; }
-	.r-info .r-nota { color: #b91c1c; font-weight: 600; }
+	.r-info small { display: block; color: var(--t-texto-suave, #7A6A5E); }
+	.r-info .r-nota { color: var(--t-oscuro-peligro, #b91c1c); font-weight: 600; }
 	.r-estado { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 99px; background: #e8f0fb; color: #1f5fa8; white-space: nowrap; }
 	.r-res.llego .r-estado { background: #e7f6ec; color: #15803d; }
 	.r-res.cancelada .r-estado, .r-res.no_vino .r-estado { background: #eee; color: #555; }
 	.r-acciones { display: flex; flex-wrap: wrap; gap: 6px; }
-	.r-vacio { text-align: center; padding: 50px 16px; color: #7A6A5E; font-size: 16px; }
+	.r-vacio { text-align: center; padding: 50px 16px; color: var(--t-texto-suave, #7A6A5E); font-size: 16px; }
 	.r-barra .btn, .r-acciones .btn { margin: 0; }
-	@media (max-width: 600px) { .r-barra h1 { width: 100%; } .r-dia { flex: 1 1 100%; } .r-dia input { width: auto; flex: 1 1 auto; min-width: 0; }
-		.r-dia .btn { width: auto; } #rNueva { flex: 1 1 100%; }
-		.r-acciones { width: 100%; } .r-acciones .btn { flex: 1 1 auto; width: auto; } }
+	@media (max-width: 600px) {
+		.r-barra h1 { width: 100%; }
+		.r-dia { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; flex: 1 1 100%; min-width: 0; }
+		.r-dia input { width: 100%; min-width: 0; padding-inline: 6px; margin: 0; }
+		.r-dia .btn { width: auto; min-width: 44px; min-height: 44px; padding-inline: 8px; margin: 0 !important; }
+		#rNueva { flex: 1 1 100%; }
+		.r-acciones { width: 100%; }
+		.r-acciones .btn { flex: 1 1 auto; width: auto; }
+	}
 </style>
 
 <div class="r-barra">

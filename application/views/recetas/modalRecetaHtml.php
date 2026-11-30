@@ -37,11 +37,11 @@
 	#modalReceta #preparacionReceta:focus { outline: none; border-color: var(--t-primario); box-shadow: 0 0 0 3px rgba(180, 67, 46, .12); }
 	#modalReceta .modal-footer { clear: both; }
 	/* v1.37.15 (pedido del usuario): a lo ancho. Izquierda: datos de la receta y agregar insumo; derecha: la tabla y el resumen */
-	#modalReceta .modal-dialog { width: 1440px; max-width: calc(100vw - 24px); margin-top: 14px; }
-	#modalReceta .h-panel.rec-ancho { display: grid; grid-template-columns: minmax(520px, 6fr) 7fr; gap: 16px; align-items: start; }
+	#modalReceta .modal-dialog { width: min(1440px, calc(100% - 24px)); margin: 14px auto; }
+	#modalReceta .h-panel.rec-ancho { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 7fr); gap: 16px; align-items: start; }
 	#modalReceta .rec-ancho > .rec-izq > .panel, #modalReceta .rec-ancho > .panel { margin-bottom: 12px; }
 	#modalReceta .rec-izq .panel > .panel-body { padding: 12px 14px 2px; }
-	#modalReceta .rec-izq fieldset > [class*="col-"] { flex: 1 1 28%; width: auto; max-width: none; margin-bottom: 10px; }
+	#modalReceta .rec-izq fieldset > [class*="col-"] { flex: 1 1 28%; width: auto; min-inline-size: 0; max-width: none; margin-bottom: 10px; }
 	/* Datos: nombre solo; rendimiento + unidad; precio + grupo + sección */
 	#modalReceta .rec-izq fieldset > .col-md-7 { flex-basis: 100%; }
 	#modalReceta .rec-izq fieldset > .col-md-2:has(#rendimientoReceta) { flex: 1 1 30%; }
@@ -56,16 +56,36 @@
 	#modalReceta #tableInsumoReceta td:nth-child(6) { white-space: nowrap; }
 	#modalReceta .rec-acciones-insumos { display: flex; justify-content: flex-end; margin-top: 10px; }
 	#btnVaciarInsumosReceta i { color: var(--t-peligro, #C9372C); margin-right: 4px; }
-	@media (max-width: 1100px) { #modalReceta .h-panel.rec-ancho { grid-template-columns: 1fr; } }
+	@media (max-width: 1100px) {
+		#modalReceta { overscroll-behavior: contain; }
+		#modalReceta .modal-content { display: flex; flex-direction: column; max-block-size: calc(100vh - 28px); max-block-size: calc(100dvh - 28px); }
+		#modalReceta > .modal-dialog > .modal-content > .col-md-12 { min-block-size: 0; overflow-y: auto; }
+		#modalReceta > .modal-dialog > .modal-content > :is(.modal-header, .modal-footer) { flex: 0 0 auto; }
+		#modalReceta .h-panel.rec-ancho { grid-template-columns: minmax(0, 1fr); gap: 0; }
+		#modalReceta .rec-ancho #tabDetalleInsumosReceta .table-responsive { max-height: none; overflow-x: auto; }
+		#modalReceta #tableInsumoReceta { min-inline-size: 560px; }
+		#modalReceta #myTab { display: flex; flex-wrap: wrap; }
+		#modalReceta #myTab > li { float: none; min-inline-size: 0; }
+		#modalReceta #myTab > li > a { min-block-size: 40px; white-space: normal; }
+		#modalReceta .modal-footer .btn { min-block-size: 44px; }
+	}
+	@media (max-width: 575px) {
+		#modalReceta .modal-body { padding: 12px; }
+		#modalReceta .rec-izq fieldset > [class*="col-"] { flex: 1 1 100%; }
+		#modalReceta .rec-izq fieldset > :is(.col-md-2:has(#rendimientoReceta), .col-md-3:has(#cboUnMedida),
+			.col-md-3:has(#cboCodBarraInsumoReceta), .col-md-9:has(#nombreInsumoReceta)) { flex-basis: 100%; }
+		#modalReceta .form-control.input-sm, #modalReceta #preparacionReceta { font-size: 16px; }
+		#modalReceta #preparacionReceta { min-block-size: 180px; block-size: 35dvh; }
+	}
 </style>
 <!--  MODAL NUEVO REGISTRO  -->
-<div id="modalReceta" class="modal fade" role="dialog" style="overflow-y: scroll;">
+<div id="modalReceta" class="modal fade" role="dialog" tabindex="-1" aria-labelledby="titulo-registro-receta">
 	<div class="modal-dialog modal-xl">
 		<div class="modal-content">
 			<!-- TITULO  MODAL  -->
 			<div id="tituloModalReceta" class="modal-header btn-success">
-				<button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-				<h4 class="modal-title text text-center">REGISTRO RECETAS
+				<button type="button" class="close" data-dismiss="modal" aria-label="Cerrar"><span aria-hidden="true">&times;</span></button>
+				<h4 id="titulo-registro-receta" class="modal-title text text-center">REGISTRO RECETAS
 				</h4>
 			</div>
 			<!-- FIN TITULO  MODAL  -->
@@ -207,7 +227,7 @@
 												</button>
 											</div>
 											<div class="table-responsive" role="region" aria-label="Detalle de insumos de la receta" tabindex="0" style="margin-top:4px; padding:5px;">
-												<table id="tableInsumoReceta" class="display responsive" style="width: 100%;">
+												<table id="tableInsumoReceta" class="display" style="width: 100%;">
 													<thead>
 														<tr>
 															<th style='display:none;' hidden scope="col">ID DETALLE</th>
@@ -229,7 +249,7 @@
 										<!-- FIN CAMPOS DE REGISTRO  -->
 									</div>
 									<div class="tab-pane fade" id="tabPreparacionReceta">
-										<textarea style="resize:none;-webkit-box-sizing:border-box;-moz-box-sizing:border-box;box-sizing:border-box; width:100%; height:500px;" type='text' cols="200" maxlength='10000' name="preparacionReceta" onkeypress="return sololetrasyNumeros(event)" id="preparacionReceta" rows="20"></textarea>
+										<textarea style="resize:vertical;box-sizing:border-box;width:100%;" maxlength="10000" name="preparacionReceta" onkeypress="return sololetrasyNumeros(event)" id="preparacionReceta" rows="20"></textarea>
 									</div>
 								</div>
 								<!-- FIN CAMPOS DE REGISTRO  -->
@@ -261,6 +281,7 @@
 		var $card = $('<div class="panel panel-default"><div class="panel-body"><div class="t-card-titulo">Agregar insumo</div></div></div>');
 		$card.children('.panel-body').append($form);
 		$('<div class="rec-izq"></div>').append($paneles.eq(0), $card, $('#rec-subrecetas')).prependTo($hp);
+		$('#rec-sub-dialogo').appendTo('#modalReceta');
 		$hp.addClass('rec-ancho');
 	});
 </script>

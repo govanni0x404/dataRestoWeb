@@ -37,14 +37,14 @@
                     </select>
                 </div>
             </div>
-            <div class="row">
+            <div class="row inv-distribucion">
                 <!-- TABLA IZQUIERDA - INVENTARIOS REALIZADOS -->
-                <div class="col-xs-12 col-sm-4 col-md-3">
+                <div class="col-xs-12 col-md-4 col-lg-3">
                     <div class="inv-caja">
                     <div class="inv-caja-titulo">
                         <i class="fa fa-history"></i> Inventarios realizados
                     </div>
-                    <div class="inv-scroll" style="max-height: 500px;">
+                    <div class="inv-scroll" data-tabla-scroll="Inventarios realizados">
                         <table class="table table-hover table-bordered table-condensed" style="margin-bottom: 0;">
                             <thead>
                                 <tr>
@@ -83,7 +83,7 @@
                 </div>
 
                 <!-- TABLA DERECHA - DETALLE -->
-                <div class="col-xs-12 col-sm-8 col-md-9">
+                <div class="col-xs-12 col-md-8 col-lg-9">
                     <div class="inv-caja">
                     <div class="inv-caja-titulo inv-caja-titulo-flex">
                         <span><i class="fa fa-list-ul"></i> Detalle</span>
@@ -95,7 +95,7 @@
                     </div>
 
                     <!-- Tabla de detalle -->
-                    <div class="inv-scroll" style="max-height: 450px;">
+                    <div class="inv-scroll" data-tabla-scroll="Detalle del inventario">
                         <table class="table table-striped table-bordered table-condensed" 
                                id="tablaDetalle" 
                                style="margin-bottom: 0; font-size: 11px;">
@@ -176,10 +176,17 @@
     .inv-vista .inv-caja-titulo-flex { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; }
     .inv-vista .inv-check { margin: 0; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--t-texto); font-size: 13px; cursor: pointer; }
     .inv-vista .inv-check input { margin: 0 4px 0 0; vertical-align: -2px; }
-    .inv-vista .inv-scroll { overflow: auto; }
+    .inv-vista .inv-scroll { max-height: 450px; overflow: auto; }
     .inv-vista .inv-scroll .table { margin-bottom: 0; border: 0; }
     .inv-vista .inv-scroll .table > thead > tr > th { position: sticky; top: 0; z-index: 1; background: var(--t-fondo-alt) !important; color: var(--t-texto) !important; }
-    .inv-vista #tablaDetalle { font-size: 12px; }
+    .inv-vista #tablaDetalle { min-width: 530px; font-size: 12px; }
+    .inv-vista #tablaDetalle th:first-child, .inv-vista #tablaDetalle td:first-child:not([colspan]) {
+        min-width: 120px; overflow-wrap: anywhere;
+    }
+    .inv-vista #tablaDetalle td.text-right { white-space: nowrap; }
+    @media (max-width: 991px) {
+        .inv-vista .inv-distribucion .inv-scroll { max-height: min(40vh, 320px); }
+    }
     .inv-vista .inv-pie { border-top: 1px solid var(--t-borde-suave); padding: 12px 14px; }
     .inv-vista .inv-pie > .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; row-gap: 10px; }
     .inv-vista .inv-etiqueta { font-size: 12px; text-transform: uppercase; letter-spacing: .3px; color: var(--t-texto-suave); font-weight: 700; margin-bottom: 5px; }
@@ -188,15 +195,10 @@
     .inv-vista .inv-total small { color: var(--t-texto-suave); }
     .inv-vista .inv-total strong { display: block; color: var(--t-texto-fuerte); font-size: 22px; line-height: 1.2; font-variant-numeric: tabular-nums; }
     @media (max-width: 767px) {
+        .inv-vista #tablaDetalle:has(tbody > tr:only-child > td[colspan]) { min-width: 0; }
+        .inv-vista .inv-scroll > table:has(tbody > tr:only-child > td[colspan]) > thead { display: none; }
         .inv-vista .inv-total { display: block; text-align: left; }
     }
-    @media (max-width: 991px) {
-        #tablaDetalle th,
-        #tablaDetalle td {
-            white-space: nowrap;
-        }
-    }
-
     .inventario-row { cursor: pointer; }
     .inventario-row:hover {
         background-color: var(--t-primario-suave) !important;

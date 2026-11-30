@@ -127,12 +127,7 @@
             "filter": true,
             "info": false,
             "footer": false,
-            "responsive": {
-                details: {
-                    type: 'column',
-                    target: -1
-                }
-            },
+            "responsive": true,
             "columns": [{
                 mData: "id_insumo",
                 className: "text-center",
@@ -140,6 +135,7 @@
             },
             {
                 mData: "nombre_insumo",
+                responsivePriority: 1,
                 className: "text-center"
             },
             {
@@ -148,6 +144,7 @@
             },
             {
                 mData: "saldo",
+                responsivePriority: 2,
                 className: "text-center"
             },
             {

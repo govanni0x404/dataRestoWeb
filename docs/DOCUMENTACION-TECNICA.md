@@ -1,0 +1,402 @@
+# Documentación técnica de DataRestoWeb
+
+**Versión del sistema revisada** · 1.38.1
+
+Guía para instalar, mantener y desarrollar DataRestoWeb. Describe la aplicación web, el contrato de la API móvil, la base de datos por empresa y las reglas que aplica el código de Caja. El [manual visual de operación](Manual-DataRestoWeb.pdf) explica el uso de las pantallas.
+
+## Índice
+
+1. [Tecnologías utilizadas](#1-tecnologías-utilizadas)
+2. [Arquitectura del sistema](#2-arquitectura-del-sistema)
+3. [Estructura de carpetas](#3-estructura-de-carpetas)
+4. [Instalación de dependencias y ambiente local](#4-instalación-de-dependencias-y-ambiente-local)
+5. [Variables de entorno y configuración](#5-variables-de-entorno-y-configuración)
+6. [Estructura de la base de datos](#6-estructura-de-la-base-de-datos)
+7. [Endpoints de la API](#7-endpoints-de-la-api)
+8. [Autenticación y permisos](#8-autenticación-y-permisos)
+9. [Reglas de negocio](#9-reglas-de-negocio)
+10. [Instalación y despliegue en producción](#10-instalación-y-despliegue-en-producción)
+11. [Decisiones técnicas y sus motivos](#11-decisiones-técnicas-y-sus-motivos)
+12. [Pruebas del sistema](#12-pruebas-del-sistema)
+
+## 1. Tecnologías utilizadas
+
+| Componente | Tecnología y uso |
+| --- | --- |
+| Servidor web | PHP con CodeIgniter 3.1.13 incluido en `system/`. La imagen Docker del repositorio parte de PHP 8.1 con Apache. |
+| Interfaz | Vistas PHP renderizadas en el servidor. JavaScript, jQuery y Bootstrap 3 para la interacción. DataTables y Select2 para tablas y selectores. |
+| Datos | PostgreSQL. El acceso usa el driver `postgre` de CodeIgniter y el diccionario de conexiones de `DbManager`. |
+| Documentos y hardware | FPDF 1.84 para PDF. GD para WebP, imágenes y partes del flujo de impresión. El navegador puede imprimir mediante el agente local de Windows. El servidor también dispone de rutas de impresión directa y cola de trabajos. |
+| Integraciones | Intranet de DataMaule para autenticación y empresa. Proveedor DTE configurado por empresa. Programa POS de pago electrónico y SMTP donde corresponda. |
+| Pruebas y operación | PHP CLI, cURL, Node.js y Chromium para pruebas. `pg_dump` y `pg_restore` para respaldos y recuperación. Docker Compose disponible para ejecución local. |
+
+[Versión de CodeIgniter](../system/core/CodeIgniter.php) · [Imagen Docker](../docker/Dockerfile) · [FPDF](../fpdf/fpdf.php)
+
+## 2. Arquitectura del sistema
+
+La aplicación sigue el patrón MVC. `index.php` carga la configuración y entrega la petición a CodeIgniter. El enrutador resuelve el controlador y método. El hook `Permisos` verifica el acceso antes de que se ejecute el método. Los controladores reciben la entrada y coordinan modelos, vistas e integraciones. Las vistas PHP presentan HTML y ejecutan peticiones internas al mismo sitio.
+
+Cada operación web con sesión se ejecuta en el contexto de una empresa. El login obtiene de la intranet la identidad y la conexión autorizada. La sesión conserva el identificador de conexión, servidor lógico, base, usuario y rol. El helper `get_tenant_db()` usa ese contexto para obtener la conexión. El servidor lógico se resuelve con la configuración del despliegue. Una sucursal dentro de la empresa organiza terminales y operación, con la conexión gestionada a nivel de empresa.
+
+```mermaid
+flowchart LR
+    N["Navegador · vistas PHP y AJAX"] --> CI["index.php · CodeIgniter"]
+    A["App móvil"] --> CI
+    CI --> C["Controladores y validación de acceso"]
+    C --> M["Modelos y servicios"]
+    M --> T["Conexión de la empresa"]
+    T --> PG[("PostgreSQL")]
+    M --> I["Intranet · identidad y empresas"]
+    M --> D["Proveedor de documentos electrónicos"]
+    M --> P["Cola o destino de impresión"]
+    N --> H["Agente local y terminal de pago"]
+```
+
+**Flujo al vender en Caja**
+
+1. La pantalla consulta estado, catálogo y lista de precios de la caja activa.
+2. `Caja::vender()` exige una caja abierta y entrega los datos al modelo `Mcaja`. El servidor valida el pedido y reconstruye los precios y totales.
+3. Una transacción registra la venta, sus líneas, pagos y movimientos asociados. El cierre concurrente de la caja y los reintentos con el mismo token se controlan dentro de ese flujo.
+4. Después del registro se intenta la emisión electrónica si corresponde. El ticket, la impresión y las comandas se gestionan según el documento y la configuración.
+
+[Entrada HTTP](../index.php) · [Hook de permisos](../application/hooks/Permisos.php) · [Conexión por empresa](../application/helpers/tenant_helper.php) · [Controlador de Caja](../application/controllers/Caja.php) · [Modelo de Caja](../application/models/Mcaja.php)
+
+## 3. Estructura de carpetas
+
+| Ruta | Contenido |
+| --- | --- |
+| `index.php`, `router.php` | Entrada a CodeIgniter y router para el servidor local `php -S`. |
+| `application/config/` | Rutas, sesión, conexiones, facturación, impresión, migraciones y versión. |
+| `application/controllers/` | Páginas, peticiones AJAX, API móvil y comandos de consola. |
+| `application/models/` | Consultas PostgreSQL y lógica de ventas, compras, inventario, recetas, producción y reportes. |
+| `application/views/` | Vistas PHP, fragmentos JavaScript, diálogos, tickets y correos. Los scripts de Caja se cargan desde `application/views/caja/js/`. |
+| `application/helpers/`, `application/hooks/` | Contexto de empresa, identidad, permisos, CSRF y utilidades compartidas. |
+| `application/libraries/` | Conexiones, migraciones, impresión, correo y respaldos. |
+| `application/migrations/`, `sql/` | Cambios del esquema y scripts SQL puntuales de apoyo. |
+| `application/cache/`, `application/logs/` | Diccionario local de conexiones, caché y bitácoras. |
+| `assets/`, `system/`, `fpdf/`, `application/third_party/` | Recursos del navegador, framework y librerías incluidas. |
+| `uploads/`, `backups/`, `instaladores/` | Imágenes por empresa, copias de PostgreSQL e instaladores servidos por el flujo autorizado. |
+| `docker/`, `docker-compose.yml` | Imagen, reglas para Apache y Nginx y servicio web local. |
+| `tests/`, `docs/` | Pruebas ejecutables y manuales. |
+
+## 4. Instalación de dependencias y ambiente local
+
+### Requisitos
+
+- PHP 8.x. El Dockerfile fija PHP 8.1. Verifica que el entorno tenga `pgsql`, `mbstring`, `curl`, `gd` con soporte para WebP y `openssl` para las funciones que los utilizan. El Dockerfile instala explícitamente `pgsql`, `pdo_pgsql` y GD.
+- Un PostgreSQL accesible con una **copia autorizada** de una base compatible con el POS. La aplicación extiende un esquema existente. Las migraciones y scripts del repositorio cubren cambios puntuales.
+- El cliente de PostgreSQL para crear o restaurar respaldos cuando uses esa función.
+- Node.js 22 o superior y Chromium para la prueba de navegador. Los recursos de la interfaz están incluidos y las pruebas de la aplicación se ejecutan con los scripts de `tests/`.
+
+La aplicación se ejecuta con el framework y las librerías incluidas. El `composer.json` corresponde a la plantilla heredada de CodeIgniter y contiene dependencias y comandos de desarrollo de esa plantilla. Su restricción histórica de PHP es distinta de la imagen y del código actual. Para el arranque normal y los scripts de `tests/` basta el entorno descrito aquí.
+
+[`composer.json`](../composer.json) · [Dockerfile](../docker/Dockerfile) · [Prueba de navegador](../tests/navegador_test.mjs)
+
+### Instalar en Debian o Ubuntu
+
+En un equipo con los repositorios de la distribución habilitados, instala PHP CLI, las extensiones y los clientes de PostgreSQL. El paquete de servidor PostgreSQL solo hace falta si alojarás la base en ese mismo equipo.
+
+```bash
+sudo apt install php-cli php-pgsql php-mbstring php-curl php-gd postgresql-client
+```
+
+Instala Node.js 22 o superior y Chromium si ejecutarás la prueba de navegador. Verifica la versión con `node --version`. El Dockerfile y el Compose son la otra vía para preparar el entorno web.
+
+### Arranque con PHP CLI
+
+1. Abre una terminal en la raíz del proyecto. Verifica PHP y sus extensiones.
+
+   ```bash
+   php -v
+   php -m
+   psql --version
+   ```
+
+2. Prepara una base local de desarrollo. Si recibiste un respaldo autorizado de tipo PostgreSQL custom, restaura a una base nueva. Cambia `/ruta/respaldos/copia.dump` por el archivo local y ejecuta con un usuario autorizado en PostgreSQL.
+
+   ```bash
+   createdb dataresto_pruebas
+   pg_restore --no-owner --no-privileges --exit-on-error -d dataresto_pruebas /ruta/respaldos/copia.dump
+   ```
+
+3. Prepara `.env.php` con el procedimiento de la sección 5. Define `RESTO_DEV_BASE=dataresto_pruebas` y revisa los datos de conexión. Desde la raíz, inicia el servidor local.
+
+   ```bash
+   RESTO_CONEXION=2 php -S localhost:8001 router.php
+   ```
+
+4. Abre `http://localhost:8001/index.php/login/dev`. Elige un usuario vigente de la copia local. Para validar los módulos administrativos usa una cuenta de gerencia de esa copia.
+
+### Arranque con Docker Compose
+
+1. Prepara la misma base de desarrollo y el archivo `.env.php`. El Compose incluye el servicio web. Si PostgreSQL está en el equipo anfitrión, el contenedor lo busca como `host.docker.internal`.
+2. Construye e inicia el sitio. Revisa el estado y los logs en caso de error.
+
+   ```bash
+   docker compose up -d --build
+   docker compose ps
+   docker compose logs --tail=100 web
+   ```
+
+3. Abre `http://localhost:8082/index.php/login/dev`. Confirma que el acceso está en modo local y que la base es la copia que preparaste.
+
+[Docker Compose](../docker-compose.yml) · [Router local](../router.php)
+
+## 5. Variables de entorno y configuración
+
+1. Toma `.env.example` como plantilla. Si ya existe `.env.php`, edita únicamente los valores propios del ambiente. Para crear uno nuevo desde la raíz en Bash, conserva la cabecera PHP de protección.
+
+   ```bash
+   if [ ! -e .env.php ]; then
+     (umask 077; printf '%s\n' '<?php exit; ?>'; cat .env.example) > .env.php
+   fi
+   ```
+
+2. Completa modo, URL y conexión. El archivo contiene asignaciones `NOMBRE=valor`. El cargador lee `.env.php`, `.env` y `.env.local` en ese orden. Los valores no vacíos definidos por el servidor tienen prioridad. Usa valores del ambiente local o VPS correspondiente.
+
+| Configuración | Uso |
+| --- | --- |
+| `RESTO_CONEXION`, `CI_ENV` | Usa `2` y `development` en desarrollo. Usa `1` y `production` en producción. |
+| `RESTO_BASE_URL` | URL base del sitio con barra final. En local, `http://localhost:8001/`. En producción, la URL HTTPS del despliegue. |
+| `MIPDV_DB_<SERVIDOR>_HOSTNAME`, `_PORT`, `_USERNAME`, `_PASSWORD` | Conexión PostgreSQL por clave de servidor. La plantilla contiene `LOCALHOST`, `AWS` y `AWS_TEST`. El nombre de la base se resuelve por empresa. |
+| `RESTO_DEV_SERVIDOR`, `RESTO_DEV_BASE`, `RESTO_DEV_CONEXION`, `RESTO_DEV_IPS` | Contexto del acceso de desarrollo. `RESTO_DEV_IPS` amplía el acceso a IP privadas concretas cuando el ambiente local lo requiere. |
+| `MIPDV_APP_WEB_LOGIN_APIKEY`, `MIPDV_APP_WEB_LOGIN_URL`, `MIPDV_VALIDAR_CLIENTE_URL` | Conexión a los servicios de intranet. Para URL de respaldo, firma HMAC y credenciales de integración heredada, consulta la plantilla. |
+| `RESTO_ENCRYPTION_KEY`, `RESTO_DTE_TOKEN_KEY` | Claves de cifrado. Conserva las del ambiente cuando ya hay configuración cifrada. La plantilla indica cómo generar claves para un ambiente nuevo. |
+| `RESTO_DTE_FOLIO_INTERNO_BASE` | Desplazamiento opcional del folio interno que se envía al proveedor. |
+| `RESTO_IMPRESION_LOCAL_URL`, `RESTO_IMPRESION_LOCAL_CLAVE` | Configuración opcional del agente de impresión de la estación de Caja. |
+| `MIPDV_SMTP_HOST`, `_PORT`, `_USER`, `_PASS`, `_CRYPTO` | SMTP para recuperación de contraseña. Los correos operativos de Caja usan la configuración de la empresa. |
+| `RESTO_ZONA_HORARIA`, `RESTO_LOG_NIVEL` | Zona horaria de PHP y nivel de registro. La zona horaria predeterminada es `America/Santiago`. |
+| `RESTO_PG_DUMP` | Ruta alternativa al ejecutable `pg_dump`, si la búsqueda automática no lo encuentra. |
+
+3. Si vas a habilitar la API móvil, crea el archivo local `application/config/api_movil.php` desde su plantilla cuando aún no exista. Configura `api_movil_secret` con al menos 32 caracteres. Si se cambia la clave, los clientes móviles deben iniciar sesión otra vez. Conserva `.env.php` y los archivos locales del ambiente fuera de Git.
+
+[Plantilla de entorno](../.env.example) · [Carga de variables](../index.php) · [Plantilla de API móvil](../application/config/api_movil.php.example)
+
+## 6. Estructura de la base de datos
+
+El sistema usa la base PostgreSQL de la empresa y comparte estructuras del POS. Algunos nombres y columnas varían con la antigüedad de la base. Las relaciones de la tabla son lógicas. Verifica las claves, índices, tipos y triggers contra el esquema del ambiente antes de modificarlo.
+
+| Área | Tablas representativas y relación |
+| --- | --- |
+| Empresas y acceso | `empresa`, `empresa_sucursal`, `usuario`, `rol`, `permiso_web`. Los permisos explícitos se asocian al rol. `psistema` y `pusuario` mantienen compatibilidad con instalaciones anteriores. |
+| Carta y precios | `producto`, `familia`, `subfamilia`, `agregados`, `lprecio`, `detalle_lprecio`. El detalle vincula una lista con los precios de producto. |
+| Recetas y producción | `receta`, `detalle_receta`, `insumo`, `umedida`, `receta_produccion`, `detalle_receta_produccion`, `produccion`. La receta describe consumo y rendimiento. La producción registra movimientos de elaboración. |
+| Bodega y compras | `bodega`, `stock_insumo`, `esbodega`, `detalle_esbodega`, `compra`, `detalle_compra`, `inventario_turno`, `detalle_inventario_turno`. Saldos por insumo y bodega con sus movimientos. |
+| Caja y ventas | `control_caja`, `caja`, `detalle_caja`, `venta`, `detalle_venta`, `pago_venta`, `fpago`, `tdocumento`, `detalle_pagocaja`, `caja_venta_token`, `caja_auditoria`. Una caja agrupa ventas y movimientos. Cada venta tiene documento, líneas y pagos. |
+| Salón y servicio | `recinto`, `mesa`, `cotizacion`, `detalle_cotizacion`, `caja_division`, `reserva_web`, `cocina_toma_web`, `cocina_listo_web`, `delivery_pedido`. El pedido abierto de sala se apoya en la cotización. |
+| Clientes y documentos | `cliente`, `proveedor`, `venta_receptor`, `pago_credito_cliente`, `detalle_pago_credito`. Los datos de receptor de una venta se guardan aparte de la ficha editable cuando aplica. |
+| Integraciones y mantenimiento | `configuracion`, `agente_impresion`, `cola_impresion`, `pago_electronico_web`, `pago_electronico_web_tx`, `movil_sync`, `migrations_resto`. |
+
+```mermaid
+erDiagram
+    CAJA ||--o{ VENTA : agrupa
+    TDOCUMENTO ||--o{ VENTA : clasifica
+    VENTA ||--o{ DETALLE_VENTA : contiene
+    VENTA ||--o{ PAGO_VENTA : registra
+    PRODUCTO ||--o{ DETALLE_VENTA : se_vende
+    PRODUCTO ||--o{ DETALLE_LPRECIO : tiene_precio
+    LPRECIO ||--o{ DETALLE_LPRECIO : contiene
+    RECETA ||--o{ DETALLE_RECETA : contiene
+    INSUMO ||--o{ DETALLE_RECETA : se_consume
+    INSUMO ||--o{ STOCK_INSUMO : tiene_saldo
+    BODEGA ||--o{ STOCK_INSUMO : contiene
+```
+
+Las migraciones se numeran con timestamp y se aplican por empresa. `migrations_resto` lleva su propia versión. El ejecutor usa un bloqueo asesor por base, detiene el avance ante fallas y deja eventos en `application/logs/migraciones_AAAAMM.log`. Para inspeccionar el esquema de una copia local sin exportar datos, ejecuta `pg_dump --schema-only --no-owner --no-privileges -d dataresto_pruebas > esquema-local.sql`. Guarda ese archivo fuera del repositorio.
+
+[Convenciones de migración](../application/migrations/CONVENCIONES.md) · [Ejecución de migraciones](../application/migrations/LEEME_RESTO.md)
+
+## 7. Endpoints de la API
+
+La base de las rutas es `<URL>/index.php/`. La ruta general es `Controlador/método/parámetros`. `routes.php` define `Welcome` como controlador inicial. La API móvil es el contrato para clientes externos. Las rutas de la web son llamadas internas de las vistas y sus formatos pueden variar por módulo.
+
+[Enrutamiento](../application/config/routes.php)
+
+### API móvil
+
+La API responde JSON. Las rutas autenticadas aceptan `Authorization: Bearer <token>` o `X-Api-Token: <token>`. Los cuerpos de escritura se pueden enviar como JSON. En errores de la API se obtiene `ok: false` y `error`. El token se obtiene al ingresar y tiene una vigencia de 30 días desde su emisión.
+
+| Método | Ruta | Entrada y resultado |
+| --- | --- | --- |
+| GET | `ApiMovil/ping` | Público. Devuelve estado y hora del servidor. |
+| POST | `ApiMovil/login` | Público. Recibe `correo` y `clave`. Devuelve `token`, `expira` y `usuario` cuando valida la identidad. |
+| GET | `ApiMovil/yo` | Devuelve el contexto de la sesión del token. |
+| GET | `ApiMovil/catalogo` | Acepta `solo_moviles=1` y `version`. Devuelve `version`, `sin_cambios` y los datos si hubo cambios. |
+| POST | `ApiMovil/subir` | Recibe `caja` con `uuid`, `movimientos`, `ventas` y `cierre` opcional. Acepta hasta 100 ventas por envío. Conserva los identificadores del envío al reintentar. |
+| GET | `ApiMovil/mesas` | Devuelve las mesas y los sectores cuando el local tiene atención por mesas habilitada. |
+| GET | `ApiMovil/mesa?id_mesa=12` | Devuelve el estado y el pedido abierto de una mesa. |
+| POST | `ApiMovil/pedidoMesa` | Recibe `uuid`, `id_mesa` y `detalle`. Cada línea indica `id_producto`, `cantidad` y, cuando aplica, agregados o nota. Puede indicar `id_lprecio` y garzón con su clave. Devuelve el pedido, su detalle y el resultado de las comandas. |
+
+Ejemplo de lectura con un token obtenido en el ambiente de trabajo.
+
+```bash
+curl -fsS \
+  -H "Authorization: Bearer ${DATARESTO_API_TOKEN}" \
+  "${DATARESTO_BASE_URL%/}/index.php/ApiMovil/catalogo?solo_moviles=1"
+```
+
+[Controlador y contrato móvil](../application/controllers/ApiMovil.php) · [Modelo de sincronización](../application/models/MapiMovil.php)
+
+### Caja web
+
+Usa la sesión de navegador y el permiso de Caja. Las peticiones de escritura usan el token CSRF. La siguiente tabla agrupa las rutas de los flujos principales. Los endpoints con cuerpo JSON se identifican en el controlador y en las llamadas AJAX de cada vista.
+
+| Método | Ruta bajo `Caja/` | Uso |
+| --- | --- | --- |
+| GET | `estado`, `cajasParaAbrir`, `catalogo` | Carga la caja activa, las cajas elegibles y el catálogo. |
+| POST | `abrir` | Abre caja con `fondo` e `id_control_caja` cuando se exige terminal. |
+| POST | `vender` | Registra una venta con un cuerpo JSON. Los campos centrales son `id_tdocumento`, `id_lprecio`, `id_cliente`, `detalle`, `pagos` y `token`. Admite mesa, descuento, propina y delivery según el flujo. Devuelve `id_venta`, `folio`, `total`, `vuelto`, `documento` y estado `dte` cuando corresponde. |
+| GET | `mesas`, `detalleMesa`, `division` | Lee mesas y pedidos y recupera el estado de la cuenta dividida. |
+| POST | `enviarMesa`, `moverMesa`, `guardarDivision`, `anularPedidoMesa` | Registra o modifica pedidos y divisiones. |
+| GET | `deliverys`, `deliveryCobrar`, `esperas`, `ventas`, `documentosEmitidos` | Consulta pedidos de despacho, carga un pedido para cobrarlo, o lista esperas, ventas y documentos. |
+| POST | `deliveryGuardar`, `deliveryEstado`, `ponerEnEspera`, `recuperarEspera` | Registra pedidos, cambia el estado de entrega y guarda o recupera una espera. |
+| GET | `movimientos`, `clientesConDeuda`, `creditosCliente`, `stockBajo` | Consulta movimientos, deudas y alertas de insumos. |
+| POST | `movimiento`, `pagarCredito`, `cerrar` | Registra una entrada o salida de dinero, un abono o el cierre de caja. |
+| POST | `pagoElectronicoIniciar`, `pagoElectronicoActualizar` | Inicia o actualiza el estado del cobro electrónico.
+| GET | `pagoElectronicoVenta` | Consulta el registro asociado a una transacción mediante `tx_id`. |
+| POST | `anular`, `devolver`, `reenviarDte` | Ejecuta la operación sobre una venta con las validaciones del controlador. |
+| GET | `ticket/<idVenta>`, `pdf/<idVenta>`, `cierreTicket/<idCaja>` | Entrega comprobantes o informes dentro del alcance de caja y usuario. |
+| POST | `imprimirTicket`, `ticketLocal`, `imprimirComanda` | Imprime o entrega las operaciones que enviará el navegador al agente local. |
+
+[Controlador de Caja](../application/controllers/Caja.php) · [Scripts de Caja](../application/views/caja/js/)
+
+### Rutas internas por módulo
+
+| Módulo | Rutas de referencia |
+| --- | --- |
+| Acceso | `Login/new_user`, `Login/relogin`, `Login/logout_ci`. Recuperación con `desafioRecuperarClave`, `recuperarClaveEnviarCodigo`, `recuperarClaveVerificarCodigo` y `recuperarClaveGuardar`. |
+| Cocina y reservas | `GET Cocina/pendientes?destino=<id>`, `POST Cocina/tomar`, `Cocina/listo`, `Cocina/deshacer`. `GET Reservas/listado?fecha=AAAA-MM-DD`, `POST Reservas/guardar`, `Reservas/estado`. |
+| Carta y precios | `Productos/ListadoCartaDeProductos`, `Productos/grabarProductoConPrecios`, `Productos/marcarFavorito`, `Productos/grabarPromo`, `Productos/grabarPromoSushi`, `ListaDePrecios/grabarPrecios`, `ListaDePrecios/copiarPrecios`. |
+| Insumos y recetas | `Insumos/ListadoInsumos`, `Insumos/grabarInsumo`, `Recetas/listadoRecetas`, `Recetas/getInsumosReceta`, `Recetas/grabarReceta`, `RecetaProduccion/editor`, `RecetaProduccion/guardarCompleta`, `Produccion/grabarProduccion`. |
+| Compras y bodega | `Compras/grabarCompraCompleta`, `EntradaBodega/grabarEntradaBodega`, `EntradaBodega/grabarDetalleEntradaBodega`, `SalidaBodega/grabarSalidaBodega`, `SalidaBodega/grabarDetalleSalidaBodega`, `Inventario/buscar`, `Inventario/traspasar`. |
+| Administración | `PrivilegiosUsuario/ListarPrivilegiosPorRol`, `PrivilegiosUsuario/guardar`, `Configuraciones/guardar`, `Configuraciones/obtenerFolios`, `Configuraciones/respaldos`, `Configuraciones/respaldarAhora`. |
+| Reportes | Los controladores `Dashboard`, `CierresDeCaja`, `DetalleOperaciones`, `AuditoriaCaja` y `ResumenDeCompras` sirven pantallas y sus consultas internas. |
+
+Algunas rutas heredadas devuelven JSON serializado con `Content-Type: text/plain` para mantener la compatibilidad con vistas que llaman a `$.parseJSON()`. Las rutas modernas suelen devolver `application/json`. Verifica el contrato de cada método y su vista consumidora antes de reutilizarlo.
+
+[Controladores web](../application/controllers/) · [Tratamiento de respuestas heredadas](../application/hooks/Permisos.php)
+
+### Agente de impresión
+
+| Método | Ruta | Uso |
+| --- | --- | --- |
+| POST | `AgenteImpresion/pendientes` | Recibe el token de equipo en el formulario e `impresoras` como JSON serializado. Devuelve trabajos de impresión para ese equipo. |
+| POST | `AgenteImpresion/resultado` | Recibe el token, ID de trabajo, estado y detalle del error si aplica. |
+| POST | `AgenteImpresion/crear`, `AgenteImpresion/revocar`, `AgenteImpresion/instalador` | Administran equipos con sesión de gerencia y CSRF. |
+
+El agente de cola usa su token de equipo. El agente local de las estaciones de Caja también se integra mediante el JavaScript de impresión local y su configuración.
+
+[Controlador del agente](../application/controllers/AgenteImpresion.php) · [Impresión local](../application/config/impresion_local.php)
+
+## 8. Autenticación y permisos
+
+1. **Web en producción.** El usuario entra por `Login/new_user`. El sistema valida la identidad en intranet y resuelve su empresa. Al cambiar de empresa valida que la conexión esté entre las autorizadas. La recuperación de contraseña usa verificación y código por correo.
+2. **Desarrollo local.** `Login/dev` permite elegir un usuario de una base local en condiciones de desarrollo o modo local. Revisa que producción use `CI_ENV=production` y `RESTO_CONEXION=1`.
+3. **Sesión web.** CodeIgniter guarda la sesión en archivos. La cookie es `RestoWeb_session`, con `HttpOnly`, `SameSite=Lax` y `Secure` en HTTPS. La expiración configurada es de 8 horas. El cliente añade el encabezado `X-CSRF-Token` a las escrituras protegidas. El hook también acepta el campo de formulario `csrf_web`.
+4. **Permisos.** Gerencia tiene `id_rol=1`. Los demás roles reciben módulos a través de `permiso_web`, con fallback a la configuración anterior cuando corresponde. Algunas consultas auxiliares se comparten con otros módulos de forma explícita. El mismo criterio de permisos se aplica en el menú y en el servidor. Operaciones sensibles, como respaldos o administrar privilegios, tienen comprobaciones adicionales.
+5. **Caja.** Algunas consultas validan la propiedad de la venta o caja. Descuentos, cortesías, crédito, anulaciones o gaveta pueden exigir autorización adicional según su configuración.
+6. **API móvil y agente.** El token móvil se firma con HMAC SHA-256 y vence. La API resuelve su empresa a partir de ese token. El agente de cola se autentica con su token de equipo. Cada integración valida su propia credencial.
+
+En las peticiones protegidas, la web devuelve `401` para sesión ausente o vencida y `403` para falta de permiso o CSRF. Una navegación sin sesión puede redirigir a la pantalla de acceso. Los controladores que exigen un verbo HTTP devuelven `405` ante un método inválido.
+
+[Login y recuperación](../application/controllers/Login.php) · [Configuración de sesión](../application/config/config.php) · [Permisos por rol](../application/helpers/permisos_web_helper.php) · [CSRF y acceso HTTP](../application/hooks/Permisos.php)
+
+## 9. Reglas de negocio
+
+| Regla solicitada | Comportamiento de la versión revisada |
+| --- | --- |
+| Un administrador puede eliminar productos. | La administración de Carta permite desactivar un producto al desmarcar `vigente`. El servidor de Caja rechaza productos inexistentes o no vigentes. El repositorio no expone un endpoint para borrar físicamente un producto de Carta. `ImagenProducto/eliminar` solo quita su imagen. Un rol con permiso de Carta también puede editar productos. |
+| Un vendedor solamente puede registrar ventas. | El acceso se configura por rol y módulo. Un vendedor con acceso solo a Caja no obtiene acceso a Carta ni a la administración, salvo consultas compartidas que necesita el flujo. El permiso de Caja permite otras operaciones de ese módulo, como apertura, pedidos y cierre, con sus controles. La restricción literal a solo registrar ventas requeriría permisos por acción. |
+| No se puede vender un producto sin stock. | En Caja, el rechazo se aplica a productos con «Venta según stock» activada y consumo de insumos definido por receta. El servidor calcula el consumo por insumo y bodega y responde `409` cuando no alcanza. En mesas valida al registrar el pedido y contabiliza el pedido existente al cobrar sin repetir esa validación. El aviso de stock bajo informa saldos. Extender el bloqueo a todos los productos o a otras rutas de venta sería un cambio de lógica. |
+| Cada venta genera un comprobante. | En Caja web, cada venta se registra con un tipo de documento. El comprobante interno recibe un folio en la transacción. Boletas y facturas requieren facturación electrónica habilitada y documentos asignados. Si falla la emisión externa, la venta queda registrada y el DTE puede quedar pendiente de envío. Impresión, vista en pantalla y emisión electrónica son operaciones con resultados propios. |
+| El sistema aplica IVA del 19 % cuando corresponde. | En Caja web, la tasa inicial es 19 % y existe configuración por empresa. Un producto cuyo impuesto asociado tiene tasa cero se trata como exento. Para boletas y comprobantes internos, la aplicación calcula el desglose desde el bruto. Para facturas, calcula el IVA sobre el neto de las líneas afectas con el redondeo del documento. Si corresponde un impuesto adicional, se desglosa aparte. |
+
+Ejemplo con la tasa del 19 % y sin impuestos adicionales. Una línea afecta de $1.190 brutos se desglosa en $1.000 netos y $190 de IVA. Una línea exenta de $1.190 conserva su monto exento.
+
+[Edición de productos](../application/controllers/Productos.php) · [Borrado de imagen](../application/controllers/ImagenProducto.php) · [Reglas de venta, IVA y stock](../application/models/Mcaja.php)
+
+## 10. Instalación y despliegue en producción
+
+1. **Prepara el servidor.** Publica la versión aprobada con Apache o Nginx y PHP. Configura TLS y la URL base HTTPS. Si hay proxy, garantiza que la aplicación reciba el protocolo real desde el proxy. Habilita las extensiones que usa el sitio.
+2. **Configura rutas y archivos.** En Apache habilita las reglas de `.htaccess` y adapta el ejemplo a la ruta real del sitio. En Nginx incluye las reglas del repositorio dentro del bloque `server` y configura PHP-FPM para que llegue a `index.php` el segmento `Controlador/método`. Verifica acceso a recursos estáticos y protección de configuración, código, copias, scripts e instaladores.
+3. **Configura el entorno en el servidor.** Usa `RESTO_CONEXION=1`, `CI_ENV=production` y los secretos del VPS. Mantén los archivos locales ya instalados. Verifica escritura para el usuario del proceso PHP en sesiones, `application/cache/`, `application/logs/`, `uploads/` y `backups/` según las funciones habilitadas.
+4. **Respalda y actualiza el esquema.** Ejecuta los comandos desde la raíz usando el entorno de producción. En los ejemplos, `SERVIDOR` es una clave lógica de `DbManager` y `BASE` es el nombre de una base autorizada. `estado` muestra lo pendiente. `esquema` aplica migraciones y cambia la base.
+
+   ```bash
+   php index.php respaldo base SERVIDOR BASE
+   php index.php despliegue estado SERVIDOR BASE
+   php index.php despliegue esquema SERVIDOR BASE
+   php index.php despliegue estado SERVIDOR BASE
+   ```
+
+5. **Comprueba el despliegue.** Verifica login, empresa y permisos con las cuentas previstas. Comprueba catálogo, caja, consultas, descarga de un PDF de prueba y estado de las integraciones. Comprueba que los avisos de esquema y los errores estén en el log correspondiente. Mantén una copia verificable antes de aplicar cambios de base.
+
+Sin argumentos, los comandos de migración recorren las empresas conocidas por el diccionario local del servidor. Una base nueva en ese servidor puede requerir los dos argumentos explícitos. La consola necesita las mismas variables de conexión que la web. Si solo existen como configuración del servidor HTTP, proporciónalas también al proceso CLI.
+
+Las copias usan el formato custom de PostgreSQL. Antes de depender de un respaldo para recuperación, prueba su restauración en una base aparte y revisa acceso, esquema y datos. Las migraciones de DataRestoWeb se aplican hacia delante. Si se necesita revertir una actualización, considera juntos la versión de código, el estado de las migraciones y el respaldo.
+
+[Reglas Apache](../docker/apache-seguridad.conf) · [Reglas Nginx](../docker/nginx-seguridad.conf) · [Despliegue por consola](../application/controllers/Despliegue.php) · [Respaldos](../application/libraries/Respaldo_bd.php)
+
+## 11. Decisiones técnicas y sus motivos
+
+| Decisión en el código | Motivo |
+| --- | --- |
+| Contexto de empresa para seleccionar la conexión | Mantiene las operaciones y las consultas en la base que la intranet autorizó para esa sesión. |
+| Reutilizar el esquema del POS y detectar columnas opcionales | Conserva la compatibilidad con bases existentes mientras las empresas se actualizan en momentos distintos. |
+| Migraciones por empresa con versión y bloqueo propios | Evita mezclar el historial de DataRestoWeb con el del POS. Reduce la posibilidad de aplicar el mismo cambio en paralelo. |
+| Validar permisos en el servidor y reutilizar la misma regla para el menú | Un módulo oculto en pantalla debe quedar protegido también cuando se solicita su ruta directamente. |
+| Reconstruir precios, totales y documentos en el servidor | Usa la lista, impuestos y estado de Caja vigentes al registrar la venta. La prueba de totales compara el cálculo del navegador y del servidor. |
+| Usar transacciones, bloqueos de caja y tokens de venta | Evita que una escritura incompleta o un reintento de cobro deje movimientos duplicados o inconsistentes. |
+| Emitir el DTE después de confirmar la venta | Conserva la venta registrada si la integración externa falla y deja visible el estado de emisión. |
+| Separar los caminos de impresión | Permite imprimir desde la estación de Caja, una cola de equipo o un destino configurado según la instalación. |
+| Desactivar productos en Carta mediante vigencia | Permite retirar un producto de la venta conservando su ficha y referencias históricas. |
+
+## 12. Pruebas del sistema
+
+### Ejecutar las pruebas
+
+1. **Ejecuta el cálculo de totales.** Esta prueba funciona sin servidor web ni base. Con Node.js instalado compara el cálculo PHP y JavaScript.
+
+   ```bash
+   php tests/totales_test.php
+   ```
+
+2. **Inicia la web de desarrollo y apunta a la copia de PostgreSQL.** El flujo de pruebas usa `login/dev`. Confirma que la copia tenga datos compatibles, usuarios vigentes y la configuración que pide la prueba. Las pruebas de navegador necesitan Node.js y Chromium. Si Chromium está en una ruta distinta, configura `NAVEGADOR`.
+
+3. **Ejecuta la batería base o una prueba puntual.** La batería base omite las pruebas marcadas con `COPIA`, pero `respaldo_test.php` puede generar un respaldo y guardar imágenes. Ejecuta esta batería en el ambiente local de pruebas.
+
+   ```bash
+   php tests/todas.php http://localhost:8001/index.php
+   php tests/caja_js_test.php http://localhost:8001/index.php
+   node tests/navegador_test.mjs http://localhost:8001/index.php
+   ```
+
+4. **Ejecuta las pruebas que escriben únicamente en la copia.** Confirma la URL y la base antes de añadir el argumento `COPIA`.
+
+   ```bash
+   php tests/todas.php http://localhost:8001/index.php COPIA
+   ```
+
+| Grupo | Cobertura |
+| --- | --- |
+| `totales_test.php` | Totales de Caja, IVA, ILA, descuentos, redondeo y comparación PHP/JS. |
+| `humo_test.php`, `consultas_sesion_test.php` | Carga de pantallas y consultas, estado HTTP y expiración de sesión. |
+| `caja_js_test.php`, `navegador_test.mjs` | Sintaxis de JavaScript generado y carga real en Chromium. |
+| `venta_caja_test.php`, `privilegios_test.php`, `anular_varias_test.php` | Venta, anulaciones, turnos y acceso por rol sobre base de pruebas. |
+| `stock_bajo_test.php`, `recetas_unidades_test.php`, `unidades_volumen_test.php`, `receta_produccion_test.php` | Alerta de stock, conversiones de peso y volumen, recetas y producción. |
+| `doble_comanda_test.php`, `agregados_mesa_test.php`, `agregados_extras_categorias_test.php`, `promos_test.php`, `promo_sushi_opciones_test.php`, `cocina_reservas_test.php` | Comandas, agregados, promociones, cocina y reservas. |
+| `respaldo_test.php` | Retención, respaldo y descarga, además de imágenes de productos. |
+
+### Verificación funcional de las reglas
+
+| Caso | Resultado esperado en la versión revisada |
+| --- | --- |
+| Dar de baja un producto en Carta | La ficha conserva historial y Caja deja de permitir su venta al quedar no vigente. |
+| Usar una cuenta con solo Caja habilitada | Puede operar Caja. La edición de Carta y la administración devuelven acceso denegado. Comprueba aparte las autorizaciones por acción que tenga configuradas ese local. |
+| Intentar vender con stock insuficiente | Un producto con «Venta según stock» activada y una receta que requiere más insumo que el disponible se rechaza en el momento validado por Caja. |
+| Registrar una venta con comprobante interno | Devuelve un ID y folio. El comprobante se puede abrir con el permiso y contexto correctos. Para electrónicos, comprueba por separado el estado de emisión. |
+| Cobrar una línea afecta de $1.190 con IVA del 19 % | El comprobante muestra $1.000 netos y $190 de IVA. Una línea exenta queda fuera de ese cálculo. |
+
+**Verificación realizada para esta edición.** Pasaron `php tests/totales_test.php` con 2.000 casos y `docker compose config -q`. La batería de integración requiere una instancia y una base de pruebas y queda documentada para ejecutarla en ese entorno.
+
+[Pruebas del sistema](../tests/) · [Ejecutor](../tests/todas.php)

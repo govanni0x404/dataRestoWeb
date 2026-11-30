@@ -233,7 +233,7 @@
     <link href="<?php echo base_url() ?>assets/dist/css/component_ui.min.css" rel="stylesheet" type="text/css" />
     <!-- <link id=defaultTheme href="<?php echo base_url() ?>assets/dist/css/skins/skin-dark.css" rel="stylesheet" type="text/css" /> -->
     <!--carpeta asset/dist/skins-->
-    <link href="<?php echo base_url() ?>assets/dist/css/custom.css" rel="stylesheet" type="text/css" />
+    <link href="<?php echo base_url() ?>assets/dist/css/custom.css?v=2" rel="stylesheet" type="text/css" />
     <link href="<?php echo base_url() ?>assets/plugins/dropzone/dist/min/dropzone.min.css" rel="stylesheet" type="text/css" />
     <link href="<?php echo base_url() ?>assets/plugins/datatables/datatables.css" rel="stylesheet" type="text/css" />
     <!-- <link href="<?php echo base_url() ?>assets/plugins/datatables/buttons.bootstrap.css" rel="stylesheet" type="text/css" /> -->
@@ -245,6 +245,8 @@
     <link href="<?php echo base_url() ?>assets/dist/css/theme.css?v=30" rel="stylesheet" type="text/css" />
     <link href="<?php echo base_url() ?>assets/dist/css/tema-f.css?v=9" rel="stylesheet" type="text/css" />
     <link id="restoTemaOscuro" href="<?php echo base_url() ?>assets/dist/css/tema-oscuro.css?v=5" rel="stylesheet" media="screen and (prefers-color-scheme: dark)">
+    <link href="<?php echo base_url() ?>assets/dist/css/diseno-responsivo.css?v=1" rel="stylesheet" media="screen">
+    <link href="<?php echo base_url() ?>assets/dist/css/tablas-responsivas.css?v=1" rel="stylesheet" media="screen">
     <script>
         (function () {
             var tema = document.documentElement.dataset.tema;
@@ -637,6 +639,9 @@
             <!-- top navigation -->
             <nav class="navbar top-nav">
                 <div class="container">
+                    <button type="button" class="t-menu-movil-boton" id="btnMenuMovil" aria-controls="navbar-menu" aria-expanded="false">
+                        <i class="fa fa-bars" aria-hidden="true"></i> Menú
+                    </button>
                     <div class="navbar-header hidden-xs" id="contenedorLogo">
                         <a class="navbar-brand"> <img src="<?php echo base_url() ?>assets/dist/img/19.png" id="logoHeader"></a>
 
@@ -896,12 +901,14 @@
                     </div>
                 </div>
                 <div class="container">
-                    <div class="navbar-header">
-                        <button type="button" class="navbar-toggle" data-toggle="collapse" data-target="#navbar-menu">
-                            <i class="fa fa-bars"></i>
-                        </button>
-                    </div>
+                    <div class="t-menu-movil-fondo" id="fondoMenuMovil" aria-hidden="true"></div>
                     <div class="collapse navbar-collapse" id="navbar-menu">
+                        <div class="t-menu-movil-cabecera">
+                            <b id="tituloMenuMovil">Menú</b>
+                            <button type="button" class="t-menu-movil-boton" id="cerrarMenuMovil" aria-label="Cerrar menú">
+                                <i class="fa fa-times" aria-hidden="true"></i>
+                            </button>
+                        </div>
                         <!-- Contraer / mostrar la barra lateral (solo escritorio, ver menuFooter.php) -->
                         <button type="button" class="t-lateral-toggle" id="btnLateral" title="Ocultar menú" aria-expanded="true">
                             <i class="fa fa-angle-double-left"></i><span>Ocultar menú</span>

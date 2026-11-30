@@ -4,7 +4,7 @@ $desde = date('d-m-Y', strtotime('-6 days'));
 $hasta = date('d-m-Y');
 ?>
 <link href="<?php echo base_url() ?>assets/dist/css/reportes.css" rel="stylesheet" type="text/css" />
-<link href="<?php echo base_url() ?>assets/dist/css/auditoria.css?v=2" rel="stylesheet" type="text/css" />
+<link href="<?php echo base_url() ?>assets/dist/css/auditoria.css?v=3" rel="stylesheet" type="text/css" />
 <div class="content-header rep-encabezado">
 	<div class="header-icon"><i class="pe-7s-search"></i></div>
 	<div class="header-title">
@@ -39,7 +39,7 @@ $hasta = date('d-m-Y');
 		<div class="rep-cuerpo">
 			<section class="aud-card" id="audCajasCard">
 				<header><h4>Cajas del período</h4><small id="audCajasResumen"></small></header>
-				<div class="aud-scroll" id="audCajasScroll" style="max-height: 320px">
+				<div class="aud-scroll" data-tabla-scroll="Cajas del período" id="audCajasScroll" style="max-height: 320px">
 					<table class="aud-tabla" id="audCajas">
 						<thead><tr><th>Caja</th><th>Cajero</th><th>Apertura</th><th>Cierre</th><th class="num">Ventas</th><th class="num">Diferencia</th><th>Alertas</th></tr></thead>
 						<tbody><tr><td colspan="7" class="aud-vacio">Cargando…</td></tr></tbody>
@@ -61,7 +61,7 @@ $hasta = date('d-m-Y');
 				<div class="aud-cuadro">
 					<section class="aud-card">
 						<header><h4>Arqueo</h4><small id="audArqueoSub">Esperado por el sistema contra lo rendido al cerrar</small></header>
-						<div class="aud-x">
+						<div class="aud-x" data-tabla-scroll="Arqueo">
 							<table class="aud-tabla" id="audArqueo">
 								<thead><tr><th>Forma de pago</th><th class="num">Esperado</th><th class="num">Rendido</th><th class="num">Diferencia</th></tr></thead>
 								<tbody></tbody>

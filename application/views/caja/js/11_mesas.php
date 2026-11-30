@@ -106,7 +106,7 @@
 		function ajustarAltoPlano(mesas) {
 			var alto = 340;
 			$.each(mesas, function (i, m) { alto = Math.max(alto, m.y + MESA_H + MESA_GAP); });
-			$('#mesasGrilla').css('height', alto + (editandoPlano ? 150 : 0));
+			document.getElementById('mesasGrilla').style.setProperty('--mesas-alto-plano', (alto + (editandoPlano ? 150 : 0)) + 'px');
 		}
 		function renderMesas() {
 			renderSectores();
@@ -115,7 +115,7 @@
 			var lista = mesasVisibles(todas);
 			if (todas.length && !lista.length) $g.append('<div class="mesas-vacio">Este sector no tiene mesas de este tipo. Elige otro tipo arriba o <b>Todos los tipos de mesa</b>.</div>');
 			else if (!lista.length) $g.append('<div class="mesas-vacio">Este sector aún no tiene mesas. Asígnalas en <a href="<?php echo base_url(); ?>index.php/MesasPorRecinto">Mesas por recinto</a>.</div>');
-			$.each(lista, function (i, m) {
+			lista.slice().sort(function (a, b) { return a.y - b.y || a.x - b.x; }).forEach(function (m) {
 				var $c = $('<button type="button" class="mesa-card">').addClass(m.estado).toggleClass('con-pedido', !!m.con_pedido).toggleClass('sel-anular', !!(anularMesas && anularMesas[m.id_mesa])).toggleClass('actual', !!mesa && mesa.id_mesa === m.id_mesa)
 					.attr('data-id', m.id_mesa).attr('data-estado', m.estado).css({ left: m.x, top: m.y })
 					.append($('<div class="num">').toggleClass('largo', nombreMesa(m.id_mesa).length > 9).text(nombreMesa(m.id_mesa)).attr('title', nombreMesa(m.id_mesa)));
@@ -201,7 +201,8 @@
 			if (!editandoPlano) return;
 			e.preventDefault();
 			var ev = e.originalEvent, c = this.getBoundingClientRect();
-			arrastre = { $c: $(this).addClass('arrastrando'), id: Number($(this).attr('data-id')), dx: ev.clientX - c.left, dy: ev.clientY - c.top, x0: ev.clientX, y0: ev.clientY, movio: false };
+			arrastre = { $c: $(this).addClass('arrastrando'), id: Number($(this).attr('data-id')), dx: ev.clientX - c.left, dy: ev.clientY - c.top,
+				x0: ev.clientX, y0: ev.clientY, ancho: document.getElementById('mesasGrilla').scrollWidth, movio: false };
 		});
 		$(document).on('pointermove', function (e) {
 			if (!arrastre) return;
@@ -209,7 +210,7 @@
 			if (Math.abs(ev.clientX - arrastre.x0) + Math.abs(ev.clientY - arrastre.y0) > 4) arrastre.movio = true;
 			if (!arrastre.movio) return;
 			var paso = function (v) { return Math.max(0, Math.round(v / PLANO_PASO) * PLANO_PASO); };
-			var maxX = Math.max(0, g.clientWidth - MESA_W);
+			var maxX = Math.max(0, Math.max(g.clientWidth, arrastre.ancho) - MESA_W);
 			var x = Math.min(maxX, paso(ev.clientX - r.left + g.scrollLeft - arrastre.dx)), y = paso(ev.clientY - r.top + g.scrollTop - arrastre.dy);
 			arrastre.$c.css({ left: x, top: y });
 			var m = $.grep(mesasLista, function (o) { return o.id_mesa === arrastre.id; })[0];
@@ -355,7 +356,8 @@
 				aplicarDetalleMesa(d);
 				abrirDrawerMesa();
 				if (d.id_lprecio && d.id_lprecio !== Number($('#cboLista').val())) cargarCatalogo(d.id_lprecio);
-				$('#buscarProducto').focus();
+				if (window.matchMedia('(pointer: coarse)').matches) $('#btnCerrarDrawerMesa').focus();
+				else $('#buscarProducto').focus();
 			});
 		}
 

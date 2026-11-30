@@ -78,7 +78,7 @@
                                     <th class="text text-center">MAIL</th>
                                     <th class="text text-center">CREDITO</th>
                                     <th class="text text-center">REFERNCIA DIRECCION</th>
-
+                                    <th><span class="sr-only">Más datos</span></th>
                                 </tr>
                             </thead>
                         </table>
