@@ -100,21 +100,22 @@
 			if (!c.cerrada) dif = kpi('Diferencia de cierre', '—', 'La caja sigue abierta');
 			else if (c.diferencia === 0) dif = kpi('Diferencia de cierre', '<i class="fa fa-check-circle"></i> $0', 'Cuadrada', 'ok');
 			else dif = kpi('Diferencia de cierre', '<i class="fa fa-exclamation-triangle"></i> ' + fmt(c.diferencia), c.diferencia < 0 ? 'Faltante' : 'Sobrante', 'mal', true);
-			var esperas = k.esperas + k.esperas_recuperadas + k.esperas_anuladas;
-			$('#audKpis').html(
-				kpi('Ventas', fmt(r.ventas), r.cantidad_ventas + ' documentos · neto de devoluciones')
-				+ dif
-				+ kpi('Documentos anulados', k.anuladas, fmt(k.monto_anulado), '', k.anuladas > 0)
-				+ kpi('Devoluciones (NC)', k.nc, fmt(k.monto_nc), '', k.nc > 0)
-				+ kpi('Descuentos', fmt(k.monto_descuentos), k.descuentos + ' documentos')
-				+ kpi('Cortesías', fmt(k.monto_cortesias), k.cortesias + ' documentos')
-				+ kpi('Ingresos y retiros', fmt(r.ingresos), 'Retiros ' + fmt(r.egresos))
-				+ kpi('Ventas en espera', k.esperas, 'Recuperadas ' + k.esperas_recuperadas + ' · anuladas ' + k.esperas_anuladas + ' · pendientes ' + k.esperas_pendientes, '', k.esperas_anuladas > 0 || k.esperas_pendientes > 0)
-				+ kpi('Productos omitidos', k.omitidos, fmt(k.monto_omitidos) + ' sin enviar a mesas', '', k.omitidos > 0)
-				+ kpi('Ventas vaciadas', k.vaciadas, fmt(k.monto_vaciadas) + ' sin cobrar', '', k.vaciadas > 0)
-				+ kpi('Anulados en mesas', k.anulaciones_mesa, fmt(k.monto_anulaciones_mesa), '', k.anulaciones_mesa > 0)
-				+ kpi('Gaveta sin venta', k.gaveta, 'Aperturas de gaveta')
-			);
+			// Las tarjetas en 0 no se muestran: solo quedan sus nombres en "Sin novedades".
+			var sinNovedad = [], html = kpi('Ventas', fmt(r.ventas), r.cantidad_ventas + ' documentos · neto de devoluciones') + dif;
+			function si(hay, titulo, tarjeta) { if (hay) html += tarjeta; else sinNovedad.push(titulo); }
+			si(k.anuladas > 0, 'Documentos anulados', kpi('Documentos anulados', k.anuladas, fmt(k.monto_anulado), '', true));
+			si(k.nc > 0, 'Devoluciones', kpi('Devoluciones (NC)', k.nc, fmt(k.monto_nc), '', true));
+			si(k.descuentos > 0 || k.monto_descuentos > 0, 'Descuentos', kpi('Descuentos', fmt(k.monto_descuentos), k.descuentos + ' documentos'));
+			si(k.cortesias > 0 || k.monto_cortesias > 0, 'Cortesías', kpi('Cortesías', fmt(k.monto_cortesias), k.cortesias + ' documentos'));
+			si(r.ingresos > 0 || r.egresos > 0, 'Ingresos y retiros', kpi('Ingresos y retiros', fmt(r.ingresos), 'Retiros ' + fmt(r.egresos)));
+			si(k.esperas > 0 || k.esperas_recuperadas > 0 || k.esperas_anuladas > 0 || k.esperas_pendientes > 0, 'Ventas en espera',
+				kpi('Ventas en espera', k.esperas, 'Recuperadas ' + k.esperas_recuperadas + ' · anuladas ' + k.esperas_anuladas + ' · pendientes ' + k.esperas_pendientes, '', k.esperas_anuladas > 0 || k.esperas_pendientes > 0));
+			si(k.omitidos > 0, 'Productos omitidos', kpi('Productos omitidos', k.omitidos, fmt(k.monto_omitidos) + ' sin enviar a mesas', '', true));
+			si(k.vaciadas > 0, 'Ventas vaciadas', kpi('Ventas vaciadas', k.vaciadas, fmt(k.monto_vaciadas) + ' sin cobrar', '', true));
+			si(k.anulaciones_mesa > 0, 'Anulados en mesas', kpi('Anulados en mesas', k.anulaciones_mesa, fmt(k.monto_anulaciones_mesa), '', true));
+			si(k.gaveta > 0, 'Gaveta sin venta', kpi('Gaveta sin venta', k.gaveta, 'Aperturas de gaveta'));
+			if (sinNovedad.length) html += '<div class="aud-kpi aud-sin-novedad"><small>Sin novedades</small><span>' + esc(sinNovedad.join(' · ')) + '</span></div>';
+			$('#audKpis').html(html);
 			if (!d.bitacora) $('#audKpis').append('<div class="aud-kpi"><small>Bitácora de la Caja web</small><b>—</b><span>Sin ventas en espera ni omitidos: la base aún no se actualiza</span></div>');
 
 			// Arqueo

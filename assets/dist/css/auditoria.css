@@ -43,6 +43,8 @@
 .aud-kpi .mal, .aud-diferencia.mal { color: var(--aud-mal); }
 .aud-kpi.destacado { border-color: var(--t-aviso-borde, #F2D49B); background: var(--t-oscuro-fondo-alt, #FFFBF2); }
 .aud-kpi.destacado small { color: var(--t-oscuro-aviso, var(--aud-suave)); }
+.aud-kpi.aud-sin-novedad { border-style: dashed; background: transparent; }
+.aud-kpi.aud-sin-novedad span { color: var(--aud-texto, var(--aud-suave)); font-size: 12.5px; line-height: 1.5; }
 .aud-cabeza { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 4px 0 14px; }
 .aud-cabeza h3 { margin: 0; color: var(--aud-fuerte); font-size: 20px; font-weight: 700; }
 .aud-cabeza .meta { color: var(--aud-suave); font-size: 13px; }

@@ -4,7 +4,7 @@ $desde = date('d-m-Y', strtotime('-6 days'));
 $hasta = date('d-m-Y');
 ?>
 <link href="<?php echo base_url() ?>assets/dist/css/reportes.css" rel="stylesheet" type="text/css" />
-<link href="<?php echo base_url() ?>assets/dist/css/auditoria.css?v=3" rel="stylesheet" type="text/css" />
+<link href="<?php echo base_url() ?>assets/dist/css/auditoria.css?v=4" rel="stylesheet" type="text/css" />
 <div class="content-header rep-encabezado">
 	<div class="header-icon"><i class="pe-7s-search"></i></div>
 	<div class="header-title">
