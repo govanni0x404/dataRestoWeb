@@ -130,7 +130,7 @@
 <script src="<?php echo base_url() ?>assets/vendor/chart-3.9.1.min.js"></script>
 
 <script src="<?php echo base_url() ?>assets/vendor/moment-2.30.1.min.js"></script>
-<script src="<?php echo base_url() ?>assets/plugins/date-range-picker/daterangepicker.js"></script>
+<script src="<?php echo base_url() ?>assets/plugins/date-range-picker/daterangepicker.js?v=2"></script>
 <!-- Start Theme label Script
         =====================================================================-->
 <!-- Dashboard js -->

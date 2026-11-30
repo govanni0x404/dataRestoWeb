@@ -109,6 +109,7 @@
                                     <th class="text text-center">TIPO DE MESA</th>
                                     <th class="text text-center">DISPONIBLE</th>
                                     <th class="text text-center">VIGENTE</th>
+                                    <th><span class="sr-only">Detalle</span></th>
                                 </tr>
                             </thead>
                         </table>

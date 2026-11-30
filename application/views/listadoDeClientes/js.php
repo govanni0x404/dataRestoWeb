@@ -73,7 +73,7 @@
             "bPaginate": true,
             "bProcessing": false,
             "pageLength": 15,
-            "select": true,
+            "select": { selector: 'td:not(.dtr-control)' },
             "dom": "Bfrtip",
             "ordering": true,
             "filter": true,
@@ -105,7 +105,7 @@
                 },
                 {
                     mData: "nombre_cliente",
-                    className: "text-left"
+                    className: "text-left all col-nombre-principal"
                 },
                 {
                     mData: "giro",
@@ -123,6 +123,13 @@
                     mData: "telefono",
                     className: "text-center",
                 },
+                {
+                    data: null,
+                    defaultContent: '<span class="sr-only">Ver más datos del cliente</span>',
+                    className: 'dtr-control',
+                    orderable: false,
+                    searchable: false
+                }
             ],
             'language': {
                 // traduce la linea de abajo que quedaba en ingles

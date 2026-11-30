@@ -141,8 +141,7 @@ function ListadoCartaDeProductos() {
         "bPaginate": true,
         "bProcessing": false,
         "pageLength": 15,
-        // La celda de la estrella (favorito de la Caja) no abre la ficha del producto
-        "select": { style: 'os', selector: 'td:not(.col-favorito)' },
+        "select": { style: 'os', selector: 'td:not(.col-favorito):not(.dtr-control)' },
         //"dom": "Bfrtip",
         "ordering": true,
         "filter": true,
@@ -157,15 +156,15 @@ function ListadoCartaDeProductos() {
         },
         "columns": [
             {mData: "id_producto", className: "text-center", visible: false},
-            {mData: "favorito", className: "text-center col-favorito", responsivePriority: 1, render: function(d, type) {
+            {mData: "favorito", className: "text-center all col-favorito", render: function(d, type) {
                 if (type !== 'display') return d === 'SI' ? 1 : 0;
                 var on = d === 'SI';
                 return '<button type="button" class="btn-favorito' + (on ? ' activo' : '') + '" title="' +
                     (on ? 'Quitar de favoritos de la Caja' : 'Marcar como favorito de la Caja') + '" aria-pressed="' + on + '">' +
                     '<i class="fa ' + (on ? 'fa-star' : 'fa-star-o') + '"></i></button>';
             }},
-            {mData: "cbarra", className: "text-center"},
-            {mData: "nombre_producto", className: "text-left"},
+            {mData: "cbarra", className: "text-center", responsivePriority: 3},
+            {mData: "nombre_producto", className: "text-left all col-nombre-principal"},
             {mData: "nombre_familia", className: "text-left"},
             {mData: "nombre_umedida", className: "text-left"},
             {mData: "iva", className: "text-center", render: $.fn.dataTable.render.number(',', '.', 0, '$'), visible: false},
@@ -186,7 +185,14 @@ function ListadoCartaDeProductos() {
             {mData: "venta_uno_a_uno", className: "text-center", visible: false},
             {mData: "pedir_cantidad_en_venta", className: "text-center", visible: false},
             {mData: "ver_en_dispositivos_moviles", className: "text-center", visible: false},
-            {mData: "permite_cortesia", className: "text-center", visible: false}
+            {mData: "permite_cortesia", className: "text-center", visible: false},
+            {
+                data: null,
+                defaultContent: '<span class="sr-only">Ver más datos del producto</span>',
+                className: 'dtr-control',
+                orderable: false,
+                searchable: false
+            }
         ],
         // Sin la columna producto.favorito en la base (migración pendiente) no se muestran las estrellas
         "initComplete": function(settings, json) {

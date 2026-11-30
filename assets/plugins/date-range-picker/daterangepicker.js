@@ -57,7 +57,7 @@
                       '<label for="daterangepicker_end"></label>' +
                       '<input class="input-mini" type="text" name="daterangepicker_end" value="" />' +
                     '</div>' +
-                    '<button class="applyBtn" disabled="disabled"></button>&nbsp;' +
+                    '<button class="applyBtn" disabled="disabled"></button> ' +
                     '<button class="cancelBtn"></button>' +
                   '</div>' +
                 '</div>' +

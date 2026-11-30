@@ -45,7 +45,39 @@
         max-width: 100%;
     }
 
+    .dataTables_wrapper .dataTables_paginate .pagination > li.paginate_button {
+        margin: 0;
+        background: transparent;
+    }
+
+    .dataTables_wrapper .dataTables_paginate .pagination > li > a {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        float: none;
+        margin: 0;
+        min-inline-size: 32px;
+        min-block-size: 32px;
+        padding: 4px 8px;
+        border-radius: var(--t-radio-sm);
+        line-height: 1.25;
+    }
+
+    .dataTables_wrapper .dataTables_paginate .pagination > li.disabled > a {
+        color: var(--t-texto-tenue) !important;
+    }
+
+    .dataTables_wrapper .dataTables_paginate .pagination > li > a:focus-visible {
+        outline: 2px solid var(--t-enlace, var(--t-primario));
+        outline-offset: 1px;
+    }
+
     @container tabla (max-width: 540px) {
+        .dataTables_wrapper table.dataTable > tbody > tr > td.col-nombre-principal {
+            white-space: normal;
+            overflow-wrap: anywhere;
+        }
+
         .dataTables_wrapper :is(.dataTables_filter, .dataTables_length, .dataTables_info, .dataTables_paginate, .dt-buttons) {
             float: none;
             max-width: 100%;
@@ -80,8 +112,13 @@
     }
 
     @media (pointer: coarse) {
-        .dataTables_wrapper :is(.dataTables_filter input, .dataTables_length select, .dataTables_paginate .paginate_button, .dt-buttons .dt-button) {
+        .dataTables_wrapper :is(.dataTables_filter input, .dataTables_length select, .dataTables_paginate a.paginate_button, .dt-buttons .dt-button) {
             min-height: 44px;
+        }
+
+        .dataTables_wrapper .dataTables_paginate .pagination > li > a {
+            min-inline-size: 44px;
+            min-block-size: 44px;
         }
 
         .dataTables_wrapper :is(.dataTables_filter input, .dataTables_length select) {

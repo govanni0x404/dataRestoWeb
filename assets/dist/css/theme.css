@@ -173,12 +173,12 @@ textarea.form-control { height: auto; }
 }
 .dataTables_wrapper .dataTables_filter input:focus { border-color: var(--t-primario); box-shadow: 0 0 0 3px rgba(180, 67, 46, .12); }
 .dataTables_wrapper .dataTables_length select { border: 1px solid #dfe4ec; border-radius: var(--t-radio-sm); height: 34px; }
-.dataTables_wrapper .dataTables_paginate .paginate_button {
+.dataTables_wrapper .dataTables_paginate a.paginate_button {
     border: 1px solid transparent !important; border-radius: var(--t-radio-sm) !important; color: var(--t-texto) !important; background: none !important;
 }
-.dataTables_wrapper .dataTables_paginate .paginate_button:hover { background: var(--t-fondo-alt) !important; border-color: var(--t-borde) !important; color: var(--t-texto-fuerte) !important; }
-.dataTables_wrapper .dataTables_paginate .paginate_button.current,
-.dataTables_wrapper .dataTables_paginate .paginate_button.current:hover { background: var(--t-primario) !important; border-color: var(--t-primario) !important; color: #fff !important; }
+.dataTables_wrapper .dataTables_paginate a.paginate_button:hover { background: var(--t-fondo-alt) !important; border-color: var(--t-borde) !important; color: var(--t-texto-fuerte) !important; }
+.dataTables_wrapper .dataTables_paginate a.paginate_button.current,
+.dataTables_wrapper .dataTables_paginate a.paginate_button.current:hover { background: var(--t-primario) !important; border-color: var(--t-primario) !important; color: #fff !important; }
 .pagination > li > a, .pagination > li > span { color: var(--t-texto); border-color: var(--t-borde); }
 .pagination > .active > a, .pagination > .active > a:hover, .pagination > .active > span { background: var(--t-primario); border-color: var(--t-primario); }
 .dt-buttons .btn, .dt-buttons .dt-button {
@@ -580,9 +580,9 @@ body .rep-kpis .statistic-box.rep-kpi-destacado .statistic_icon i { color: var(-
 .alert-warning { background: var(--t-aviso-fondo); border-color: var(--t-aviso-borde); color: var(--t-aviso); }
 
 /* ---------- Paginación ---------- */
-.dataTables_wrapper .dataTables_paginate .paginate_button { background: #fff !important; border: 1px solid var(--t-borde) !important; margin-left: 3px; }
-.dataTables_wrapper .dataTables_paginate .paginate_button.current,
-.dataTables_wrapper .dataTables_paginate .paginate_button.current:hover,
+.dataTables_wrapper .dataTables_paginate a.paginate_button { background: #fff !important; border: 1px solid var(--t-borde) !important; margin-left: 3px; }
+.dataTables_wrapper .dataTables_paginate a.paginate_button.current,
+.dataTables_wrapper .dataTables_paginate a.paginate_button.current:hover,
 .pagination > .active > a, .pagination > .active > a:hover, .pagination > .active > span {
     background: var(--t-primario) !important; border-color: var(--t-primario) !important; color: #fff !important;
 }

@@ -61,7 +61,7 @@ function ListadoDeMesas() {
         "bPaginate": true,
         "bProcessing": false,
         "pageLength": 10,
-        "select": true,
+        "select": { selector: 'td:not(.dtr-control)' },
         "dom": "Bfrtip",
         "ordering": true,
         "filter": true,
@@ -79,7 +79,7 @@ function ListadoDeMesas() {
             },
             {
                 mData: "nombre_caja",
-                className: "text-center",
+                className: "text-center all col-nombre-principal",
                 // v1.23.1: la mesa de venta directa lleva su etiqueta
                 render: function(data, type, row) {
                     return $('<b>').text(data || '').prop('outerHTML')
@@ -113,6 +113,13 @@ function ListadoDeMesas() {
                         return '<span class="label label-danger">INACTIVO</span>';
                     }
                 }
+            },
+            {
+                data: null,
+                defaultContent: '<span class="sr-only">Ver más datos de la mesa</span>',
+                className: 'dtr-control',
+                orderable: false,
+                searchable: false
             }
         ],
         // v1.23.1: fila de la mesa de venta directa con otro color

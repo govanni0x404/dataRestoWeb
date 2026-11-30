@@ -85,7 +85,7 @@ function listarRecetas() {
             },
             {
                 mData: "nombre_receta",
-                className: "text-center",
+                className: "text-center all col-nombre-principal",
                 width: "50%",
             },
             {

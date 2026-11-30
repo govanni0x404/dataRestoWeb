@@ -51,6 +51,7 @@
                   <th class="text text-center" style='height:10px'>TELEFONO</th>
                   <th class="text text-center" style='height:10px'>MAIL</th>
                   <th class="text text-left" style='height:10px'>GIRO</th>
+                  <th><span class="sr-only">Detalle</span></th>
                 </tr>
               </thead>
             </table>

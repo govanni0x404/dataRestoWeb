@@ -60,6 +60,7 @@ $fechaActual = date('d-m-Y');
                                 <th class="text text-left">DIRECCION</th>
                                 <th class="text text-left">COMUNA</th>
                                 <th class="text text-center">TELEFONO</th>
+                                <th><span class="sr-only">Detalle</span></th>
                             </tr>
                         </thead>
                     </table>

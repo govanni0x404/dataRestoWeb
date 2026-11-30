@@ -46,8 +46,8 @@
         tablaProveedor = $("#tablaProveedor").DataTable({
             columnDefs: [
                 { width: "20px", targets: 0 },   // ID
-                { width: "200px", targets: 1 },  // Nombre
-                { width: "50px", targets: 4 },  // RUT
+                { width: "50px", targets: 3 },  // RUT
+                { width: "200px", targets: 4 },  // Nombre
                 { width: "200px", targets: 8 },  // Giro
             ],
             "ajax": {
@@ -67,7 +67,7 @@
             "bPaginate": true,
             "bProcessing": false,
             "pageLength": 10,
-            "select": true,
+            "select": { selector: 'td:not(.dtr-control)' },
             "dom": "Bfrtip",
             "ordering": true,
             "filter": true,
@@ -95,11 +95,12 @@
             },
             {
                 mData: "rut_completo",
-                className: "text-left"
+                className: "text-left",
+                responsivePriority: 2
             },
             {
                 mData: "nombre_proveedor",
-                className: "text-left"
+                className: "text-left all col-nombre-principal"
             },
             {
                 mData: "direccion",
@@ -119,6 +120,13 @@
             {
                 mData: "giro",
                 className: "text-left"
+            },
+            {
+                data: null,
+                defaultContent: '<span class="sr-only">Ver más datos del proveedor</span>',
+                className: 'dtr-control',
+                orderable: false,
+                searchable: false
             },
             ],
             'language': {

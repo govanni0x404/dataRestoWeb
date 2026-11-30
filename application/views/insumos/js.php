@@ -94,7 +94,7 @@ function listarInsumos() {
             },
             {
                 mData: "nombre_insumo",
-                className: "text-left",
+                className: "text-left all col-nombre-principal",
                 width: "40%",
             },
             {

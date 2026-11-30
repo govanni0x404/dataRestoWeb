@@ -109,17 +109,17 @@ html body .checkbox input:checked + label::before, html body .radio input:checke
 html body .checkbox input:checked + label::after { color: #fff; }
 
 html body :is(.btn-default, .btn-editar-cliente, .pagination > li:not(.active) > a, .pagination > li:not(.active) > span),
-html body .dataTables_wrapper .dataTables_paginate .paginate_button:not(.current) {
+html body .dataTables_wrapper .dataTables_paginate a.paginate_button:not(.current) {
     background: var(--t-fondo-alt) !important;
     border-color: var(--t-borde-campo) !important;
     color: var(--t-texto) !important;
     box-shadow: none;
 }
 html body :is(.btn-default, .btn-editar-cliente, .pagination > li:not(.active) > a):hover,
-html body .dataTables_wrapper .dataTables_paginate .paginate_button:not(.current):not(.disabled):hover {
+html body .dataTables_wrapper .dataTables_paginate a.paginate_button:not(.current):not(.disabled):hover {
     background: var(--t-tinte-2) !important;
 }
-html body .dataTables_wrapper .dataTables_paginate .paginate_button.disabled { color: var(--t-texto-tenue) !important; opacity: .65; }
+html body .dataTables_wrapper .dataTables_paginate a.paginate_button.disabled { color: var(--t-texto-tenue) !important; opacity: .65; }
 html body .btn-info { background: var(--t-info-fondo); border-color: var(--t-info-borde); color: var(--t-info); }
 html body .btn-warning { background: #8a5b18; border-color: #bc8c43; color: #fff; }
 html body .btn-danger { background: #a53636; border-color: #b95250; color: #fff; }
@@ -197,14 +197,22 @@ html body .select2-drop .select2-results :is(.select2-disabled, .select2-disable
     background-color: var(--t-fondo-alt); color: var(--t-placeholder);
 }
 html body :is(.daterangepicker .calendar-date, .daterangepicker .calendar-table,
-    .daterangepicker .ranges li, .daterangepicker .input-mini, .ui-datepicker .ui-widget-header) {
+    .daterangepicker .ranges li, .ui-datepicker .ui-widget-header) {
     background: var(--t-fondo-alt); color: var(--t-texto); border-color: var(--t-borde);
+}
+html body .daterangepicker .ranges .input-mini {
+    background: var(--t-campo);
+    color: var(--t-texto);
+    border-color: var(--t-borde-campo);
 }
 html body :is(.daterangepicker td.in-range, .daterangepicker td.available:hover, .daterangepicker th.available:hover,
     .daterangepicker .ranges li:hover) { background: var(--t-tinte-2); color: var(--t-texto-fuerte); }
 html body .daterangepicker :is(td.active, td.active:hover, .ranges li.active) { background: var(--t-primario); color: #fff; }
+html body .daterangepicker .ranges li.active { border-color: var(--t-primario-borde); }
 html body .daterangepicker :is(td.off:not(.active), td.disabled, td.week, th.week) { color: var(--t-texto-tenue); }
-html body .daterangepicker .daterangepicker_input label, html body .daterangepicker .range_inputs label { color: var(--t-texto-suave); }
+html body .daterangepicker .daterangepicker_input label, html body .daterangepicker .range_inputs label {
+    color: var(--t-texto-suave); text-shadow: none;
+}
 html body .daterangepicker::after { border-bottom-color: var(--t-superficie); }
 
 html body :is(.sweet-alert, #toast-container .toast, .page-loader-box) { background: var(--t-superficie) !important; color: var(--t-texto); }

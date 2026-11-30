@@ -12,6 +12,10 @@ $fechaActual = date('Y-m-d');
 	#tableCartaProductos .btn-favorito.activo { color: #E3A008; }
 	#tableCartaProductos .btn-favorito:focus-visible { outline: 2px solid #E3A008; outline-offset: 1px; }
 	#tableCartaProductos .btn-favorito[disabled] { opacity: .5; cursor: progress; }
+	@container tabla (max-width: 540px) {
+		#tableCartaProductos .col-favorito { padding-inline: 4px; }
+		#tableCartaProductos .btn-favorito { min-width: 44px; min-height: 44px; }
+	}
 </style>
 <div class="content-header">
 	<div class="header-icon">
@@ -83,10 +87,12 @@ $fechaActual = date('Y-m-d');
 									<th class="text text-center">PEDIR CANTIDAD EN VENTA</th>
 									<th class="text text-center">VER DISPOSITIVO MOVIL</th>
 									<th class="text text-center">PERMITE CORTESIA</th>
+									<th><span class="sr-only">Detalle</span></th>
 								</tr>
 							</thead>
 							<tfoot>
 								<tr>
+									<th></th>
 									<th></th>
 									<th></th>
 									<th></th>

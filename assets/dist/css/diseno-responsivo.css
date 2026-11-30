@@ -141,6 +141,7 @@
         padding: 8px 10px;
         border: 0;
         border-radius: var(--t-radio-sm);
+        background: transparent;
         color: var(--t-texto) !important;
         white-space: normal;
         text-align: left;
@@ -154,11 +155,19 @@
     }
 
     html body .main-header nav.navbar.bootsnav #navbar-menu .navbar-nav li > a:hover,
-    html body .main-header nav.navbar.bootsnav #navbar-menu .navbar-nav li > a:focus,
+    html body .main-header nav.navbar.bootsnav #navbar-menu .navbar-nav li > a:focus {
+        background: var(--t-fondo-alt) !important;
+    }
+
     html body .main-header nav.navbar.bootsnav #navbar-menu .navbar-nav li.t-actual > a {
         background: var(--t-primario-suave) !important;
-        color: var(--t-texto) !important;
+        font-weight: 700;
         box-shadow: none;
+    }
+
+    html body .main-header nav.navbar.bootsnav #navbar-menu .navbar-nav li > a:focus-visible {
+        outline: 2px solid var(--t-enlace, var(--t-primario));
+        outline-offset: -2px;
     }
 
     html body .main-header nav.navbar.bootsnav #navbar-menu .navbar-nav .dropdown-menu {
@@ -188,6 +197,7 @@
         content: "›";
         position: static;
         margin-left: auto;
+        color: var(--t-texto-suave);
         transform: none;
     }
 
@@ -249,7 +259,9 @@
         order: 1;
         margin: 0;
     }
+}
 
+@media (max-width: 768px) {
     html body .daterangepicker {
         max-height: calc(100dvh - 82px) !important;
         overscroll-behavior: contain;
@@ -275,8 +287,18 @@
         gap: 6px;
     }
 
+    html body .daterangepicker .ranges .range_inputs .input-mini {
+        width: 100%;
+        min-height: 44px;
+        margin: 0;
+        padding: 8px 10px;
+        font-size: 16px;
+        line-height: 1.4;
+    }
+
     html body .daterangepicker .range_inputs .btn {
         min-height: 44px;
+        margin: 0;
         white-space: normal;
     }
 }
