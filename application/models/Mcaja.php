@@ -4947,7 +4947,9 @@ class Mcaja extends CI_Model
 		if ($this->modoCaja($db) === 'directa') throw new Exception('Este local usa la Caja en modo venta directa: las mesas están desactivadas (Configuraciones)', 409);
 		$config = $this->configuracion($db);
 		$cols = $this->columnas($db, array('cotizacion', 'detalle_cotizacion', 'detalle_venta', 'producto'));
-		if (!isset($cols['detalle_cotizacion']['stock_comanda_web'], $cols['detalle_venta']['stock_comanda_web'])) {
+		// v1.52.0: Configuraciones > Inventario. Sin marcar, la línea queda sin consumo y los insumos salen al cobrar.
+		$stockAlEnviar = !empty($config['stock_al_enviar_comanda']);
+		if ($stockAlEnviar && !isset($cols['detalle_cotizacion']['stock_comanda_web'], $cols['detalle_venta']['stock_comanda_web'])) {
 			throw new Exception('El descuento de insumos está pendiente de actualizar. Vuelve a iniciar sesión e intenta otra vez.', 503);
 		}
 		$idLprecio = !empty($p['id_lprecio']) ? (int)$p['id_lprecio'] : $config['id_lprecio_publico'];
@@ -4965,7 +4967,12 @@ class Mcaja extends CI_Model
 			$this->validarMesaUsable($this->bloquearMesa($db, $idMesa), $db);
 			$cot = $this->cotizacionDeMesa($db, $idMesa);
 			if (!$cot) $this->exigirSinReserva($db, $idMesa);   // v1.29.0: mesa libre bloqueada por reserva
-			$consumos = $this->guardarStockComanda($db, $lineas, $config['id_bodega_venta']);
+			if ($stockAlEnviar) {
+				$consumos = $this->guardarStockComanda($db, $lineas, $config['id_bodega_venta']);
+			} else {
+				$this->validarStock($db, $lineas);
+				$consumos = array_fill(0, count($lineas), null);
+			}
 			if ($cot) {
 				$idCot = (int)$cot->id_cotizacion;
 			} else {
@@ -5686,6 +5693,8 @@ class Mcaja extends CI_Model
 			// v1.35.0: agregados extra con costo y categorías de agregados (migración 20261124140000; sin la columna = apagada)
 			'agregados_extra_web' => 'agregados_extra',
 			'agregados_categorias_web' => 'agregados_categorias',
+			// v1.52.0: insumos al enviar la comanda de la mesa (migración 20261130100000; sin la columna = al cobrar)
+			'stock_al_enviar_comanda_web' => 'stock_al_enviar_comanda',
 		);
 		// Opciones de texto (impresora del cierre, impresora de documentos, papel 58/80)
 		$textos = array(

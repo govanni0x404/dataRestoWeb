@@ -151,6 +151,7 @@ class Configuraciones extends CI_Controller {
             'agrupar_productos_web',  // v1.24.8: agrupar productos iguales en la Caja (migración 20261120170000)
             'usar_cocina_web',        // v1.29.0: pantalla de cocina (migración 20261121140000)
             'usar_reservas_web',      // v1.29.0: reservas de mesas
+            'stock_al_enviar_comanda_web',  // v1.52.0: insumos al enviar la comanda o al cobrar (migración 20261130100000)
             'produccion_sin_stock_web',  // v1.37.9: producir aunque no alcance el stock (migración 20261125100000)
             'promos_sushi_web',       // v1.36.0: botón Promos Sushi en la Carta (migración 20261124160000)
             'sushi_por_pieza_web',    // v1.32.0: promos de sushi por pieza (migración 20261123110000)
