@@ -14,6 +14,7 @@ class Minventario extends CI_Model {
     public function __construct()
     {
         parent::__construct();
+        $this->load->helper('kardex');
     }
 
     private function db()
@@ -187,7 +188,9 @@ class Minventario extends CI_Model {
         $r = $this->q($db, 'INSERT INTO inventario (id_usuario, fecha_movimiento, id_bodega, fecha_inventario, observacion)
             VALUES (?, now(), ?, current_date, ?) RETURNING id_inventario',
             array((int)$this->session->userdata('id_usuario'), (int)$idBodega, mb_substr((string)$observacion, 0, 100)))->row();
-        return (int)$r->id_inventario;
+        $idInventario = (int)$r->id_inventario;
+        kardex_contexto($db, 'inventario', $this->session->userdata('id_usuario'), $idInventario);
+        return $idInventario;
     }
 
     /** Stock total del insumo en la bodega, bloqueando sus filas para que nadie lo mueva mientras tanto. */

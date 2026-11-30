@@ -150,10 +150,17 @@ list($c, , $b) = enviar($mesa);
 revisar('enviar la comanda', $c === 200, "código $c: " . substr($b, 0, 200));
 revisar('al enviar, sale lo mismo que salía al cobrar', round($s0 - stock(), 6) === $porUnidad, "salió " . round($s0 - stock(), 6) . ", al cobrar salía $porUnidad");
 revisar('la línea queda con su consumo registrado', uno('SELECT count(*) FROM detalle_cotizacion WHERE id_cotizacion = ' . cotizacion($mesa) . ' AND stock_comanda_web IS NOT NULL') === '1');
+$pedido = cotizacion($mesa);
+$kardex = uno("SELECT sum(cantidad) FROM kardex_insumo_web
+	WHERE id_insumo = $insumo AND origen = 'comanda' AND referencia = $pedido AND id_usuario > 0");
+revisar('el Kardex identifica el descuento de la comanda y su usuario', $kardex !== null && round(-(float)$kardex, 6) === $porUnidad);
 $s1 = stock();
 list($c, $r, $b) = cobrar($mesa);
 revisar('cobrar la mesa', $c === 200 && !empty($r['id_venta']), "código $c: " . substr($b, 0, 300));
 revisar('al cobrar, no se descuenta otra vez', stock() === $s1, "antes $s1, después " . stock());
+$idVenta = (int)($r['id_venta'] ?? 0);
+revisar('el Kardex no registra otra salida al cobrar esa comanda', $idVenta > 0 && uno(
+	"SELECT count(*) FROM kardex_insumo_web WHERE id_insumo = $insumo AND origen = 'venta' AND referencia = $idVenta") === '0');
 
 $mesa = mesaLibre();
 $s0 = stock();

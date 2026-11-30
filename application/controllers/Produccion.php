@@ -31,9 +31,10 @@ class Produccion extends CI_Controller
             // Iniciar transacción sobre la BD del cliente (la misma conexión cacheada que usa Mproduccion).
             // Antes se usaba $this->db del controlador, que es la conexión por defecto y no la del tenant,
             // así que el rollback por stock insuficiente no deshacía los movimientos ya grabados.
-            $this->load->helper('tenant');
+            $this->load->helper(array('tenant', 'kardex'));
             $dbTenant = get_tenant_db($this);
             $dbTenant->trans_start();
+            kardex_contexto($dbTenant, 'produccion', $this->session->userdata('id_usuario'));
             
             // 18-11-2026 (prueba en copia): el trigger trg_produccion del POS (f_produccion) ya mueve el stock en cada fila que
             // se graba en produccion (cantidad_entrada += cantidad; negativa = consumo) y pisa insumo.costo_neto_ppp con el

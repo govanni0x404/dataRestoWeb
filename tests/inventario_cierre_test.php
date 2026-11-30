@@ -96,6 +96,9 @@ list($c, $bb) = cerrar(array("$a:$bod" => 7));
 revisar('no se cierra si falta un insumo', $c === 400 && strpos($bb, 'ZZ PRUEBA CIERRE B') !== false, "código $c: " . substr($bb, 0, 200));
 revisar('la caja sigue abierta', is_array(caja()));
 revisar('el stock no cambió', stock($a, $bod)[0] == 15 && stock($b, $bod)[0] == 3.5);
+$usuarioCaja = (int)uno('SELECT id_usuario FROM caja WHERE id_caja = ' . (int)caja()['id_caja']);
+revisar('el cierre incompleto no aparece en el Kardex', (int)uno(
+	"SELECT count(*) FROM kardex_insumo_web WHERE origen = 'cierre' AND id_insumo IN ($a, $b)") === 0);
 
 echo "Cerrar con lo contado (A = 7, B = 6,25):\n";
 $idCaja = (int)caja()['id_caja'];
@@ -117,6 +120,22 @@ if ($c === 409) {
 	revisar('guarda el stock antes (15 y 3,5) y lo contado (7 y 6,25)', $det && (float)$det[0][1] == 15 && (float)$det[0][2] == 7
 		&& (float)$det[1][1] == 3.5 && (float)$det[1][2] == 6.25, json_encode($det));
 	revisar('una sola cabecera por bodega', (int)uno("SELECT count(*) FROM inventario_turno WHERE id_caja = $idCaja") === 1);
+	$kardex = sql("SELECT id_insumo, id_usuario, cantidad FROM kardex_insumo_web
+		WHERE origen = 'cierre' AND referencia = $idCaja AND id_bodega = $bod ORDER BY id_insumo");
+	revisar('el Kardex registra una salida de 8 y una entrada de 2,75 con el usuario del cierre',
+		count($kardex) === 2
+		&& (int)$kardex[0][0] === $a && (int)$kardex[0][1] === $usuarioCaja && (float)$kardex[0][2] === -8.0
+		&& (int)$kardex[1][0] === $b && (int)$kardex[1][1] === $usuarioCaja && (float)$kardex[1][2] === 2.75,
+		json_encode($kardex));
+	list($codigoKardex, $htmlKardex) = abrirPagina(BASE . "/InsumosPorBodega/kardex?insumo=$a&bodega=$bod");
+	$docKardex = new DOMDocument();
+	@$docKardex->loadHTML($htmlKardex);
+	$xpath = new DOMXPath($docKardex);
+	$nodos = $xpath->query("//td[normalize-space(.) = 'Caja #$idCaja']/following-sibling::td[contains(@class, 'kardex-cantidad')]");
+	$saldosKardex = array();
+	foreach ($nodos as $nodo) $saldosKardex[] = trim($nodo->textContent);
+	revisar('el Kardex muestra 15 antes, entrada 0, salida 8 y 7 después',
+		$codigoKardex === 200 && $saldosKardex === array('15', '0', '8', '7'), json_encode($saldosKardex));
 }
 
 echo "Lista de Insumos:\n";

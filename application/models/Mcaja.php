@@ -35,6 +35,7 @@ class Mcaja extends CI_Model
 	{
 		parent::__construct();
 		date_default_timezone_set(self::TZ);
+		$this->load->helper('kardex');
 	}
 
 	// ====================== Lectura ======================
@@ -2330,6 +2331,8 @@ class Mcaja extends CI_Model
 			), 'id_venta');
 			if ($tokenVenta !== '') $this->q($db, 'UPDATE caja_venta_token SET id_venta = ? WHERE token = ?', array((int)$idVenta, $tokenVenta));
 
+			kardex_contexto($db, 'venta', $idUsuario, $idVenta);
+
 			// El descuento global se reparte entre las líneas según su monto (montos())
 			$idsVenta = array();   // v1.41.0: índice de la línea => id_detalle_venta (para detalle_agregado_web / detalle_promo_web)
 			foreach ($lineas as $i => $l) {
@@ -2887,6 +2890,7 @@ class Mcaja extends CI_Model
 				if ($pc && (int)$pc->n > 0) throw new Exception('Esta venta a crédito ya tiene pagos registrados del cliente: no se puede anular. Usa Devolver.', 409);
 			}
 
+			kardex_contexto($db, 'anulacion_venta', $idUsuario, $idVenta);
 			$this->revertirStock($db, (int)$idVenta);
 
 			$this->q($db, 'DELETE FROM pago_venta WHERE id_venta = ?', array((int)$idVenta));
@@ -3047,6 +3051,7 @@ class Mcaja extends CI_Model
 				}
 			}
 			// El inventario contado reemplaza al stock del sistema; va en la misma transacción que el cierre
+			if ($filasInventario) kardex_contexto($db, 'cierre', $idUsuario, $caja->id_caja);
 			$resInventario = $this->aplicarInventarioCierre($db, (int)$caja->id_caja, $filasInventario, $contados);
 			$db->trans_commit();
 		} catch (Throwable $e) {   // 19-11-2026: también errores de PHP deshacen la transacción
@@ -3521,6 +3526,7 @@ class Mcaja extends CI_Model
 				'total_bruto_con_descuento' => -$total,
 				'folio_dte' => 0,
 			), 'id_venta');
+			kardex_contexto($db, 'devolucion', $idUsuario, $idVenta);
 			$bodegaNc = $this->bodegaDeVenta($db, (int)$v['id_venta']);
 			// La nota de crédito va al mismo receptor de la factura (giro, dirección y solicitante elegidos al venderla)
 			if ($this->hayReceptor($db)) {
@@ -5031,12 +5037,6 @@ class Mcaja extends CI_Model
 			$this->validarMesaUsable($this->bloquearMesa($db, $idMesa), $db);
 			$cot = $this->cotizacionDeMesa($db, $idMesa);
 			if (!$cot) $this->exigirSinReserva($db, $idMesa);   // v1.29.0: mesa libre bloqueada por reserva
-			if ($stockAlEnviar) {
-				$consumos = $this->guardarStockComanda($db, $lineas, $config['id_bodega_venta']);
-			} else {
-				$this->validarStock($db, $lineas);
-				$consumos = array_fill(0, count($lineas), null);
-			}
 			if ($cot) {
 				$idCot = (int)$cot->id_cotizacion;
 			} else {
@@ -5059,6 +5059,13 @@ class Mcaja extends CI_Model
 					'nombre_computador' => self::COMPUTADOR,
 				), 'id_cotizacion');
 				$this->q($db, 'UPDATE mesa SET disponible = false, id_cotizacion = ?, id_garzon = ? WHERE id_mesa = ?', array($idCot, (int)$idUsuario, $idMesa));
+			}
+			kardex_contexto($db, 'comanda', $idUsuario, $idCot);
+			if ($stockAlEnviar) {
+				$consumos = $this->guardarStockComanda($db, $lineas, $config['id_bodega_venta']);
+			} else {
+				$this->validarStock($db, $lineas);
+				$consumos = array_fill(0, count($lineas), null);
 			}
 			$idsMenu = array();   // v1.24.0: índice de la línea del menú => su id_detalle_cotizacion
 			$conTablasUnion = (bool)$this->columnas($db, array('detalle_agregado_web', 'detalle_promo_web'));   // v1.41.0
@@ -5514,6 +5521,7 @@ class Mcaja extends CI_Model
 				'vigente' => false, 'esanulado' => true, 'motivo_anulacion' => mb_substr($motivo, 0, 100), 'hora_anulacion' => date('Y-m-d H:i:s'),
 				'id_caja' => (int)$caja->id_caja, 'id_cajero' => (int)$idUsuario,
 			));
+			kardex_contexto($db, 'anulacion_comanda', $idUsuario, $cot->id_cotizacion);
 			$this->moverStockComanda($db, $anuladas, -1);
 			$quedan = count($this->lineasDeCotizacion($db, (int)$cot->id_cotizacion));
 			$this->recalcularCotizacion($db, (int)$cot->id_cotizacion);
@@ -5583,6 +5591,7 @@ class Mcaja extends CI_Model
 			$this->validarMesaUsable($this->bloquearMesa($db, $idMesa), $db);
 			$cot = $this->cotizacionDeMesa($db, $idMesa);
 			if (!$cot) throw new Exception('La mesa ya no tiene un pedido abierto', 409);
+			kardex_contexto($db, 'anulacion_comanda', $idUsuario, $cot->id_cotizacion);
 			$anuladas = $this->lineasDeCotizacion($db, (int)$cot->id_cotizacion, true);
 			$this->moverStockComanda($db, $anuladas, -1);
 			$this->q($db, "UPDATE detalle_cotizacion SET vigente = false, esanulado = true, motivo_anulacion = ?, hora_anulacion = now(), id_caja = ?, id_cajero = ?

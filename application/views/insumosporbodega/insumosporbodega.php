@@ -11,7 +11,7 @@ $fechaActual = date('Y-m-d');
     </div>
     <div class="header-title">
         <h1>Stock</h1>
-        <small id="caja"></small>
+        <small><a href="<?= html_escape(base_url('index.php/InsumosPorBodega/kardex')) ?>">Kardex de insumos</a></small>
         <ol class="breadcrumb">
             <li><a href="<?php echo base_url() ?>index.php/Dashboard"><i class="pe-7s-home"></i>Reportes</a></li>
             <li class="active">Stock Por Bodega</li>

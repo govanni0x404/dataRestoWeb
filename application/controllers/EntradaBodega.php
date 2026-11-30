@@ -74,10 +74,10 @@ class EntradaBodega extends CI_Controller
         }
 
         // 16-11-2026 (QA): se revisa todo antes y se graba todo o nada (helpers/movimiento_bodega_helper.php)
-        $this->load->helper(array('tenant', 'movimiento_bodega'));
+        $this->load->helper(array('tenant', 'movimiento_bodega', 'kardex'));
         $db = get_tenant_db($this);
         $modelo = $this->MentradaBodega;
-        $r = movimiento_bodega_grabar($db, 'entrada', $idEsBodega, $idBodegaStock, $d, function ($miData, $dataUpdateStock) use ($modelo) {
+        $r = movimiento_bodega_grabar($db, 'entrada', $idEsBodega, $idBodegaStock, $d, $this->session->userdata('id_usuario'), function ($miData, $dataUpdateStock) use ($modelo) {
           return $modelo->grabarDetalleEntradaBodega($miData, $dataUpdateStock);
         });
         echo json_encode($r);

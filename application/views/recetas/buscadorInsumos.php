@@ -61,6 +61,7 @@
 </div>
 <script>
 (function () {
+    var mostrarCosto = <?= json_encode($mostrarCostoBuscador ?? true) ?>;
     var todos = [], grupo = '', sel = 0, visibles = [];
     var destino, cantidad, foco;
     var esc = function (t) { return $('<div>').text(t == null ? '' : String(t)).html(); };
@@ -91,19 +92,20 @@
         $('#biLista').html(visibles.length ? $.map(visibles, function (x, i) {
             return '<button type="button" class="bi-ins' + (i === 0 ? ' sel' : '') + '" data-id="' + x.id + '"><b>' + esc(x.nombre) + '</b>'
                 + '<small>Cód. ' + esc(x.cbarra) + (x.grupo ? ' · ' + esc(x.grupo) : '') + '</small>'
-                + '<small>$' + (Math.round(x.costo * 100) / 100).toLocaleString('es-CL') + ' por ' + esc(x.unidad || 'unidad') + '</small>'
+                + (mostrarCosto ? '<small>$' + (Math.round(x.costo * 100) / 100).toLocaleString('es-CL') + ' por ' + esc(x.unidad || 'unidad') + '</small>'
+                    : (x.unidad ? '<small>' + esc(x.unidad) + '</small>' : ''))
                 + (x.sub ? '<span class="bi-sub">Sub receta</span>' : '') + '</button>';
         }).join('') : '<div class="bi-vacio"><i class="fa fa-search"></i><br>No hay insumos con ese nombre</div>');
         $('#biCuenta').text(visibles.length + ' de ' + todos.length + ' insumos · Enter elige el marcado');
     }
     function elegir(id) {
         destino.val(String(id)).trigger('change');
-        foco = cantidad;
+        if (cantidad.length) foco = cantidad;
         $('#ModalBuscarInsumo').modal('hide');
     }
     window.abrirBuscadorInsumos = function (selector, campoCantidad, boton) {
         destino = $(selector || '#cboCodBarraInsumoReceta');
-        cantidad = $(campoCantidad || '#cantidadInsumoReceta');
+        cantidad = campoCantidad === false ? $() : $(campoCantidad || '#cantidadInsumoReceta');
         foco = $(boton);
         leer();
         if (!todos.length) { toastr.warning('Todavía no se cargan los insumos. Intenta de nuevo en un momento.'); return; }

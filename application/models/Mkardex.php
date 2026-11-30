@@ -1,0 +1,131 @@
+<?php
+defined('BASEPATH') or exit('No direct script access allowed');
+
+class Mkardex extends CI_Model
+{
+    const POR_PAGINA = 50;
+
+    public function consultar($filtros)
+    {
+        $this->load->helper('tenant');
+        $db = get_tenant_db($this);
+        $insumos = $db->query('SELECT i.id_insumo, i.nombre_insumo, i.vigente, i.cbarra, u.nombre_umedida, g.nombre_grupo_insumo
+            FROM insumo i
+            LEFT JOIN umedida u ON u.id_umedida = i.id_umedida_inventario
+            LEFT JOIN grupo_insumo g ON g.id_grupo_insumo = i.id_grupo_insumo
+            ORDER BY i.nombre_insumo, i.id_insumo')->result();
+        $bodegas = $db->query('SELECT id_bodega, nombre_bodega FROM bodega ORDER BY nombre_bodega')->result();
+        $insumo = array_column($insumos, null, 'id_insumo')[$filtros['insumo']] ?? null;
+        $r = $db->query("SELECT to_regclass('public.kardex_insumo_web') IS NOT NULL
+            AND to_regclass('public.kardex_corte_web') IS NOT NULL AS disponible")->row();
+        $disponible = in_array($r->disponible, array(true, 't'), true);
+        $movimientos = array();
+        $siguiente = false;
+        if ($disponible && $insumo) {
+            $movimientos = $this->movimientos($db, $filtros);
+            $siguiente = count($movimientos) > self::POR_PAGINA;
+            if ($siguiente) array_pop($movimientos);
+        }
+        return compact('insumos', 'insumo', 'bodegas', 'disponible', 'movimientos', 'siguiente');
+    }
+
+    private function movimientos($db, $filtros)
+    {
+        $idInsumo = $filtros['insumo'];
+        // Se parte del saldo de cada bodega y se revierten los movimientos posteriores.
+        // La ventana va antes del rango de fechas y la paginación, que solo deciden qué filas mostrar.
+        $sql = array("SELECT k.orden, k.fecha, true AS con_hora, k.id_bodega, k.id_usuario,
+            k.usuario, k.origen, k.referencia, k.cantidad, false AS historico,
+            k.stock_despues - k.cantidad AS stock_antes, k.stock_despues
+            FROM (
+                SELECT k.id_movimiento AS orden, k.fecha, k.id_bodega, k.id_usuario, k.usuario,
+                    k.origen, k.referencia, k.cantidad,
+                    COALESCE(s.saldo, 0) - COALESCE(sum(k.cantidad) OVER (
+                        PARTITION BY k.id_bodega ORDER BY k.fecha DESC, k.id_movimiento DESC
+                        ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING
+                    ), 0) AS stock_despues
+                FROM kardex_insumo_web k
+                LEFT JOIN (
+                    SELECT id_bodega, round(sum(saldo::numeric), 9) AS saldo
+                    FROM stock_insumo WHERE id_insumo = ? GROUP BY id_bodega
+                ) s ON s.id_bodega IS NOT DISTINCT FROM k.id_bodega
+                WHERE k.id_insumo = ?
+            ) k");
+        $params = array($idInsumo, $idInsumo);
+        $cortes = $db->query('SELECT fuente, ultimo_id FROM kardex_corte_web')->result();
+        $historicos = $this->fuentesHistoricas();
+        foreach ($cortes as $corte) {
+            if ((int)$corte->ultimo_id <= 0 || !isset($historicos[$corte->fuente])) continue;
+            $sql[] = $historicos[$corte->fuente];
+            $params[] = $idInsumo;
+            $params[] = (int)$corte->ultimo_id;
+        }
+        $donde = array();
+        if ($filtros['bodega'] > 0) {
+            $donde[] = 'm.id_bodega = ?';
+            $params[] = $filtros['bodega'];
+        }
+        if ($filtros['desde'] !== '') {
+            $donde[] = 'm.fecha >= ?::date';
+            $params[] = $filtros['desde'];
+        }
+        if ($filtros['hasta'] !== '') {
+            $donde[] = 'm.fecha < ?::date + 1';
+            $params[] = $filtros['hasta'];
+        }
+        $params[] = self::POR_PAGINA + 1;
+        $params[] = ($filtros['pagina'] - 1) * self::POR_PAGINA;
+
+        // Los documentos antiguos pueden traer saldos por defecto o redondeo propio.
+        $filas = $db->query("SELECT m.*, b.nombre_bodega,
+                to_char(m.fecha, 'DD/MM/YYYY') AS dia,
+                CASE WHEN m.con_hora THEN to_char(m.fecha, 'HH24:MI:SS') END AS hora,
+                COALESCE(NULLIF(trim(m.usuario), ''), NULLIF(trim(u.nombre_usuario), '')) AS nombre_usuario
+            FROM (" . implode(" UNION ALL ", $sql) . ") m
+            LEFT JOIN bodega b ON b.id_bodega = m.id_bodega
+            LEFT JOIN usuario u ON u.id_usuario = m.id_usuario
+            " . ($donde ? 'WHERE ' . implode(' AND ', $donde) : '') . "
+            ORDER BY m.fecha DESC NULLS LAST, m.historico, m.orden DESC, m.origen
+            LIMIT ? OFFSET ?", $params)->result();
+        foreach ($filas as $fila) {
+            if (!in_array($fila->historico, array(true, 't'), true)) continue;
+            if ($fila->stock_antes === null || $fila->stock_despues === null
+                || abs((float)$fila->stock_despues - (float)$fila->stock_antes - (float)$fila->cantidad) > 0.000001) {
+                $fila->stock_antes = $fila->stock_despues = null;
+            }
+        }
+        return $filas;
+    }
+
+    /** Los documentos antiguos aportan los datos que guardaron en su momento. */
+    private function fuentesHistoricas()
+    {
+        return array(
+            'detalle_esbodega' => "SELECT d.id_detalle_esbodega, COALESCE(d.fecha_transaccion, e.fecha_transaccion, e.fecha::timestamp),
+                (d.fecha_transaccion IS NOT NULL OR e.fecha_transaccion IS NOT NULL), e.id_bodega, e.id_usuario, NULL,
+                CASE WHEN e.entrada_a_bodega THEN 'entrada_bodega' ELSE 'salida_bodega' END,
+                e.id_esbodega, abs(d.cantidad)::numeric * CASE WHEN e.entrada_a_bodega THEN 1 ELSE -1 END, true,
+                d.stock_anterior::numeric, d.nuevo_stock::numeric
+                FROM detalle_esbodega d JOIN esbodega e ON e.id_esbodega = d.id_esbodega
+                WHERE d.id_insumo = ? AND d.id_detalle_esbodega <= ? AND d.cantidad IS NOT NULL AND e.entrada_a_bodega IS NOT NULL",
+            'detalle_compra' => "SELECT d.id_detalle_compra, COALESCE(c.fecha_transaccion AT TIME ZONE 'America/Santiago', c.fecha),
+                c.fecha_transaccion IS NOT NULL, NULL, c.id_usuario, NULL, 'compra', c.id_compra, d.cantidad, true, NULL::numeric, NULL::numeric
+                FROM detalle_compra d JOIN compra c ON c.id_compra = d.id_compra
+                WHERE d.id_insumo = ? AND d.id_detalle_compra <= ?",
+            'produccion' => "SELECT p.id_produccion, COALESCE(p.fecha_transaccion AT TIME ZONE 'America/Santiago', p.fecha::timestamp),
+                p.fecha_transaccion IS NOT NULL, p.id_bodega, p.id_usuario, NULL, 'produccion', p.id_produccion, p.cantidad::numeric, true, p.stock_actual::numeric, p.nuevo_stock::numeric
+                FROM produccion p WHERE p.id_insumo = ? AND p.id_produccion <= ? AND p.cantidad IS NOT NULL",
+            'detalle_inventario' => "SELECT d.id_detalle_inventario, COALESCE(i.fecha_movimiento, i.fecha_inventario::timestamp),
+                i.fecha_movimiento IS NOT NULL, COALESCE(NULLIF(d.id_bodega, 0), i.id_bodega), i.id_usuario,
+                NULL, 'inventario', i.id_inventario, d.diferencia, true, d.actual, d.nuevo
+                FROM detalle_inventario d JOIN inventario i ON i.id_inventario = d.id_inventario
+                WHERE d.id_insumo = ? AND d.id_detalle_inventario <= ? AND d.diferencia IS NOT NULL",
+            'detalle_inventario_turno' => "SELECT d.id_detalle_inventario_turno, COALESCE(d.fecha_hora, t.fecha_hora),
+                true, t.id_bodega, c.id_usuario_rendicion, NULL, 'cierre', t.id_caja,
+                (d.cantidad::numeric - d.stock::numeric), true, d.stock::numeric, d.cantidad::numeric
+                FROM detalle_inventario_turno d JOIN inventario_turno t ON t.id_inventario_turno = d.id_inventario_turno
+                LEFT JOIN caja c ON c.id_caja = t.id_caja
+                WHERE d.id_insumo = ? AND d.id_detalle_inventario_turno <= ? AND d.cantidad IS NOT NULL AND d.stock IS NOT NULL",
+        );
+    }
+}

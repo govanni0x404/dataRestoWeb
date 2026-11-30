@@ -1272,6 +1272,7 @@
                                     <ul class="dropdown-menu">
                                         <?php if ($__showInsumosPorBodega) : ?>
                                             <li><a href="<?php echo base_url() ?>index.php/InsumosPorBodega"><i class="fa fa-cubes"></i>Stock de Insumos</a></li>
+                                            <li><a href="<?php echo base_url() ?>index.php/InsumosPorBodega/kardex"><i class="fa fa-history"></i>Kardex de insumos</a></li>
                                         <?php endif; ?>
                                         <?php if ($__showDetalleOperaciones) : ?>
                                             <li><a href="<?php echo base_url() ?>index.php/DetalleOperaciones"><i class="fa fa-list"></i>Detalle De Ventas</a></li>

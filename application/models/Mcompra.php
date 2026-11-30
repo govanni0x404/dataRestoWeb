@@ -6,6 +6,7 @@ class Mcompra extends CI_Model
   function __construct()
   {
     parent::__construct();
+    $this->load->helper('kardex');
   }
 
   /** 18-11-2026: stock total (todas las bodegas) y costo bruto promedio del insumo, leídos antes de grabar una línea. */
@@ -121,6 +122,11 @@ class Mcompra extends CI_Model
           $saldoAntes = (float)$db->query('SELECT saldo FROM stock_insumo WHERE id_insumo = ? AND id_bodega = ? FOR UPDATE', array($id, $bodega))->row()->saldo;
 
           $antes = $this->costoAntesDeComprar($id);
+          try {
+              kardex_contexto($db, 'compra', $idUsuario, $idCompra);
+          } catch (RuntimeException $e) {
+              return $falla('No se pudo iniciar el registro de stock de la compra.');
+          }
           if ($db->query('INSERT INTO detalle_compra (id_compra, cantidad, bruto_unitario, bruto_total, id_insumo) VALUES (?, ?, ?, ?, ?)',
                   array($idCompra, $l['cantidad'], $l['bruto_unitario'], $l['bruto_total'], $id)) === false) {
               log_message('error', "grabarCompraCompleta línea $fila: " . json_encode($db->error()));

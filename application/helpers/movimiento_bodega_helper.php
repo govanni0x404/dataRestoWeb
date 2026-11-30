@@ -13,13 +13,11 @@ defined('BASEPATH') or exit('No direct script access allowed');
  * $tipo: 'entrada' | 'salida'. $grabarLinea($miData, $dataUpdateStock) graba una línea (los modelos de siempre).
  * Devuelve array de resultados o array('error' => mensaje).
  */
-function movimiento_bodega_grabar($db, $tipo, $idEsBodega, $idBodega, $detalle, $grabarLinea)
+function movimiento_bodega_grabar($db, $tipo, $idEsBodega, $idBodega, $detalle, $idUsuario, $grabarLinea)
 {
 	$db->db_debug = FALSE;
 	$salida = $tipo === 'salida';
-	if (!$db->query('SELECT 1 FROM esbodega WHERE id_esbodega = ?', array((int)$idEsBodega))->row()) {
-		return array('error' => 'El movimiento de bodega no existe (vuelve a intentarlo)');
-	}
+
 	if (!$db->query('SELECT 1 FROM bodega WHERE id_bodega = ?', array((int)$idBodega))->row()) {
 		movimiento_bodega_borrar_vacio($db, $idEsBodega);
 		return array('error' => 'La bodega elegida no existe');
@@ -53,6 +51,18 @@ function movimiento_bodega_grabar($db, $tipo, $idEsBodega, $idBodega, $detalle, 
 	$db->trans_begin();
 	$nivel = error_reporting(0);   // un error de la base no sale como página HTML
 	try {
+		$cabecera = $db->query('SELECT id_bodega, entrada_a_bodega FROM esbodega WHERE id_esbodega = ? FOR UPDATE',
+			array((int)$idEsBodega))->row();
+		if (!$cabecera || (int)$cabecera->id_bodega !== (int)$idBodega
+			|| in_array($cabecera->entrada_a_bodega, array(true, 't'), true) !== !$salida) {
+			$db->trans_rollback();
+			return array('error' => 'El movimiento de bodega no coincide con la bodega o el tipo indicado.');
+		}
+		if ($db->query('SELECT 1 FROM detalle_esbodega WHERE id_esbodega = ? LIMIT 1', array((int)$idEsBodega))->row()) {
+			$db->trans_rollback();
+			return array('error' => 'Este movimiento de bodega ya está registrado.');
+		}
+		kardex_contexto($db, $salida ? 'salida_bodega' : 'entrada_bodega', $idUsuario, $idEsBodega);
 		// Saldo actual bloqueado hasta terminar: dos movimientos a la vez no se pisan
 		$saldos = array();
 		foreach (array_keys($porInsumo) as $idInsumo) {
@@ -79,14 +89,16 @@ function movimiento_bodega_grabar($db, $tipo, $idEsBodega, $idBodega, $detalle, 
 			$e = $db->error();
 			if (!empty($e['code'])) throw new Exception('No se pudo grabar ' . $l['nombre'] . ': ' . trim(preg_replace('/^ERROR:\s*/', '', (string)$e['message'])));
 		}
-		$db->trans_commit();
-		error_reporting($nivel);
+		if (!$db->trans_status() || !$db->trans_commit()) {
+			throw new RuntimeException('No se pudo guardar el movimiento de bodega');
+		}
 		return $res;
-	} catch (Exception $e) {
+	} catch (Throwable $e) {
 		$db->trans_rollback();
-		error_reporting($nivel);
 		movimiento_bodega_borrar_vacio($db, $idEsBodega);
 		return array('error' => $e->getMessage() . '. No se grabó nada.');
+	} finally {
+		error_reporting($nivel);
 	}
 }
 
@@ -94,8 +106,18 @@ function movimiento_bodega_grabar($db, $tipo, $idEsBodega, $idBodega, $detalle, 
 function movimiento_bodega_borrar_vacio($db, $idEsBodega)
 {
 	if ((int)$idEsBodega <= 0) return;
-	if ($db->query('SELECT 1 FROM detalle_esbodega WHERE id_esbodega = ? LIMIT 1', array((int)$idEsBodega))->row()) return;
 	$nivel = error_reporting(0);
-	$db->query('DELETE FROM esbodega WHERE id_esbodega = ?', array((int)$idEsBodega));
-	error_reporting($nivel);
+	$db->trans_begin();
+	try {
+		$cabecera = $db->query('SELECT 1 FROM esbodega WHERE id_esbodega = ? FOR UPDATE', array((int)$idEsBodega));
+		if (!$cabecera || !$cabecera->row()) {
+			$db->trans_rollback();
+			return;
+		}
+		$borrada = $db->query('DELETE FROM esbodega e WHERE e.id_esbodega = ?
+			AND NOT EXISTS (SELECT 1 FROM detalle_esbodega d WHERE d.id_esbodega = e.id_esbodega)', array((int)$idEsBodega));
+		if (!$borrada || !$db->trans_commit()) $db->trans_rollback();
+	} finally {
+		error_reporting($nivel);
+	}
 }
