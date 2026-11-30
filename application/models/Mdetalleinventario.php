@@ -37,15 +37,4 @@ class Mdetalleinventario extends CI_Model {
         return $db_tenant->get()->result();
     }
 
-    public function eliminar_items($ids)
-    {
-        if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
-            redirect(base_url());
-        }
-
-        $this->load->helper('tenant');
-        $db_tenant = get_tenant_db($this);
-        $db_tenant->where_in('id_detalle_inventario', $ids);
-        return $db_tenant->delete('detalle_inventario');
-    }
 }

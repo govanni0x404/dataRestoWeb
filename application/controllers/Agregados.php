@@ -6,7 +6,7 @@ class Agregados extends CI_Controller
   function __construct()
   {
     parent::__construct();
-    $this->load->model(array('Magregados', 'Mroles'));
+    $this->load->model(array('Magregados'));
   }
 
   public function index()

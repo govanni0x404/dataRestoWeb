@@ -9,14 +9,6 @@ class RecetaProduccion extends CI_Controller
         $this->load->model(array('MrecetaProduccion', 'Minsumos'));
     }
 
-    public function ListadoRecetasProduccion()
-    {
-        if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
-            redirect(base_url());
-        }
-        echo json_encode($this->MrecetaProduccion->ListadoRecetasProduccion());
-    }
-
     public function grabarRecetaProduccion()
     {
         if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
@@ -50,26 +42,6 @@ class RecetaProduccion extends CI_Controller
         }
     }
 
-    public function buscarRecetaPorNombre()
-    {
-        if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
-            redirect(base_url());
-        }
-        
-        $nombre = $this->input->post('nombre');
-        echo json_encode($this->MrecetaProduccion->buscarRecetaPorNombre($nombre));
-    }
-
-    public function obtenerDetalleReceta()
-    {
-        if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
-            redirect(base_url());
-        }
-        
-        $id = $this->input->post('id_receta_produccion');
-        echo json_encode($this->MrecetaProduccion->obtenerDetalleReceta($id));
-    }
-
     public function grabarDetalleReceta()
     {
         if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
@@ -85,17 +57,6 @@ class RecetaProduccion extends CI_Controller
         
         $r = $this->MrecetaProduccion->grabarDetalleReceta($data);
         echo json_encode(array('success' => true, 'id' => $r));
-    }
-
-    public function eliminarDetalleReceta()
-    {
-        if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
-            redirect(base_url());
-        }
-        
-        $id = $this->input->post('id_detalle');
-        $r = $this->MrecetaProduccion->eliminarDetalleReceta($id);
-        echo json_encode(array('success' => $r));
     }
 
     /** v1.37.0: editor de la receta de producción (Insumos > Producción). Sin id: recetas e insumos; con id: una receta. */

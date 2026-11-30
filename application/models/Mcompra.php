@@ -8,69 +8,6 @@ class Mcompra extends CI_Model
     parent::__construct();
   }
 
-  public function grabarCompra($data)
-  {
-      if (strlen((string)$this->session->userdata('nombre_usuario')) > 0) {
-          $this->load->helper('tenant'); $this->db = get_tenant_db($this);
-          
-          $insert_result = $this->db->insert('compra', $data);
-
-          if ($insert_result) {
-              
-              $consulta = $this->db->query("SELECT CURRVAL('compra_id_compra_seq'::regclass) as id_compra");
-              $r = $consulta->row();
-
-              if ($r) {
-                  return ['id' => $r->id_compra, 'message' => 'OK'];
-              } else {
-                  log_message('ERROR', 'grabarCompra: Falló al obtener el CURRVAL.');
-                  return ['code' => '9999', 'message' => 'Error al obtener ID de compra.'];
-              }
-          } else {
-              $error = $this->db->error();
-              
-              log_message('ERROR', 'SQL Fallido: ' . $this->db->last_query()); 
-              
-              log_message('ERROR', 'Error insert compra - Código DB: ' . $error['code'] . ', Mensaje: ' . $error['message']);
-              return $error;
-          }
-      }
-      // Si no hay sesión
-      return ['code' => '403', 'message' => 'Sesión expirada.'];
-  }
-
-  public function grabarDetalleCompra($data)
-  {
-      if (strlen((string)$this->session->userdata('nombre_usuario')) > 0) {
-          $this->load->helper('tenant'); $this->db = get_tenant_db($this);
-          
-          $insert_ok = $this->db->insert('detalle_compra', $data); 
-         
-          if ($insert_ok === FALSE) {
-            $error = $this->db->error();
-             
-            log_message('error', 'SQL FALLIDO: ' . $this->db->last_query());
-            log_message('error', 'Error insert detalle_compra - Código DB: ' . $error['code'] . ', Mensaje: ' . $error['message']);
-            
-            return ['error' => $error];
-          }
-
-          $consulta = $this->db->query("SELECT CURRVAL('detalle_compra_id_detalle_compra_seq'::regclass) as id_detalle_compra");
-          
-          if ($consulta->num_rows() > 0) {
-              return ['id' => $consulta->row()->id_detalle_compra, 'message' => 'OK'];
-          } else {
-              log_message('error', 'grabarDetalleCompra: Falló al obtener CURRVAL.');
-              return ['error' => ['code' => '9999', 'message' => 'Error al obtener ID del detalle.']];
-          }
-
-      } else {
-          // Si no hay sesión
-          log_message('error', 'grabarDetalleCompra: Intento de grabar sin sesión.');
-          return ['error' => ['code' => '403', 'message' => 'Sesión expirada.']];
-      }
-  }
-
   /** 18-11-2026: stock total (todas las bodegas) y costo bruto promedio del insumo, leídos antes de grabar una línea. */
   public function costoAntesDeComprar($idInsumo)
   {

@@ -6,7 +6,7 @@ class Dashboard extends CI_Controller
 	function __construct()
 	{
 		parent::__construct();
-		$this->load->model(array('Mdashboard', 'Mroles', 'Mconfiguraciones'));
+		$this->load->model(array('Mdashboard', 'Mconfiguraciones'));
 	}
 
 	public function index()
@@ -16,10 +16,8 @@ class Dashboard extends CI_Controller
 		}
 		$data = array(
 			'nombreUsuario' => $this->session->userdata('nombre_usuario'),
-			 //'modulosDisponibles' => json_decode($this->Mroles->modulosDisponibles($this->session->userdata('id_rol')), true),
 			//'obtenerDesglozeTodosLosMontos' => json_decode($this->Mconfiguraciones->obtenerDesglozeTodosLosMontos(), true),
 			// 'obtenerDesglozeSoloMontoTotal' => json_decode($this->Mconfiguraciones->obtenerDesglozeSoloMontoTotal(), true)
-			//'id_rol' => $this->Mroles->verificarSiEsAdmin()
 
 		);
 		$this->load->view('menuTop.php', $data);

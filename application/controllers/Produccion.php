@@ -9,16 +9,6 @@ class Produccion extends CI_Controller
         $this->load->model(array('Mproduccion', 'Minsumos', 'MrecetaProduccion'));
     }
 
-    public function listadoProducciones()
-    {
-        if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
-            redirect(base_url());
-        }
-        
-        $data = $this->Mproduccion->listadoProducciones();
-        echo json_encode($data);
-    }
-
     public function grabarProduccion()
     {
         if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {

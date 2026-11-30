@@ -22,18 +22,6 @@ class MperfilDeUsuario extends CI_Model
     return $query;
   }
 
-  public function ActualizarNombreYPasswordDeUsuarioLocal($id_usuario, $data)
-  {
-		if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
-			redirect(base_url()); //redireccionar al login
-		}
-		$this->load->helper('tenant'); $this->db = get_tenant_db($this);
-    $this->db->where('id_usuario', $id_usuario);
-    $this->db->update('usuario', $data);
-    $consulta = $this->db->query("select id_usuario from usuario where id_usuario=?", array((int)$id_usuario));
-    return $consulta->result();
-  }
-
   public function obtenerCorreoAccesoWebIntranet($id_usuario)
   {
     if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
@@ -48,16 +36,4 @@ class MperfilDeUsuario extends CI_Model
     return array((object)array('correo_acceso' => (string)$this->session->userdata('correo_acceso')));
   }
 
-  public function ActualizarNombreYPasswordDeUsuarioIntranet($id_usuario_cliente, $id_cliente, $data)
-  {
-		if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
-			redirect(base_url()); //redireccionar al login
-		}
-		$this->load->helper('tenant'); $this->db = get_tenant_db($this);
-    $this->db->where('id_cliente', $id_cliente);
-    $this->db->where('id_usuario_cliente', $id_usuario_cliente);
-    $this->db->update('usuario_appweb', $data);
-    $consulta = $this->db->query("select id_usuario_cliente, id_cliente from usuario_appweb where id_usuario_cliente=? and id_cliente=id_cliente", array((int)$id_usuario_cliente));
-    return $consulta->result();
-  }
 }

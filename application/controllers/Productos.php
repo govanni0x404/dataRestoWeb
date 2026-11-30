@@ -6,7 +6,7 @@ class Productos extends CI_Controller
 	function __construct()
 	{
 		parent::__construct();
-		$this->load->model(array('Mproductos', 'Mroles'));
+		$this->load->model(array('Mproductos'));
 	}
 
 	public function index()
@@ -17,7 +17,6 @@ class Productos extends CI_Controller
 		}
 		$data = array(
 			'nombreUsuario' => $this->session->userdata('nombre_usuario'),
-			//'modulosDisponibles' => json_decode($this->Mroles->modulosDisponibles($this->session->userdata('id_rol')), true)
 		);
 		$this->load->view('menuTop.php', $data);
 				// v1.36.0: el botón Promos Sushi solo con Configuraciones > Promos de sushi > "Usar promos de sushi"
@@ -93,7 +92,6 @@ class Productos extends CI_Controller
 		echo json_encode($this->Mproductos->ListadoDeSubFamilias());
 	}
 
-
 	public function ListadoDeUmedida()
 	{
 		if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
@@ -102,7 +100,6 @@ class Productos extends CI_Controller
 		}
 		echo json_encode($this->Mproductos->ListadoDeUmedida());
 	}
-
 
 	public function ListadoDestinoDeImpresion()
 	{
@@ -113,7 +110,6 @@ class Productos extends CI_Controller
 		echo json_encode($this->Mproductos->ListadoDestinoDeImpresion());
 	}
 
-
 	public function ListadoDeBodega()
 	{
 		if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
@@ -122,7 +118,6 @@ class Productos extends CI_Controller
 		}
 		echo json_encode($this->Mproductos->ListadoDeBodega());
 	}
-
 
 	public function ListadoDeImpuestos()
 	{
@@ -353,26 +348,6 @@ class Productos extends CI_Controller
 			'cbarra' => $producto['cbarra'],   // 18-11-2026: el código con que quedó (puede ser el siguiente libre)
 			'precios_grabados' => count($preciosGrabados)
 		]);
-	}
-
-	public function obtenerEAN13()
-	{
-		if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
-			echo json_encode(['error' => 'Sesión expirada']);
-			return;
-		}
-		//$this->db = $this->load->database($this->session->userdata('rut_cliente'), TRUE);
-		// v1.19.1: $this->db no existe en este controlador (no hay conexión por defecto); se usa la base de la empresa.
-		$this->load->helper('tenant');
-		$q = "SELECT * from obtenerean13() as ean13";
-		$consulta = get_tenant_db($this)->query($q);
-		$sampleData = $consulta->result();
-		$ean13 = "";
-		foreach ($sampleData as $key) {
-			$ean13 = $key->ean13;
-		}
-		// Usabilidade: Ao Chamar a função com os 12 algarismos retorna já com o dígito.
-		echo $this->digitoEAN13($ean13);
 	}
 
 	public function obtenerSiguienteCodigoBarra()
@@ -1093,13 +1068,6 @@ class Productos extends CI_Controller
 				'precio_envoltorio' => $in->post('precio_envoltorio'), 'max_envoltorios' => $in->post('max_envoltorios'),
 				'max_extras' => $in->post('max_extras'), 'max_salsas' => $in->post('max_salsas'), 'fija' => $in->post('fija'),
 			));
-		});
-	}
-
-	public function agregarOpcionSushi()
-	{
-		$this->respuestaSushi(function ($m, $in) {
-			return $m->agregarOpcion((int)$in->post('id_promo'), (string)$in->post('tipo'), (int)$in->post('id_producto'), $in->post('valor'));
 		});
 	}
 

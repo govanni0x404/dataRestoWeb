@@ -129,42 +129,4 @@ class MresumenVentasProductosMes extends CI_Model
         return array("sEcho" => 1, "iTotalRecords" => count($data), "iTotalDisplayRecords" => count($data), "aaData" => $data);
     }
 
-    public function resumenVentasProductosPDF($desde, $hasta)
-    {
-        if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
-            redirect(base_url());
-        }
-        
-        $de = $this->fechaSql($desde);
-        $a = $this->fechaSql($hasta);
-
-        $this->load->helper('tenant'); $this->db = get_tenant_db($this);
-        
-        $q = "SELECT
-                p.nombre_producto,
-                f.nombre_familia,
-                initcap(to_char(date_trunc('month', v.fecha), 'TMMonth YYYY')) AS mes,
-                to_char(date_trunc('month', v.fecha), 'YYYY-MM') AS mes_clave,
-                ROUND(SUM(d.cantidad)::numeric, 0) AS cantidad,
-                ROUND(SUM(d.total_bruto_con_descuento)::numeric, 0) AS total
-            FROM detalle_venta d
-            JOIN producto p ON p.id_producto = d.id_producto
-            JOIN familia f ON f.id_familia = p.id_familia
-            JOIN venta v ON d.id_venta = v.id_venta
-            WHERE v.fecha >= ?
-              AND v.fecha <= ?
-              -- 19-11-2026 (auditoría): sin cortesías (como Consolidado de ventas)
-              AND EXISTS (SELECT 1 FROM pago_venta pv JOIN fpago fp ON fp.id_fpago = pv.id_fpago
-                  WHERE pv.id_venta = v.id_venta AND fp.escortesia = false)
-            GROUP BY
-                date_trunc('month', v.fecha),
-                p.nombre_producto,
-                f.nombre_familia
-            ORDER BY
-                date_trunc('month', v.fecha) DESC,
-                total DESC";
-
-        $consulta = $this->db->query($q, array($de, $a));
-        return $consulta->result();
-    }
 }

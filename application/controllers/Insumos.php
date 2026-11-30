@@ -6,7 +6,7 @@ class Insumos extends CI_Controller
 	function __construct()
 	{
 		parent::__construct();
-		$this->load->model(array('Minsumos', 'Mroles'));
+		$this->load->model(array('Minsumos'));
 	}
 
 	public function index()
@@ -17,7 +17,6 @@ class Insumos extends CI_Controller
 
 		$data = array(
 			'nombreUsuario' => $this->session->userdata('nombre_usuario'),
-			//'modulosDisponibles' => json_decode($this->Mroles->modulosDisponibles($this->session->userdata('id_rol')), true)
 		);
 		$this->load->view('menuTop.php', $data);
 				$this->load->view('insumos/insumos.php');

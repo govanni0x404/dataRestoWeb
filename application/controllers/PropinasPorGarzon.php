@@ -6,7 +6,7 @@ class PropinasPorGarzon extends CI_Controller
 	function __construct()
 	{
 		parent::__construct();
-		$this->load->model(array('MpropinasPorGarzon', 'Mroles', 'MconsolidadoVentas' ));
+		$this->load->model(array('MpropinasPorGarzon', 'MconsolidadoVentas' ));
 	}
 
 	public function index()
@@ -16,7 +16,6 @@ class PropinasPorGarzon extends CI_Controller
 		}
 		$data = array(
 			'nombreUsuario' => $this->session->userdata('nombre_usuario'),
-			//'modulosDisponibles' => json_decode($this->Mroles->modulosDisponibles($this->session->userdata('id_rol')), true)
 		);
 		$this->load->view('menuTop.php', $data);
 		$this->load->view('propinasPorGarzon/propinasPorGarzon.php');

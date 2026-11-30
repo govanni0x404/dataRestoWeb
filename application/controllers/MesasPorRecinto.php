@@ -27,18 +27,6 @@ class MesasPorRecinto extends CI_Controller
     $this->load->view('funciones.php');
   }
 
-  public function ListadoDeMesasSinAsignar()
-  {
-    if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
-      redirect(base_url());
-    }
-    // El método del modelo quedó comentado (llamarlo era un Error fatal): se filtran las mesas sin recinto del listado
-    $r = $this->MmesasPorRecinto->ListadoDeMesas();
-    $r['aaData'] = array_values(array_filter($r['aaData'], function ($m) { return !(int)$m['id_recinto']; }));
-    $r['iTotalRecords'] = $r['iTotalDisplayRecords'] = count($r['aaData']);
-    echo json_encode($r);
-  }
-
   public function ListadoDeMesas()
   {
       echo json_encode($this->MmesasPorRecinto->ListadoDeMesas());

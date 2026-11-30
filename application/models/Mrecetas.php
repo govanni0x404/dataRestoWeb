@@ -246,21 +246,6 @@ class Mrecetas extends CI_Model
 		}
 	}
 
-	public function updateInsumoDelete($idReceta, $idDetalle, $idInsumo)
-	{
-		if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
-			redirect(base_url());
-		}
-		$this->load->helper('tenant'); $this->db = get_tenant_db($this);
-		$sql = "UPDATE detalle_receta SET vigente = false where id_receta = ? and id_detalle_receta not in ? and id_insumo not in ?";
-		if ($this->db->field_exists('id_subreceta_web', 'detalle_receta')) $sql .= ' AND id_subreceta_web IS NULL';
-		// Lista vacía: "not in ()" es SQL inválido, se usa (0) que no coincide con ningún id
-		$detalles = $this->listaIds($idDetalle) ?: array(0);
-		$insumos = $this->listaIds($idInsumo) ?: array(0);
-		$this->db->simple_query($this->db->compile_binds($sql, array((int)$idReceta, $detalles, $insumos)));
-		return 1;
-	}
-
 	public function grabarNuevaFamiliaReceta($id, $data)
 	{
 		if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {

@@ -438,21 +438,6 @@ class Mlogin extends CI_Model
 		return null;
 	}
 
-	/** Empresas del usuario (selector "Cambiar Empresa"). Mismo formato de antes: JSON [{id_cliente, nombre_cliente, nombre_fantasia, ...}]. */
-	public function getListaDeClientesParaElUsuario()
-	{
-		if (strlen((string)$this->session->userdata('rut_cliente')) === 0) {
-			return null;
-		}
-		$r = $this->_postBearer('empresas_usuario', array());
-		$dec = is_array($r['decoded']) ? $r['decoded'] : array();
-		$filas = ($r['http_code'] === 200 && !empty($dec['ok']) && is_array($dec['data'] ?? null)) ? $dec['data'] : array();
-		if ($r['http_code'] !== 200) {
-			log_message('error', sprintf('[MLOGIN][empresas_usuario][FAIL] http=%d msg="%s"', $r['http_code'], substr((string)($dec['mensaje'] ?? $r['curl_error']), 0, 160)));
-		}
-		return json_encode($filas);
-	}
-
 	/** Conexiones del cliente. Mismo formato de antes: JSON [{nombre_conexion}]. */
 	public function obtenerListaConexionesUsuario($idCliente)
 	{

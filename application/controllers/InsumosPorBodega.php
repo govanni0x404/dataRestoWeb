@@ -6,7 +6,7 @@ class InsumosPorBodega extends CI_Controller
 	function __construct()
 	{
 		parent::__construct();
-		$this->load->model(array('MinsumosPorBodega', 'Mroles'));
+		$this->load->model(array('MinsumosPorBodega'));
 	}
 
 	public function index()
@@ -16,7 +16,6 @@ class InsumosPorBodega extends CI_Controller
 		}
 		$data = array(
 			'nombreUsuario' => $this->session->userdata('nombre_usuario'),
-			//'modulosDisponibles' => json_decode($this->Mroles->modulosDisponibles($this->session->userdata('id_rol')), true)
 		);
 		$this->load->view('menuTop.php', $data);
 		$this->load->view('insumosporbodega/insumosporbodega.php');
@@ -34,14 +33,6 @@ class InsumosPorBodega extends CI_Controller
 		echo json_encode($this->MinsumosPorBodega->inventarioPorBodega($id_bodega, $id_grupo_insumo));
 	}
 
-	public function consultaBodegas()
-	{
-		if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
-			redirect(base_url()); //redireccionar al login
-		}
-		echo json_encode($this->MinsumosPorBodega->consultaBodegas());
-	}
-
 	public function detalleStockInsumos()
 	{
 		if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
@@ -51,11 +42,4 @@ class InsumosPorBodega extends CI_Controller
 		echo json_encode($this->MinsumosPorBodega->detalleStockInsumos($id_insumo));
 	}
 
-	public function descuentosInsumos()
-	{
-		if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
-			redirect(base_url());
-		}
-		echo json_encode($this->MinsumosPorBodega->descuentosInsumos());
-	}
 }

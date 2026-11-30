@@ -49,8 +49,7 @@ $token = $t[1];
 
 $saltar = array('Login', 'Welcome', 'Despliegue', 'ApiMovil', 'AgenteImpresion', 'ImagenImpresion', 'ImagenProducto');
 $leer = '/^(listado|listar|obtener|cargar|buscar|ver|get|consultar|resumen|total|detalle|mostrar|traer|lista)/i';
-// ean13: obtenerEAN13 avanza el correlativo de códigos de barras en la base (no es solo lectura)
-$escribe = '/grabar|guardar|eliminar|borrar|anular|actualizar|crear|insert|update|delete|cerrar|abrir|cobrar|pagar|imprimir|enviar|liberar|mover|pdf|ean13/i';
+$escribe = '/grabar|guardar|eliminar|borrar|anular|actualizar|crear|insert|update|delete|cerrar|abrir|cobrar|pagar|imprimir|enviar|liberar|mover|pdf/i';
 $fallas = array();
 $revisadas = 0;
 foreach (glob($raiz . '/application/controllers/*.php') as $archivo) {

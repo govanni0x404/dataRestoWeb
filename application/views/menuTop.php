@@ -184,45 +184,6 @@
     <link rel="apple-touch-icon" type="image/x-icon" sizes="114x114" href="<?php echo base_url() ?>assets/dist/img/ico/datamaule36x36.png">
     <link rel="apple-touch-icon" type="image/x-icon" sizes="144x144" href="<?php echo base_url() ?>assets/dist/img/ico/datamaule36x36.png">
 
-    <!-- Start Global Mandatory Style
-        =====================================================================-->
-    <!-- <link href="<?php echo base_url() ?>assets/dist/css/base.css" rel="stylesheet" type="text/css" /> -->
-    <!-- End Global Mandatory Style
-        =====================================================================-->
-    <!-- Start page Label Plugins
-        =====================================================================-->
-    <!-- Toastr css -->
-    <!-- <link href="<?php echo base_url() ?>assets/plugins/toastr/toastr.min.css" rel="stylesheet" type="text/css" /> -->
-    <!-- Emojionearea -->
-    <!-- <link href="<?php echo base_url() ?>assets/plugins/emojionearea/emojionearea.min.css" rel="stylesheet" type="text/css" /> -->
-    <!-- Monthly css -->
-    <!-- <link href="<?php echo base_url() ?>assets/plugins/monthly/monthly.min.css" rel="stylesheet" type="text/css" /> -->
-    <!-- amchat css -->
-    <!-- <link href="<?php echo base_url() ?>assets/plugins/amcharts/export.css" rel="stylesheet" type="text/css" /> -->
-    <!-- DATATABLES CSS -->
-    <!-- <link href="<?php echo base_url() ?>assets/plugins/datatables/datatables.css" rel="stylesheet" type="text/css" /> -->
-    <!-- <link href="https://cdn.datatables.net/1.13.3/css/jquery.dataTables.css"> -->
-    <!-- End page Label Plugins
-        =====================================================================-->
-    <!-- Start Theme Layout Style
-        =====================================================================-->
-    <!-- Theme style -->
-    <!-- <link href="<?php echo base_url() ?>assets/dist/css/component_ui.css" rel="stylesheet" type="text/css" /> -->
-    <!-- Theme style rtl -->
-    <!--<link href="<?php echo base_url() ?>assets/dist/css/component_ui_rtl.css" rel="stylesheet" type="text/css"/>-->
-    <!-- Custom css -->
-    <!-- <link href="<?php echo base_url() ?>assets/dist/css/custom.css" rel="stylesheet" type="text/css" /> -->
-    <!-- <link href="<?php echo base_url() ?>assets/bootstrap/css/bootstrap.css" rel="stylesheet" type="text/css" /> -->
-
-    <!-- End Theme Layout Style
-
-
-
-        =====================================================================-->
-
-
-    <!-- <link href="<?php echo base_url() ?>assets/dist/css/imagenes.css" rel="stylesheet" type="text/css" /> -->
-
     <script>
         // Barra lateral contraída (preferencia guardada en este navegador): se marca antes de pintar para que no salte
         try { if (localStorage.getItem('restoWeb.lateralMini') === '1') document.documentElement.className += ' t-lateral-mini'; } catch (e) {}
@@ -230,26 +191,17 @@
     <!-- ========== Css Files ========== -->
     <link href="<?php echo base_url() ?>assets/bootstrap/css/bootstrap.css" rel="stylesheet" type="text/css" />
     <link href="<?php echo base_url() ?>assets/dist/css/base.css" rel="stylesheet" type="text/css" />
-    <!-- <link href="<?php echo base_url() ?>assets/bootstrap/css/bootstrap.min.css" rel="stylesheet" type="text/css" /> -->
-    <link href="<?php echo base_url() ?>assets/plugins/emojionearea/emojionearea.min.css" rel="stylesheet" type="text/css" />
-    <link href="<?php echo base_url() ?>assets/plugins/monthly/monthly.min.css" rel="stylesheet" type="text/css" />
-    <link href="<?php echo base_url() ?>assets/plugins/amcharts/export.css" rel="stylesheet" type="text/css" />
     <link href="<?php echo base_url() ?>assets/plugins/toastr/toastr.min.css" rel="stylesheet" type="text/css" />
     <link href="<?php echo base_url() ?>assets/dist/css/component_ui.min.css" rel="stylesheet" type="text/css" />
-    <!-- <link id=defaultTheme href="<?php echo base_url() ?>assets/dist/css/skins/skin-dark.css" rel="stylesheet" type="text/css" /> -->
-    <!--carpeta asset/dist/skins-->
     <link href="<?php echo base_url() ?>assets/dist/css/custom.css?v=2" rel="stylesheet" type="text/css" />
-    <link href="<?php echo base_url() ?>assets/plugins/dropzone/dist/min/dropzone.min.css" rel="stylesheet" type="text/css" />
     <link href="<?php echo base_url() ?>assets/plugins/datatables/datatables.css" rel="stylesheet" type="text/css" />
-    <!-- <link href="<?php echo base_url() ?>assets/plugins/datatables/buttons.bootstrap.css" rel="stylesheet" type="text/css" /> -->
     <link href="<?php echo base_url() ?>assets/plugins/datatables/responsive.dataTables.css" rel="stylesheet" type="text/css" />
-    <!-- <link href="https://cdn.datatables.net/responsive/2.2.7/css/responsive.dataTables.min.css" rel="stylesheet" type="text/css"> -->
     <link href="<?php echo base_url() ?>assets/plugins/sweetalert/sweetalert.css" rel="stylesheet" type="text/css" />
     <link href="<?php echo base_url() ?>/assets/plugins/select2/select2.css" rel="stylesheet" />
     <link href="<?php echo base_url() ?>/assets/plugins/date-range-picker/daterangepicker.css" rel="stylesheet" />
     <link href="<?php echo base_url() ?>assets/dist/css/theme.css?v=30" rel="stylesheet" type="text/css" />
     <link href="<?php echo base_url() ?>assets/dist/css/tema-f.css?v=9" rel="stylesheet" type="text/css" />
-    <link id="restoTemaOscuro" href="<?php echo base_url() ?>assets/dist/css/tema-oscuro.css?v=5" rel="stylesheet" media="screen and (prefers-color-scheme: dark)">
+    <link id="restoTemaOscuro" href="<?php echo base_url() ?>assets/dist/css/tema-oscuro.css?v=6" rel="stylesheet" media="screen and (prefers-color-scheme: dark)">
     <link href="<?php echo base_url() ?>assets/dist/css/diseno-responsivo.css?v=1" rel="stylesheet" media="screen">
     <link href="<?php echo base_url() ?>assets/dist/css/tablas-responsivas.css?v=1" rel="stylesheet" media="screen">
     <script>

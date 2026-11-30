@@ -6,7 +6,7 @@ class FamiliasReceta extends CI_Controller
     function __construct()
     {
         parent::__construct();
-        $this->load->model(array('MfamiliasReceta', 'Mroles'));
+        $this->load->model(array('MfamiliasReceta'));
     }
 
     public function index()
@@ -16,8 +16,6 @@ class FamiliasReceta extends CI_Controller
         }
         $data = array(
             'nombreUsuario' => $this->session->userdata('nombre_usuario'),
-            //'modulosDisponibles' => json_decode($this->Mroles->modulosDisponibles($this->session->userdata('id_rol')), true),
-            //'verificarSiEsAdmin' => json_decode($this->Mroles->verificarSiEsAdmin($this->session->userdata('id_rol')), true)
         );
         $this->load->view('menuTop.php', $data);
         $this->load->view('familiasReceta/familiasReceta.php');

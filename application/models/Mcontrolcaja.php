@@ -278,17 +278,6 @@ class Mcontrolcaja extends CI_Model
 			AND (id_software IS NULL OR id_software = ?) LIMIT 1', array((int)RESTO_ID_SOFTWARE))->row();
 	}
 
-	/** Valida la caja elegida al abrir: vigente, de este sistema y libre. */
-	public function validarParaAbrir($id, $idUsuario)
-	{
-		foreach ($this->paraAbrir($idUsuario) as $c) {
-			if ($c['id'] !== (int)$id) continue;
-			if ($c['ocupada_por'] !== '') throw new Exception('La ' . ($c['nombre'] ?: 'caja') . ' ya está abierta por ' . $c['ocupada_por'] . '. Elige otra caja.', 409);
-			return $c;
-		}
-		throw new Exception('Elige una caja vigente para abrir', 400);
-	}
-
 	// ---------------- Apoyo ----------------
 
 	private function listas()

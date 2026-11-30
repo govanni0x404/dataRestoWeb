@@ -8,18 +8,6 @@ class MinsumosPorBodega extends CI_Model
 		parent::__construct();
 	}
 
-	public function consultaBodegas()
-	{
-		if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
-			redirect(base_url());//redireccionar al login
-		}
-		$this->load->helper('tenant'); $this->db = get_tenant_db($this);
-		$q = "SELECT * from bodega";
-
-		$query = $this->db->query($q)->result();
-		return $query;
-	}
-
 	public function inventarioPorBodega($id_bodega, $id_grupo_insumo)
 	{
 		if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
@@ -97,25 +85,4 @@ class MinsumosPorBodega extends CI_Model
 		return $query;
 	}
 
-	public function descuentosInsumos()
-	{
-		if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
-			redirect(base_url());//redireccionar al login
-		}
-		$this->load->helper('tenant'); $this->db = get_tenant_db($this);
-		$q = "SELECT coalesce(sum((((i.umedida_inventario/i.umedida_receta)*dr.cantidad)/r.rendimiento)*dc.cantidad), 0) as cantidad_salida, i.nombre_insumo, i.id_insumo
-		from detalle_receta dr
-		left outer join insumo i on dr.id_insumo = i.id_insumo
-		left outer  join receta r on dr.id_receta = r.id_receta
-		left outer  join producto p on r.id_receta = p.id_receta
-		left outer  join detalle_cotizacion dc on p.id_producto = dc.id_producto
-		left outer join stock_insumo si on i.id_insumo = si.id_insumo
-		left outer join cotizacion co on dc.id_cotizacion = co.id_cotizacion
-		where dc.vigente = true and dc.es_merma = false and dc.esmerma = false and dc.eseliminado = false and dc.esanulado = false and co.pagado = false
-		group by i.id_insumo
-		order by 2";
-
-		$query = $this->db->query($q)->result();
-		return $query;
-	}
 }

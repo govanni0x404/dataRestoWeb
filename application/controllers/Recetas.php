@@ -6,7 +6,7 @@ class Recetas extends CI_Controller
 	function __construct()
 	{
 		parent::__construct();
-		$this->load->model(array('Mrecetas', 'Mroles'));
+		$this->load->model(array('Mrecetas'));
 	}
 
 	public function index()
@@ -165,19 +165,6 @@ class Recetas extends CI_Controller
 				'message' => 'Error al guardar: ' . $e->getMessage()
 			));
 		}
-	}
-
-	public function updateInsumoDelete()
-	{
-		if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
-			redirect(base_url());
-		}
-		$idReceta = $this->input->post('id_receta');
-		$idDetalle = $this->input->post('detalleReceta');
-		$idInsumo = $this->input->post('id_insumo');
-
-		$r = $this->Mrecetas->updateInsumoDelete($idReceta, $idDetalle, $idInsumo);
-		echo json_encode($r);
 	}
 
 	public function grabarNuevaFamiliaReceta()

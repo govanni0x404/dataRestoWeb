@@ -49,8 +49,6 @@
 <script src="<?php echo base_url() ?>assets/plugins/lobipanel/lobipanel.js"></script>
 <!-- bootsnav js -->
 <script src="<?php echo base_url() ?>assets/plugins/bootsnav/js/bootsnav.min.js"></script>
-<!-- SlimScroll js -->
-<script src="<?php echo base_url() ?>assets/plugins/slimScroll/jquery.slimscroll.min.js"></script>
 <!-- FastClick js-->
 <script src="<?php echo base_url() ?>assets/plugins/fastclick/fastclick.min.js"></script>
 <!-- End Core Plugins
@@ -104,27 +102,8 @@
     border-radius: 8px; color: #9ca3af; font-size: 22px; font-weight: 400; line-height: 28px; text-align: center; opacity: 1; text-shadow: none; }
   #toast-container .toast-close-button:hover, #toast-container .toast-close-button:focus { background: #f3f4f6; color: #111827; outline: none; }
 </style>
-<!-- Sparkline js -->
-<script src="<?php echo base_url() ?>assets/plugins/sparkline/sparkline.min.js"></script>
-<script src="<?php echo base_url() ?>assets/plugins/sparkline/sparkline-active.js"></script>
-<!-- Counterup js -->
-<script src="<?php echo base_url() ?>assets/plugins/counterup/jquery.counterup.min.js"></script>
-<script src="<?php echo base_url() ?>assets/plugins/counterup/waypoints.js"></script>
-<!-- Emojionearea -->
-<script src="<?php echo base_url() ?>assets/plugins/emojionearea/emojionearea.min.js"></script>
-<!-- Monthly js -->
-<script src="<?php echo base_url() ?>assets/plugins/monthly/monthly.min.js"></script>
-<!-- amchat js -->
-<script src="<?php echo base_url() ?>assets/plugins/amcharts/amcharts.js"></script>
-<script src="<?php echo base_url() ?>assets/plugins/amcharts/ammap.js"></script>
-<script src="<?php echo base_url() ?>assets/plugins/amcharts/worldLow.js"></script>
-<script src="<?php echo base_url() ?>assets/plugins/amcharts/serial.js"></script>
-<!--<script src="<?php echo base_url() ?>assets/plugins/amcharts/export.min.js"></script>-->
-<script src="<?php echo base_url() ?>assets/plugins/amcharts/export.min.js"></script>
-<script src="<?php echo base_url() ?>assets/plugins/amcharts/light.js"></script>
-<script src="<?php echo base_url() ?>assets/plugins/amcharts/pie.js"></script>
-<!-- datatables -->
-<script src="<?php echo base_url() ?>assets/plugins/amcharts/plugins/export/libs/jszip/jszip.min.js"></script>
+<!-- Exportar tablas a Excel (botón Excel de DataTables) -->
+<script src="<?php echo base_url() ?>assets/vendor/jszip.min.js"></script>
 <script src="<?php echo base_url() ?>assets/plugins/datatables/dataTables.min.js"></script>
 <script src="<?php echo base_url() ?>assets/plugins/datatables/dataTables.responsive.js"></script>
 <script src="<?php echo base_url() ?>assets/dist/js/tablas-responsivas.js?v=1"></script>
@@ -148,11 +127,8 @@
     } });
   }
 </script>
-<!-- <script src="<?php echo base_url() ?>assets/plugins/datatables/buttons.bootstrap.js"></script> -->
 <script src="<?php echo base_url() ?>assets/vendor/chart-3.9.1.min.js"></script>
-<!-- <script type="text/javascript" src="https://cdn.datatables.net/responsive/2.2.7/js/dataTables.responsive.min.js"></script> -->
 
-<!-- <script src="https://cdn.jsdelivr.net/jquery/latest/jquery.min.js"></script> -->
 <script src="<?php echo base_url() ?>assets/vendor/moment-2.30.1.min.js"></script>
 <script src="<?php echo base_url() ?>assets/plugins/date-range-picker/daterangepicker.js"></script>
 <!-- Start Theme label Script

@@ -8,37 +8,6 @@ class Mproduccion extends CI_Model
         parent::__construct();
     }
 
-    public function listadoProducciones()
-    {
-        if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
-            redirect(base_url());
-        }
-        
-        $this->load->helper('tenant'); $this->db = get_tenant_db($this);
-        
-        $q = "SELECT 
-                p.id_produccion,
-                p.fecha,
-                p.id_insumo,
-                i.nombre_insumo,
-                p.id_bodega,
-                b.nombre_bodega,
-                p.cantidad,
-                p.stock_actual,
-                p.nuevo_stock,
-                p.costo_total,
-                p.costo_unitario,
-                p.observaciones,
-                to_char(p.fecha_transaccion, 'DD/MM/YYYY HH24:MI:SS') as fecha_transaccion
-            FROM produccion p
-            LEFT JOIN insumo i ON p.id_insumo = i.id_insumo
-            LEFT JOIN bodega b ON p.id_bodega = b.id_bodega
-            ORDER BY p.fecha DESC";
-
-        $consulta = $this->db->query($q);
-        return $consulta->result();
-    }
-
     public function grabarProduccion($data)
     {
         if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
