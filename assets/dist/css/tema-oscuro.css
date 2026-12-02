@@ -70,7 +70,8 @@ html body :is(.panel, .box, .t-card, .t-kpi, .t-filtros, .nav.nav-tabs[class*="f
     color: var(--t-texto);
     border-color: var(--t-borde);
 }
-html body .panel-body { background: var(--t-superficie); color: var(--t-texto); }
+/* v1.58.4: también dentro de pestañas (component_ui pinta .tab-content .panel-body de blanco; ej. Ventas por familia del Dashboard) */
+html body .panel-body, html body .tab-content .panel-body { background: var(--t-superficie); color: var(--t-texto); }
 html body .panel-heading .panel-title i { color: var(--t-enlace); }
 html body :is(.panel > .panel-heading, .panel-heading.btn-success, .modal-header, .modal-header.btn-success,
     .modal-header.btn-success:hover, .popover-title) {

@@ -219,7 +219,8 @@ class Mdashboard extends CI_Model
                 /*'neto' => $key->neto,
                 'iva' => $key->iva,*/
                 'total' => $key->total,
-                'id_divpedido' => ($key->id_divpedido == 0 ? '<h5>NO</h5>' : '<h5>SI</h5>'),
+                // v1.58.4: solo el texto. Con <h5> se veían las etiquetas: las tablas muestran como texto lo que llega (dt-escapar.js)
+                'id_divpedido' => ($key->id_divpedido == 0 ? 'NO' : 'SI'),
                 'btnVerMesas' => '<button type="button" onclick="detalleMesas(' . $key->id_cotizacion . ')" class="btn btn-labeled btn-success m-b-5" data-toggle="modal" data-target="#modal-success"><span class="btn-label"><i class="glyphicon glyphicon-ok"></i></span>Ver Detalle</button>',
                 "test" => "",
 

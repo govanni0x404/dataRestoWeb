@@ -201,7 +201,7 @@
     <link href="<?php echo base_url() ?>/assets/plugins/date-range-picker/daterangepicker.css" rel="stylesheet" />
     <link href="<?php echo base_url() ?>assets/dist/css/theme.css?v=32" rel="stylesheet" type="text/css" />
     <link href="<?php echo base_url() ?>assets/dist/css/tema-f.css?v=9" rel="stylesheet" type="text/css" />
-    <link id="restoTemaOscuro" href="<?php echo base_url() ?>assets/dist/css/tema-oscuro.css?v=8" rel="stylesheet" media="screen and (prefers-color-scheme: dark)">
+    <link id="restoTemaOscuro" href="<?php echo base_url() ?>assets/dist/css/tema-oscuro.css?v=9" rel="stylesheet" media="screen and (prefers-color-scheme: dark)">
     <link href="<?php echo base_url() ?>assets/dist/css/diseno-responsivo.css?v=3" rel="stylesheet" media="screen">
     <link href="<?php echo base_url() ?>assets/dist/css/tablas-responsivas.css?v=3" rel="stylesheet" media="screen">
     <script>

@@ -565,6 +565,28 @@
         document.getElementById('chartFamilias'),
         configFamilias,
     );
+    // v1.58.4: la letra de la leyenda y el borde entre las partes toman los colores del tema (antes, fijos para el modo
+    // claro: en modo oscuro la leyenda no se leía). Se vuelven a tomar al cambiar la apariencia en el menú o en el equipo.
+    function coloresTemaFamilias() {
+        var css = getComputedStyle(document.documentElement);
+        var texto = css.getPropertyValue('--t-texto').trim() || '#3A2A22';
+        var superficie = css.getPropertyValue('--t-superficie').trim() || '#FFFFFF';
+        chartFamilias.options.plugins.legend.labels.color = texto;
+        chartFamilias.options.borderColor = superficie;
+        chartFamilias.options.hoverBorderColor = superficie;
+    }
+    function repintarFamilias() {
+        // dos cuadros: el menú aplica la apariencia en el siguiente cuadro (menuFooter.php)
+        requestAnimationFrame(function () { requestAnimationFrame(function () { coloresTemaFamilias(); chartFamilias.update('none'); }); });
+    }
+    coloresTemaFamilias();
+    $(document).on('change', '#restoApariencia', repintarFamilias);
+    $(window).on('storage', repintarFamilias);
+    if (window.matchMedia) {
+        var mqFamilias = window.matchMedia('(prefers-color-scheme: dark)');
+        if (mqFamilias.addEventListener) mqFamilias.addEventListener('change', repintarFamilias);
+        else if (mqFamilias.addListener) mqFamilias.addListener(repintarFamilias);
+    }
 
     function pieChartFamilias(id_caja, desde, hasta) {
         //pie chart
@@ -587,6 +609,7 @@
                 } else {
                     $('#grafico').show();
                 }
+                coloresTemaFamilias();
                 chartFamilias.update();
             } catch (e) {
                 console.log(e);
@@ -1125,8 +1148,7 @@
             {
                 mData: "id_divpedido",
                 "width": "1%",
-                className: "text-center",
-                html: true // el servidor manda <h5>SI/NO</h5>; sin esto se veía el texto con las etiquetas
+                className: "text-center"   // SI / NO (v1.58.4)
             },
             {
                 mData: "btnVerMesas",
