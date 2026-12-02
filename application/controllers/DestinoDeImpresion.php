@@ -37,20 +37,28 @@ class DestinoDeImpresion extends CI_Controller
 	}
 
 	/**
-	 * 14-11-2026: descarga el instalador del agente de impresión local (impresionWeb.exe, puerto 5050) para instalarlo en
-	 * el computador de la caja de cada cliente. Está en instaladores/impresionWeb.exe; para actualizarlo se reemplaza
-	 * ese archivo. Solo con sesión iniciada (y el permiso del módulo, que revisa el hook Permisos).
+	 * 14-11-2026: descarga el agente de impresión local (impresionWeb.exe, puerto 5050) para instalarlo en el computador de
+	 * la caja de cada cliente. Solo con sesión iniciada (y el permiso del módulo, que revisa el hook Permisos).
+	 * v1.60.2: el servicio de impresión 3.0 viene en una carpeta (impresionWeb.exe + _internal, no funciona el .exe solo),
+	 * así que se entrega instaladores/impresionWeb.zip con la carpeta completa. Si el .zip no está en el servidor, se
+	 * entrega el impresionWeb.exe anterior (un solo archivo), como antes. Para actualizarlo se reemplaza el .zip.
 	 */
 	public function descargarAgenteLocal()
 	{
 		if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
 			redirect(base_url());
 		}
-		$ruta = FCPATH . 'instaladores' . DIRECTORY_SEPARATOR . 'impresionWeb.exe';
-		if (!is_file($ruta) || !is_readable($ruta)) {
-			show_error('El instalador del agente de impresión no está en el servidor (instaladores/impresionWeb.exe).', 404, 'Instalador no disponible');
+		$dir = FCPATH . 'instaladores' . DIRECTORY_SEPARATOR;
+		$ruta = null;
+		foreach (array('impresionWeb.zip', 'impresionWeb.exe') as $f) {
+			if (is_file($dir . $f) && is_readable($dir . $f)) { $ruta = $dir . $f; break; }
+		}
+		if (!$ruta) {
+			show_error('El agente de impresión no está en el servidor (instaladores/impresionWeb.zip).', 404, 'Instalador no disponible');
 			return;
 		}
+		// Sin la sesión abierta mientras baja el archivo (25 MB): las otras pantallas del usuario no quedan esperando
+		session_write_close();
 		$this->load->helper('download');
 		force_download($ruta, NULL);
 	}

@@ -59,7 +59,9 @@
             <div class="t-acciones">
                 <!-- 14-11-2026: instalador del agente de impresión local (puerto 5050) para el equipo de la caja del cliente.
                      17-11-2026: es el único que se usa; se quitaron "Agente de impresión (Windows)" y el acceso directo .bat -->
-                <a href="<?php echo base_url() ?>index.php/DestinoDeImpresion/descargarAgenteLocal" download="impresionWeb.exe" class="btn btn-default" title="Instalar en el computador de la caja (Windows). Es el que imprime boletas y comandas en las impresoras del local."><i class="fa fa-download"></i> Descargar agente de impresión local (.exe)</a>
+                <!-- v1.60.2: el servicio de impresión 3.0 se descarga en .zip (la carpeta completa: el .exe no funciona sin _internal) -->
+                <?php $agenteZip = is_file(FCPATH . 'instaladores/impresionWeb.zip'); ?>
+                <a href="<?php echo base_url() ?>index.php/DestinoDeImpresion/descargarAgenteLocal" download="<?php echo $agenteZip ? 'impresionWeb.zip' : 'impresionWeb.exe'; ?>" class="btn btn-default" title="<?php echo $agenteZip ? 'Para el computador de la caja (Windows): descomprime el .zip y abre impresionWeb.exe que está dentro de la carpeta impresionWeb. Deja la carpeta completa (no muevas el .exe solo). Es el que imprime boletas y comandas en las impresoras del local.' : 'Instalar en el computador de la caja (Windows). Es el que imprime boletas y comandas en las impresoras del local.'; ?>"><i class="fa fa-download"></i> Descargar servicio de impresión<?php echo $agenteZip ? ' 3.0 (.zip)' : ' (.exe)'; ?></a>
                 <button onclick="AbrirModalNuevoDestinoDeImpresion()" type="button" class="btn btn-primary"><i class="fa fa-plus"></i> Crear Nuevo Destino De Impresion</button>
             </div>
           </div>
