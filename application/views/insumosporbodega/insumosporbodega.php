@@ -5,13 +5,20 @@ $date->modify('last day of this month');
 $fechaActual = date('Y-m-d');
 ?>
 <link href="<?php echo base_url() ?>assets/dist/css/reportes.css" rel="stylesheet" type="text/css" />
+<style>
+    .stock-ir-kardex { display: inline-block; width: fit-content; align-self: flex-start; margin: 6px 0 4px; padding: 5px 12px; border-radius: 8px; background: rgba(255, 255, 255, .92);
+        color: #14532D !important; font-size: 13px; font-weight: 700; text-decoration: none !important; }
+    .stock-ir-kardex:hover, .stock-ir-kardex:focus { background: #fff; color: #166534 !important; }
+    .stock-ir-kardex i { margin-right: 4px; }
+</style>
 <div class="content-header rep-encabezado">
     <div class="header-icon">
         <i class="pe-7s-box2"></i>
     </div>
     <div class="header-title">
         <h1>Stock</h1>
-        <small><a href="<?= html_escape(base_url('index.php/InsumosPorBodega/kardex')) ?>">Kardex de insumos</a></small>
+        <!-- v1.58.5: botón claro sobre la foto del encabezado (antes un enlace rojo que casi no se leía) -->
+        <a class="stock-ir-kardex" href="<?= html_escape(base_url('index.php/InsumosPorBodega/kardex')) ?>"><i class="fa fa-history" aria-hidden="true"></i> Ver Kardex de insumos</a>
         <ol class="breadcrumb">
             <li><a href="<?php echo base_url() ?>index.php/Dashboard"><i class="pe-7s-home"></i>Reportes</a></li>
             <li class="active">Stock Por Bodega</li>

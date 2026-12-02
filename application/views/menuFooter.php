@@ -690,9 +690,11 @@
         n++;
         if (reNum.test(t) && /\d/.test(t) && t.length < 20) num++;
       });
-      if (!n) return 't';
-      if (ctl / n >= .6) return 'c';
-      return num / n >= .7 ? 'n' : 't';
+      // v1.58.5: las clases son col-t / col-n / col-c (theme.css). Antes ponía "t", "n" y "c", que no tienen estilo,
+      // y las cifras quedaban a la izquierda en todas las tablas.
+      if (!n) return 'col-t';
+      if (ctl / n >= .6) return 'col-c';
+      return num / n >= .7 ? 'col-n' : 'col-t';
     }
     function marca($th, $celdas, clase) {
       var todos = $th.add($celdas);
@@ -707,7 +709,9 @@
           var $celdas = $(this.nodes());
           var $h = $(this.header());
           var $hClon = $t.closest('.dataTables_scroll').find('.dataTables_scrollHead th').eq(this.index());
-          marca($h.add($hClon), $celdas, tipo($celdas));
+          // v1.58.5: la fila de totales (pie) se alinea igual que su columna
+          var $pie = $(this.footer()).add($t.closest('.dataTables_scroll').find('.dataTables_scrollFoot tfoot tr').first().children().eq(this.index()));
+          marca($h.add($hClon).add($pie), $celdas, tipo($celdas));
         });
         return;
       }

@@ -131,11 +131,11 @@ if ($c === 409) {
 	$docKardex = new DOMDocument();
 	@$docKardex->loadHTML($htmlKardex);
 	$xpath = new DOMXPath($docKardex);
-	$nodos = $xpath->query("//td[normalize-space(.) = 'Caja #$idCaja']/following-sibling::td[contains(@class, 'kardex-cantidad')]");
+	$nodos = $xpath->query("//td[contains(@class, 'kardex-origen')][contains(normalize-space(.), 'Caja N° $idCaja')]/following-sibling::td[contains(@class, 'kardex-cantidad')]");
 	$saldosKardex = array();
 	foreach ($nodos as $nodo) $saldosKardex[] = trim($nodo->textContent);
-	revisar('el Kardex muestra 15 antes, entrada 0, salida 8 y 7 después',
-		$codigoKardex === 200 && $saldosKardex === array('15', '0', '8', '7'), json_encode($saldosKardex));
+	revisar('el Kardex muestra 15 antes, sin entrada, salida 8 y 7 después',
+		$codigoKardex === 200 && $saldosKardex === array('15', '', '−8', '7'), json_encode($saldosKardex, JSON_UNESCAPED_UNICODE));
 }
 
 echo "Lista de Insumos:\n";

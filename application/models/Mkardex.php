@@ -21,15 +21,57 @@ class Mkardex extends CI_Model
         $disponible = in_array($r->disponible, array(true, 't'), true);
         $movimientos = array();
         $siguiente = false;
+        $resumen = null;
         if ($disponible && $insumo) {
-            $movimientos = $this->movimientos($db, $filtros);
+            list($desde, $params) = $this->consulta($db, $filtros);
+            $movimientos = $this->movimientos($db, $desde, $params, $filtros['pagina']);
             $siguiente = count($movimientos) > self::POR_PAGINA;
             if ($siguiente) array_pop($movimientos);
+            $resumen = $this->resumen($db, $desde, $params, $filtros);
         }
-        return compact('insumos', 'insumo', 'bodegas', 'disponible', 'movimientos', 'siguiente');
+        return compact('insumos', 'insumo', 'bodegas', 'disponible', 'movimientos', 'siguiente', 'resumen');
     }
 
-    private function movimientos($db, $filtros)
+    /**
+     * v1.58.5: resumen arriba de la tabla. Stock actual (de la bodega elegida o de todas) y, en lo que muestra la
+     * consulta (fechas y bodega), cuánto entró, cuánto salió y cuántos movimientos hay.
+     */
+    private function resumen($db, $desde, $params, $filtros)
+    {
+        $t = $db->query("SELECT count(*) AS movimientos,
+                COALESCE(sum(GREATEST(m.cantidad, 0)), 0) AS entradas, COALESCE(sum(GREATEST(-m.cantidad, 0)), 0) AS salidas
+            FROM $desde", $params)->row();
+        $stock = $db->query('SELECT COALESCE(round(sum(saldo::numeric), 9), 0) AS stock FROM stock_insumo
+            WHERE id_insumo = ?' . ($filtros['bodega'] > 0 ? ' AND id_bodega = ?' : ''),
+            $filtros['bodega'] > 0 ? array($filtros['insumo'], $filtros['bodega']) : array($filtros['insumo']))->row();
+        return array('stock' => (float)$stock->stock, 'entradas' => (float)$t->entradas, 'salidas' => (float)$t->salidas,
+            'movimientos' => (int)$t->movimientos);
+    }
+
+    private function movimientos($db, $desde, $params, $pagina)
+    {
+        $params[] = self::POR_PAGINA + 1;
+        $params[] = ($pagina - 1) * self::POR_PAGINA;
+        // Los documentos antiguos pueden traer saldos por defecto o redondeo propio.
+        $filas = $db->query("SELECT m.*, b.nombre_bodega,
+                to_char(m.fecha, 'DD/MM/YYYY') AS dia,
+                CASE WHEN m.con_hora THEN to_char(m.fecha, 'HH24:MI:SS') END AS hora,
+                COALESCE(NULLIF(trim(m.usuario), ''), NULLIF(trim(u.nombre_usuario), '')) AS nombre_usuario
+            FROM $desde
+            ORDER BY m.fecha DESC NULLS LAST, m.historico, m.orden DESC, m.origen
+            LIMIT ? OFFSET ?", $params)->result();
+        foreach ($filas as $fila) {
+            if (!in_array($fila->historico, array(true, 't'), true)) continue;
+            if ($fila->stock_antes === null || $fila->stock_despues === null
+                || abs((float)$fila->stock_despues - (float)$fila->stock_antes - (float)$fila->cantidad) > 0.000001) {
+                $fila->stock_antes = $fila->stock_despues = null;
+            }
+        }
+        return $filas;
+    }
+
+    /** "FROM ..." de los movimientos del insumo con los filtros, y sus parámetros (lo usan la tabla y el resumen). */
+    private function consulta($db, $filtros)
     {
         $idInsumo = $filtros['insumo'];
         // Se parte del saldo de cada bodega y se revierten los movimientos posteriores.
@@ -73,28 +115,11 @@ class Mkardex extends CI_Model
             $donde[] = 'm.fecha < ?::date + 1';
             $params[] = $filtros['hasta'];
         }
-        $params[] = self::POR_PAGINA + 1;
-        $params[] = ($filtros['pagina'] - 1) * self::POR_PAGINA;
-
-        // Los documentos antiguos pueden traer saldos por defecto o redondeo propio.
-        $filas = $db->query("SELECT m.*, b.nombre_bodega,
-                to_char(m.fecha, 'DD/MM/YYYY') AS dia,
-                CASE WHEN m.con_hora THEN to_char(m.fecha, 'HH24:MI:SS') END AS hora,
-                COALESCE(NULLIF(trim(m.usuario), ''), NULLIF(trim(u.nombre_usuario), '')) AS nombre_usuario
-            FROM (" . implode(" UNION ALL ", $sql) . ") m
+        $desde = "(" . implode(" UNION ALL ", $sql) . ") m
             LEFT JOIN bodega b ON b.id_bodega = m.id_bodega
             LEFT JOIN usuario u ON u.id_usuario = m.id_usuario
-            " . ($donde ? 'WHERE ' . implode(' AND ', $donde) : '') . "
-            ORDER BY m.fecha DESC NULLS LAST, m.historico, m.orden DESC, m.origen
-            LIMIT ? OFFSET ?", $params)->result();
-        foreach ($filas as $fila) {
-            if (!in_array($fila->historico, array(true, 't'), true)) continue;
-            if ($fila->stock_antes === null || $fila->stock_despues === null
-                || abs((float)$fila->stock_despues - (float)$fila->stock_antes - (float)$fila->cantidad) > 0.000001) {
-                $fila->stock_antes = $fila->stock_despues = null;
-            }
-        }
-        return $filas;
+            " . ($donde ? 'WHERE ' . implode(' AND ', $donde) : '');
+        return array($desde, $params);
     }
 
     /** Los documentos antiguos aportan los datos que guardaron en su momento. */

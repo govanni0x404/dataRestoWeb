@@ -14,15 +14,27 @@ $origenes = array(
     'anulacion_comanda' => 'Anulación de comanda',
     'otro' => 'Origen sin registrar',
 );
+// v1.58.5: el número de cada origen con su nombre (antes solo "#46")
+$referencias = array(
+    'entrada_bodega' => 'Movimiento', 'salida_bodega' => 'Movimiento', 'compra' => 'Compra', 'produccion' => 'Producción',
+    'inventario' => 'Inventario', 'cierre' => 'Caja', 'venta' => 'Venta', 'anulacion_venta' => 'Venta', 'devolucion' => 'Venta',
+    'comanda' => 'Pedido', 'anulacion_comanda' => 'Pedido',
+);
 $paginaUrl = static function ($pagina) use ($ruta, $filtros) {
     return $ruta . '?' . http_build_query(array_replace($filtros, array('pagina' => $pagina)));
 };
 $formato = static function ($valor) {
-    return $valor === null ? '—' : rtrim(rtrim(number_format((float)$valor, 9, ',', '.'), '0'), ',');
+    return $valor === null ? '—' : rtrim(rtrim(number_format((float)$valor, 3, ',', '.'), '0'), ',');
 };
+$nombreBodega = '';
+foreach ($bodegas as $b) if ((int)$b->id_bodega === $filtros['bodega']) $nombreBodega = $b->nombre_bodega;
+$conFechas = $filtros['desde'] !== '' || $filtros['hasta'] !== '';
+$hayHistoricos = false;
+foreach ($movimientos as $m) if (in_array($m->historico, array(true, 't'), true)) $hayHistoricos = true;
 ?>
 <style>
     .kardex-busqueda { display: block; }
+    .kardex-busqueda .panel-body { padding-bottom: 18px; }
     #kardex-filtros {
         display: flex;
         flex-wrap: wrap;
@@ -33,9 +45,9 @@ $formato = static function ($valor) {
         min-inline-size: 0;
         margin-block-end: 0;
     }
-    .kardex-filtro-insumo { flex: 2 1 240px; }
-    .kardex-filtro-bodega { flex: 1 1 185px; }
-    #kardex-rango { flex: 0 1 248px; }
+    .kardex-filtro-insumo { flex: 2 1 260px; }
+    .kardex-filtro-bodega { flex: 1 1 200px; }
+    #kardex-rango { flex: 1 1 248px; }
     .kardex-fecha-individual { flex: 1 1 135px; }
     .kardex-consultar {
         flex: 0 0 auto;
@@ -46,20 +58,40 @@ $formato = static function ($valor) {
     .kardex-insumo-control .bi-boton { inset-inline-end: 0; }
     #kardex-fechas[readonly] { background: var(--t-superficie, #fff); cursor: pointer; }
     #kardex-filtros [hidden] { display: none !important; }
+
+    .kardex-titulo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 14px; }
+    .kardex-titulo h2 { margin: 0; font-size: 20px; font-weight: 700; color: var(--t-texto-fuerte, #1F2937); }
+    .kardex-titulo span { color: var(--t-texto-suave, #6B7280); font-size: 13px; }
+    .kardex-resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 0 0 16px; }
+    .kardex-dato { padding: 12px 14px; border: 1px solid var(--t-borde, #E5E7EB); border-radius: 12px; background: var(--t-fondo-alt, #F9FAFB); min-width: 0; }
+    .kardex-dato small { display: block; color: var(--t-texto-suave, #6B7280); font-size: 12px; font-weight: 600; }
+    .kardex-dato b { display: block; margin-top: 2px; font-size: 20px; font-variant-numeric: tabular-nums; color: var(--t-texto-fuerte, #1F2937); }
+    .kardex-dato span { display: block; color: var(--t-texto-suave, #6B7280); font-size: 12px; overflow-wrap: anywhere; }
+    .kardex-dato.entra b, html body .kardex-tabla td.kardex-entrada { color: var(--t-ok, #15803D); font-weight: 600; }
+    .kardex-dato.sale b, html body .kardex-tabla td.kardex-salida { color: var(--t-peligro, #B91C1C); font-weight: 600; }
+
     .kardex-tabla {
         overflow: auto;
         max-block-size: min(560px, 70vh);
+        border: 1px solid var(--t-borde, #E5E7EB);
+        border-radius: 10px;
     }
+    .kardex-tabla .table { margin-bottom: 0; }
     .kardex-tabla th {
         position: sticky;
         inset-block-start: 0;
-        background: #f5f5f5;
+        z-index: 1;
+        background: var(--t-fondo-alt, #F3F4F6);
         white-space: nowrap;
     }
-    .kardex-tabla .kardex-cantidad {
-        font-variant-numeric: tabular-nums;
-        white-space: nowrap;
-    }
+    .kardex-tabla td { vertical-align: middle !important; }
+    .kardex-tabla .kardex-cantidad { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right !important; }
+    .kardex-fecha { white-space: nowrap; }
+    .kardex-fecha small { color: var(--t-texto-suave, #6B7280); }
+    .kardex-origen { font-weight: 600; }
+    .kardex-origen small { display: block; font-weight: 400; color: var(--t-texto-suave, #6B7280); }
+    .kardex-notas { margin: 12px 0 0; padding-left: 18px; color: var(--t-texto-suave, #6B7280); font-size: 12.5px; }
+    .kardex-vacio { margin: 0; padding: 22px; text-align: center; color: var(--t-texto-suave, #6B7280); border: 1px dashed var(--t-borde, #E5E7EB); border-radius: 12px; }
 </style>
 <div class="content-header">
     <div class="header-icon"><i class="fa fa-history" aria-hidden="true"></i></div>
@@ -82,12 +114,13 @@ $formato = static function ($valor) {
                         <option value="">Selecciona un insumo</option>
                         <?php foreach ($insumos as $opcion) :
                             $nombre = trim($opcion->nombre_insumo) . (in_array($opcion->vigente, array(false, 'f'), true) ? ' (no vigente)' : '');
+                            $codigo = trim((string)($opcion->cbarra ?? ''));
                         ?>
                             <option value="<?= (int)$opcion->id_insumo ?>"
-                                cbarra="<?= html_escape($opcion->cbarra ?? '') ?>" nombreInsumo="<?= html_escape($nombre) ?>"
+                                cbarra="<?= html_escape($codigo) ?>" nombreInsumo="<?= html_escape($nombre) ?>"
                                 grupo="<?= html_escape($opcion->nombre_grupo_insumo ?? '') ?>" umedida="<?= html_escape($opcion->nombre_umedida ?? '') ?>"
                                 <?= $filtros['insumo'] === (int)$opcion->id_insumo ? 'selected' : '' ?>>
-                                <?= html_escape($nombre) ?> · #<?= (int)$opcion->id_insumo ?>
+                                <?= html_escape($nombre . ($codigo !== '' && $codigo !== '0' ? ' · ' . $codigo : '')) ?>
                             </option>
                         <?php endforeach; ?>
                     </select>
@@ -99,12 +132,8 @@ $formato = static function ($valor) {
             </div>
             <div class="form-group kardex-filtro-bodega">
                 <label for="kardex-bodega">Bodega</label>
-                <div class="checkbox checkbox-success checkbox-inline">
-                    <input type="checkbox" id="kardex-todas-bodegas" name="todas" value="1" <?= $filtros['bodega'] === 0 ? 'checked' : '' ?>>
-                    <label for="kardex-todas-bodegas">Todas</label>
-                </div>
                 <select class="form-control" id="kardex-bodega" name="bodega">
-                    <option value="">Selecciona una bodega</option>
+                    <option value="0">Todas las bodegas</option>
                     <?php foreach ($bodegas as $bodega) : ?>
                         <option value="<?= (int)$bodega->id_bodega ?>" <?= $filtros['bodega'] === (int)$bodega->id_bodega ? 'selected' : '' ?>>
                             <?= html_escape($bodega->nombre_bodega) ?>
@@ -146,55 +175,80 @@ $formato = static function ($valor) {
         <?php elseif ($error !== '') : ?>
             <p class="alert alert-warning"><?= html_escape($error) ?></p>
         <?php elseif (!$insumo) : ?>
-            <p><?= $filtros['insumo'] > 0 ? 'El insumo seleccionado no está disponible.' : 'Selecciona un insumo y presiona Consultar para ver su historial.' ?></p>
-        <?php else : ?>
-            <h2 class="h4" id="kardex-resultados"><?= html_escape($insumo->nombre_insumo) ?></h2>
+            <p class="kardex-vacio"><?= $filtros['insumo'] > 0 ? 'El insumo seleccionado no está disponible.' : 'Elige un insumo y presiona Consultar para ver sus entradas y salidas.' ?></p>
+        <?php else :
+            $unidad = trim((string)$insumo->nombre_umedida);
+        ?>
+            <div class="kardex-titulo">
+                <h2 id="kardex-resultados"><?= html_escape(trim($insumo->nombre_insumo)) ?></h2>
+                <span><?= html_escape(implode(' · ', array_filter(array($unidad !== '' ? 'En ' . mb_strtolower($unidad) : '', trim((string)$insumo->nombre_grupo_insumo))))) ?></span>
+            </div>
+            <?php if ($resumen) : ?>
+                <div class="kardex-resumen">
+                    <div class="kardex-dato">
+                        <small>Stock actual</small>
+                        <b><?= $formato($resumen['stock']) ?></b>
+                        <span><?= html_escape($filtros['bodega'] > 0 ? $nombreBodega : 'Todas las bodegas') ?></span>
+                    </div>
+                    <div class="kardex-dato entra">
+                        <small>Entradas</small>
+                        <b><?= $resumen['entradas'] > 0 ? '+' . $formato($resumen['entradas']) : '0' ?></b>
+                        <span><?= $conFechas ? 'En las fechas elegidas' : 'Todo el historial' ?></span>
+                    </div>
+                    <div class="kardex-dato sale">
+                        <small>Salidas</small>
+                        <b><?= $resumen['salidas'] > 0 ? '−' . $formato($resumen['salidas']) : '0' ?></b>
+                        <span><?= $conFechas ? 'En las fechas elegidas' : 'Todo el historial' ?></span>
+                    </div>
+                    <div class="kardex-dato">
+                        <small>Movimientos</small>
+                        <b><?= number_format($resumen['movimientos'], 0, ',', '.') ?></b>
+                        <span><?= $resumen['movimientos'] > count($movimientos) ? 'Se muestran de a ' . Mkardex::POR_PAGINA : 'En esta consulta' ?></span>
+                    </div>
+                </div>
+            <?php endif; ?>
             <?php if (!$movimientos) : ?>
-                <p>No hay movimientos para esta consulta.</p>
+                <p class="kardex-vacio">No hay movimientos para esta consulta. Prueba con otra bodega u otras fechas.</p>
             <?php else : ?>
                 <div class="kardex-tabla" tabindex="0" role="region" aria-labelledby="kardex-resultados">
-                    <table class="table table-striped">
+                    <table class="table table-striped no-alinear">
                         <thead>
                             <tr>
-                                <th scope="col">Fecha y hora</th>
+                                <th scope="col">Fecha</th>
                                 <th scope="col">Origen</th>
-                                <th scope="col">Referencia</th>
                                 <th scope="col">Bodega</th>
                                 <th scope="col">Usuario</th>
-                                <th scope="col" class="text-right">Stock antes</th>
-                                <th scope="col" class="text-right">Entrada</th>
-                                <th scope="col" class="text-right">Salida</th>
-                                <th scope="col" class="text-right">Stock después</th>
+                                <th scope="col" class="kardex-cantidad">Stock antes</th>
+                                <th scope="col" class="kardex-cantidad">Entrada</th>
+                                <th scope="col" class="kardex-cantidad">Salida</th>
+                                <th scope="col" class="kardex-cantidad">Stock después</th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php foreach ($movimientos as $m) :
                                 $cantidad = (float)$m->cantidad;
                                 $historico = in_array($m->historico, array(true, 't'), true);
-                                $referencia = in_array($m->origen, array('comanda', 'anulacion_comanda'), true) ? 'Pedido'
-                                    : ($m->origen === 'cierre' ? 'Caja' : '');
+                                $detalle = array();
+                                if ($m->referencia) $detalle[] = ($referencias[$m->origen] ?? 'N°') . ' N° ' . (int)$m->referencia;
+                                if ($historico) $detalle[] = 'anterior al Kardex';
+                                if ($m->origen === 'cierre' && abs($cantidad) < 0.0005) $detalle[] = 'sin diferencia';
                             ?>
                                 <tr>
-                                    <td><?= html_escape(trim(($m->dia ?? 'Sin fecha') . ' ' . ($m->hora ?? ''))) ?></td>
-                                    <td><?= html_escape($origenes[$m->origen] ?? $origenes['otro']) ?>
-                                        <?= $historico ? '<small class="text-muted">(histórico)</small>' : '' ?>
-                                        <?= $m->origen === 'cierre' && $cantidad == 0 ? '<small class="text-muted">· Sin cambio</small>' : '' ?>
+                                    <td class="kardex-fecha"><?= html_escape($m->dia ?? 'Sin fecha') ?><?= $m->hora ? ' <small>' . html_escape($m->hora) . '</small>' : '' ?></td>
+                                    <td class="kardex-origen"><?= html_escape($origenes[$m->origen] ?? $origenes['otro']) ?>
+                                        <?= $detalle ? '<small>' . html_escape(implode(' · ', $detalle)) . '</small>' : '' ?>
                                     </td>
-                                    <td><?= $m->referencia ? html_escape(trim($referencia . ' #' . $m->referencia)) : '—' ?></td>
-                                    <td><?= html_escape($m->nombre_bodega ?: ($m->id_bodega ? '#' . $m->id_bodega : 'Sin registro')) ?></td>
-                                    <td><?= html_escape($m->nombre_usuario ?: ($m->id_usuario ? '#' . $m->id_usuario : 'Sin registro')) ?></td>
-                                    <td class="text-right kardex-cantidad"><?= $formato($m->stock_antes) ?></td>
-                                    <td class="text-right kardex-cantidad"><?= $formato(max(0, $cantidad)) ?></td>
-                                    <td class="text-right kardex-cantidad"><?= $formato(max(0, -$cantidad)) ?></td>
-                                    <td class="text-right kardex-cantidad"><strong><?= $formato($m->stock_despues) ?></strong></td>
+                                    <td><?= html_escape($m->nombre_bodega ?: ($m->id_bodega ? 'Bodega N° ' . (int)$m->id_bodega : 'Sin registro')) ?></td>
+                                    <td><?= html_escape($m->nombre_usuario ?: ($m->id_usuario ? 'Usuario N° ' . (int)$m->id_usuario : 'Sin registro')) ?></td>
+                                    <td class="kardex-cantidad"><?= $formato($m->stock_antes) ?></td>
+                                    <td class="kardex-cantidad kardex-entrada"><?= $cantidad > 0 ? '+' . $formato($cantidad) : '' ?></td>
+                                    <td class="kardex-cantidad kardex-salida"><?= $cantidad < 0 ? '−' . $formato(-$cantidad) : '' ?></td>
+                                    <td class="kardex-cantidad"><strong><?= $formato($m->stock_despues) ?></strong></td>
                                 </tr>
                             <?php endforeach; ?>
                         </tbody>
                     </table>
                 </div>
-                <?php if ($insumo->nombre_umedida) : ?>
-                    <p>Unidad de inventario actual <?= html_escape($insumo->nombre_umedida) ?></p>
-                <?php endif; ?>
             <?php endif; ?>
 
             <?php if ($siguiente || $filtros['pagina'] > 1) : ?>
@@ -210,8 +264,14 @@ $formato = static function ($valor) {
                     </ul>
                 </nav>
             <?php endif; ?>
-            <p class="text-muted">Lee de abajo hacia arriba para seguir el stock de cada bodega. El guion indica un saldo sin datos suficientes.</p>
-            <p class="text-muted">Las filas históricas muestran los datos disponibles en los documentos anteriores a la activación del Kardex. Los consumos de ventas y comandas se registran desde la activación.</p>
+            <?php if ($movimientos) : ?>
+                <ul class="kardex-notas">
+                    <li>Los más nuevos van arriba. "Stock antes" y "Stock después" son de la bodega de esa fila.</li>
+                    <?php if ($hayHistoricos) : ?>
+                        <li>Las filas "anterior al Kardex" vienen de los documentos guardados antes de activarlo; las ventas y comandas de esa época no aparecen. Un guion (—) es un saldo que esos documentos no guardaron.</li>
+                    <?php endif; ?>
+                </ul>
+            <?php endif; ?>
         <?php endif; ?>
     </div>
 </div>

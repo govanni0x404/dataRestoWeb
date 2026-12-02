@@ -2,7 +2,6 @@
 $(function () {
     var insumo = $('#kardex-insumo');
     var bodega = $('#kardex-bodega');
-    var todas = $('#kardex-todas-bodegas');
     var buscar = $('#kardex-buscar-insumo');
 
     if ($.fn.select2) {
@@ -24,12 +23,7 @@ $(function () {
         });
         bodega.select2({width: '100%', minimumResultsForSearch: 0});
     }
-    function filtrarBodegas() {
-        bodega.prop({disabled: todas.prop('checked'), required: !todas.prop('checked')});
-        if (bodega.data('select2')) bodega.select2('enable', !todas.prop('checked'));
-    }
-    todas.on('change', filtrarBodegas);
-    filtrarBodegas();
+    // v1.58.5: "Todas las bodegas" es una opción de la lista (antes una casilla aparte que desactivaba la lista)
 
     if (window.abrirBuscadorInsumos && insumo.find('option').length > 1) {
         buscar.prop('hidden', false).on('click', function () {
