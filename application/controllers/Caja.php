@@ -1481,7 +1481,7 @@ class Caja extends CI_Controller
 			$this->load->library('Ticket_local');
 			return array(
 				'destino' => array('nombre' => $destino['nombre'], 'ip' => $destino['ip'], 'puerto' => $destino['puerto'], 'ruta_windows' => $destino['ruta_windows'], 'sin_impresion' => !empty($destino['sin_impresion'])),
-				'operaciones' => $this->ticket_local->precuenta($d, $this->papelTicket()),
+				'operaciones' => $this->ticket_local->precuenta($d, $this->papelTicket(), $this->Mcaja->comandaDibujada()),   // v1.60.3: letra dibujada
 			);
 		}, true);
 	}

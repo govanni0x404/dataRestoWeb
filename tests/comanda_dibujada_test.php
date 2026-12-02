@@ -1,6 +1,6 @@
 <?php
 /**
- * Prueba de la letra dibujada (v1.60.0 comandas, v1.60.1 boletas y comprobantes; Configuraciones > "Letra dibujada en
+ * Prueba de la letra dibujada (v1.60.0 comandas, v1.60.1 boletas y comprobantes, v1.60.3 precuenta; Configuraciones > "Letra dibujada en
  * comandas y documentos").
  * Revisa que:
  *  - la migración 20261202120000 deja configuracion.comanda_dibujada_web y la casilla se ve en Configuraciones;
@@ -110,6 +110,18 @@ revisar('nada dibujado va en negrita y ninguno agrega saltos de papel', !array_f
 $plano = implode("\n", array_map(function ($o) { return $o['accion'] === 'texto' ? $o['valor'] : ''; }, $ops));
 revisar('los datos, el total y el pie siguen con la letra de la impresora', strpos($plano, 'TOTAL: 2 productos') !== false && strpos($plano, 'Impresa el') !== false, mb_substr($plano, 0, 300));
 revisar('la comanda termina con el corte', end($ops)['accion'] === 'cut');
+
+echo "Precuenta de la mesa (v1.60.3), con la opción encendida:\n";
+list($c, $b) = pedir(BASE . '/Caja/precuentaLocal', array('id_mesa' => $mesa));
+$pc = json($b);
+$textos = array_map(function ($v) { return $v['texto']; }, rasters($pc['operaciones'] ?? array()));
+revisar('la Caja entrega la precuenta para el servicio', $c === 200 && !empty($pc['operaciones']), "código $c: " . substr($b, 0, 200));
+revisar('la mesa y el TOTAL van dibujados', count(array_filter($textos, function ($x) { return strpos($x, 'TOTAL $') === 0; })) === 1
+	&& count(array_filter($textos, function ($x) { return mb_stripos($x, 'MESA') !== false || preg_match('/\d/', $x); })) >= 2, json_encode($textos, JSON_UNESCAPED_UNICODE));
+pedir(BASE . '/Configuraciones/guardar', array('comanda_dibujada_web' => '0'));
+list($c, $b) = pedir(BASE . '/Caja/precuentaLocal', array('id_mesa' => $mesa));
+revisar('apagada, la precuenta sale como siempre (sin texto_raster)', $c === 200 && !isset(acciones(json($b)['operaciones'] ?? array())['texto_raster']));
+pedir(BASE . '/Configuraciones/guardar', array('comanda_dibujada_web' => '1'));
 
 echo "Comprobante de una venta directa (v1.60.1), con la opción encendida:\n";
 $efectivo = null; $docInt = null;

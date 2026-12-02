@@ -11,7 +11,8 @@ defined('BASEPATH') or exit('No direct script access allowed');
  * (se usan 40 y 28 para no rozar el borde).
  *
  * v1.60.1 (Configuraciones > "Letra dibujada", la misma opción de las comandas): con el servicio de impresión 3.0 lo
- * destacado del documento (nombre del local, tipo y número, ANULADA, RETIRA, TOTAL, CEDIBLE) va con texto_raster: el
+ * destacado del documento (nombre del local, tipo y número, ANULADA, RETIRA, TOTAL, CEDIBLE; v1.60.3 en la precuenta:
+ * local, mesa y TOTAL) va con texto_raster: el
  * servicio lo dibuja con una fuente de verdad (Arial en Windows), sin negrita y con acentos. Las filas con montos siguen
  * con la letra de la impresora (así los montos quedan alineados a la derecha) y el timbre no cambia.
  */
@@ -175,9 +176,12 @@ class Ticket_local
 	 * impresión y había que elegir la impresora). Mismo contenido que views/caja/precuenta.php.
 	 * $d = Mcaja::precuentaMesa() + descuento, titulo, parte, inicio. No es un documento tributario.
 	 */
-	public function precuenta($d, $papel = 80)
+	public function precuenta($d, $papel = 80, $dibujada = false)
 	{
 		$this->ops = array();
+		// v1.60.3: Configuraciones > "Letra dibujada" también en la precuenta (local, mesa y TOTAL dibujados)
+		$this->dibujada = (bool)$dibujada;
+		$this->papel = $papel == 58 ? 58 : 80;
 		$W = $papel == 58 ? 28 : 40;
 		$this->ancho = $W;
 		$this->centrado = false;
@@ -268,6 +272,7 @@ class Ticket_local
 		$this->op('textaling', 'left');
 		$this->op('feed', 4);
 		$this->op('cut', '');
+		$this->dibujada = false;
 		return $this->ops;
 	}
 
