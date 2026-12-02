@@ -9,15 +9,24 @@ defined('BASEPATH') or exit('No direct script access allowed');
  *
  * Tamaños como los usa mipdv_web con el agente: fontsize 1 = texto normal, 2 = destacado; 41 columnas en 80 mm y 28 en 58 mm
  * (se usan 40 y 28 para no rozar el borde).
+ *
+ * v1.60.1 (Configuraciones > "Letra dibujada", la misma opción de las comandas): con el servicio de impresión 3.0 lo
+ * destacado del documento (nombre del local, tipo y número, ANULADA, RETIRA, TOTAL, CEDIBLE) va con texto_raster: el
+ * servicio lo dibuja con una fuente de verdad (Arial en Windows), sin negrita y con acentos. Las filas con montos siguen
+ * con la letra de la impresora (así los montos quedan alineados a la derecha) y el timbre no cambia.
  */
 class Ticket_local
 {
 	private $ops = array();
+	private $dibujada = false;   // v1.60.1: lo destacado con texto_raster (servicio de impresión 3.0)
+	private $papel = 80;
 
-	/** $doc = Mcaja::documento(); $papel = 80 | 58. Devuelve [{accion, valor}]. */
-	public function operaciones($doc, $papel = 80)
+	/** $doc = Mcaja::documento(); $papel = 80 | 58; $dibujada: Configuraciones > "Letra dibujada". Devuelve [{accion, valor}]. */
+	public function operaciones($doc, $papel = 80, $dibujada = false)
 	{
 		$this->ops = array();
+		$this->dibujada = (bool)$dibujada;
+		$this->papel = $papel == 58 ? 58 : 80;
 		$W = $papel == 58 ? 28 : 40;
 		$this->ancho = $W;
 		$this->centrado = false;
@@ -52,7 +61,7 @@ class Ticket_local
 			$this->op('textaling', 'center');
 			if ($recuadro) $this->negrita($recuadro);
 			$this->destacado(mb_strtoupper($v->nombre_tdocumento), 26);   
-			$this->destacado('N. ' . (int)$v->folio, 26);
+			$this->destacado(($this->dibujada ? 'N° ' : 'N. ') . (int)$v->folio, 26);   // dibujado el "°" sale bien
 			$this->linea($W, '=');
 			if ($sii && !empty($sii['oficina'])) $this->negrita(array($sii['oficina']));
 			$this->op('textaling', 'left');
@@ -157,6 +166,7 @@ class Ticket_local
 			$this->op('feed', 4);
 			$this->op('cut', '');
 		}
+		$this->dibujada = false;
 		return $this->ops;
 	}
 
@@ -356,6 +366,15 @@ class Ticket_local
 		// dibuja texto. A la derecha (TOTAL) = etiqueta y monto en una fila en letra normal negrita (con letra alta se descuadra).
 		$t = trim((string)$texto);
 		if ($t === '') return;
+		if ($this->dibujada) {
+			// v1.60.1: letra dibujada por el servicio, del tamaño del diseño ($tam 30 = nombre del local y TOTAL, 26 = el
+			// documento) llevado a los puntos del papel; sin negrita, como las comandas. El TOTAL va a la derecha.
+			$px = (int)round($tam * ($this->papel == 58 ? 1.15 : 1.45));
+			$this->op('texto_raster', array('texto' => preg_replace('/\s+/u', ' ', preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $t)),
+				'font_size' => $px, 'bold' => false, 'align' => $alinea === 'right' ? 'right' : 'center',
+				'padding_x' => 10, 'padding_y' => 4, 'line_spacing' => 4, 'feed' => false));
+			return;
+		}
 		$this->op('fontsize', 2);
 		$this->op('fontbold', true);
 		if ($alinea === 'right' && preg_match('/^(.*\S)\s+(\S+)$/u', $t, $m)) {

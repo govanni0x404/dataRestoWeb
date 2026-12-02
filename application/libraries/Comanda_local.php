@@ -8,6 +8,12 @@ defined('BASEPATH') or exit('No direct script access allowed');
  * ese equipo o la IP y puerto). Así funciona con el sistema en un servidor y las impresoras en el local.
  *
  * Tamaños como Ticket_local: fontsize 1 = normal (40 columnas en 80 mm, 28 en 58 mm), 2 = destacado (se corta a la mitad).
+ *
+ * v1.60.0 (Configuraciones > "Comandas con letra dibujada"): con el servicio de impresión 3.0 (impresionWeb.exe) lo
+ * destacado (destino, mesa o documento, productos, notas y agregados) va con la operación texto_raster: el servicio lo
+ * dibuja con una fuente de verdad (Arial en Windows, DejaVu en Linux) del tamaño pedido, sin negrita, y lo imprime como
+ * imagen. Queda parecida a la comanda de la página (application/views/caja/comanda.php). Fecha, datos, total y pie siguen
+ * con la letra de la impresora. El servicio anterior no conoce texto_raster: por eso es una opción, apagada por defecto.
  */
 class Comanda_local
 {
@@ -17,10 +23,11 @@ class Comanda_local
 	 * $grupo = ['nombre' =>, 'destino' => [...], 'lineas' => [...]] (Caja::datosComanda); $mesa: nombre visible de la mesa
 	 * o '' en venta directa; $aviso: null o ['tipo' => 'anulacion' | 'traslado' | 'reenvio', ...] (igual que Comanda_impresion).
 	 */
-	public function operaciones($grupo, $venta, $observacion, $mesa = '', $aviso = null, $entrega = array(), $atiende = '', $info = array())
+	public function operaciones($grupo, $venta, $observacion, $mesa = '', $aviso = null, $entrega = array(), $atiende = '', $info = array(), $dibujada = false)
 	{
 		$this->ops = array();
 		$papel = self::papel(isset($grupo['destino']) ? $grupo['destino'] : array());
+		if ($dibujada) return $this->dibujada($grupo, $venta, $observacion, $mesa, $aviso, $entrega, $atiende, $info, $papel);
 		$W = $papel == 58 ? 28 : 40;
 		// 16-11-2026: el fontsize 2 de este agente es doble ALTO (no más ancho): el texto grande usa todo el ancho
 		$W2 = $W;
@@ -112,6 +119,116 @@ class Comanda_local
 		$this->op('feed', 6);
 		$this->op('cut', '');
 		return $this->ops;
+	}
+
+	/**
+	 * Tamaños de la letra dibujada, en puntos de la impresora (8 por mm): los de la comanda de la página llevados al papel
+	 * (72 mm de página = 576 puntos en 80 mm; 50 mm = 384 puntos en 58 mm).
+	 */
+	private static $TAM = array(
+		80 => array('destino' => 46, 'aviso' => 46, 'aviso_sub' => 26, 'mesa' => 76, 'antes' => 30, 'doc' => 40, 'retira' => 40,
+			'entrega' => 30, 'obs' => 28, 'prod' => 46, 'nota' => 36, 'agregado' => 34),
+		58 => array('destino' => 36, 'aviso' => 36, 'aviso_sub' => 22, 'mesa' => 60, 'antes' => 24, 'doc' => 30, 'retira' => 30,
+			'entrega' => 24, 'obs' => 24, 'prod' => 32, 'nota' => 26, 'agregado' => 24),
+	);
+
+	/** v1.60.0: la comanda con letra dibujada (texto_raster del servicio de impresión 3.0). Mismo contenido que la de texto. */
+	private function dibujada($grupo, $venta, $observacion, $mesa, $aviso, $entrega, $atiende, $info, $papel)
+	{
+		$W = $papel == 58 ? 28 : 40;
+		$T = self::$TAM[$papel == 58 ? 58 : 80];
+		$this->ancho = $W;
+		$this->centrado = false;
+		$tipo = $aviso ? $aviso['tipo'] : '';
+		$anula = $tipo === 'anulacion';
+		$titulos = array('anulacion' => array('ANULACIÓN', 'NO PREPARAR'), 'traslado' => array('CAMBIO DE MESA', 'ENTREGAR EN LA MESA NUEVA'),
+			'reenvio' => array('REENVÍO', 'YA SE HABÍA PEDIDO'));
+
+		$this->op('fontsize', 1);
+		$this->op('fontbold', false);
+		$this->op('textaling', 'left');
+		$this->op('feed', 2);   // papel más largo (la comanda no se pierde)
+		// Destino entre líneas dobles (en la página va en un recuadro)
+		$this->linea($W, '=');
+		$this->dibujo(mb_strtoupper($grupo['nombre']), $T['destino']);
+		$this->linea($W, '=');
+		if (isset($titulos[$tipo])) {
+			$this->dibujo($titulos[$tipo][0], $T['aviso']);
+			$this->dibujo($titulos[$tipo][1], $T['aviso_sub']);
+			$this->linea($W, '=');
+		}
+		if ($mesa !== '' && $mesa !== 0) {
+			$this->dibujo(mb_strtoupper($mesa), $T['mesa']);
+			if ($tipo === 'traslado' && !empty($aviso['desde'])) $this->dibujo('Antes: ' . mb_strtoupper($aviso['desde']), $T['antes']);
+		} elseif ($venta) {
+			// El nombre y el número en líneas separadas ("COMPROBANTE INTERNO N° 28" se cortaba en cualquier parte)
+			$this->dibujo(mb_strtoupper((string)$venta->nombre_tdocumento), $T['doc']);
+			$this->dibujo('N° ' . $venta->folio, $T['doc']);
+		}
+		if ($venta && !empty($venta->nombre_retira)) $this->dibujo('RETIRA: ' . mb_strtoupper($venta->nombre_retira), $T['retira']);
+		// Delivery: dirección, referencia y teléfono (para el repartidor)
+		foreach ((array)$entrega as $t) $this->dibujo($t, $T['entrega'], 'left');
+		// Datos (fecha, hora, recinto, pedido, caja, quién atiende): etiqueta a la izquierda y valor a la derecha, en la
+		// letra de la impresora, como la tabla chica de la página
+		$this->linea($W);
+		if ($info) {
+			foreach ($info as $f) {
+				$etq = $f[0] . ':';
+				$val = (string)$f[1];
+				$hueco = $W - mb_strlen($etq) - mb_strlen($val);
+				$this->texto($hueco >= 1 ? $etq . str_repeat(' ', $hueco) . $val : $etq . ' ' . $val);
+			}
+		} else {
+			$this->texto($venta && !empty($venta->fecha_texto) ? $venta->fecha_texto : date('d/m/Y H:i'));
+			if ($venta && !empty($venta->nombre_usuario)) $this->texto('Atiende: ' . $venta->nombre_usuario);
+			elseif ($atiende !== '') $this->texto('Atiende: ' . $atiende);
+		}
+		// La observación / mensaje de la mesa arriba, antes de los productos
+		if (trim((string)$observacion) !== '') {
+			$this->linea($W);
+			// "MENSAJE DE LA MESA: texto" (Caja::observacionMesa): la etiqueta chica arriba del texto, como en la página
+			$obs = trim((string)$observacion);
+			if (preg_match('/^(MENSAJE DE LA MESA):\s*(.*)$/su', $obs, $mm)) {
+				$this->dibujo('Mensaje de la mesa', $T['aviso_sub'] - 4, 'left');
+				$obs = $mm[2];
+			}
+			$this->dibujo($obs, $T['obs'], 'left');
+		}
+		$this->linea($W);
+
+		// Productos grandes; la nota del garzón y los agregados más chicos y con sangría, como en la página
+		$total = 0;
+		$n = count($grupo['lineas']);
+		foreach ($grupo['lineas'] as $i => $l) {
+			$total += (float)$l['cantidad'];
+			$cant = rtrim(rtrim(number_format((float)$l['cantidad'], 3, ',', ''), '0'), ',');
+			$this->dibujo($cant . ' x ' . mb_strtoupper($l['nombre']), $T['prod'], 'left');
+			if ($l['nota'] !== '') $this->dibujo('» ' . mb_strtoupper($l['nota']), $T['nota'], 'left', $papel == 58 ? 18 : 28);
+			foreach ($l['agregados'] as $a) $this->dibujo('+ ' . mb_strtoupper($a), $T['agregado'], 'left', $papel == 58 ? 30 : 48);
+			if ($i < $n - 1) $this->linea($W);
+		}
+		$this->linea($W);
+		$cantTxt = rtrim(rtrim(number_format($total, 3, ',', ''), '0'), ',');
+		$this->texto(($anula ? 'ANULADO: ' : ($tipo === 'traslado' ? 'CAMBIAN DE MESA: ' : 'TOTAL: ')) . $cantTxt . ($total == 1 ? ' producto' : ' productos'));
+		if ($anula && $aviso['motivo'] !== '') foreach ($this->lineasTexto('Motivo: ' . $aviso['motivo'], $W) as $f) $this->texto($f);
+		$this->op('textaling', 'center');
+		$this->texto('Impresa el ' . date('d/m/Y H:i:s'));
+		$this->op('feed', 6);
+		$this->op('cut', '');
+		return $this->ops;
+	}
+
+	/**
+	 * v1.60.0: un texto dibujado por el servicio (texto_raster): fuente de verdad, sin negrita, $tam puntos de alto; el
+	 * servicio corta las líneas largas a lo ancho del papel. Lleva acentos y símbolos (va como imagen, no por la página de
+	 * códigos de la impresora). $sangria: puntos de margen a cada lado (notas y agregados).
+	 */
+	private function dibujo($s, $tam, $alineacion = 'center', $sangria = 4)
+	{
+		$s = trim(preg_replace('/\s+/u', ' ', preg_replace('/[\x00-\x1F\x7F]+/u', ' ', (string)$s)));
+		if ($s === '') return;
+		$this->op('texto_raster', array('texto' => $s, 'font_size' => (int)$tam, 'bold' => false, 'align' => $alineacion,
+			'padding_x' => (int)$sangria, 'padding_y' => 4, 'line_spacing' => 4, 'feed' => false));
 	}
 
 	/** Ancho del papel por el nombre de la impresora del destino (58 si lo dice, si no 80), como impresionLocal.js */

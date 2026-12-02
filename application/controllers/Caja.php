@@ -1361,6 +1361,7 @@ class Caja extends CI_Controller
 			$c = $this->datosComanda(false, true);
 			if (!$c) throw new Exception('La comanda ya se imprimió o venció: vuelve a enviarla desde la mesa', 400);
 			$this->load->library('Comanda_local');
+			$dibujada = $this->Mcaja->comandaDibujada();   // v1.60.0: letra dibujada (servicio de impresión 3.0)
 			$res = array();
 			foreach ($c['grupos'] as $g) {
 				$d = $g['destino'];
@@ -1368,7 +1369,7 @@ class Caja extends CI_Controller
 					'nombre' => $g['nombre'],
 					'id' => (int)$d['id'],
 					'destino' => array('nombre' => $d['nombre'], 'ip' => $d['ip'], 'puerto' => $d['puerto'], 'ruta_windows' => $d['ruta_windows'], 'sin_impresion' => !empty($d['sin_impresion'])),
-					'operaciones' => $this->comanda_local->operaciones($g, $c['venta'], $c['observacion'], $c['mesa'], $c['aviso'], $c['entrega'], $c['atiende'], $c['info']),
+					'operaciones' => $this->comanda_local->operaciones($g, $c['venta'], $c['observacion'], $c['mesa'], $c['aviso'], $c['entrega'], $c['atiende'], $c['info'], $dibujada),
 				);
 			}
 			return array('comandas' => $res);
@@ -1425,7 +1426,8 @@ class Caja extends CI_Controller
 			$destino = $this->Mcaja->destinoCierre();
 			if (!$destino) throw new Exception('No hay impresora elegida en Configuraciones > Impresora para cierre de caja', 409);
 			$this->load->library('Ticket_local');
-			$ops = $this->ticket_local->operaciones($doc, $this->papelTicket());
+			// v1.60.1: Configuraciones > "Letra dibujada" (servicio de impresión 3.0), la misma opción de las comandas
+			$ops = $this->ticket_local->operaciones($doc, $this->papelTicket(), $this->Mcaja->comandaDibujada());
 			$todas = array();
 			$copias = (int)$this->Mcaja->opciones()['copias_documento'];
 			for ($i = 0; $i < $copias; $i++) $todas = array_merge($todas, $ops);

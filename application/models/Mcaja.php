@@ -1262,6 +1262,19 @@ class Mcaja extends CI_Model
 		return mb_strtoupper(trim(ltrim($t[0], '+')), 'UTF-8');
 	}
 
+	/**
+	 * v1.60.0: Configuraciones > "Comandas con letra dibujada" (migración 20261202120000). Solo cuenta con "Imprimir en
+	 * modo texto": la comanda de imagen no cambia. Consulta corta (va en el camino de la impresión de la comanda).
+	 */
+	public function comandaDibujada()
+	{
+		$db = $this->conexion();
+		$cols = $this->columnas($db, array('configuracion'));
+		if (!isset($cols['configuracion']['comanda_dibujada_web'])) return false;
+		$r = $this->q($db, 'SELECT (comanda_dibujada_web IS TRUE) AS ok FROM configuracion LIMIT 1')->row();
+		return $r && ($r->ok === 't' || $r->ok === true);
+	}
+
 	public function destinosComanda($idsProducto)
 	{
 		$ids = array_values(array_unique(array_filter(array_map('intval', (array)$idsProducto))));
@@ -5844,6 +5857,8 @@ class Mcaja extends CI_Model
 			'stock_al_enviar_comanda_web' => 'stock_al_enviar_comanda',
 			// v1.57.0: no cerrar la caja con mesas abiertas (migración 20261130140000; sin la columna = se cierra igual, como antes)
 			'cierre_sin_mesas_abiertas_web' => 'cierre_sin_mesas',
+			// v1.60.0: comandas en texto con letra dibujada (migración 20261202120000; sin la columna = la comanda de texto de siempre)
+			'comanda_dibujada_web' => 'comanda_dibujada',
 		);
 		// Opciones de texto (impresora del cierre, impresora de documentos, papel 58/80)
 		$textos = array(
