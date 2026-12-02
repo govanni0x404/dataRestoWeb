@@ -35,6 +35,7 @@ if ($copia) {
 	$pruebas['stock_comanda_test.php'] = array($base, 'COPIA');   // v1.52.0: insumos al enviar la comanda o al cobrar (revisa la base con PRUEBA_PSQL)
 	$pruebas['inventario_cierre_test.php'] = array($base, 'COPIA');   // v1.56.2: inventario de insumos al cierre de turno (revisa la base con PRUEBA_PSQL)
 	$pruebas['kardex_test.php'] = array($base, 'COPIA');   // v1.58.5: Kardex de insumos, cada origen y saldos que cuadran (revisa la base con PRUEBA_PSQL)
+	$pruebas['venta_directa_pedido_test.php'] = array($base, 'COPIA');   // v1.59.0: la venta directa deja su pedido (cotización) como una mesa (revisa la base con PRUEBA_PSQL)
 	$pruebas['cierre_mesas_test.php'] = array($base, 'COPIA');   // v1.57.0: no cerrar la caja con mesas abiertas (revisa la base con PRUEBA_PSQL)
 	// v1.55.0: envío directo a Mercado Pago / TUU, con el simulador (ver el comentario de pago_directo_test.php)
 	if (getenv('PRUEBA_SIMULADOR') && getenv('PRUEBA_PSQL')) $pruebas['pago_directo_test.php'] = array($base, 'COPIA');

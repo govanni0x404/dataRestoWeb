@@ -2032,7 +2032,8 @@ class Mcaja extends CI_Model
 	{
 		$db = $this->conexion();
 		$config = $this->configuracion($db);
-		$cols = $this->columnas($db, array('venta', 'detalle_venta', 'pago_venta', 'consolidado_ventas', 'tdocumento', 'producto', 'ctacte_cliente'));
+		$cols = $this->columnas($db, array('venta', 'detalle_venta', 'pago_venta', 'consolidado_ventas', 'tdocumento', 'producto', 'ctacte_cliente',
+			'cotizacion', 'detalle_cotizacion'));   // v1.59.0: pedido de la venta directa
 		$factor = 1 + $config['por_iva'] / 100;
 		$idLprecio = !empty($p['id_lprecio']) ? (int)$p['id_lprecio'] : $config['id_lprecio_publico'];
 
@@ -2435,6 +2436,12 @@ class Mcaja extends CI_Model
 					if ($mesaLiberada) $this->q($db, 'UPDATE cotizacion SET pagado = true, id_venta = ?, id_caja = ? WHERE id_cotizacion = ?', array($idVenta, (int)$caja->id_caja, (int)$cotMesa->id_cotizacion));
 				}
 				if ($mesaLiberada) $this->desocuparMesa($db, $idMesa);
+			} elseif (!$esDelivery) {
+				// v1.59.0: la venta directa deja también su pedido, como una mesa ya cobrada (el delivery tiene su propio registro)
+				$this->registrarPedidoDirecto($db, $cols, $config, $lineas, $ahora, array(
+					'id_venta' => (int)$idVenta, 'id_caja' => (int)$caja->id_caja, 'id_usuario' => (int)$idUsuario, 'id_cliente' => $idCliente,
+					'id_lprecio' => $idLprecio, 'id_tdocumento' => $idTdoc, 'subtotal' => $subtotal, 'descuento' => $descuento, 'neto' => $neto,
+					'iva' => $iva, 'ila' => $ila, 'por_descuento' => $porDescuento, 'propina' => $propina, 'observacion' => $observacion));
 			}
 			if ($fac) $this->guardarReceptor($db, $idVenta, (int)$cliente->id_cliente, $fac, $ahora);
 
@@ -4992,6 +4999,97 @@ class Mcaja extends CI_Model
 		return array('ok' => true);
 	}
 
+	/**
+	 * Graba las líneas de un pedido (detalle_cotizacion) con sus menús, agregados y promos (v1.24.0 / v1.41.0 / v1.45.0).
+	 * impreso = true: con false, f_manejo_stock_menu descontaría `stock` por su cuenta y el POS de escritorio volvería a
+	 * imprimir la comanda. $consumos: lo descontado de insumos al enviar (stock_comanda_web) o null por línea.
+	 * v1.59.0: la usan el envío a la mesa (enviarMesa) y el pedido de la venta directa (registrarPedidoDirecto).
+	 */
+	private function insertarLineasPedido($db, $cols, $idCot, $lineas, $consumos, $idUsuario, $ahora, $destinos, $desdeApp)
+	{
+		$idsMenu = array();   // v1.24.0: índice de la línea del menú => su id_detalle_cotizacion
+		$conTablasUnion = (bool)$this->columnas($db, array('detalle_agregado_web', 'detalle_promo_web'));   // v1.41.0
+		foreach ($lineas as $iLin => $l) {
+			$sushiPorTabla = !empty($l['promo_sushi']) && isset($cols['detalle_cotizacion']['es_promo_sushi_web']);   // v1.45.0
+			$idsMenu[$iLin] = $this->insertar($db, $cols, 'detalle_cotizacion', self::marcasFila($l, $cols['detalle_cotizacion']) + array(
+				// v1.24.0: menú y productos elegidos del menú (cada uno apunta a la línea de su menú); marcas en marcasFila()
+				'id_menu' => isset($l['id_menu']) ? (int)$l['id_menu'] : 0,
+				// v1.41.0: los agregados (varios) y los productos de una promo normal se unen en sus tablas (anotarUniones)
+				'id_detalle_menu_web' => isset($l['del_menu'], $idsMenu[$l['del_menu']]) && !$sushiPorTabla
+					&& !(($conTablasUnion) && (isset($l['agregado_de']) || !empty($l['promo'])))
+					? $idsMenu[$l['del_menu']] : null,
+				// v1.42.0: producto con VARIOS agregados y cada uno de sus agregados (como es_menu / es_detalle_menu)
+				'es_con_agregados_web' => !empty($l['con_agregados']) ? true : null, 'es_agregado_web' => isset($l['agregado_de']) ? true : null,
+				'id_cotizacion' => $idCot, 'id_producto' => $l['id_producto'], 'cantidad' => $l['cantidad'],
+				'stock_comanda_web' => $consumos[$iLin],
+				'bruto_un' => $l['unitario'], 'subtotal' => 0, 'descuento' => 0, 'descuento_porcentual' => 0, 'total_bruto' => $l['bruto'],
+				'poriva' => 0, 'id_agregado' => $l['id_agregado'], 'mensaje' => mb_substr($l['nota'], 0, 250),
+				'vigente' => true, 'impreso' => true, 'imprimir' => !isset($l['imprimir']) || $l['imprimir'], 'fecha_hora_impresion' => $ahora,
+				// 14-11-2026: los pedidos que llegan de la app móvil (ApiMovil/pedidoMesa) quedan marcados
+				'desde_android' => $desdeApp,
+				'id_garzon' => (int)$idUsuario, 'nombre_computador' => $desdeApp ? 'APP MOVIL' : self::COMPUTADOR,
+				'id_dimpresion' => isset($destinos[$l['id_producto']]) ? $destinos[$l['id_producto']]['id'] : 0,
+			), !empty($l['es_menu']) || !empty($l['con_hijos']) || isset($l['del_menu']) ? 'id_detalle_cotizacion' : null);
+		}
+		if ($conTablasUnion) $this->anotarUniones($db, $lineas, $idsMenu);   // v1.41.0
+		return $idsMenu;
+	}
+
+	/**
+	 * v1.59.0: la venta directa deja también su pedido (cotizacion + detalle_cotizacion), como una mesa ya cobrada, en la
+	 * mesa de Configuraciones > "Mesa venta directa" (configuracion.id_mesa_venta_directa), como el POS de escritorio.
+	 * Así los informes que leen pedidos (atención por garzón, productos pedidos) incluyen la venta directa.
+	 * - La venta no cambia (venta_directa = true, sin mesa): solo apunta a su pedido en folio_cotizacion.
+	 * - El pedido nace pagado: no ocupa la mesa ni aparece en la Cocina como mesa (la venta ya sale ahí una vez).
+	 * - Las líneas van impresas: el trigger f_manejo_stock_menu no descuenta (el stock ya salió con la venta).
+	 * - Va en un SAVEPOINT: si este registro fallara, la venta se cobra igual y el error queda en el log.
+	 */
+	private function registrarPedidoDirecto($db, $cols, $config, $lineas, $ahora, $v)
+	{
+		if (!isset($cols['cotizacion'], $cols['detalle_cotizacion']) || !$lineas) return 0;
+		$this->q($db, 'SAVEPOINT pedido_venta_directa');
+		try {
+			$cfg = $this->columnas($db, array('configuracion'));
+			$mesa = 0;
+			if (isset($cfg['configuracion']['id_mesa_venta_directa'])) {
+				$m = $this->q($db, 'SELECT COALESCE(id_mesa_venta_directa, 0) AS id FROM configuracion LIMIT 1')->row();
+				$mesa = $m ? (int)$m->id : 0;
+			}
+			$obs = trim((string)$v['observacion']);
+			// total queda antes del descuento, como el pedido de una mesa cobrada: los informes calculan total - descuento
+			$idCot = $this->insertar($db, $cols, 'cotizacion', array(
+				'id_tdocumento' => (int)$v['id_tdocumento'],
+				'id_cliente' => (int)$v['id_cliente'],
+				'id_lprecio' => (int)$v['id_lprecio'],
+				'id_usuario' => (int)$v['id_usuario'],
+				'esconsignacion' => false,
+				'fecha_transaccion' => $ahora,
+				'vencimiento' => $ahora,
+				'fecha' => substr($ahora, 0, 10),
+				'subtotal' => $v['subtotal'], 'descuento' => $v['descuento'], 'neto' => $v['neto'], 'iva' => $v['iva'], 'ila' => $v['ila'],
+				'total' => $v['subtotal'],
+				'id_caja' => (int)$v['id_caja'], 'folio' => 0, 'id_venta' => (int)$v['id_venta'], 'id_mesa' => $mesa, 'id_divpedido' => 0,
+				'pagado' => true, 'vigente' => true, 'eseliminado' => false, 'esanulado' => false, 'esdelivery' => false,
+				'propina_sugerida' => $v['propina'], 'por_descuento' => $v['por_descuento'], 'monto_descuento' => $v['descuento'],
+				'precuenta_impresa' => false, 'venta_directa' => true, 'index_comensal' => 0,
+				'observaciones_generales' => $obs === '' ? null : self::textoMensajeMesa($obs),
+				'id_canal_venta' => $this->primerId($db, 'canal_venta', 'id_canal_venta', 1),
+				'nombre_computador' => self::COMPUTADOR,
+			), 'id_cotizacion');
+			$destinos = $this->destinosComanda(array_column($lineas, 'id_producto'));
+			$this->insertarLineasPedido($db, $cols, (int)$idCot, $lineas, array_fill(0, count($lineas), null), (int)$v['id_usuario'], $ahora, $destinos, false);
+			if (isset($cols['venta']['folio_cotizacion'])) {
+				$this->q($db, 'UPDATE venta SET folio_cotizacion = ? WHERE id_venta = ?', array((int)$idCot, (int)$v['id_venta']));
+			}
+			$this->q($db, 'RELEASE SAVEPOINT pedido_venta_directa');
+			return (int)$idCot;
+		} catch (Throwable $e) {
+			$this->q($db, 'ROLLBACK TO SAVEPOINT pedido_venta_directa');
+			log_message('error', 'Mcaja: no se registró el pedido de la venta directa ' . (int)$v['id_venta'] . ': ' . $e->getMessage());
+			return 0;
+		}
+	}
+
 	private function validarMesaUsable($m, $db)
 	{
 		if (!$m) throw new Exception('La mesa no existe o no está vigente', 404);
@@ -5067,31 +5165,7 @@ class Mcaja extends CI_Model
 				$this->validarStock($db, $lineas);
 				$consumos = array_fill(0, count($lineas), null);
 			}
-			$idsMenu = array();   // v1.24.0: índice de la línea del menú => su id_detalle_cotizacion
-			$conTablasUnion = (bool)$this->columnas($db, array('detalle_agregado_web', 'detalle_promo_web'));   // v1.41.0
-			foreach ($lineas as $iLin => $l) {
-				$sushiPorTabla = !empty($l['promo_sushi']) && isset($cols['detalle_cotizacion']['es_promo_sushi_web']);   // v1.45.0
-				$idsMenu[$iLin] = $this->insertar($db, $cols, 'detalle_cotizacion', self::marcasFila($l, $cols['detalle_cotizacion']) + array(
-					// v1.24.0: menú y productos elegidos del menú (cada uno apunta a la línea de su menú); marcas en marcasFila()
-					'id_menu' => isset($l['id_menu']) ? (int)$l['id_menu'] : 0,
-					// v1.41.0: los agregados (varios) y los productos de una promo normal se unen en sus tablas (anotarUniones)
-					'id_detalle_menu_web' => isset($l['del_menu'], $idsMenu[$l['del_menu']]) && !$sushiPorTabla
-						&& !(($conTablasUnion) && (isset($l['agregado_de']) || !empty($l['promo'])))
-						? $idsMenu[$l['del_menu']] : null,
-					// v1.42.0: producto con VARIOS agregados y cada uno de sus agregados (como es_menu / es_detalle_menu)
-					'es_con_agregados_web' => !empty($l['con_agregados']) ? true : null, 'es_agregado_web' => isset($l['agregado_de']) ? true : null,
-					'id_cotizacion' => $idCot, 'id_producto' => $l['id_producto'], 'cantidad' => $l['cantidad'],
-					'stock_comanda_web' => $consumos[$iLin],
-					'bruto_un' => $l['unitario'], 'subtotal' => 0, 'descuento' => 0, 'descuento_porcentual' => 0, 'total_bruto' => $l['bruto'],
-					'poriva' => 0, 'id_agregado' => $l['id_agregado'], 'mensaje' => mb_substr($l['nota'], 0, 250),
-					'vigente' => true, 'impreso' => true, 'imprimir' => !isset($l['imprimir']) || $l['imprimir'], 'fecha_hora_impresion' => $ahora,
-					// 14-11-2026: los pedidos que llegan de la app móvil (ApiMovil/pedidoMesa) quedan marcados
-					'desde_android' => !empty($p['desde_app']),
-					'id_garzon' => (int)$idUsuario, 'nombre_computador' => !empty($p['desde_app']) ? 'APP MOVIL' : self::COMPUTADOR,
-					'id_dimpresion' => isset($destinos[$l['id_producto']]) ? $destinos[$l['id_producto']]['id'] : 0,
-				), !empty($l['es_menu']) || !empty($l['con_hijos']) || isset($l['del_menu']) ? 'id_detalle_cotizacion' : null);
-			}
-			if ($conTablasUnion) $this->anotarUniones($db, $lineas, $idsMenu);   // v1.41.0
+			$this->insertarLineasPedido($db, $cols, $idCot, $lineas, $consumos, (int)$idUsuario, $ahora, $destinos, !empty($p['desde_app']));
 			// 19-11-2026: mensaje general de la mesa escrito ANTES del primer envío (mesa sin pedido). Con el pedido ya abierto el
 			// mensaje se cambia solo con guardarMensajeMesa: aquí no se pisa (auditoría: otra caja o el POS de escritorio pudo
 			// escribir una alergia mientras esta pantalla tenía la mesa abierta, y el envío la borraba).
