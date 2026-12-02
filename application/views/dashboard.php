@@ -367,7 +367,7 @@ $fechaActual = date('d-m-Y');
 							<div class="dsa-grupo-titulo"><i class="fa fa-shield" aria-hidden="true"></i> Caja y control</div>
 							<div class="dsa-grid">
 								<section class="dsa-card"><header><h4>Formas de pago</h4><small>Lo cobrado, sin propina</small></header><div id="dsaPagos"></div></section>
-								<section class="dsa-card dsa-span2"><header><h4>Control</h4><small>Sobre la venta bruta del período</small></header><div id="dsaControl"></div></section>
+								<section class="dsa-card dsa-span2"><header><h4>Control</h4><small>Sobre la venta total del período</small></header><div id="dsaControl"></div></section>
 							</div>
 						</div>
 					</div>

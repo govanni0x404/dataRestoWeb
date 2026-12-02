@@ -228,10 +228,11 @@
 		function kpis(r) {
 			var a = r.actual, b = r.anterior, p = r.periodo;
 			var tiles = [
-				{ etiqueta: 'Venta neta', valor: plata(a.venta_neta), delta: delta(a.venta_neta, b.venta_neta, p), heroe: true },
+				// v1.58.6 (pedido del usuario): la venta total del período, sin restar las devoluciones (antes "Venta neta")
+				{ etiqueta: 'Venta total', valor: plata(a.venta_bruta), delta: delta(a.venta_bruta, b.venta_bruta, p), heroe: true },
 				{ etiqueta: 'Documentos', valor: num(a.documentos), delta: delta(a.documentos, b.documentos, p) },
 				{ etiqueta: 'Ticket promedio', valor: plata(a.ticket_promedio), delta: delta(a.ticket_promedio, b.ticket_promedio, p) },
-				{ etiqueta: 'Propinas', valor: plata(a.propinas), delta: '<span>' + pct(a.propinas, a.venta_bruta) + ' de la venta bruta</span>' }
+				{ etiqueta: 'Propinas', valor: plata(a.propinas), delta: '<span>' + pct(a.propinas, a.venta_bruta) + ' de la venta total</span>' }
 			];
 			$('#dsaKpis').html($.map(tiles, function (t) {
 				return '<div class="dsa-kpi' + (t.heroe ? ' heroe' : '') + '"><div class="dsa-kpi-etiqueta">' + h(t.etiqueta) + '</div>'
@@ -305,7 +306,7 @@
 				return;
 			}
 			$('#dsaDiaTitulo').text('Ventas por día');
-			$('#dsaDiaSub').text('Venta bruta de cada día del período');
+			$('#dsaDiaSub').text('Venta total de cada día del período');
 			if (!dias.length) { $c.html(vacio('Sin ventas en el período')); return; }
 			// Días continuos (los sin venta en 0) y el mejor día
 			var porD = {}, mejor = null;
@@ -401,7 +402,7 @@
 			];
 			$('#dsaControl').html('<div class="dsa-medidores">' + $.map(filas, function (f) {
 				var share = base ? Math.min(100, f.monto / base * 100) : 0;
-				return '<div class="dsa-medidor" title="' + h(f.nombre + ': ' + plata(f.monto) + ' · ' + pct(f.monto, base) + ' de la venta bruta') + '">'
+				return '<div class="dsa-medidor" title="' + h(f.nombre + ': ' + plata(f.monto) + ' · ' + pct(f.monto, base) + ' de la venta total') + '">'
 					+ '<span class="dsa-medidor-nombre">' + h(f.nombre) + '</span>'
 					+ '<span class="dsa-medidor-barra" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + share.toFixed(1) + '" aria-label="' + h(f.nombre) + '"><i style="width:' + (f.monto > 0 ? share.toFixed(2) : 0) + '%"></i></span>'
 					+ '<span class="dsa-medidor-cifra"><b>' + plata(f.monto) + '</b> · ' + pct(f.monto, base)
