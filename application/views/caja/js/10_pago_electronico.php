@@ -254,7 +254,7 @@
 		/** Venta registrada desde la barra de pendientes: sale el documento (y la comanda de la venta directa). */
 		function ventaPendienteRegistrada(r, ctx) {
 			toastr.success((r.documento || 'Venta') + (r.folio ? ' N° ' + r.folio : '') + ' · ' + fmt(r.total), 'Venta registrada', { timeOut: 6000 });
-			if (r.dte && !r.dte.ok) toastr.warning(r.dte.mensaje || '', 'Pendiente de envío al SII: reenvíalo desde Ventas', { timeOut: 15000, closeButton: true });
+			if (r.dte && !r.dte.ok) { toastr.warning(r.dte.mensaje || '', 'Pendiente de envío al SII: reenvíalo desde Ventas', { timeOut: 15000, closeButton: true }); cargarDteResumen(); }
 			var comandaVenta = imprimeComanda() && !ctx.idMesa ? r.comanda_id : null;
 			var listoImp = (imprimeTicket() || comandaVenta) ? bloquearImpresion('Imprimiendo…') : function () {};
 			// v1.39.4: la barra de cobros se recarga después de imprimir, no al mismo tiempo
@@ -449,6 +449,7 @@
 		function mostrarResultadoDte(dte) {
 			var $a = $('#ventaOkAviso').hide();
 			if (dte && !dte.ok) {
+				cargarDteResumen();   // v1.61.1: sube el indicador de pendientes
 				$a.html('<i class="fa fa-exclamation-triangle"></i> Pendiente de envío al SII: ' + esc(dte.mensaje)
 					+ '<br><small>Reenvíalo desde la pestaña Ventas.</small>').show();
 			}

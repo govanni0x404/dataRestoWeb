@@ -184,7 +184,25 @@
 						}, function (ok) { if (ok) setTimeout(function () { $('#lnkMesas').tab('show'); }, 150); });
 						return;
 					}
-					pedirInventarioCierreTras(function (inventario) { continuar(inventario, conPedido); });
+					// v1.61.0: documentos que no tomaron folio. Con Configuraciones > Cierre de caja > "No cerrar la caja con
+					// documentos pendientes de envío al SII" no se cierra (el servidor también lo impide); sin ella, se avisa al confirmar
+					$.ajax({ url: base + 'dtePendientes', dataType: 'json', cache: false }).always(function (r) {
+						var dte = r && r.pendientes ? r.pendientes : [];
+						var nombres = $.map(dte, function (d) { return d.documento + ' de las ' + d.hora; });
+						if (dte.length && catalogo && catalogo.config.cierre_sin_dte) {
+							swal({
+								title: 'Hay documentos pendientes de envío',
+								text: 'No se puede cerrar la caja con documentos que no tomaron folio: ' + nombres.slice(0, 8).join(', ')
+									+ (nombres.length > 8 ? ' y ' + (nombres.length - 8) + ' más' : '') + '. Reenvíalos al SII y vuelve a cerrar.',
+								type: 'warning',
+								showCancelButton: true,
+								confirmButtonText: 'Ver ventas',
+								cancelButtonText: 'Cerrar'
+							}, function (ok) { if (ok) setTimeout(function () { $('#lnkVentas').tab('show'); }, 150); });
+							return;
+						}
+						pedirInventarioCierreTras(function (inventario) { continuar(inventario, conPedido, nombres); });
+					});
 				});
 			});
 		}
@@ -237,7 +255,7 @@
 			}
 			var datos = { efectivo_contado: Math.round(Number(efectivo)), fondo_siguiente: Math.round(Number(fondoSig)) };
 			$('.declarado').each(function () { datos['declarado[' + $(this).data('id') + ']'] = Math.round(Number($(this).val()) || 0); });
-			pedirInventarioCierre(function (inventario, mesasConPedido) {
+			pedirInventarioCierre(function (inventario, mesasConPedido, dtePendientes) {
 			$.each(inventario, function (clave, cant) { datos['inventario[' + clave + ']'] = cant; });
 			var conInventario = !$.isEmptyObject(inventario);
 			swal({
@@ -245,7 +263,10 @@
 				text: 'Después de cerrar no podrás registrar más ventas en esta caja.'
 					+ (conInventario ? ' El stock de los insumos contados quedará igual a lo que ingresaste.' : '')
 					+ (mesasConPedido.length ? (mesasConPedido.length === 1 ? ' Queda 1 mesa con pedido (' : ' Quedan ' + mesasConPedido.length + ' mesas con pedido (')
-						+ mesasConPedido.join(', ') + '): ' + (mesasConPedido.length === 1 ? 'sigue abierta' : 'siguen abiertas') + ' para cobrarla' + (mesasConPedido.length === 1 ? '' : 's') + ' en el próximo turno.' : ''),
+						+ mesasConPedido.join(', ') + '): ' + (mesasConPedido.length === 1 ? 'sigue abierta' : 'siguen abiertas') + ' para cobrarla' + (mesasConPedido.length === 1 ? '' : 's') + ' en el próximo turno.' : '')
+					// v1.61.0: sin la opción de bloqueo, se avisa cuántos documentos quedan sin folio y dónde reenviarlos
+					+ (dtePendientes && dtePendientes.length ? (dtePendientes.length === 1 ? ' Queda 1 documento pendiente de envío al SII (' : ' Quedan ' + dtePendientes.length + ' documentos pendientes de envío al SII (')
+						+ dtePendientes.slice(0, 8).join(', ') + (dtePendientes.length > 8 ? '…' : '') + '): después se reenvían desde Opciones > Documentos > Pendientes de envío.' : ''),
 				type: 'warning',
 				showCancelButton: true,
 				closeOnConfirm: false,

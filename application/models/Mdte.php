@@ -18,6 +18,10 @@ class Mdte extends CI_Model
 	const COD_EXENTOS = array(34, 41);
 	const COD_NC = 61;
 
+	// v1.61.0: lo que respondió el proveedor en el último intento, para el registro de envíos (dte_envio_web)
+	private $ultimoHttp = 0;
+	private $ultimaRespuesta = null;
+
 	function __construct()
 	{
 		parent::__construct();
@@ -96,10 +100,13 @@ class Mdte extends CI_Model
 	/**
 	 * Emite la venta ya guardada y persiste folio, track ID y TED.
 	 * Devuelve {ok, folio, mensaje}. No lanza excepciones: si falla, la venta queda pendiente.
+	 * v1.61.0: cada intento queda en dte_envio_web (origen: 'emision' al cobrar, 'reenvio' desde la Caja).
 	 */
-	public function emitir($db, $idVenta, $cfg = null)
+	public function emitir($db, $idVenta, $cfg = null, $origen = 'emision')
 	{
 		$t0 = microtime(true);
+		$this->ultimoHttp = 0;
+		$this->ultimaRespuesta = null;
 		try {
 			$r = $this->emitirVenta($db, $idVenta, $cfg);
 			// v1.25.3: cuánto tardó el proveedor (la boleta no se imprime hasta tener el timbre). Va en la respuesta (la Caja
@@ -107,11 +114,31 @@ class Mdte extends CI_Model
 			$ms = (int)round((microtime(true) - $t0) * 1000);
 			if (is_array($r)) $r['ms'] = $ms;
 			if ($ms > 3000) log_message('error', 'Caja web DTE venta ' . (int)$idVenta . ': el proveedor tardó ' . round($ms / 1000, 1) . ' s');
-			return $r;
 		} catch (Throwable $e) {
 			log_message('error', 'Caja web DTE venta ' . (int)$idVenta . ': ' . $e->getMessage() . ' en ' . basename($e->getFile()) . ':' . $e->getLine());
 			try { $this->registrarFalla($db, $idVenta, $e->getMessage()); } catch (Throwable $e2) {}
-			return array('ok' => false, 'folio' => 0, 'mensaje' => 'Error interno al emitir: ' . $e->getMessage());
+			$r = array('ok' => false, 'folio' => 0, 'mensaje' => 'Error interno al emitir: ' . $e->getMessage(),
+				'ms' => (int)round((microtime(true) - $t0) * 1000));
+		}
+		$this->registrarEnvio($db, $idVenta, $origen, $r);
+		return $r;
+	}
+
+	/**
+	 * v1.61.0: deja el intento en dte_envio_web (si la migración 20261202150000 corrió). Nunca lanza: el registro no
+	 * puede cambiar el resultado de la emisión. La respuesta se recorta a 4000 caracteres.
+	 */
+	private function registrarEnvio($db, $idVenta, $origen, $r)
+	{
+		try {
+			if (!$this->tieneColumna($db, 'dte_envio_web', 'respuesta')) return;
+			$resp = $this->ultimaRespuesta;
+			if (is_string($resp) && mb_strlen($resp) > 4000) $resp = mb_substr($resp, 0, 4000) . '…';
+			$db->query('INSERT INTO dte_envio_web (id_venta, origen, ok, folio, http, ms, mensaje, respuesta) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+				array((int)$idVenta, mb_substr((string)$origen, 0, 20), !empty($r['ok']) ? 't' : 'f', (int)($r['folio'] ?? 0),
+					(int)$this->ultimoHttp, (int)($r['ms'] ?? 0), mb_substr((string)($r['mensaje'] ?? ''), 0, 500), $resp));
+		} catch (Throwable $e) {
+			log_message('error', 'Caja web DTE venta ' . (int)$idVenta . ': no se guardó el registro del envío: ' . $e->getMessage());
 		}
 	}
 
@@ -155,6 +182,8 @@ class Mdte extends CI_Model
 		$errorCurl = curl_error($ch);
 		$http = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
 		curl_close($ch);
+		$this->ultimoHttp = $http;
+		$this->ultimaRespuesta = $raw === false ? ($errorCurl !== '' ? 'cURL: ' . $errorCurl : null) : (string)$raw;
 
 		if ($raw === false) {
 			$msg = 'Sin respuesta de ' . $nombreProveedor . ($errorCurl ? ': ' . $errorCurl : '');

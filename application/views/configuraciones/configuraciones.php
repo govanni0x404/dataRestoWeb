@@ -336,6 +336,9 @@ En la Caja las salsas y los extras siempre son opcionales."); ?></div>
                                                 <?php if (array_key_exists('cierre_sin_mesas_abiertas_web', $config)) : ?>
                                                 <div class="cfg-fila"><label><input type="checkbox" name="cierre_sin_mesas_abiertas_web" value="1" <?php echo in_array($config['cierre_sin_mesas_abiertas_web'] ?? null, array(true, 't', 1, '1'), true) ? 'checked' : ''; ?>> No cerrar la caja con mesas abiertas</label><?php cfg_info("Marcada: la caja no se cierra mientras quede una mesa con pedido. Antes de cerrar hay que cobrarla o anularla.\nSin marcar: la caja se cierra igual y esas mesas siguen abiertas para cobrarlas en el turno siguiente."); ?></div>
                                                 <?php endif; ?>
+                                                <?php if (array_key_exists('cierre_sin_dte_pendiente_web', $config)) : ?>
+                                                <div class="cfg-fila"><label><input type="checkbox" name="cierre_sin_dte_pendiente_web" value="1" <?php echo in_array($config['cierre_sin_dte_pendiente_web'] ?? null, array(true, 't', 1, '1'), true) ? 'checked' : ''; ?>> No cerrar la caja con documentos pendientes de envío al SII</label><?php cfg_info("Pendiente de envío: una boleta o factura electrónica que se cobró pero no tomó folio (sin internet, el proveedor no respondió, etc.).\nMarcada: la caja no se cierra hasta reenviarlos (Caja > Ventas > Reenviar).\nSin marcar: la caja se cierra igual, avisando cuántos quedan; después se reenvían desde Opciones > Documentos > Pendientes de envío (un indicador rojo muestra cuántos quedan)."); ?></div>
+                                                <?php endif; ?>
                                             </div>
                                         </div>
 

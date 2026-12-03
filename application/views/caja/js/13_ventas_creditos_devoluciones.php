@@ -2,6 +2,11 @@
 		function cargarVentas() {
 			get('ventas').done(function (r) {
 				var $t = $('#tablaVentas tbody').empty();
+				// v1.61.0: "Reenviar pendientes (N)" con 2 o más documentos sin folio
+				var nPend = $.grep(r.ventas, function (v) { return v.pendiente_dte; }).length;
+				$('#nReenviarTodos').text(nPend);
+				$('#btnReenviarTodos').toggle(nPend >= 2);
+				cargarDteResumen();
 				if (!r.ventas.length) $t.append('<tr><td colspan="7" class="text-center text-muted">Aún no hay ventas en esta caja</td></tr>');
 				$.each(r.ventas, function (i, v) {
 					// 19-11-2026: "Anular Boleta electronica", "Anular Comprobante"...: el botón dice qué documento anula
@@ -23,7 +28,11 @@
 					$t.append('<tr class="' + (v.anulada ? 'anulada' : '') + (v.es_nc ? ' nc' : '') + '">'
 						+ '<td>' + esc(v.hora) + '</td><td>' + esc(v.nombre_tdocumento) + (v.cortesia ? ' <span class="label label-warning">Cortesía</span>' : '')
 						+ (v.es_nc && v.referencia ? '<br><small class="text-muted">Ref. ' + esc(v.referencia) + '</small>' : '')
-						+ (v.pendiente_dte ? ' <span class="label label-danger">Pendiente SII</span>' : '') + '</td>'
+						+ (v.pendiente_dte ? ' <span class="label label-danger" title="' + esc(v.motivo_dte || 'No tomó folio') + '">Pendiente SII</span>' : '')
+						// v1.61.0: lo que respondió el proveedor en cada intento, y el motivo del último error
+						+ (v.electronico ? ' <button class="btn btn-xs btn-link ver-envios" data-id="' + v.id_venta + '" title="Ver envíos al SII (lo que respondió el proveedor)"><i class="fa fa-history"></i></button>' : '')
+						+ (v.pendiente_dte && v.motivo_dte ? '<small class="dte-motivo">' + esc(v.motivo_dte) + '</small>' : '')
+						+ '</td>'
 						+ '<td>' + esc(v.folio) + '</td><td>' + esc(v.nombre_cliente) + '</td><td>' + esc(v.pagos) + '</td>'
 						+ '<td class="caja-num">' + fmt(v.total) + '</td><td class="acciones"><div class="caja-acciones-venta">' + acciones + '</div></td></tr>');
 				});
@@ -32,12 +41,148 @@
 
 		$('#lnkVentas').on('shown.bs.tab', cargarVentas);
 
+		// ---------------- documentos pendientes de envío al SII (v1.61.0) ----------------
+		// v1.61.1: indicadores rojos con cuántos documentos no tomaron folio: Opciones > Ventas (esta caja), Opciones >
+		// Documentos y el botón Opciones (todas las cajas, también las cerradas). Sin aviso si falla: es solo un indicador.
+		var dteTotal = 0;
+		function cargarDteResumen() {
+			return $.ajax({ url: base + 'dteResumen', dataType: 'json', cache: false }).done(function (r) {
+				dteTotal = r.total || 0;
+				$('#dteBadgeVentas').text(r.caja || 0).prop('hidden', !r.caja);
+				$('#dteBadgeDocumentos, #dteBadgeSel').text(dteTotal).prop('hidden', !dteTotal);
+				$('#docPendientesN').text(dteTotal).prop('hidden', !dteTotal);
+				$('#dteAvisoApertura').prop('hidden', !dteTotal).find('span').text(dteTotal === 1
+					? 'Queda 1 documento pendiente de envío al SII. Al abrir la caja, reenvíalo en Opciones > Documentos > Pendientes de envío.'
+					: 'Quedan ' + dteTotal + ' documentos pendientes de envío al SII. Al abrir la caja, reenvíalos en Opciones > Documentos > Pendientes de envío.');
+			});
+		}
+		// Otra caja pudo reenviarlos (o dejar uno pendiente): se vuelve a mirar cada 3 minutos con la pestaña visible
+		setInterval(function () { if (!document.hidden && $('#panelCaja').is(':visible')) cargarDteResumen(); }, 180000);
+
+		// Reintenta uno. Sin aviso de error genérico: alTerminar(ok, respuesta) decide qué mostrar.
+		function reenviarUno(id) {
+			return $.ajax({ url: base + 'reenviarDte', type: 'POST', dataType: 'json', data: { id_venta: id } });
+		}
+		function motivoError(xhr) {
+			return (xhr && xhr.responseJSON && xhr.responseJSON.error) || 'No hubo respuesta del servidor';
+		}
+		// Después de emitir, se ofrece imprimir (por si el cliente lo necesita). ids: lista de ventas a imprimir, una tras otra.
+		function ofrecerImprimir(ids, titulo, texto) {
+			swal({ title: titulo, text: texto, type: 'success', html: true, showCancelButton: true,
+				confirmButtonText: ids.length === 1 ? 'Imprimir' : 'Imprimir los ' + ids.length, cancelButtonText: 'Listo' }, function (ok) {
+				if (!ok) return;
+				setTimeout(function () {
+					var cola = ids.slice();
+					(function siguiente() {
+						if (!cola.length) return;
+						var listo = bloquearImpresion('Imprimiendo documento…');
+						imprimirTicket(cola.shift(), function () { listo(); siguiente(); });
+					})();
+				}, 200);
+			});
+		}
+		// Reenvía uno con el botón dado (Ventas, Documentos o la ventana de envíos); alListo() refresca la lista
+		function reenviarDocumento(id, $b, alListo) {
+			if ($b) $b.prop('disabled', true);
+			var listo = bloquearImpresion('Enviando al SII…');
+			reenviarUno(id).done(function (r) {
+				listo();
+				if (alListo) alListo();
+				ofrecerImprimir([id], 'Documento emitido', 'Folio N° ' + esc(r.folio) + '. ¿Lo imprimes para el cliente?');
+			}).fail(function (xhr) {
+				listo();
+				if (xhr && xhr.status === 401) { error(xhr); return; }
+				if (alListo) alListo();
+				swal({ title: 'No se pudo emitir', text: esc(motivoError(xhr)) + '<br><br><small>Queda pendiente: puedes reintentarlo más tarde.</small>',
+					type: 'error', html: true, showCancelButton: true, confirmButtonText: 'Ver envíos', cancelButtonText: 'Cerrar' }, function (ok) {
+					if (ok) setTimeout(function () { verEnviosDte(id); }, 200);
+				});
+			}).always(function () { if ($b) $b.prop('disabled', false); });
+		}
 		$('#tablaVentas').on('click', '.reenviar', function () {
-			var $b = $(this).prop('disabled', true);
-			post('reenviarDte', { id_venta: $b.data('id') }).done(function (r) {
-				toastr.success('Documento emitido: folio ' + r.folio);
-				cargarVentas();
-			}).always(function () { $b.prop('disabled', false); });
+			reenviarDocumento(Number($(this).data('id')), $(this), cargarVentas);
+		});
+
+		// Todos los pendientes de la caja, uno tras otro (no a la vez: el proveedor y el bloqueo por venta lo prefieren así)
+		$('#btnReenviarTodos').on('click', function () {
+			var $b = $(this);
+			get('dtePendientes').done(function (r) {
+				var lista = r.pendientes || [];
+				if (!lista.length) { toastr.info('No quedan documentos pendientes de envío'); cargarVentas(); return; }
+				swal({ title: 'Reenviar pendientes', text: '¿Reenviar al SII ' + (lista.length === 1 ? 'el documento pendiente' : 'los ' + lista.length + ' documentos pendientes') + ' de esta caja?',
+					type: 'warning', showCancelButton: true, confirmButtonText: 'Reenviar', cancelButtonText: 'Cancelar' }, function (ok) {
+					if (!ok) return;
+					$b.prop('disabled', true);
+					var emitidos = [], fallidos = [], i = 0;
+					(function siguiente() {
+						if (i >= lista.length) {
+							$b.prop('disabled', false);
+							cargarVentas();
+							var txt = (emitidos.length ? '<b>Emitidos: ' + emitidos.length + '</b><br>' + $.map(emitidos, function (e) { return esc(e.documento) + ' folio N° ' + esc(e.folio); }).join('<br>') : '')
+								+ (fallidos.length ? (emitidos.length ? '<br><br>' : '') + '<b>Siguen pendientes: ' + fallidos.length + '</b><br>'
+									+ $.map(fallidos, function (e) { return esc(e.documento) + ' de las ' + esc(e.hora) + ': ' + esc(e.motivo); }).join('<br>') : '');
+							setTimeout(function () {
+								if (emitidos.length) ofrecerImprimir($.map(emitidos, function (e) { return e.id_venta; }), fallidos.length ? 'Reenvío terminado' : 'Documentos emitidos',
+									txt + '<br><br>¿Los imprimes?');
+								else swal({ title: 'No se pudo emitir', text: txt, type: 'error', html: true });
+							}, 200);
+							return;
+						}
+						var d = lista[i++];
+						var listo = bloquearImpresion('Enviando al SII ' + i + ' de ' + lista.length + '…');
+						reenviarUno(d.id_venta).done(function (r) {
+							emitidos.push({ id_venta: d.id_venta, documento: d.documento, folio: r.folio });
+						}).fail(function (xhr) {
+							// "ya fue emitido" (otra caja lo reenvió) cuenta como emitido
+							if (xhr && xhr.status === 409 && /ya fue emitido/i.test(motivoError(xhr))) return;
+							fallidos.push({ documento: d.documento, hora: d.hora, motivo: motivoError(xhr).replace(/^No se pudo emitir: /, '') });
+						}).always(function () { listo(); siguiente(); });
+					})();
+				});
+			});
+		});
+
+		// Ventana "Envíos al SII": cada intento con lo que respondió el proveedor
+		var enviosVenta = 0, enviosLista = [], enviosAlListo = null;
+		function verEnviosDte(id, alListo) {
+			enviosVenta = id;
+			enviosAlListo = alListo || cargarVentas;
+			get('enviosDte', { id_venta: id }).done(function (r) {
+				enviosLista = r.envios || [];
+				$('#enviosDteTitulo').text(r.documento + (r.emitido ? ' N° ' + r.folio + ' · emitido' : ' · pendiente de envío'));
+				var $t = $('#enviosDteFilas').empty();
+				if (!r.registro) $t.append('<tr><td colspan="5" class="text-center text-muted">Falta actualizar la base (migraciones) para guardar los envíos</td></tr>');
+				else if (!enviosLista.length) $t.append('<tr><td colspan="5" class="text-center text-muted">No hay envíos registrados de este documento (los anteriores a la versión 1.61.0 no quedaron guardados)</td></tr>');
+				$.each(enviosLista, function (i, e) {
+					$t.append('<tr data-i="' + i + '"><td style="white-space:nowrap">' + esc(e.fecha) + '</td>'
+						+ '<td>' + (e.origen === 'reenvio' ? 'Reenvío' : 'Al cobrar') + '</td>'
+						+ '<td>' + (e.ok ? '<span class="label label-success">Emitido N° ' + esc(e.folio) + '</span>' : '<span class="label label-danger">Falló</span>')
+						+ (e.http ? ' <small class="text-muted">HTTP ' + esc(e.http) + '</small>' : '') + '</td>'
+						+ '<td>' + esc(e.mensaje) + '</td>'
+						+ '<td class="text-right" style="white-space:nowrap">' + (e.ms ? (e.ms / 1000).toFixed(1).replace('.', ',') + ' s' : '') + '</td></tr>');
+				});
+				$('#enviosDteRespuesta').hide().text('');
+				$('#btnEnviosDteReenviar').toggle(!r.emitido);
+				$('#modalEnviosDte').modal('show');
+			});
+		}
+		$('#modalEnviosDte').on('shown.bs.modal', function () {
+			if ($('.modal.in').length > 1) { $(this).css('z-index', 1070); $('.modal-backdrop').last().css('z-index', 1065); }
+		}).on('hidden.bs.modal', function () {
+			$(this).css('z-index', '');
+			if ($('.modal.in').length) $('body').addClass('modal-open');   // vuelve el desplazamiento de la ventana de abajo
+		});
+		$('#tablaVentas').on('click', '.ver-envios', function () { verEnviosDte(Number($(this).data('id')), cargarVentas); });
+		$('#enviosDteFilas').on('click', 'tr[data-i]', function () {
+			var e = enviosLista[$(this).data('i')];
+			$('#enviosDteFilas tr').removeClass('activo');
+			$(this).addClass('activo');
+			$('#enviosDteRespuesta').text(e && e.respuesta ? 'Respuesta del proveedor:\n' + e.respuesta : 'Sin respuesta del proveedor (no contestó o no se alcanzó a enviar).').show();
+		});
+		$('#btnEnviosDteReenviar').on('click', function () {
+			var id = enviosVenta, alListo = enviosAlListo;
+			$('#modalEnviosDte').modal('hide');
+			setTimeout(function () { reenviarDocumento(id, null, alListo); }, 300);
 		});
 
 		$('#tablaVentas').on('click', '.anular', function () {

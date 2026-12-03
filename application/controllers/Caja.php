@@ -756,7 +756,9 @@ class Caja extends CI_Controller
 			if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha) || !checkdate((int)substr($fecha, 5, 2), (int)substr($fecha, 8, 2), (int)substr($fecha, 0, 4))) {
 				$fecha = date('Y-m-d');
 			}
-			return array('fecha' => $fecha, 'documentos' => $this->Mcaja->documentosEmitidos($fecha));
+			// v1.61.1: pendientes=1 → los que no tomaron folio, de cualquier día y caja
+			$pend = (string)$this->input->get('pendientes') === '1';
+			return array('fecha' => $fecha, 'pendientes' => $pend, 'documentos' => $this->Mcaja->documentosEmitidos($fecha, $pend));
 		});
 	}
 
@@ -1031,6 +1033,31 @@ class Caja extends CI_Controller
 		}, true);
 	}
 
+	/** v1.61.0: documentos de la caja abierta que no tomaron folio (para "Reenviar pendientes" y el aviso del cierre). */
+	public function dtePendientes()
+	{
+		$this->ejecutar(function () {
+			return array('pendientes' => $this->Mcaja->dtePendientesCaja($this->cajaRequerida()->id_caja));
+		});
+	}
+
+	/** v1.61.1: cuántos documentos no tomaron folio (en esta caja y en total), para los indicadores de Opciones. */
+	public function dteResumen()
+	{
+		$this->ejecutar(function () {
+			$caja = $this->Mcaja->cajaAbierta($this->idUsuario());
+			return $this->Mcaja->dteResumen($caja ? (int)$caja->id_caja : 0);
+		});
+	}
+
+	/** v1.61.0: lo que respondió el proveedor en cada intento de emisión de una venta (Ventas > "Ver envíos"). */
+	public function enviosDte()
+	{
+		$this->ejecutar(function () {
+			return $this->Mcaja->enviosDte((int)$this->input->get('id_venta'));
+		});
+	}
+
 	/** Venta a devolver: por id_venta o por documento + folio (de cualquier caja). */
 	public function devolucionVenta()
 	{
@@ -1075,6 +1102,13 @@ class Caja extends CI_Controller
 			if ($mesas) {
 				throw new Exception('No se puede cerrar la caja con mesas abiertas (' . implode(', ', array_slice($mesas, 0, 8))
 					. (count($mesas) > 8 ? ' y ' . (count($mesas) - 8) . ' más' : '') . '). Cóbralas o anúlalas y vuelve a cerrar.', 409);
+			}
+			// v1.61.0: con Configuraciones > Cierre de caja > "No cerrar con documentos pendientes de envío al SII"
+			$dte = $this->Mcaja->dteQueImpidenCierre($caja->id_caja);
+			if ($dte) {
+				$nombres = array_map(function ($d) { return $d['documento'] . ' de las ' . $d['hora']; }, $dte);
+				throw new Exception('No se puede cerrar la caja con documentos pendientes de envío al SII (' . implode(', ', array_slice($nombres, 0, 8))
+					. (count($nombres) > 8 ? ' y ' . (count($nombres) - 8) . ' más' : '') . '). Reenvíalos desde Ventas y vuelve a cerrar.', 409);
 			}
 			// No se cierra con ventas en espera pendientes. Las mesas con pedido, si la opción de arriba está apagada, sí:
 			// siguen abiertas para el próximo turno

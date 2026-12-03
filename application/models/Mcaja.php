@@ -990,35 +990,138 @@ class Mcaja extends CI_Model
 			}
 			if ($v['anulada']) $v['pendiente_dte'] = false;
 		}
+		unset($v);
+		// v1.61.0: por qué no tomó folio (el último intento registrado), para mostrarlo junto a "Pendiente SII"
+		$ids = array();
+		foreach ($ventas as $v) if ($v['pendiente_dte']) $ids[] = (int)$v['id_venta'];
+		$motivos = $this->ultimoErrorDte($db, $ids);
+		foreach ($ventas as &$v) $v['motivo_dte'] = $v['pendiente_dte'] && isset($motivos[(int)$v['id_venta']]) ? $motivos[(int)$v['id_venta']] : '';
+		unset($v);
 		return $ventas;
+	}
+
+	/** v1.61.0: {id_venta: mensaje del último intento fallido} desde dte_envio_web (sin la tabla, vacío). */
+	private function ultimoErrorDte($db, $ids)
+	{
+		$ids = array_values(array_unique(array_filter(array_map('intval', (array)$ids))));
+		if (!$ids) return array();
+		$c = $this->columnas($db, array('dte_envio_web'));
+		if (!isset($c['dte_envio_web']['mensaje'])) return array();
+		$r = array();
+		foreach ($this->q($db, 'SELECT DISTINCT ON (id_venta) id_venta, mensaje FROM dte_envio_web WHERE id_venta IN ('
+			. implode(',', $ids) . ') AND NOT ok ORDER BY id_venta, id_envio DESC')->result() as $f) {
+			$r[(int)$f->id_venta] = (string)$f->mensaje;
+		}
+		return $r;
+	}
+
+	/**
+	 * v1.61.0: documentos electrónicos de la caja que no tomaron folio (sin anular). Para "Reenviar pendientes" y el
+	 * aviso o bloqueo del cierre. [{id_venta, documento, folio, total, hora, motivo}]
+	 */
+	public function dtePendientesCaja($idCaja)
+	{
+		$db = $this->conexion();
+		$enElec = $this->sqlEn(self::COD_SII_ELECTRONICOS);
+		$filas = $this->q($db, "SELECT v.id_venta, td.nombre_tdocumento AS documento, v.folio, v.total, to_char(v.fecha_transaccion, 'HH24:MI') AS hora
+			FROM venta v JOIN tdocumento td ON td.id_tdocumento = v.id_tdocumento
+			WHERE v.id_caja = ? AND v.nombre_computador = ? AND COALESCE(td.cod_sii, 0) $enElec AND COALESCE(v.folio_dte, 0) = 0
+				AND COALESCE(v.mensaje_pedido, '') NOT LIKE 'ANULADA%'
+			ORDER BY v.id_venta", array((int)$idCaja, self::COMPUTADOR))->result_array();
+		$motivos = $this->ultimoErrorDte($db, array_column($filas, 'id_venta'));
+		foreach ($filas as &$f) {
+			$f['id_venta'] = (int)$f['id_venta'];
+			$f['total'] = (int)$f['total'];
+			$f['motivo'] = isset($motivos[$f['id_venta']]) ? $motivos[$f['id_venta']] : '';
+		}
+		return $filas;
+	}
+
+	/**
+	 * v1.61.1: cuántos documentos de la Caja web no tomaron folio: en la caja abierta y en total (cualquier caja, también
+	 * las cerradas). Para los indicadores de Opciones > Ventas y Opciones > Documentos. Una sola consulta.
+	 */
+	public function dteResumen($idCaja)
+	{
+		$db = $this->conexion();
+		$enElec = $this->sqlEn(self::COD_SII_ELECTRONICOS);
+		$r = $this->q($db, "SELECT count(*) AS total, count(*) FILTER (WHERE v.id_caja = ?) AS caja
+			FROM venta v JOIN tdocumento td ON td.id_tdocumento = v.id_tdocumento
+			WHERE COALESCE(td.cod_sii, 0) $enElec AND COALESCE(v.folio_dte, 0) = 0 AND v.nombre_computador = ?
+				AND COALESCE(v.mensaje_pedido, '') NOT LIKE 'ANULADA%'", array((int)$idCaja, self::COMPUTADOR))->row();
+		return array('caja' => $r ? (int)$r->caja : 0, 'total' => $r ? (int)$r->total : 0);
+	}
+
+	/** v1.61.0: con Configuraciones > Cierre de caja > "No cerrar con documentos pendientes de envío", los que lo impiden. */
+	public function dteQueImpidenCierre($idCaja)
+	{
+		if (empty($this->configuracion($this->conexion())['cierre_sin_dte'])) return array();
+		return $this->dtePendientesCaja($idCaja);
+	}
+
+	/**
+	 * v1.61.0: intentos de emisión de una venta (lo que respondió el proveedor), del más nuevo al más viejo, hasta 30.
+	 * Solo ventas de la Caja web. Sin la tabla (migración sin correr), lista vacía.
+	 */
+	public function enviosDte($idVenta)
+	{
+		$db = $this->conexion();
+		$v = $this->q($db, 'SELECT v.id_venta, v.folio, COALESCE(v.folio_dte, 0) AS folio_dte, td.nombre_tdocumento
+			FROM venta v JOIN tdocumento td ON td.id_tdocumento = v.id_tdocumento WHERE v.id_venta = ? AND v.nombre_computador = ?',
+			array((int)$idVenta, self::COMPUTADOR))->row();
+		if (!$v) throw new Exception('Venta no encontrada', 404);
+		$c = $this->columnas($db, array('dte_envio_web'));
+		$envios = !isset($c['dte_envio_web']['respuesta']) ? array() : $this->q($db, "SELECT to_char(fecha, 'DD/MM/YYYY HH24:MI:SS') AS fecha,
+				origen, (ok IS TRUE) AS ok, folio, http, ms, mensaje, COALESCE(respuesta, '') AS respuesta
+			FROM dte_envio_web WHERE id_venta = ? ORDER BY id_envio DESC LIMIT 30", array((int)$idVenta))->result_array();
+		foreach ($envios as &$e) {
+			$e['ok'] = $e['ok'] === 't' || $e['ok'] === true;
+			foreach (array('folio', 'http', 'ms') as $k) $e[$k] = (int)$e[$k];
+		}
+		unset($e);
+		return array('documento' => $v->nombre_tdocumento, 'folio' => (int)$v->folio, 'emitido' => (int)$v->folio_dte > 0,
+			'registro' => isset($c['dte_envio_web']['respuesta']), 'envios' => $envios);
 	}
 
 	/**
 	 * Documentos tributarios (tdocumento.cod_sii > 10) emitidos en un día, de todas las cajas, para la ventana
 	 * "Documentos emitidos" de la Caja (verlos y reimprimirlos). Solo lectura.
 	 */
-	public function documentosEmitidos($fecha)
+	public function documentosEmitidos($fecha, $soloPendientes = false)
 	{
 		$db = $this->conexion();
 		$enElec = $this->sqlEn(self::COD_SII_ELECTRONICOS);
-		$docs = $this->q($db, "SELECT v.id_venta, to_char(v.fecha_transaccion, 'HH24:MI') AS hora, v.id_caja,
+		// v1.61.1: "Pendientes de envío": los documentos de la Caja web sin folio de CUALQUIER día y caja (aunque esté
+		// cerrada), para encontrarlos después del cierre. La hora va con el día.
+		$filtro = $soloPendientes
+			? "COALESCE(td.cod_sii, 0) $enElec AND COALESCE(v.folio_dte, 0) = 0 AND v.nombre_computador = '" . self::COMPUTADOR . "'
+			  AND COALESCE(v.mensaje_pedido, '') NOT LIKE 'ANULADA%'"
+			: "td.cod_sii > 10 AND v.fecha_transaccion >= ?::date AND v.fecha_transaccion < ?::date + 1";
+		$docs = $this->q($db, "SELECT v.id_venta, to_char(v.fecha_transaccion, '" . ($soloPendientes ? 'DD/MM HH24:MI' : 'HH24:MI') . "') AS hora, v.id_caja,
 				td.nombre_tdocumento, v.folio, v.total, COALESCE(c.nombre_cliente, '') AS nombre_cliente,
 				(COALESCE(v.mensaje_pedido, '') LIKE 'ANULADA%') AS anulada,
-				(td.cod_sii $enElec AND COALESCE(v.folio_dte, 0) = 0) AS pendiente_sii
+				(td.cod_sii $enElec AND COALESCE(v.folio_dte, 0) = 0) AS pendiente_sii,
+				(v.nombre_computador = '" . self::COMPUTADOR . "') AS web
 			FROM venta v
 			JOIN tdocumento td ON td.id_tdocumento = v.id_tdocumento
 			LEFT JOIN cliente c ON c.id_cliente = v.id_cliente
-			WHERE td.cod_sii > 10
-			  AND v.fecha_transaccion >= ?::date AND v.fecha_transaccion < ?::date + 1
+			WHERE $filtro
 			ORDER BY v.fecha_transaccion DESC, v.id_venta DESC
-			LIMIT 500", array($fecha, $fecha))->result_array();
+			LIMIT 500", $soloPendientes ? array() : array($fecha, $fecha))->result_array();
 		foreach ($docs as &$d) {
 			$d['id_venta'] = (int)$d['id_venta'];
 			$d['id_caja'] = (int)$d['id_caja'];
 			$d['total'] = (int)round((float)$d['total']);
 			$d['anulada'] = $d['anulada'] === 't' || $d['anulada'] === true;
 			$d['pendiente_sii'] = !$d['anulada'] && ($d['pendiente_sii'] === 't' || $d['pendiente_sii'] === true);
+			// v1.61.0: los de la Caja web se reenvían desde aquí también (de cualquier caja, aunque ya esté cerrada)
+			$d['reenviable'] = $d['pendiente_sii'] && ($d['web'] === 't' || $d['web'] === true);
+			unset($d['web']);
 		}
+		unset($d);
+		$motivos = $this->ultimoErrorDte($db, array_column(array_filter($docs, function ($d) { return $d['pendiente_sii']; }), 'id_venta'));
+		foreach ($docs as &$d) $d['motivo_dte'] = isset($motivos[$d['id_venta']]) ? $motivos[$d['id_venta']] : '';
+		unset($d);
 		return $docs;
 	}
 
@@ -2823,7 +2926,7 @@ class Mcaja extends CI_Model
 			// Pudo emitirse mientras se esperaba
 			$f = $this->q($db, 'SELECT COALESCE(folio_dte, 0) AS f FROM venta WHERE id_venta = ?', array((int)$idVenta))->row();
 			if ($f && (int)$f->f > 0) throw new Exception('El documento ya fue emitido', 409);
-			$r = $this->dte()->emitir($db, (int)$idVenta);
+			$r = $this->dte()->emitir($db, (int)$idVenta, null, 'reenvio');   // v1.61.0: queda en el registro como reenvío
 		} finally {
 			$this->q($db, 'SELECT pg_advisory_unlock(?, ?)', array(self::LOCK_DTE, (int)$idVenta));
 		}
@@ -5859,6 +5962,8 @@ class Mcaja extends CI_Model
 			'cierre_sin_mesas_abiertas_web' => 'cierre_sin_mesas',
 			// v1.60.0: comandas en texto con letra dibujada (migración 20261202120000; sin la columna = la comanda de texto de siempre)
 			'comanda_dibujada_web' => 'comanda_dibujada',
+			// v1.61.0: no cerrar la caja con documentos pendientes de envío al SII (migración 20261202150000; sin la columna = se cierra igual)
+			'cierre_sin_dte_pendiente_web' => 'cierre_sin_dte',
 		);
 		// Opciones de texto (impresora del cierre, impresora de documentos, papel 58/80)
 		$textos = array(

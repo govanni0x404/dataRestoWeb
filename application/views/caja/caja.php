@@ -358,6 +358,13 @@
 	#tabVentas .panel-heading::before, #tabVentas .panel-heading::after,
 	#tabCierre .panel-heading::before, #tabCierre .panel-heading::after { display: none; }
 	.caja-btn-titulo { flex: 0 0 auto; border-radius: 6px; }
+	/* v1.61.0: motivo de "Pendiente SII" y ventana "Envíos al SII" */
+	.dte-motivo { display: block; color: var(--t-peligro, #C9372C); font-size: 11px; white-space: normal; max-width: 280px; }
+	.envios-dte-nota { color: var(--t-texto-tenue, #7A6A5C); margin-bottom: 10px; }
+	.envios-dte-tabla tbody tr { cursor: pointer; }
+	.envios-dte-tabla tbody tr.activo td { background: var(--t-fondo-alt, #FBF8F3); }
+	.envios-dte-tabla td { vertical-align: middle !important; }
+	.envios-dte-respuesta { max-height: 260px; overflow: auto; white-space: pre-wrap; word-break: break-all; font-size: 12px; margin: 10px 0 0; }
 	#tabVentas .panel-heading .panel-title, #tabCierre .panel-heading .panel-title { flex: 1 1 220px; min-width: 0; }
 	.dev-info { background: var(--t-fondo-alt, #FBF8F3); border: 1px solid var(--t-borde, #EADFD2); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; color: var(--t-texto, #3A2A22); }
 	.dev-info b { font-size: 15px; }
@@ -1185,6 +1192,15 @@
 	.doc-filtros .doc-fecha { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 600; color: var(--t-texto-suave, #7A6A5E); }
 	.doc-filtros .doc-fecha input { width: 170px; height: 40px; }
 	.doc-filtros .doc-buscar { flex: 1 1 260px; }
+	/* v1.61.1: documentos pendientes de envío al SII (indicador rojo y filtro en Documentos) */
+	.caja-opcion-badge.dte-badge, .caja-panel-selector .caja-espera-badge.dte-badge { background: var(--t-peligro, #C9372C); color: #fff; }
+	.doc-filtros .doc-pendientes { height: 40px; border-radius: 8px; font-weight: 600; }
+	.doc-filtros .doc-pendientes .badge { background: var(--t-peligro, #C9372C); color: #fff; margin-left: 4px; }
+	.doc-filtros .doc-pendientes .badge[hidden] { display: none; }
+	.doc-filtros .doc-pendientes.active { background: var(--t-peligro-fondo, #FBE9E6); border-color: var(--t-peligro, #C9372C); color: var(--t-oscuro-peligro, #A63A2B); box-shadow: none; }
+	.doc-filtros.solo-pendientes .doc-fecha { opacity: .45; }
+	.dte-aviso-apertura { border-radius: 10px; font-size: 13px; }
+	.dte-aviso-apertura[hidden] { display: none; }
 	.doc-filtros .doc-buscar input { height: 40px; }
 	.doc-cuerpo { display: flex; gap: 14px; height: 64vh; min-height: 360px; }
 	.doc-lista { flex: 1 1 auto; min-width: 0; overflow: auto; border: 1px solid var(--t-borde, #EADFD2); border-radius: 12px; }
@@ -1488,6 +1504,8 @@
 			<div class="panel-body">
 				<i class="pe-7s-calculator icono"></i>
 				<p class="text-center text-muted" id="textoApertura">No tienes una caja abierta.<br>Ingresa el fondo inicial (sencillo) para comenzar a vender.</p>
+				<!-- v1.61.1: documentos que quedaron sin folio en cajas ya cerradas -->
+				<div class="alert alert-danger dte-aviso-apertura" id="dteAvisoApertura" hidden><i class="fa fa-exclamation-triangle"></i> <span></span></div>
 				<!-- Herramientas > Control de cajas: la caja define la lista de precios y la bodega del stock -->
 				<!-- 12-11-2026: primero la empresa y la sucursal; después las cajas de esa sucursal que no están en uso -->
 				<div class="form-group" id="grupoEmpresaApertura" style="display:none">
@@ -1599,7 +1617,7 @@
 							<div class="caja-panel-selector" role="tablist" aria-label="Panel lateral de la venta">
 								<button type="button" class="sel-fav" id="btnFavoritos" title="Favoritos" aria-label="Favoritos" aria-pressed="false" aria-controls="panelFavoritos"><i class="fa fa-star"></i></button>
 								<button type="button" class="active" data-panel="pago" role="tab" aria-selected="true" aria-controls="panelPago"><i class="fa fa-money"></i> Pagar</button>
-								<button type="button" data-panel="opciones" role="tab" aria-selected="false" aria-controls="panelOpciones"><i class="fa fa-sliders"></i> Opciones<span class="caja-espera-badge" id="esperasBadgeSel" title="Ventas en espera" hidden></span></button>
+								<button type="button" data-panel="opciones" role="tab" aria-selected="false" aria-controls="panelOpciones"><i class="fa fa-sliders"></i> Opciones<span class="caja-espera-badge" id="esperasBadgeSel" title="Ventas en espera" hidden></span><span class="caja-espera-badge dte-badge" id="dteBadgeSel" title="Documentos pendientes de envío al SII" hidden></span></button>
 							</div>
 
 							<!-- Panel Pagar: el cobro de siempre (cliente, descuento, observación, totales y Cobrar) -->
@@ -1710,8 +1728,8 @@
 										<button type="button" class="caja-opcion" data-abrir="retiro"><i class="fa fa-arrow-up"></i><b>Retiro</b><small>Retiros y gastos</small></button>
 										<button type="button" class="caja-opcion" data-abrir="creditos"><i class="pe-7s-credit"></i><b>Créditos</b><small>Ventas a crédito y abonos</small></button>
 										<button type="button" class="caja-opcion" data-abrir="cierre"><i class="pe-7s-lock"></i><b>Cierre</b><small>Contar y cerrar la caja</small></button>
-										<button type="button" class="caja-opcion" data-abrir="documentos"><i class="fa fa-file-text-o"></i><b>Documentos</b><small>Ver y reimprimir boletas y facturas</small></button>
-										<button type="button" class="caja-opcion" data-abrir="ventas"><i class="pe-7s-note2"></i><b>Ventas</b><small>Anular, devolver o reenviar al SII</small></button>
+										<button type="button" class="caja-opcion" data-abrir="documentos"><i class="fa fa-file-text-o"></i><b>Documentos</b><small>Ver, reimprimir y reenviar boletas y facturas</small><span class="caja-opcion-badge dte-badge" id="dteBadgeDocumentos" title="Documentos pendientes de envío al SII (de todas las cajas)" hidden></span></button>
+										<button type="button" class="caja-opcion" data-abrir="ventas"><i class="pe-7s-note2"></i><b>Ventas</b><small>Anular, devolver o reenviar al SII</small><span class="caja-opcion-badge dte-badge" id="dteBadgeVentas" title="Documentos de esta caja pendientes de envío al SII" hidden></span></button>
 									</div>
 								</div>
 							</div>
@@ -1813,6 +1831,10 @@
 					<div class="panel panel-success lobidisable">
 						<div class="panel-heading">
 							<div class="panel-title"><h4><i class="pe-7s-note2"></i>Ventas de la caja<small class="caja-tab-ayuda">Reimprime, reenvía al SII, devuelve o anula las ventas de este turno</small></h4></div>
+							<!-- v1.61.0: con 2 o más documentos sin folio, se reenvían todos de una vez -->
+							<button class="btn btn-info btn-sm caja-btn-titulo" id="btnReenviarTodos" style="display:none" title="Reintenta ante el SII todos los documentos de esta caja que no tomaron folio, uno tras otro">
+								<i class="fa fa-refresh"></i> Reenviar pendientes (<span id="nReenviarTodos">0</span>)
+							</button>
 							<button class="btn btn-default btn-sm caja-btn-titulo" id="btnDevolucionBuscar" title="Anular (todo o algunos productos) un documento de cualquier caja, con nota de crédito">
 								<i class="fa fa-ban"></i> Anular documento
 							</button>
@@ -2028,6 +2050,10 @@
 			<div class="modal-body">
 				<div class="doc-filtros">
 					<label class="doc-fecha">Día <input type="date" id="docFecha" class="form-control"></label>
+					<!-- v1.61.1: los que no tomaron folio, de cualquier día y caja (también las ya cerradas) -->
+					<button type="button" class="btn btn-default doc-pendientes" id="docSoloPendientes" aria-pressed="false" title="Muestra los documentos que no tomaron folio, de cualquier día y caja, para reenviarlos">
+						<i class="fa fa-exclamation-triangle"></i> Pendientes de envío <span class="badge" id="docPendientesN" hidden></span>
+					</button>
 					<div class="caja-buscar doc-buscar">
 						<i class="fa fa-search"></i>
 						<input type="text" id="docBuscar" class="form-control" placeholder="Buscar por folio, cliente o documento" autocomplete="off">
@@ -2708,6 +2734,32 @@
 				<span class="inv-cierre-resumen" id="invCierreResumen"></span>
 				<button type="button" class="btn btn-default" data-dismiss="modal">Cancelar</button>
 				<button type="button" class="btn btn-primary btn-lg" id="btnInvCierreContinuar"><i class="fa fa-check"></i> Continuar al cierre</button>
+			</div>
+		</div>
+	</div>
+</div>
+
+<!-- v1.61.0: lo que respondió el proveedor de facturación en cada intento de emisión de un documento -->
+<div class="modal fade" id="modalEnviosDte" tabindex="-1" role="dialog">
+	<div class="modal-dialog modal-lg" role="document">
+		<div class="modal-content">
+			<div class="modal-header">
+				<button type="button" class="close" data-dismiss="modal" aria-label="Cerrar"><span aria-hidden="true">&times;</span></button>
+				<h4 class="modal-title"><i class="fa fa-history"></i> Envíos al SII <small id="enviosDteTitulo"></small></h4>
+			</div>
+			<div class="modal-body">
+				<p class="envios-dte-nota">Cada intento de emisión ante el proveedor de facturación, del más nuevo al más antiguo. Toca una fila para ver la respuesta completa.</p>
+				<div class="table-responsive">
+					<table class="table table-bordered envios-dte-tabla">
+						<thead><tr><th>Fecha</th><th>Cuándo</th><th>Resultado</th><th>Mensaje</th><th class="text-right">Tiempo</th></tr></thead>
+						<tbody id="enviosDteFilas"></tbody>
+					</table>
+				</div>
+				<pre id="enviosDteRespuesta" class="envios-dte-respuesta" style="display:none"></pre>
+			</div>
+			<div class="modal-footer">
+				<button type="button" class="btn btn-info" id="btnEnviosDteReenviar" style="display:none"><i class="fa fa-refresh"></i> Reenviar</button>
+				<button type="button" class="btn btn-default" data-dismiss="modal">Cerrar</button>
 			</div>
 		</div>
 	</div>

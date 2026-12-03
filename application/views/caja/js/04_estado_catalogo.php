@@ -10,6 +10,7 @@
 					$('#fondoInicial').val(sugerido === null || sugerido === undefined ? 0 : sugerido);
 					$('#ayudaFondo').toggle(sugerido !== null && sugerido !== undefined);
 					pintarApertura(r);
+					cargarDteResumen();   // v1.61.1: avisa si quedaron documentos sin folio en cajas cerradas
 					if ($('#cboControlCaja').is(':visible') && !$('#cboControlCaja').val()) $('#cboControlCaja').focus();
 					else $('#fondoInicial').focus();
 					return;
@@ -27,6 +28,7 @@
 				$('#estApertura').text(resumen.apertura);
 				if (!catalogo) cargarCatalogo(0);
 				if (!esperasIniciadas) iniciarEsperas();   // ventas en espera (ver más abajo)
+				cargarDteResumen();   // v1.61.1: indicador de documentos pendientes de envío al SII
 			});
 		}
 
