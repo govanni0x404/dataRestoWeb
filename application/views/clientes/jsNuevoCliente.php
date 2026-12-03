@@ -490,6 +490,12 @@
 				}
 			}); //fin each
 			$("#cboIdLprecio").html(tbl);
+			// v1.61.6 (pedido del usuario): cliente nuevo parte con la lista pública (todas las bases la traen)
+			if (!objSelected) {
+				var $pub = $("#cboIdLprecio option").filter(function () { return /P[UÚ]BLICO/i.test($(this).text()); }).first();
+				if (!$pub.length) $pub = $("#cboIdLprecio option[value='1']");
+				if ($pub.length) $("#cboIdLprecio").val($pub.val());
+			}
 			$("#cboIdLprecio").select2();
 		});
 	}

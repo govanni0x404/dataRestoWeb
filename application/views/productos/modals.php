@@ -391,6 +391,8 @@
                                     <div class="pg-3">
                                         <label for="cboReceta">Receta
                                             <sup><a onclick="AbrirModalNuevoReceta()">Nuevo</a></sup>
+                                            <!-- v1.61.6 (pedido del usuario): quitar la receta elegida, igual que el menú -->
+                                            <sup><a onclick="QuitarRecetaDeProducto()" style="color: var(--t-peligro, #C9372C); cursor: pointer;">Quitar</a></sup>
                                         </label>
                                         <select id="cboReceta" class="form-control input-sm" style="width:100%"
                                             requerido="si"></select>
@@ -1495,7 +1497,7 @@
 <!-- v1.24.10: productos de una categoría del menú, rediseñado y centrado (mismos id: los usa jsMenu.php) -->
 <style>
 #ModalAgregarProductosAcategorias.in { display: flex !important; align-items: center; justify-content: center; }
-#ModalAgregarProductosAcategorias .modal-dialog { width: 1100px; max-width: calc(100vw - 32px); margin: 16px auto; }
+#ModalAgregarProductosAcategorias .modal-dialog { width: 1360px; max-width: calc(100vw - 32px); margin: 16px auto; }
 #ModalAgregarProductosAcategorias .modal-content { border: 0; border-radius: 14px; overflow: hidden; box-shadow: 0 24px 60px rgba(17, 24, 39, .28); }
 .pc-cab { display: flex; align-items: center; gap: 14px; padding: 16px 20px; border-bottom: 1px solid var(--t-borde, #E5E7EB); background: var(--t-superficie, #fff); }
 .pc-cab-icono { width: 42px; height: 42px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: var(--t-primario-suave, #E8F5EC); color: var(--t-enlace, var(--t-primario, #15803D)); font-size: 18px; }
@@ -1503,7 +1505,7 @@
 .pc-ruta { display: inline-block; margin-top: 3px; padding: 2px 10px; border-radius: 20px; background: var(--t-fondo-alt, #F3F4F6); color: var(--t-texto-suave, #4B5563); font-size: 12px; font-weight: 700; letter-spacing: .3px; }
 .pc-cab .close { margin-left: auto; font-size: 26px; }
 .pc-cuerpo { padding: 18px 20px; background: var(--t-fondo, #F5F6F8); }
-.pc-cols { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 16px; }
+.pc-cols { display: grid; grid-template-columns: 400px minmax(0, 1fr); gap: 16px; }
 .pc-tarjeta { background: var(--t-superficie, #fff); border: 1px solid var(--t-borde, #E5E7EB); border-radius: 12px; padding: 16px; }
 .pc-tarjeta-titulo { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 12px; font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: .4px; color: var(--t-texto-suave, #4B5563); }
 .pc-tarjeta-titulo i { margin-right: 6px; color: var(--t-enlace, var(--t-primario, #15803D)); }
@@ -1518,8 +1520,15 @@
 .pc-opcion:has(input:checked) { border-color: var(--t-primario, #15803D); background: var(--t-primario-suave, #E8F5EC); }
 .pc-botones .btn { height: 42px; border-radius: 9px; font-weight: 700; }
 .pc-botones .btn i { margin-right: 5px; }
-.pc-botones-fila { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
-.pc-lista { height: 320px; overflow-y: auto; border: 1px solid var(--t-borde-suave, #EEF0F3); border-radius: 10px; }
+.pc-botones-fila { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 8px; }
+/* v1.61.6 (pedido del usuario): ventana más ancha y ordenada; cuadro verde para elegir varios; quitar con el ícono rojo de cada fila */
+.pc-producto-fila { display: flex; gap: 8px; align-items: stretch; }
+.pc-producto-fila .select2-container { flex: 1 1 auto; min-width: 0; }
+.pc-btn-catalogo { flex: 0 0 38px; width: 38px; height: 38px; padding: 0; border-radius: 8px; font-size: 16px; }
+#tableDetalleCategoria td.pc-quitar, #tableDetalleCategoria th.pc-quitar { width: 44px; padding: 4px 8px; text-align: center; }
+.pc-btn-quitar { width: 30px; height: 30px; padding: 0; border: 1px solid var(--t-peligro-borde, #F5C2C0); border-radius: 8px; background: var(--t-peligro-fondo, #FDECEC); color: var(--t-peligro, #C9372C); }
+.pc-btn-quitar:hover, .pc-btn-quitar:focus-visible { background: #D92D20; border-color: #D92D20; color: #fff; }
+.pc-lista { height: 360px; overflow-y: auto; border: 1px solid var(--t-borde-suave, #EEF0F3); border-radius: 10px; }
 #tableDetalleCategoria { margin: 0; }
 #tableDetalleCategoria thead th { position: sticky; top: 0; z-index: 1; background: var(--t-fondo-alt, #F3F4F6); font-size: 11px; text-transform: uppercase; letter-spacing: .3px; color: var(--t-texto-suave, #4B5563); border-bottom: 1px solid var(--t-borde, #E5E7EB); white-space: nowrap; }
 #tableDetalleCategoria td { vertical-align: middle; border-color: var(--t-borde-suave, #EEF0F3); }
@@ -1531,7 +1540,7 @@
 .pc-vacio { padding: 40px 10px; text-align: center; color: var(--t-texto-tenue, #6B7280); }
 .pc-vacio i { display: block; margin-bottom: 8px; font-size: 28px; }
 .pc-contador { min-width: 26px; padding: 2px 9px; border-radius: 12px; background: var(--t-primario, #15803D); color: #fff; font-size: 12px; text-align: center; letter-spacing: 0; }
-.pc-pie { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 16px; margin-top: 16px; }
+.pc-pie { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 16px; margin-top: 16px; }
 .pc-reglas { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; }
 .pc-reglas .pc-campo { margin: 0; }
 .pc-reglas input[type=number] { width: 90px; height: 38px; border-radius: 8px; text-align: center; font-weight: 700; }
@@ -1576,7 +1585,11 @@
                         <input type="hidden" id="IdDetalleCategoriaReal" value="">
                         <div class="pc-campo">
                             <label for="cboSelectorProductosFinal">Producto <span class="pc-receta" id="labelRecetaProducto">SIN RECETA</span></label>
-                            <select id="cboSelectorProductosFinal" class="form-control input-sm" style="width:100%"></select>
+                            <!-- v1.61.6 (pedido del usuario): el cuadro verde (como en la Caja) abre los productos por familia para elegir varios -->
+                            <div class="pc-producto-fila">
+                                <select id="cboSelectorProductosFinal" class="form-control input-sm" style="width:100%"></select>
+                                <button type="button" class="btn btn-success pc-btn-catalogo" onclick="abrirElegirProductosCategoria()" title="Elegir varios productos por familia" aria-label="Elegir varios productos"><i class="fa fa-th-large"></i></button>
+                            </div>
                         </div>
                         <div class="pc-par">
                             <div class="pc-campo">
@@ -1593,10 +1606,10 @@
                             <label class="pc-opcion" title="Sale en la comanda de cocina / barra"><input type="checkbox" id="ckImprimir"> Imprimir</label>
                         </div>
                         <div class="pc-botones">
-                            <button onclick="GrabarDetalleCategoriaMenu()" type="button" class="btn btn-success btn-block"><i class="fa fa-plus-circle"></i> Añadir / actualizar</button>
+                            <!-- v1.61.6 (pedido del usuario): Añadir y Nuevo uno al lado del otro; Quitar pasó a cada fila de la lista -->
                             <div class="pc-botones-fila">
+                                <button onclick="GrabarDetalleCategoriaMenu()" type="button" class="btn btn-success"><i class="fa fa-plus-circle"></i> Añadir / actualizar</button>
                                 <button onclick="NuevoDetalleProducto()" type="button" class="btn btn-default"><i class="fa fa-eraser"></i> Nuevo</button>
-                                <button onclick="QuitarProductoDeCategoria()" type="button" class="btn btn-danger"><i class="fa fa-trash"></i> Quitar</button>
                             </div>
                         </div>
                     </div>
@@ -1614,6 +1627,7 @@
                                         <th class="text-right">Adicional</th>
                                         <th class="text-center">Cambio</th>
                                         <th class="text-center">Imprime</th>
+                                        <th class="pc-quitar"><span class="sr-only">Quitar</span></th>
                                     </tr>
                                 </thead>
                                 <tbody id="DetalleCategoria"></tbody>
@@ -1642,6 +1656,66 @@
             <div class="modal-footer">
                 <button type="button" class="btn btn-default" data-dismiss="modal">Salir</button>
                 <button onclick="GrabarConfiguracionCategoriaMenu()" type="button" class="btn btn-success"><i class="fa fa-check"></i> Grabar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- v1.61.6 (pedido del usuario): elegir varios productos por familia para la categoría del menú (como el cuadro verde de la Caja) -->
+<style>
+#ModalElegirProductosCat .modal-dialog { width: 1100px; max-width: calc(100vw - 32px); margin: 24px auto; }
+#ModalElegirProductosCat .modal-content { border: 0; border-radius: 14px; overflow: hidden; }
+.ep-cab { display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--t-borde, #E5E7EB); }
+.ep-cab h4 { margin: 0; font-size: 17px; font-weight: 800; }
+.ep-cab .close { margin-left: auto; font-size: 26px; }
+.ep-cuerpo { display: grid; grid-template-columns: 200px minmax(0, 1fr); min-height: 420px; background: var(--t-fondo, #F5F6F8); }
+.ep-familias { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-right: 1px solid var(--t-borde, #E5E7EB); background: var(--t-superficie, #fff); max-height: 60vh; overflow-y: auto; }
+.ep-familia { border: 0; border-radius: 8px; padding: 9px 12px; text-align: left; background: transparent; font-weight: 700; font-size: 13px; color: var(--t-texto-suave, #4B5563); }
+.ep-familia:hover { background: var(--t-tinte, #F7FBF8); }
+.ep-familia.activa { background: var(--t-primario, #15803D); color: #fff; }
+.ep-familia small { float: right; opacity: .75; font-weight: 600; }
+.ep-der { display: flex; flex-direction: column; min-width: 0; padding: 12px 14px; gap: 10px; }
+.ep-buscar { position: relative; }
+.ep-buscar i { position: absolute; left: 12px; top: 50%; margin-top: -7px; color: var(--t-texto-tenue, #6B7280); }
+.ep-buscar input { height: 40px; padding-left: 34px; border-radius: 9px; }
+.ep-grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; align-content: start; max-height: calc(60vh - 52px); overflow-y: auto; padding: 2px; }
+.ep-prod { position: relative; display: flex; flex-direction: column; justify-content: center; min-height: 66px; padding: 10px 12px; border: 2px solid var(--t-borde, #E5E7EB); border-radius: 10px; background: var(--t-superficie, #fff); text-align: left; font-weight: 700; font-size: 13px; color: var(--t-texto, #1F2937); line-height: 1.25; }
+.ep-prod small { margin-top: 3px; font-weight: 600; font-size: 11px; color: var(--t-texto-tenue, #6B7280); }
+.ep-prod:hover { border-color: var(--t-primario-borde, #BBE3C9); }
+.ep-prod.elegido { border-color: var(--t-primario, #15803D); background: var(--t-primario-suave, #E8F5EC); }
+.ep-prod.elegido::after { content: "\f00c"; font-family: FontAwesome; position: absolute; top: 6px; right: 8px; color: var(--t-primario, #15803D); }
+.ep-prod.ya-esta { opacity: .5; cursor: default; background: var(--t-fondo-alt, #F3F4F6); }
+.ep-vacio { grid-column: 1 / -1; padding: 30px; text-align: center; color: var(--t-texto-tenue, #6B7280); }
+.ep-pie { display: flex; align-items: center; gap: 10px; padding: 12px 20px; border-top: 1px solid var(--t-borde, #E5E7EB); }
+.ep-pie .ep-cuenta { margin-right: auto; font-weight: 700; color: var(--t-enlace, var(--t-primario-osc, #116632)); }
+.ep-pie .btn { min-width: 110px; height: 40px; border-radius: 9px; font-weight: 700; }
+@media (max-width: 700px) {
+    .ep-cuerpo { grid-template-columns: minmax(0, 1fr); }
+    .ep-familias { flex-direction: row; flex-wrap: nowrap; overflow-x: auto; max-height: none; border-right: 0; border-bottom: 1px solid var(--t-borde, #E5E7EB); }
+    .ep-familia { white-space: nowrap; }
+    .ep-pie { flex-wrap: wrap; }
+}
+</style>
+<div id="ModalElegirProductosCat" class="modal fade" role="dialog" tabindex="-1" aria-labelledby="epTitulo">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="ep-cab">
+                <div class="pc-cab-icono"><i class="fa fa-th-large"></i></div>
+                <div><h4 id="epTitulo">Elegir productos</h4><span class="pc-ruta" id="epRuta"></span></div>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="ep-cuerpo">
+                <div class="ep-familias" id="epFamilias" role="tablist" aria-label="Familias"></div>
+                <div class="ep-der">
+                    <div class="ep-buscar"><i class="fa fa-search"></i><input type="text" id="epBuscar" class="form-control" placeholder="Buscar producto…" autocomplete="off"></div>
+                    <div class="ep-grilla" id="epGrilla"></div>
+                </div>
+            </div>
+            <div class="ep-pie">
+                <span class="ep-cuenta" id="epCuenta">Toca los productos para marcarlos</span>
+                <button type="button" class="btn btn-default" id="epLimpiar"><i class="fa fa-eraser"></i> Desmarcar</button>
+                <button type="button" class="btn btn-default" data-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-success" id="epAnadir" disabled><i class="fa fa-plus-circle"></i> Añadir</button>
             </div>
         </div>
     </div>

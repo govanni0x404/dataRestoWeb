@@ -109,10 +109,15 @@
                 try { otra = +localStorage.getItem(CLAVE) || 0; } catch (e) { otra = 0; }
                 return Math.max(ultima, otra);
             }
-            function expirar() {
+            function expirar(motivo) {
                 if (saliendo) return;
                 saliendo = true;
+                try { console.warn('Sesión: se va al inicio de sesión (' + (motivo || 'sin actividad') + ')'); } catch (e) {}
                 location.replace(INICIO);
+                // v1.61.7 (pedido del usuario: "a veces presiono el menú y no funciona, hay que recargar"): si la ida al
+                // inicio de sesión no llega a ocurrir (red cortada, navegación cancelada), la página quedaba ignorando
+                // TODOS los clics para siempre. Ahora se libera a los 4 s: el próximo clic vuelve a revisar y reintenta.
+                setTimeout(function () { saliendo = false; }, 4000);
             }
             // Un minuto de margen: el servidor la borra al cumplirse el plazo
             function revisar() {
@@ -130,7 +135,7 @@
                 if (this.__restoSesion && !this.__restoEscucha) {
                     this.__restoEscucha = true;
                     this.addEventListener('loadend', function () {
-                        if (this.status === 401) expirar();
+                        if (this.status === 401) expirar('respuesta 401');
                         else if (this.status > 0) marcar();
                     });
                 }
@@ -143,7 +148,7 @@
                     var p = fetchAnterior.apply(this, arguments);
                     if (!mismoSitio(url)) return p;
                     return p.then(function (r) {
-                        if (r.status === 401) expirar(); else marcar();
+                        if (r.status === 401) expirar('respuesta 401'); else marcar();
                         return r;
                     });
                 };
