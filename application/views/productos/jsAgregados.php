@@ -299,7 +299,7 @@ $(document).on('click', '#btnLimpiarAg', function () { agElegidos = {}; pintarVa
 function grabarVariosAgregados() {
     var productoMaestro = $('#txtID').val();
     var elegidos = Object.keys(agElegidos);   // v1.24.5: los marcados en la lista
-    if (!maxAg.varios) $('#cantidadAgregado').val('1');   // v1.61.3: 1 a 1 siempre lleva 1
+    $('#cantidadAgregado').val('1');   // v1.61.3 / v1.61.4: la Caja no usa la cantidad del agregado, siempre va 1
     var cantidad = $('#cantidadAgregado').val();
     var valor = $('#valorAdicionalAgregado').val();
     if (!elegidos.length) {
@@ -363,7 +363,7 @@ function grabarVariosAgregados() {
 
 function GrabarNuevoAgregados() {
     if ($('#ckVariosAgregados').is(':checked')) { grabarVariosAgregados(); return; }   // v1.24.2
-    if (!maxAg.varios) $('#cantidadAgregado').val('1');   // v1.61.3: 1 a 1 siempre lleva 1
+    $('#cantidadAgregado').val('1');   // v1.61.3 / v1.61.4: la Caja no usa la cantidad del agregado, siempre va 1
     var msg = "";
     
     // VALIDACIONES
@@ -894,9 +894,6 @@ function pintarMaxAgregados() {
     $('#bloqueMaxAgregados').toggleClass('sin-varios', !maxAg.varios);
     // v1.44.1 (pedido del usuario): "Con Agregado (1 a 1)" es el original: sin máximo ni recuadro (siempre elige uno)
     $('#bloqueMaxAgregados').toggle(!!maxAg.varios);
-    // v1.61.3 (pedido del usuario): en 1 a 1 la cantidad siempre es 1, así que no se muestra
-    $('#ModalAgregadosDelProducto').toggleClass('ag-uno-a-uno', !maxAg.varios);
-    if (!maxAg.varios) $('#cantidadAgregado').val('1');
     pintarResumenReglas();
     if (typeof pintarTextoExtras === 'function') pintarTextoExtras();   // v1.35.1: el texto de los extras depende del máximo
 }

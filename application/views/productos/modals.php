@@ -85,8 +85,8 @@
 .agx-campo label { display: block; margin-bottom: 4px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .3px; color: var(--t-texto-suave, #6B7280); }
 .agx-producto { flex: 1 1 260px; min-width: 0; }
 .agx-num { flex: 0 0 100px; }
-/* v1.61.3: Con Agregado (1 a 1) siempre lleva 1, sin columna ni campo de cantidad */
-#ModalAgregadosDelProducto.ag-uno-a-uno .agx-col-cant { display: none !important; }
+/* v1.61.3 / v1.61.4 (pedido del usuario): la Caja no usa la cantidad del agregado (ni en 1 a 1 ni en Varios): siempre va 1, sin columna ni campo */
+#ModalAgregadosDelProducto .agx-col-cant { display: none !important; }
 .agx-grabar { height: 32px; padding: 0 16px; }
 #bloqueVariosAgregados + .agx-fila { margin-top: 10px; }
 .agx-opciones { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-top: 10px; font-size: 13px; }
@@ -1061,7 +1061,7 @@
                                     <label for="cboProductoAgregadoProductos" id="lblProductoAgregado">Producto</label>
                                     <select id="cboProductoAgregadoProductos" nombre="cboProductoAgregadoProductos" class="form-control input-sm" style="width:100%" requerido="si"></select>
                                 </div>
-                                <!-- v1.61.3 (pedido del usuario): en Con Agregado (1 a 1) no sale la cantidad, siempre es 1 -->
+                                <!-- v1.61.3 / v1.61.4 (pedido del usuario): no sale la cantidad (la Caja no la usa), siempre va 1 -->
                                 <div class="agx-campo agx-num agx-col-cant">
                                     <label for="cantidadAgregado">Cantidad</label>
                                     <input type="number" min="0" max="50000" class="form-control input-sm" onkeypress="return soloNumeros(event)" onpaste="return false;"
