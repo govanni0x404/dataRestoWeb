@@ -93,7 +93,7 @@ function pintarTablaAgregados() {
         // v1.35.4: más simple: nombre, cantidad, valor, su impresora y activo (interruptores)
         tbl += '<tr data-id-producto="' + v.id_producto + '" data-id-agregado="' + v.id_agregado + '" class="' + (activo ? '' : 'ag-inactivo') + '">';
         tbl += '<td class="ag-nombre">' + escaparHtml(v.nombre_producto) + '</td>';
-        tbl += '<td><input data-campo="cantidad" class="form-control cantidad-agregado-input campo-agregado" type="number" min="1" max="1000" value="' + v.cantidad + '"></td>';
+        tbl += '<td class="agx-col-cant"><input data-campo="cantidad" class="form-control cantidad-agregado-input campo-agregado" type="number" min="1" max="1000" value="' + v.cantidad + '"></td>';
         tbl += '<td><input data-campo="valor" class="form-control valor-agregado-input campo-agregado" type="number" min="0" max="50000" value="' + v.valor + '"></td>';
         tbl += '<td class="text-center" title="' + (v.destino_propio ? 'Sale en ' + escaparHtml(v.destino_agregado || 'sin destino') : 'Sale junto con el producto') + '">'
             + '<label class="agx-mini-switch"><input type="checkbox" class="ck-destino-propio" data-id="' + v.id_agregado + '"' + (v.destino_propio ? ' checked' : '') + '><span></span></label>'
@@ -299,6 +299,7 @@ $(document).on('click', '#btnLimpiarAg', function () { agElegidos = {}; pintarVa
 function grabarVariosAgregados() {
     var productoMaestro = $('#txtID').val();
     var elegidos = Object.keys(agElegidos);   // v1.24.5: los marcados en la lista
+    if (!maxAg.varios) $('#cantidadAgregado').val('1');   // v1.61.3: 1 a 1 siempre lleva 1
     var cantidad = $('#cantidadAgregado').val();
     var valor = $('#valorAdicionalAgregado').val();
     if (!elegidos.length) {
@@ -362,6 +363,7 @@ function grabarVariosAgregados() {
 
 function GrabarNuevoAgregados() {
     if ($('#ckVariosAgregados').is(':checked')) { grabarVariosAgregados(); return; }   // v1.24.2
+    if (!maxAg.varios) $('#cantidadAgregado').val('1');   // v1.61.3: 1 a 1 siempre lleva 1
     var msg = "";
     
     // VALIDACIONES
@@ -892,6 +894,9 @@ function pintarMaxAgregados() {
     $('#bloqueMaxAgregados').toggleClass('sin-varios', !maxAg.varios);
     // v1.44.1 (pedido del usuario): "Con Agregado (1 a 1)" es el original: sin máximo ni recuadro (siempre elige uno)
     $('#bloqueMaxAgregados').toggle(!!maxAg.varios);
+    // v1.61.3 (pedido del usuario): en 1 a 1 la cantidad siempre es 1, así que no se muestra
+    $('#ModalAgregadosDelProducto').toggleClass('ag-uno-a-uno', !maxAg.varios);
+    if (!maxAg.varios) $('#cantidadAgregado').val('1');
     pintarResumenReglas();
     if (typeof pintarTextoExtras === 'function') pintarTextoExtras();   // v1.35.1: el texto de los extras depende del máximo
 }

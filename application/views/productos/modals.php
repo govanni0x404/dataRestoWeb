@@ -85,6 +85,8 @@
 .agx-campo label { display: block; margin-bottom: 4px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .3px; color: var(--t-texto-suave, #6B7280); }
 .agx-producto { flex: 1 1 260px; min-width: 0; }
 .agx-num { flex: 0 0 100px; }
+/* v1.61.3: Con Agregado (1 a 1) siempre lleva 1, sin columna ni campo de cantidad */
+#ModalAgregadosDelProducto.ag-uno-a-uno .agx-col-cant { display: none !important; }
 .agx-grabar { height: 32px; padding: 0 16px; }
 #bloqueVariosAgregados + .agx-fila { margin-top: 10px; }
 .agx-opciones { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-top: 10px; font-size: 13px; }
@@ -1059,7 +1061,8 @@
                                     <label for="cboProductoAgregadoProductos" id="lblProductoAgregado">Producto</label>
                                     <select id="cboProductoAgregadoProductos" nombre="cboProductoAgregadoProductos" class="form-control input-sm" style="width:100%" requerido="si"></select>
                                 </div>
-                                <div class="agx-campo agx-num">
+                                <!-- v1.61.3 (pedido del usuario): en Con Agregado (1 a 1) no sale la cantidad, siempre es 1 -->
+                                <div class="agx-campo agx-num agx-col-cant">
                                     <label for="cantidadAgregado">Cantidad</label>
                                     <input type="number" min="0" max="50000" class="form-control input-sm" onkeypress="return soloNumeros(event)" onpaste="return false;"
                                         ondrop="return false;" autocomplete="off" name="cantidadAgregado" id="cantidadAgregado" requerido="si" value="" />
@@ -1090,7 +1093,7 @@
                                 <thead>
                                     <tr>
                                         <th>Agregado</th>
-                                        <th class="text-center" style="width:90px">Cantidad</th>
+                                        <th class="text-center agx-col-cant" style="width:90px">Cantidad</th>
                                         <th class="text-center" style="width:110px">Valor $</th>
                                         <th class="text-center" style="width:120px" title="Imprimir en su propio destino">Su impresora</th>
                                         <th class="text-center" style="width:80px">Activo</th>
