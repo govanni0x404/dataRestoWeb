@@ -696,7 +696,10 @@
       if (ctl / n >= .6) return 'col-c';
       return num / n >= .7 ? 'col-n' : 'col-t';
     }
+    // v1.61.5 (pedido del usuario): un código (de barras, de producto…) no es una cifra: va al centro aunque sean solo números
+    var reCodigo = /c[oó]digo|barras/i;
     function marca($th, $celdas, clase) {
+      if (clase === 'col-n' && reCodigo.test($.trim($th.first().text()))) clase = 'col-c';
       var todos = $th.add($celdas);
       todos.removeClass('col-t col-n col-c text-center text-right text-left').addClass(clase);
     }
