@@ -4792,6 +4792,9 @@ class Mcaja extends CI_Model
 			LEFT JOIN usuario u ON u.id_usuario = c.id_usuario
 			$joinPlano
 			WHERE m.vigente IS NOT FALSE AND r.vigente IS NOT FALSE AND m.id_mesa <> ?
+				-- v1.61.2: una mesa sin recinto (o con un recinto que ya no existe) no sale en la Caja, salvo que tenga un
+				-- pedido abierto: así se puede cobrar o anular (queda en el grupo Sin recinto hasta que se libere)
+				AND (r.id_recinto IS NOT NULL OR c.id_cotizacion IS NOT NULL)
 			ORDER BY COALESCE(r.id_recinto, 999999), m.id_mesa", array($directa))->result();
 		$res = array();
 		foreach ($rows as $m) {

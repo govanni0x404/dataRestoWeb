@@ -38,6 +38,7 @@ if ($copia) {
 	$pruebas['venta_directa_pedido_test.php'] = array($base, 'COPIA');   // v1.59.0: la venta directa deja su pedido (cotización) como una mesa (revisa la base con PRUEBA_PSQL)
 	$pruebas['comanda_dibujada_test.php'] = array($base, 'COPIA');   // v1.60.0: comandas en texto con letra dibujada (servicio de impresión 3.0)
 	$pruebas['cierre_mesas_test.php'] = array($base, 'COPIA');   // v1.57.0: no cerrar la caja con mesas abiertas (revisa la base con PRUEBA_PSQL)
+	$pruebas['mesas_sin_recinto_test.php'] = array($base, 'COPIA');   // v1.61.2: mesas sin recinto no salen en la Caja (salvo con pedido)
 	// v1.55.0: envío directo a Mercado Pago / TUU, con el simulador (ver el comentario de pago_directo_test.php)
 	if (getenv('PRUEBA_SIMULADOR') && getenv('PRUEBA_PSQL')) $pruebas['pago_directo_test.php'] = array($base, 'COPIA');
 	if (is_file(__DIR__ . '/cocina_reservas_test.php')) $pruebas['cocina_reservas_test.php'] = array($base, 'COPIA');   // pantalla de cocina y reservas (rama de prueba)
