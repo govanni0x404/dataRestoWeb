@@ -15,6 +15,7 @@ $pruebas = array(
 	'consultas_sesion_test.php' => array($base),         // consultas con "?" y sesión vencida
 	'caja_js_test.php' => array($base),                  // la Caja dividida completa y el JavaScript de cada pantalla
 	'respaldo_test.php' => array($base),                 // respaldos de la base y fotos en webp
+	'cierre_pdf_test.php' => array($base),               // v1.62.0: PDF y ticket del cierre de caja detallados (solo lee)
 	'navegador_test.mjs' => array($base),                // cada pantalla abre en un navegador sin errores de JavaScript (Node + Chrome)
 	'tema_claro_test.mjs' => array($base),               // v1.52.1: modo claro por defecto aunque el dispositivo esté en oscuro (Node + Chrome)
 );

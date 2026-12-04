@@ -183,6 +183,7 @@ class Ticket_impresion
 		if (!$cerrada) $b .= $centro . $this->t('Caja abierta - resumen parcial') . "\n";
 		$b .= $doble . $izq;
 		$b .= $dato('Cajero', $c->nombre_usuario);
+		if (!empty($c->nombre_turno)) $b .= $dato('Turno', $c->nombre_turno);
 		$b .= $dato('Apertura', $c->apertura);
 		$b .= $cerrada ? $dato('Cierre', $c->cierre_texto) : $dato('Emitido', date('d/m/Y H:i'));
 		$b .= "\n";
@@ -239,6 +240,41 @@ class Ticket_impresion
 			$b .= $neg . $this->t($estado) . $normal . "\n" . $doble . $izq;
 		} else {
 			$b .= "\n" . $centro . $doble . $this->t('EFECTIVO EN CAJA') . "\n" . $neg . $grande . $this->t($m($r['efectivo_esperado'])) . $normal . "\n" . $doble . $izq;
+		}
+
+		// ---- v1.62.0 (pedido del usuario: "que salga detallado"): detalle de la caja ----
+		$det = isset($d['detalle']) ? $d['detalle'] : array();
+		$cn0 = function ($n) { return rtrim(rtrim(number_format((float)$n, 3, ',', '.'), '0'), ','); };
+		if (!empty($det['documentos'])) {
+			$b .= "\n" . $seccion('VENTAS POR DOCUMENTO');
+			foreach ($det['documentos'] as $x) $b .= $dato($x['nombre'] . ' (' . $x['cantidad'] . ')', $m($x['total']));
+		}
+		if (!empty($det['familias'])) {
+			$b .= "\n" . $seccion('VENTAS POR FAMILIA');
+			foreach ($det['familias'] as $x) $b .= $dato($x['nombre'] . ' (' . $cn0($x['cantidad']) . ')', $m($x['total']));
+		}
+		if (!empty($det['propinas'])) {
+			$b .= "\n" . $seccion('PROPINAS POR GARZÓN');
+			foreach ($det['propinas'] as $x) $b .= $dato($x['nombre'], $m($x['propina']));
+		}
+		if ($ver('cierre_ingresos') && !empty($det['movimientos'])) {
+			$b .= "\n" . $seccion('INGRESOS Y RETIROS');
+			foreach ($det['movimientos'] as $x) {
+				$b .= $this->fila($x['hora'] . ' ' . $x['texto'], $x['ingreso'] ? '+' . $m($x['ingreso']) : $m(-$x['egreso']), $W);
+			}
+		}
+		if ($ver('cierre_anulaciones') && (!empty($det['anuladas']) || !empty($det['lineas_anuladas']))) {
+			$b .= "\n" . $seccion('ANULACIONES');
+			foreach ($det['anuladas'] as $x) {
+				$b .= $neg . $this->lineas($x['documento'] . ($x['folio'] ? ' N° ' . $x['folio'] : '') . '  ' . $x['hora'], $W) . $normal;
+				$b .= $dato('Monto', $m($x['total']));
+				if ($x['motivo'] !== '') $b .= $this->lineas('Motivo: ' . $x['motivo'], $W);
+			}
+			foreach ($det['lineas_anuladas'] as $x) {
+				$b .= $this->lineas($cn0($x['cantidad']) . ' x ' . $x['producto'] . ($x['mesa'] ? ' (mesa ' . $x['mesa'] . ')' : ''), $W);
+				$b .= $dato($x['tipo'] . ' ' . $x['hora'], $m($x['total']));
+				if ($x['motivo'] !== '') $b .= $this->lineas('Motivo: ' . $x['motivo'], $W);
+			}
 		}
 
 		// ---- Inventario ----
