@@ -989,6 +989,10 @@
                                 <li class="active"><a href="<?php echo base_url() ?>index.php/Recetas"><i class="fa fa-book"></i>Recetas</a></li>
                                 <li><a href="<?= site_url('Subrecetas') ?>"><i class="fa fa-list-alt"></i>Subrecetas</a></li>
                             <?php endif; ?>
+                            <?php if ($__showInsumos) : ?>
+                                <!-- v1.63.0: insumos que tienen receta de producción -->
+                                <li><a href="<?= site_url('InsumosProduccion') ?>"><i class="fa fa-flask"></i>Producción</a></li>
+                            <?php endif; ?>
                             <?php if ($__showCliente) : ?>
                                 <li class="active"><a href="<?php echo base_url() ?>index.php/Cliente"><i class="fa fa-users"></i>Clientes</a></li>
                             <?php endif; ?>
