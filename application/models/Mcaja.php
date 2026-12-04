@@ -4649,7 +4649,11 @@ class Mcaja extends CI_Model
 		$si = function ($v) { return $v === true || $v === 't'; };
 		$ultimoMenu = 0;
 		$vigentes = array();
-		foreach ($rows as $r) $vigentes[(int)$r->id_detalle_cotizacion] = true;
+		$filasMenu = array();   // v1.61.8: líneas principales de menú (un plato del menú apunta a una de ellas con id_menu)
+		foreach ($rows as $r) {
+			$vigentes[(int)$r->id_detalle_cotizacion] = true;
+			if ($r->es_menu === true || $r->es_menu === 't') $filasMenu[(int)$r->id_detalle_cotizacion] = true;
+		}
 		// v1.41.0: uniones de las tablas detalle_agregado_web y detalle_promo_web (los pedidos antiguos siguen con la columna)
 		$agHijo = array(); $agPrimeros = array(); $prHijo = array(); $prPadre = array(); $suHijo = array();
 		$tu = $this->columnas($db, array('detalle_agregado_web', 'detalle_promo_web', 'detalle_promo_sushi_web'));
@@ -4714,7 +4718,9 @@ class Mcaja extends CI_Model
 				$menuDe = isset($vigentes[$agHijo[$idFila]['padre']]) ? $agHijo[$idFila]['padre'] : 0;
 				$extra['agregado_de'] = array('orden' => $agHijo[$idFila]['orden'], 'mensaje' => $agHijo[$idFila]['mensaje'], 'valor' => $agHijo[$idFila]['valor']);
 			} elseif ($esDetMenu) {
-				$menuDe = (int)$r->menu_de > 0 ? (int)$r->menu_de : $ultimoMenu;
+				// v1.61.8: id_menu = la línea principal del menú (como el POS); id_detalle_menu_web solo en pedidos antiguos
+				$menuDe = (int)$r->menu_de > 0 ? (int)$r->menu_de
+					: ((int)$r->id_menu > 0 && isset($filasMenu[(int)$r->id_menu]) ? (int)$r->id_menu : $ultimoMenu);
 				if (!isset($vigentes[$menuDe])) $menuDe = 0;   // su menú ya no está (anulado): queda suelto
 			} elseif (!$esMenu) {
 				$ultimoMenu = 0;
@@ -4727,6 +4733,7 @@ class Mcaja extends CI_Model
 			$notaPartida = self::partirNotaFila((string)$r->nota, (string)$r->agregado);
 			$lineas[] = $extra + array(
 				'es_menu' => $esMenu, 'es_detalle_menu' => $esDetMenu, 'id_menu' => (int)$r->id_menu, 'menu_de' => $menuDe,
+				'menu_web' => (int)$r->menu_de,   // v1.61.8: lo que trae id_detalle_menu_web (pedidos antiguos)
 				'imprimir' => $si($r->imprimir),
 				'id_detalle' => (int)$r->id_detalle_cotizacion, 'id_producto' => (int)$r->id_producto, 'nombre' => $r->nombre,
 				'agregado' => (string)$r->agregado, 'cantidad' => $cantidad, 'unitario' => (int)round((float)$r->bruto_un), 'bruto' => $bruto,
@@ -5130,11 +5137,16 @@ class Mcaja extends CI_Model
 		$conTablasUnion = (bool)$this->columnas($db, array('detalle_agregado_web', 'detalle_promo_web'));   // v1.41.0
 		foreach ($lineas as $iLin => $l) {
 			$sushiPorTabla = !empty($l['promo_sushi']) && isset($cols['detalle_cotizacion']['es_promo_sushi_web']);   // v1.45.0
+			// v1.61.8 (pedido del usuario, como el POS de escritorio): en un MENÚ, id_menu es el id_detalle_cotizacion de la
+			// línea principal del menú, en ella misma y en cada plato elegido. Ya no se usa id_detalle_menu_web para el menú
+			// (queda solo para pedidos antiguos). Las promos siguen con sus tablas propias.
+			$menuReal = !empty($l['es_menu']) && !empty($l['id_menu']) && empty($l['promo']);
+			$platoMenu = !empty($l['es_detalle_menu']) && !empty($l['id_menu']) && empty($l['promo']) && isset($l['del_menu'], $idsMenu[$l['del_menu']]);
 			$idsMenu[$iLin] = $this->insertar($db, $cols, 'detalle_cotizacion', self::marcasFila($l, $cols['detalle_cotizacion']) + array(
 				// v1.24.0: menú y productos elegidos del menú (cada uno apunta a la línea de su menú); marcas en marcasFila()
-				'id_menu' => isset($l['id_menu']) ? (int)$l['id_menu'] : 0,
+				'id_menu' => $platoMenu ? (int)$idsMenu[$l['del_menu']] : ($menuReal ? 0 : (isset($l['id_menu']) ? (int)$l['id_menu'] : 0)),
 				// v1.41.0: los agregados (varios) y los productos de una promo normal se unen en sus tablas (anotarUniones)
-				'id_detalle_menu_web' => isset($l['del_menu'], $idsMenu[$l['del_menu']]) && !$sushiPorTabla
+				'id_detalle_menu_web' => !$platoMenu && isset($l['del_menu'], $idsMenu[$l['del_menu']]) && !$sushiPorTabla
 					&& !(($conTablasUnion) && (isset($l['agregado_de']) || !empty($l['promo'])))
 					? $idsMenu[$l['del_menu']] : null,
 				// v1.42.0: producto con VARIOS agregados y cada uno de sus agregados (como es_menu / es_detalle_menu)
@@ -5149,6 +5161,8 @@ class Mcaja extends CI_Model
 				'id_garzon' => (int)$idUsuario, 'nombre_computador' => $desdeApp ? 'APP MOVIL' : self::COMPUTADOR,
 				'id_dimpresion' => isset($destinos[$l['id_producto']]) ? $destinos[$l['id_producto']]['id'] : 0,
 			), !empty($l['es_menu']) || !empty($l['con_hijos']) || isset($l['del_menu']) ? 'id_detalle_cotizacion' : null);
+			// v1.61.8: la línea principal del menú apunta a sí misma (su id recién creado)
+			if ($menuReal && $idsMenu[$iLin]) $this->q($db, 'UPDATE detalle_cotizacion SET id_menu = ? WHERE id_detalle_cotizacion = ?', array((int)$idsMenu[$iLin], (int)$idsMenu[$iLin]));
 		}
 		if ($conTablasUnion) $this->anotarUniones($db, $lineas, $idsMenu);   // v1.41.0
 		return $idsMenu;
@@ -5457,8 +5471,16 @@ class Mcaja extends CI_Model
 			$c = $cambios;
 			// v1.41.0: los unidos por tabla (agregados varios, promo normal) no usan la columna: se copian con copiarUniones
 			$porTabla = isset($l['agregado_de']) || (!empty($l['promo']) && !empty($l['es_detalle_menu'])) || !empty($l['sushi_tabla']);   // v1.45.0
-			if (!$porTabla && !empty($l['menu_de']) && isset($nuevos[$l['menu_de']])) $c['id_detalle_menu_web'] = $nuevos[$l['menu_de']];
+			if (!$porTabla && !empty($l['menu_de']) && isset($nuevos[$l['menu_de']])) {
+				// v1.61.8: el plato copiado apunta a la copia de su menú (id_menu como el POS; id_detalle_menu_web si es antiguo)
+				if (!empty($l['menu_web'])) $c['id_detalle_menu_web'] = $nuevos[$l['menu_de']];
+				elseif ((int)$l['id_menu'] === (int)$l['menu_de']) $c['id_menu'] = $nuevos[$l['menu_de']];
+			}
 			$nuevos[$l['id_detalle']] = $this->partirLinea($db, $l['id_detalle'], $l['cantidad'], $idCotDestino, $c);
+			// v1.61.8: la copia de la línea principal de un menú apunta a sí misma
+			if (!empty($l['es_menu']) && (int)$l['id_menu'] === (int)$l['id_detalle'] && (int)$nuevos[$l['id_detalle']] !== (int)$l['id_detalle']) {
+				$this->q($db, 'UPDATE detalle_cotizacion SET id_menu = ? WHERE id_detalle_cotizacion = ?', array((int)$nuevos[$l['id_detalle']], (int)$nuevos[$l['id_detalle']]));
+			}
 		}
 		$this->copiarUniones($db, $sel, $nuevos);
 		return $nuevos;
