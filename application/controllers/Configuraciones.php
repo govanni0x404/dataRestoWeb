@@ -191,6 +191,26 @@ class Configuraciones extends CI_Controller {
             }
         }
 
+        // v1.65.4: servidor de correo de la empresa (Informes por correo > Servidor de correo). Solo el usuario DATAMAULE;
+        // de otro usuario no se graba aunque lo mande. La clave vacía = se mantiene la guardada.
+        if ($this->esDatamaule() && isset($post['servidor_correo'])) {
+            $update_config['servidor_correo'] = mb_substr(trim((string)$post['servidor_correo']), 0, 100);
+            $usuarioCorreo = mb_substr(trim((string)($post['correo_sistema'] ?? '')), 0, 100);
+            if ($usuarioCorreo !== '' && !filter_var($usuarioCorreo, FILTER_VALIDATE_EMAIL)) {
+                header('Content-Type: application/json');
+                echo json_encode(['status' => 'error', 'mensaje' => 'El usuario del servidor de correo debe ser un correo (ej. reportes@datamaule.cl). No se grabó ningún cambio.']);
+                return;
+            }
+            $update_config['correo_sistema'] = $usuarioCorreo;
+            $puerto = (int)($post['puerto_correo'] ?? 0);
+            $update_config['puerto_correo'] = ($puerto >= 1 && $puerto <= 65535) ? $puerto : 587;
+            if (isset($post['correo_ssl'])) $update_config['correo_ssl'] = true;
+            elseif (in_array('correo_ssl', $casillas, true)) $update_config['correo_ssl'] = false;
+            if (isset($post['clave_correo_nueva']) && (string)$post['clave_correo_nueva'] !== '') {
+                $update_config['clave_correo_electronico'] = mb_substr((string)$post['clave_correo_nueva'], 0, 200);
+            }
+        }
+
         // v1.65.0: no se apaga el tótem ni el monitor de cocina mientras estén en uso: un tótem vinculado seguiría vendiendo
         // y un destino en "Monitor" dejaría las comandas sin salir en ninguna parte
         $enUso = $this->totemMonitorEnUso($update_config);

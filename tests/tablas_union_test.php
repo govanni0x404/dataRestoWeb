@@ -111,7 +111,8 @@ if (strpos($b, '"caja":null') !== false) pedir(BASE . '/Caja/abrir', array('fond
 list(, $b) = pedir(BASE . '/Caja/mesas');
 $mesa = 0;
 foreach ((json($b)['mesas'] ?? array()) as $m) if ($m['estado'] === 'libre' && empty($m['con_pedido']) && empty($m['reserva'])) { $mesa = (int)$m['id_mesa']; break; }
-revisar('hay una mesa libre', $mesa > 0);
+// v1.65.4: si no hay, decir qué respondió la Caja (para saber si fue la caja cerrada o las mesas ocupadas)
+revisar('hay una mesa libre', $mesa > 0, 'Caja/mesas: ' . json_encode(array_map(function ($m) { return $m['id_mesa'] . ' ' . $m['estado'] . (empty($m['con_pedido']) ? '' : '+pedido') . (empty($m['reserva']) ? '' : '+reserva'); }, json($b)['mesas'] ?? array())) . ' ' . substr($b, 0, 200));
 if (!$mesa) terminar('tablas de unión');
 $selFija = array_map(function ($k) { return array('id' => $k['opciones'][0]['id'], 'cantidad' => $k['min']); }, $mFija['categorias']);
 $op = $mElige['categorias'][0]['opciones'];

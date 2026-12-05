@@ -7,8 +7,9 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 | -------------------------------------------------------------------------
 | Lo usa "¿Olvidaste tu contraseña?" del login (libraries/CodigoCorreo.php):
 | el código de verificación y el aviso de contraseña cambiada.
-| Los cierres de caja por correo NO usan este archivo: van con el correo que
-| cada empresa configura en su base (libraries/Correo_resto.php).
+| Los cierres de caja por correo van con el correo que cada empresa configura
+| en su base (libraries/Correo_resto.php). v1.65.4: si esa cuenta falla, se
+| reintenta con estas mismas variables MIPDV_SMTP_* (cuenta de respaldo).
 |
 | Las claves NO van en el código: se leen del entorno (SetEnv de Apache,
 | fastcgi_param de Nginx o el .env.php de la raíz). Ver .env.example.

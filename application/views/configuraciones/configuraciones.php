@@ -331,6 +331,26 @@ En la Caja las salsas y los extras siempre son opcionales."); ?></div>
                                                 </div>
                                                 <div class="cfg-fila"><label><input type="checkbox" name="informar_anulaciones_mail" value="1" <?php echo ($config['informar_anulaciones_mail'] ?? false) ? 'checked' : ''; ?>> Avisar por correo cada anulación</label><?php cfg_info("Cada vez que se anula una venta, llega un correo con el documento, el monto, la fecha, quién la anuló y el motivo."); ?></div>
                                                 <div class="cfg-fila cfg-boton"><button type="button" class="btn btn-orange" id="btnProbarCorreo">Probar envío</button><?php cfg_info("Manda un correo de prueba a los correos de arriba, para comprobar que llegan."); ?></div>
+                                                <?php if (!empty($es_datamaule) && array_key_exists('servidor_correo', $config)) :
+                                                    $__h = function ($v) { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }; ?>
+                                                <!-- v1.65.4: servidor de correo de la empresa (las mismas columnas del POS). Solo el usuario DATAMAULE. La clave
+                                                     no se muestra nunca: vacía = se mantiene la guardada. Si esta cuenta falla, se prueba la del servidor web
+                                                     (MIPDV_SMTP_* del .env.php), ver libraries/Correo_resto.php -->
+                                                <div class="cfg-sub" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--t-borde, #EADFD2)">
+                                                    <label class="cfg-titulo"><i class="fa fa-server"></i> Servidor de correo (solo DATAMAULE) <?php cfg_info("La cuenta con que salen los informes (la misma que usa el POS de escritorio).\nServidor: ej. mail.datamaule.cl. Puerto: 587 (normal) o 465 con SSL.\nClave: déjala vacía para no cambiarla; no se muestra nunca.\nSi esta cuenta falla, el sistema prueba con la cuenta del servidor web (MIPDV_SMTP_* del .env.php), si existe.\nDespués de grabar, usa \"Probar envío\"."); ?></label>
+                                                    <div class="row">
+                                                        <div class="col-sm-8 form-group"><label class="cfg-titulo" for="txtServidorCorreo">Servidor</label>
+                                                            <input type="text" class="form-control" id="txtServidorCorreo" name="servidor_correo" maxlength="100" autocomplete="off" value="<?php echo $__h($config['servidor_correo'] ?? ''); ?>" placeholder="mail.datamaule.cl"></div>
+                                                        <div class="col-sm-4 form-group"><label class="cfg-titulo" for="txtPuertoCorreo">Puerto</label>
+                                                            <input type="number" class="form-control" id="txtPuertoCorreo" name="puerto_correo" min="1" max="65535" value="<?php echo (int)($config['puerto_correo'] ?? 0) ?: ''; ?>" placeholder="587"></div>
+                                                        <div class="col-sm-6 form-group"><label class="cfg-titulo" for="txtUsuarioCorreo">Usuario (correo que envía)</label>
+                                                            <input type="email" class="form-control" id="txtUsuarioCorreo" name="correo_sistema" maxlength="100" autocomplete="off" value="<?php echo $__h($config['correo_sistema'] ?? ''); ?>" placeholder="reportes@datamaule.cl"></div>
+                                                        <div class="col-sm-6 form-group"><label class="cfg-titulo" for="txtClaveCorreo">Clave</label>
+                                                            <input type="password" class="form-control" id="txtClaveCorreo" name="clave_correo_nueva" maxlength="200" autocomplete="new-password" placeholder="<?php echo trim((string)($config['clave_correo_electronico'] ?? '')) !== '' ? 'Guardada (vacía = no cambiar)' : 'Sin clave guardada'; ?>"></div>
+                                                    </div>
+                                                    <div class="cfg-fila"><label><input type="checkbox" name="correo_ssl" value="1" <?php echo in_array($config['correo_ssl'] ?? null, array(true, 't', 1, '1'), true) ? 'checked' : ''; ?>> Usar SSL (puerto 465)</label><?php cfg_info("Marcada: conexión SSL desde el inicio (puerto 465).\nSin marcar: con el puerto 587 se usa TLS (STARTTLS), lo normal."); ?></div>
+                                                </div>
+                                                <?php endif; ?>
                                             </div>
                                         </div>
 

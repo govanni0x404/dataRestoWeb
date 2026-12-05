@@ -42,40 +42,93 @@ class Correo_resto
 			$s = $this->servidor($db);
 			$destinos = self::destinatarios($para === null ? (isset($s['correo_electronico']) ? $s['correo_electronico'] : '') : $para);
 			if (!$destinos) return array(false, 'No hay correos de destino (Configuraciones > Informes por correo)');
-			$host = trim((string)(isset($s['servidor_correo']) ? $s['servidor_correo'] : ''));
-			$usuario = trim((string)(isset($s['correo_sistema']) ? $s['correo_sistema'] : ''));
-			if ($host === '' || $usuario === '') return array(false, 'Falta el servidor de correo del sistema en la base (servidor_correo / correo_sistema)');
-			$puerto = (int)(isset($s['puerto_correo']) ? $s['puerto_correo'] : 0) ?: 587;
-			$ssl = isset($s['correo_ssl']) && ($s['correo_ssl'] === 't' || $s['correo_ssl'] === true);
-			$cifrado = $ssl || $puerto === 465 ? 'ssl' : ($puerto === 587 ? 'tls' : '');
-
-			$CI->load->library('email');
-			$CI->email->clear(true);
-			$CI->email->initialize(array(
-				'protocol' => 'smtp',
-				'smtp_host' => $host,
-				'smtp_user' => $usuario,
-				'smtp_pass' => (string)(isset($s['clave_correo_electronico']) ? $s['clave_correo_electronico'] : ''),
-				'smtp_port' => $puerto,
-				'smtp_crypto' => $cifrado,
-				'smtp_timeout' => 10,
-				'mailtype' => 'html',
-				'charset' => 'utf-8',
-				'newline' => "\r\n",
-				'crlf' => "\r\n",
-				'wordwrap' => false,
-			));
-			$CI->email->from($usuario, 'DataRestoWeb');
-			$CI->email->to($destinos);
-			$CI->email->subject($asunto);
-			$CI->email->message($html);
-			if (@$CI->email->send(false)) return array(true, 'Enviado a ' . implode(', ', $destinos));
-			$detalle = trim(strip_tags((string)$CI->email->print_debugger(array('headers'))));
-			log_message('error', 'Correo_resto: no se pudo enviar "' . $asunto . '": ' . mb_substr($detalle, 0, 500));
-			return array(false, 'El servidor de correo no aceptó el envío. Revisa el servidor, el usuario y la clave del correo del sistema.');
+			$cuentas = $this->cuentas($s);
+			if (!$cuentas) return array(false, 'Falta el servidor de correo (Configuraciones > Informes por correo > Servidor de correo, o MIPDV_SMTP_* en el servidor)');
+			// v1.65.4: primero la cuenta de la empresa; si el servidor la rechaza, la del servidor web (MIPDV_SMTP_*)
+			$fallas = array();
+			foreach ($cuentas as $c) {
+				list($ok, $motivo) = $this->enviarCon($CI, $c, $destinos, $asunto, $html);
+				if ($ok) {
+					return array(true, 'Enviado a ' . implode(', ', $destinos) . (count($cuentas) > 1 && $fallas ? ' (con ' . $c['nombre'] . ', porque ' . implode('; ', $fallas) . ')' : ''));
+				}
+				$fallas[] = $c['nombre'] . ': ' . $motivo;
+			}
+			return array(false, 'No se pudo enviar. ' . implode('. ', $fallas) . '.');
 		} catch (Throwable $e) {
 			log_message('error', 'Correo_resto: ' . $e->getMessage());
 			return array(false, 'No se pudo enviar el correo: ' . $e->getMessage());
 		}
+	}
+
+	/**
+	 * v1.65.4: cuentas con que se puede enviar, en orden: la de la empresa (configuracion, la misma del POS) y la del
+	 * servidor web (MIPDV_SMTP_* del .env.php, la de "¿Olvidaste tu contraseña?"). Sin servidor o sin usuario no cuenta.
+	 */
+	public function cuentas(array $s)
+	{
+		$res = array();
+		$host = trim((string)(isset($s['servidor_correo']) ? $s['servidor_correo'] : ''));
+		$usuario = trim((string)(isset($s['correo_sistema']) ? $s['correo_sistema'] : ''));
+		if ($host !== '' && $usuario !== '') {
+			$puerto = (int)(isset($s['puerto_correo']) ? $s['puerto_correo'] : 0) ?: 587;
+			$ssl = isset($s['correo_ssl']) && ($s['correo_ssl'] === 't' || $s['correo_ssl'] === true);
+			$res[] = array('nombre' => 'la cuenta de la empresa', 'host' => $host, 'usuario' => $usuario, 'puerto' => $puerto,
+				'clave' => (string)(isset($s['clave_correo_electronico']) ? $s['clave_correo_electronico'] : ''),
+				'cifrado' => $ssl || $puerto === 465 ? 'ssl' : ($puerto === 587 ? 'tls' : ''));
+		}
+		$env = function ($k, $d = '') { return trim(function_exists('_resto_env_raw') ? (string)_resto_env_raw($k, $d) : (string)(getenv($k) ?: $d)); };
+		$host = $env('MIPDV_SMTP_HOST');
+		$usuario = $env('MIPDV_SMTP_USER');
+		if ($host !== '' && $usuario !== '') {
+			$puerto = (int)$env('MIPDV_SMTP_PORT', '465') ?: 465;
+			$cifrado = strtolower($env('MIPDV_SMTP_CRYPTO', $puerto === 465 ? 'ssl' : 'tls'));
+			$res[] = array('nombre' => 'la cuenta del servidor', 'host' => $host, 'usuario' => $usuario, 'puerto' => $puerto,
+				'clave' => (string)(function_exists('_resto_env_raw') ? _resto_env_raw('MIPDV_SMTP_PASS', '') : getenv('MIPDV_SMTP_PASS')),
+				'cifrado' => in_array($cifrado, array('ssl', 'tls'), true) ? $cifrado : '');
+		}
+		return $res;
+	}
+
+	/** Un intento con una cuenta. Devuelve [ok, motivo en palabras simples]. */
+	private function enviarCon($CI, array $c, array $destinos, $asunto, $html)
+	{
+		// Un CI_Email nuevo por cuenta: el compartido ($CI->email) deja abierta la conexión de un intento fallido y el
+		// siguiente intento volvía a hablar con el mismo servidor en vez de conectarse al de respaldo
+		$CI->load->library('email');
+		$correo = new CI_Email();
+		$correo->initialize(array(
+			'protocol' => 'smtp',
+			'smtp_host' => $c['host'],
+			'smtp_user' => $c['usuario'],
+			'smtp_pass' => $c['clave'],
+			'smtp_port' => $c['puerto'],
+			'smtp_crypto' => $c['cifrado'],
+			'smtp_timeout' => 10,
+			'mailtype' => 'html',
+			'charset' => 'utf-8',
+			'newline' => "\r\n",
+			'crlf' => "\r\n",
+			'wordwrap' => false,
+		));
+		$correo->from($c['usuario'], 'DataRestoWeb');
+		$correo->to($destinos);
+		$correo->subject($asunto);
+		$correo->message($html);
+		if (@$correo->send(false)) return array(true, '');
+		$detalle = trim(strip_tags((string)$correo->print_debugger(array())));
+		log_message('error', 'Correo_resto: no se pudo enviar "' . $asunto . '" con ' . $c['nombre'] . ' (' . $c['host'] . ':' . $c['puerto'] . '): ' . self::motivo($detalle));
+		return array(false, self::motivo($detalle));
+	}
+
+	/** v1.65.4: la respuesta del servidor de correo en palabras simples (nunca trae la clave). */
+	public static function motivo($detalle)
+	{
+		$d = (string)$detalle;
+		if (preg_match('/\b535\b|authentication (data|failed)|Incorrect authentication|Username and Password not accepted/i', $d)) return 'el usuario o la clave del correo no son correctos (535)';
+		if (preg_match('/Unable to connect|fsockopen|Connection (refused|timed out)|getaddrinfo|php_network/i', $d)) return 'no se pudo conectar con el servidor de correo (revisa el servidor y el puerto)';
+		if (preg_match('/STARTTLS|crypto|SSL|certificate/i', $d) && !preg_match('/\b250\b.*\b250\b/s', $d)) return 'falló la conexión segura (prueba otro puerto: 465 con SSL o 587 sin SSL)';
+		if (preg_match('/\b55[0-4]\b/', $d)) return 'el servidor rechazó el remitente o el destinatario (55x)';
+		if (preg_match('/\b(421|45\d)\b/', $d)) return 'el servidor está ocupado o limitó los envíos; intenta más tarde (4xx)';
+		return 'el servidor de correo no aceptó el envío';
 	}
 }

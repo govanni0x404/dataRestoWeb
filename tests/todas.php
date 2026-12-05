@@ -46,6 +46,8 @@ if ($copia) {
 	if (getenv('PRUEBA_PSQL')) $pruebas['correcciones_v164_test.php'] = array($base, 'COPIA');   // v1.64.0: inventario sin negativos, coma decimal, impuestos y maestros
 	if (getenv('PRUEBA_PSQL')) $pruebas['totem_monitor_v165_test.php'] = array($base, 'COPIA');   // v1.65.0: casillas del tótem y del monitor; consultas de costos con privilegios
 	if (getenv('PRUEBA_PSQL')) $pruebas['usuario_datamaule_test.php'] = array($base, 'COPIA');   // v1.65.2: solo DATAMAULE toca el usuario DATAMAULE
+	// v1.65.4: necesita la web levantada con MIPDV_SMTP_HOST=127.0.0.1 MIPDV_SMTP_PORT=2526 (ver el comentario de correo_test.php)
+	if (getenv('PRUEBA_PSQL') && getenv('PRUEBA_CORREO')) $pruebas['correo_test.php'] = array($base, 'COPIA');
 	// v1.55.0: envío directo a Mercado Pago / TUU, con el simulador (ver el comentario de pago_directo_test.php)
 	if (getenv('PRUEBA_SIMULADOR') && getenv('PRUEBA_PSQL')) $pruebas['pago_directo_test.php'] = array($base, 'COPIA');
 	if (is_file(__DIR__ . '/cocina_reservas_test.php')) $pruebas['cocina_reservas_test.php'] = array($base, 'COPIA');   // pantalla de cocina y reservas (rama de prueba)
@@ -56,6 +58,10 @@ $fallaron = array();
 foreach ($pruebas as $archivo => $args) {
 	if (!is_file(__DIR__ . '/' . $archivo)) continue;
 	echo "\n=== $archivo ===\n";
+	// v1.65.4: las pruebas que necesitan una mesa libre: antes, si no queda ninguna, se liberan (tests/liberar_mesas.php)
+	if ($copia && in_array($archivo, array('tablas_union_test.php', 'stock_comanda_test.php', 'comanda_dibujada_test.php'), true)) {
+		passthru($php . ' ' . escapeshellarg(__DIR__ . '/liberar_mesas.php') . ' ' . escapeshellarg($base) . ' COPIA');
+	}
 	$programa = substr($archivo, -4) === '.mjs' ? 'node' : $php;   // las pruebas .mjs corren con Node.js
 	passthru($programa . ' ' . escapeshellarg(__DIR__ . '/' . $archivo) . ' ' . implode(' ', array_map('escapeshellarg', $args)), $cod);
 	if ($cod !== 0) $fallaron[] = $archivo;
