@@ -31,16 +31,17 @@ echo "Casillas en Configuraciones (gerencia):\n";
 entrar();
 pedir(BASE . '/login/postLoginWarmup', array());
 revisar('la migración creó las dos columnas', sql("SELECT count(*) FROM information_schema.columns WHERE table_name = 'configuracion'
-	AND column_name IN ('usar_totem_web', 'usar_monitor_cocina_web')") === '2');
+	AND column_name IN ('usar_integraciones_web', 'usar_monitor_cocina_web')") === '2');
 // Punto de partida: nada en uso y las dos apagadas
 sql('UPDATE dimpresion SET kds_activo_web = false');
 sql('UPDATE kds_config_web SET activo = false');
 sql('UPDATE integracion_web SET activo = false, revocado = now() WHERE revocado IS NULL');
-list($c, $b) = pedir(BASE . '/Configuraciones/guardar', array('_casillas' => 'usar_totem_web,usar_monitor_cocina_web'));
+sql('UPDATE configuracion SET usar_totem_web = false');
+list($c, $b) = pedir(BASE . '/Configuraciones/guardar', array('_casillas' => 'usar_integraciones_web,usar_monitor_cocina_web'));
 revisar('se pueden apagar las dos sin nada en uso', $c === 200 && (json($b)['status'] ?? '') === 'success', "código $c $b");
 list($c, $html) = pedir(BASE . '/Configuraciones', null, false);
 revisar('la pantalla muestra "Usar tótem de autoatención" y "Usar monitor de cocina (KDS)"',
-	strpos($html, 'name="usar_totem_web"') !== false && strpos($html, 'name="usar_monitor_cocina_web"') !== false);
+	strpos($html, 'name="usar_integraciones_web"') !== false && strpos($html, 'name="usar_monitor_cocina_web"') !== false);
 revisar('apagado el monitor, no está la pestaña "Comandas a cocina"', strpos($html, "openTab(event, 'comandas')") === false);
 revisar('apagadas, el menú no trae Integraciones ni Monitor de cocina',
 	strpos($html, '</i>Integraciones</a>') === false && strpos($html, '</i>Monitor de cocina</a>') === false);
@@ -52,7 +53,7 @@ $dest = (int)sql('SELECT min(id_dimpresion) FROM dimpresion');
 list($c, ) = pedir(BASE . '/Configuraciones/guardarComandas', array('id' => $dest, 'sale_en' => 'monitor'));
 revisar('con el monitor apagado no se puede mandar un destino a "Monitor"', $c === 409, "código $c");
 
-list($c, $b) = pedir(BASE . '/Configuraciones/guardar', array('usar_totem_web' => '1', 'usar_monitor_cocina_web' => '1'));
+list($c, $b) = pedir(BASE . '/Configuraciones/guardar', array('usar_integraciones_web' => '1', 'usar_monitor_cocina_web' => '1'));
 revisar('se encienden las dos', $c === 200 && (json($b)['status'] ?? '') === 'success', "código $c $b");
 list($c, $html) = pedir(BASE . '/Configuraciones', null, false);
 revisar('encendidas, el menú trae Integraciones y Monitor de cocina y vuelve la pestaña',
@@ -69,14 +70,24 @@ revisar('no deja apagar el monitor con un destino en "Monitor"', (json($b)['stat
 	&& strpos(json($b)['mensaje'] ?? '', 'Papel') !== false && sql('SELECT usar_monitor_cocina_web FROM configuracion LIMIT 1') === 't', $b);
 sql("UPDATE dimpresion SET kds_activo_web = false WHERE id_dimpresion = $dest");
 
+// v1.65.3: "Tótem: venta y carta" (usar_totem_web, de Integraciones) es otra cosa: apagarla no esconde Integraciones
+sql('UPDATE configuracion SET usar_totem_web = false');
+list($c, ) = pedir(BASE . '/Integraciones', null, false);
+revisar('con "Tótem: venta y carta" apagada, Integraciones sigue abriendo', $c === 200, "código $c");
+sql('UPDATE configuracion SET usar_totem_web = true');
+list($c, $b) = pedir(BASE . '/Configuraciones/guardar', array('_casillas' => 'usar_integraciones_web'));
+revisar('no deja esconder el tótem mientras está vendiendo', (json($b)['status'] ?? '') === 'error'
+	&& strpos(json($b)['mensaje'] ?? '', 'venta y carta') !== false, $b);
+sql('UPDATE configuracion SET usar_totem_web = false');
+
 sql("INSERT INTO integracion_web (nombre, clave_hash) VALUES ('TOTEM PRUEBA', md5(random()::text) || md5(random()::text))");
-list($c, $b) = pedir(BASE . '/Configuraciones/guardar', array('_casillas' => 'usar_totem_web'));
+list($c, $b) = pedir(BASE . '/Configuraciones/guardar', array('_casillas' => 'usar_integraciones_web'));
 revisar('no deja apagar el tótem con un tótem vinculado', (json($b)['status'] ?? '') === 'error'
-	&& sql('SELECT usar_totem_web FROM configuracion LIMIT 1') === 't', $b);
+	&& sql('SELECT usar_integraciones_web FROM configuracion LIMIT 1') === 't', $b);
 sql("UPDATE integracion_web SET activo = false, revocado = now() WHERE nombre = 'TOTEM PRUEBA'");
-list($c, $b) = pedir(BASE . '/Configuraciones/guardar', array('_casillas' => 'usar_totem_web,usar_monitor_cocina_web'));
+list($c, $b) = pedir(BASE . '/Configuraciones/guardar', array('_casillas' => 'usar_integraciones_web,usar_monitor_cocina_web'));
 revisar('desvinculado todo, se apagan', (json($b)['status'] ?? '') === 'success'
-	&& sql('SELECT usar_totem_web::text || usar_monitor_cocina_web::text FROM configuracion LIMIT 1') === 'falsefalse', $b);
+	&& sql('SELECT usar_integraciones_web::text || usar_monitor_cocina_web::text FROM configuracion LIMIT 1') === 'falsefalse', $b);
 
 echo "Privilegios (rol sin Insumos, Recetas ni Inventario; solo Caja):\n";
 sql("INSERT INTO rol (id_rol, nombre_rol) SELECT " . ROL . ", 'PRUEBA SIN COSTOS' WHERE NOT EXISTS (SELECT 1 FROM rol WHERE id_rol = " . ROL . ")");

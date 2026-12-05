@@ -160,7 +160,7 @@ class Configuraciones extends CI_Controller {
             'agrupar_productos_web',  // v1.24.8: agrupar productos iguales en la Caja (migración 20261120170000)
             'usar_cocina_web',        // v1.29.0: pantalla de cocina (migración 20261121140000)
             'usar_reservas_web',      // v1.29.0: reservas de mesas
-            'usar_totem_web',         // v1.65.0: tótem (Herramientas > Integraciones) (migración 20261205140000)
+            'usar_integraciones_web', // v1.65.0: menú del tótem (Herramientas > Integraciones) (migración 20261205140000)
             'usar_monitor_cocina_web',  // v1.65.0: monitor de cocina (KDS) y la pestaña Comandas a cocina
             'stock_al_enviar_comanda_web',  // v1.52.0: insumos al enviar la comanda o al cobrar (migración 20261130100000)
             'cierre_sin_mesas_abiertas_web',  // v1.57.0: no cerrar la caja con mesas abiertas (migración 20261130140000)
@@ -382,9 +382,13 @@ class Configuraciones extends CI_Controller {
             return (int)$db->query("SELECT count(*) AS n FROM information_schema.columns WHERE table_schema = 'public' AND table_name = ? AND column_name = ?",
                 array($tabla, $col))->row()->n > 0;
         };
-        if ($apaga('usar_totem_web') && $existe('integracion_web', 'revocado')
+        if ($apaga('usar_integraciones_web') && $existe('integracion_web', 'revocado')
             && (int)$db->query('SELECT count(*) AS n FROM integracion_web WHERE activo AND revocado IS NULL')->row()->n > 0) {
             return 'Hay tótems vinculados: desvincúlalos primero en Herramientas > Integraciones para apagar el tótem.';
+        }
+        if ($apaga('usar_integraciones_web') && $existe('configuracion', 'usar_totem_web')
+            && $db->query('SELECT 1 FROM configuracion WHERE usar_totem_web IS TRUE LIMIT 1')->row()) {
+            return 'El tótem está vendiendo: apaga primero "Tótem: venta y carta" en Herramientas > Integraciones para apagar el tótem.';
         }
         if ($apaga('usar_monitor_cocina_web')) {
             if ($existe('dimpresion', 'kds_activo_web') && (int)$db->query('SELECT count(*) AS n FROM dimpresion WHERE kds_activo_web')->row()->n > 0) {
@@ -395,7 +399,7 @@ class Configuraciones extends CI_Controller {
             }
         }
         // Al apagar el tótem, los códigos de vínculo sin usar (duran 10 minutos) dejan de servir
-        if ($apaga('usar_totem_web') && $existe('codigo_vinculo_web', 'usado')) {
+        if ($apaga('usar_integraciones_web') && $existe('codigo_vinculo_web', 'usado')) {
             $db->query("UPDATE codigo_vinculo_web SET vence = now() WHERE usado IS NULL AND vence > now()");
         }
         return null;

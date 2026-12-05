@@ -7,11 +7,13 @@ defined('BASEPATH') or exit('No direct script access allowed');
  *
  * v1.65.0 (pedido del usuario): el tótem y el monitor de cocina se activan con una casilla en Configuraciones >
  * Cocina y reservas, como la pantalla de cocina y las reservas (20261121140000).
- * - configuracion.usar_totem_web           Herramientas > Integraciones (tótem)
+ * - configuracion.usar_integraciones_web   Herramientas > Integraciones (tótem). No es usar_totem_web: esa es del tótem
+ *                                          ("Tótem: venta y carta" dentro de Integraciones, 20261204110700) y no se toca.
+ *   (v1.65.3: esta migración nunca quedó aplicada en una base, falló antes por un error de escritura; se corrige aquí)
  * - configuracion.usar_monitor_cocina_web  Herramientas > Monitor de cocina y la pestaña "Comandas a cocina"
  *
- * Apagadas al crearlas, salvo que la base ya los use (un tótem vinculado, un monitor vinculado o un destino que sale en
- * el monitor): esas quedan encendidas, para no cortar a un cliente que ya trabaja con ellos.
+ * Apagadas al crearlas, salvo que la base ya los use (tótem vendiendo o vinculado, un monitor vinculado o un destino que
+ * sale en el monitor): esas quedan encendidas, para no cortar a un cliente que ya trabaja con ellos.
  * Idempotente (IF NOT EXISTS; el UPDATE solo enciende lo que está en uso, y apagar exige que nada lo esté).
  */
 class Migration_usar_totem_monitor_web extends CI_Migration
@@ -21,12 +23,15 @@ class Migration_usar_totem_monitor_web extends CI_Migration
         if (!$this->existe('configuracion', 'id_configuracion')) {
             throw new RuntimeException(__METHOD__ . ': falta la tabla configuracion. Se reintenta en la próxima ejecución.');
         }
-        $this->ejecutar("ALTER TABLE public.configuracion ADD COLUMN IF NOT EXISTS usar_totem_web boolean DEFAULT false", 'ADD COLUMN configuracion.usar_totem_web');
+        $this->ejecutar("ALTER TABLE public.configuracion ADD COLUMN IF NOT EXISTS usar_integraciones_web boolean DEFAULT false", 'ADD COLUMN configuracion.usar_integraciones_web');
         $this->ejecutar("ALTER TABLE public.configuracion ADD COLUMN IF NOT EXISTS usar_monitor_cocina_web boolean DEFAULT false", 'ADD COLUMN configuracion.usar_monitor_cocina_web');
 
-        if ($this->existe('integracion_web', 'activo')) {
-            $this->ejecutar("UPDATE public.configuracion SET usar_totem_web = true WHERE usar_totem_web IS NOT TRUE
-                AND EXISTS (SELECT 1 FROM public.integracion_web WHERE activo AND revocado IS NULL)", 'encender usar_totem_web (en uso)');
+        $totem = array();
+        if ($this->existe('configuracion', 'usar_totem_web')) $totem[] = 'usar_totem_web IS TRUE';
+        if ($this->existe('integracion_web', 'activo')) $totem[] = 'EXISTS (SELECT 1 FROM public.integracion_web WHERE activo AND revocado IS NULL)';
+        if ($totem) {
+            $this->ejecutar("UPDATE public.configuracion SET usar_integraciones_web = true WHERE usar_integraciones_web IS NOT TRUE
+                AND (" . implode(' OR ', $totem) . ")", 'encender usar_integraciones_web (en uso)');
         }
         $enUso = array();
         if ($this->existe('kds_config_web', 'activo')) $enUso[] = 'EXISTS (SELECT 1 FROM public.kds_config_web WHERE activo)';
@@ -36,7 +41,7 @@ class Migration_usar_totem_monitor_web extends CI_Migration
                 AND (" . implode(' OR ', $enUso) . ")", 'encender usar_monitor_cocina_web (en uso)');
         }
         // Regla 7: comprobar en el catálogo antes de darse por aplicada
-        foreach (array('usar_totem_web', 'usar_monitor_cocina_web') as $col) {
+        foreach (array('usar_integraciones_web', 'usar_monitor_cocina_web') as $col) {
             if (!$this->existe('configuracion', $col)) {
                 throw new RuntimeException(__METHOD__ . ": falta configuracion.$col después de crearla. Se reintenta en la próxima ejecución.");
             }

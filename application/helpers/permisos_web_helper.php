@@ -283,7 +283,7 @@ function opcion_config_activa($CI, $columna)
 function modulos_con_casilla()
 {
 	return array(
-		'integraciones' => array('usar_totem_web', 'El tótem'),
+		'integraciones' => array('usar_integraciones_web', 'El tótem'),   // no usar_totem_web: esa es "Tótem: venta y carta" de Integraciones
 		'monitorcocina' => array('usar_monitor_cocina_web', 'El monitor de cocina'),
 	);
 }
