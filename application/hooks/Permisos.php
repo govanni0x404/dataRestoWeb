@@ -22,20 +22,23 @@ class Permisos
 
 	/** Sin sesión: tienen su propia autenticación (login, token de la app o del agente). */
 	// imagenimpresion (17-11-2026): el agente de impresión descarga la imagen del documento con una clave aleatoria
-	private static $publicos = array('login', 'welcome', 'apimovil', 'agenteimpresion', 'imagenimpresion');
+	// apitotem (04-12-2026): el tótem (TotemOne) entra con la clave de su integración (libraries/IntegracionClaves.php)
+	// apikds (04-12-2026): estados del monitor de cocina, firmados por el KDS (libraries/Kds_resto.php)
+	private static $publicos = array('login', 'welcome', 'apimovil', 'agenteimpresion', 'imagenimpresion', 'apitotem', 'apikds');
 
 	/** Métodos públicos que actúan sobre la sesión del usuario (cambiar empresa, descargar el instalador del agente). */
 	// 19-11-2026 (auditoría): crear y revocar equipos de impresión también piden la clave anti-CSRF
 	// v1.27.0: login/respaldodiario (respaldo automático del día, en segundo plano)
 	private static $publicosConSesion = array('login/relogin' => true, 'login/postloginwarmup' => true, 'login/respaldodiario' => true, 'agenteimpresion/instalador' => true,
-		'agenteimpresion/crear' => true, 'agenteimpresion/revocar' => true);
+		'agenteimpresion/crear' => true, 'agenteimpresion/revocar' => true, 'agenteimpresion/sucursal' => true);
 
 	/** Cualquier usuario con sesión (trabaja solo sobre el propio usuario). */
-	private static $libres = array('perfildeusuario');
+	private static $libres = array('perfildeusuario', 'sucursaltrabajo');   // 05-12-2026: SucursalTrabajo valida por su cuenta quién elige
 
 	/** Solo gerencia o un rol autorizado explícitamente en Privilegios de Usuario. */
 	// pagoelectronico (19-11-2026): tiene la clave del programa de pago de las cajas
-	private static $sensibles = array('usuario', 'privilegiosusuario', 'configuraciones', 'controlcaja', 'pagoelectronico', 'aparienciamesas');
+	// integraciones (04-12-2026): vincula equipos externos (tótem) y los revoca. monitorcocina: guarda la clave del KDS
+	private static $sensibles = array('usuario', 'privilegiosusuario', 'configuraciones', 'controlcaja', 'pagoelectronico', 'aparienciamesas', 'integraciones', 'monitorcocina');
 
 	/** Reportes: sin excepción para las consultas, muestran ventas, cajas y propinas. */
 	private static $reportes = array('dashboard', 'cierresdecaja', 'consolidadoventas', 'detalleoperaciones',

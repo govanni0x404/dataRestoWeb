@@ -71,6 +71,8 @@ class ApiMovil extends CI_Controller
 			'bd' => $usuario['bd_name'],
 			'uid' => $usuario['id_usuario'],
 			'cid' => $usuario['id_cliente'],
+			// 04-12-2026: sucursal con que entra el garzón (los tokens anteriores no la traen: 0)
+			'suc' => isset($usuario['id_sucursal']) ? (int)$usuario['id_sucursal'] : 0,
 			'exp' => time() + self::DURACION_TOKEN,
 		);
 		$token = $this->firmarToken($payload);
@@ -233,9 +235,24 @@ class ApiMovil extends CI_Controller
 			} finally {
 				$db->query('SELECT pg_advisory_unlock(hashtext(?))', array($clave));
 			}
+			$this->kdsAhora($db);   // 04-12-2026: monitor de cocina (si está activo); si falla, lo envía KdsCli
 			return array('id_cotizacion' => (int)$r['id_cotizacion'], 'duplicado' => false,
 				'comandas' => $this->imprimirComandaMesa($r['comanda'], $idMesa), 'mesa' => $r['detalle']);
 		});
+	}
+
+	/**
+	 * 04-12-2026: manda al monitor de cocina (KDS) lo recién pedido, sin esperar al proceso de cada minuto (KdsCli).
+	 * Nunca falla el pedido: si el monitor no responde, la comanda queda en la cola y la reintenta KdsCli.
+	 */
+	private function kdsAhora($db)
+	{
+		try {
+			$this->load->library('Kds_resto');
+			if ($this->kds_resto->disponible($db)) $this->kds_resto->trabajar($db, true);
+		} catch (Throwable $e) {
+			log_message('error', 'ApiMovil: monitor de cocina (envío inmediato): ' . $e->getMessage());
+		}
 	}
 
 	/**
@@ -252,6 +269,7 @@ class ApiMovil extends CI_Controller
 			$this->session->set_userdata(array(
 				'nombre_conexion' => $sesion['con'], 'db_server' => $par['srv'], 'bd_name' => $par['bd'],
 				'id_usuario' => (int)$sesion['uid'], 'nombre_usuario' => 'APP MOVIL',
+				'id_sucursal' => isset($sesion['suc']) ? (int)$sesion['suc'] : 0,   // 04-12-2026: Mcaja::sucursalPedido
 			));
 			$this->load->helper('tenant');
 			$db = get_tenant_db($this);

@@ -158,6 +158,13 @@ class Login extends CI_Controller
 				$this->falloConexion($con['motivo']);
 				return;
 			}
+			// 04-12-2026: se prueba la base antes de usarla. Si no se puede entrar (no responde, clave de la base
+			// rechazada, base inexistente...), se explica en una vista en vez de "No se pudo completar la operación".
+			$prueba = $this->conexionestenant->probarBase($con['db_server'], $con['bd_name']);
+			if (!$prueba['ok']) {
+				$this->errorIngreso($prueba, $check_user->nombre_conexion, $con['db_server'], $con['bd_name'], (string)$check_user->nombre_cliente);
+				return;
+			}
 			$this->conexionestenant->guardar($check_user->nombre_conexion, $con['db_server'], $con['bd_name']);
 
 			$data = array(
@@ -270,6 +277,16 @@ class Login extends CI_Controller
 						$dbServer = $par['srv'];
 						$bdName = $par['bd'];
 					}
+				}
+
+				// 04-12-2026: igual que new_user, se prueba la base antes de cambiar la sesión (sigue en la empresa anterior)
+				$prueba = $this->conexionestenant->probarBase($dbServer, $bdName);
+				if (!$prueba['ok']) {
+					if (!empty($bearerAntes['awl_bearer_access_token'])) {
+						$this->session->set_userdata($bearerAntes);
+					}
+					$this->errorIngreso($prueba, $nombreFinal, $dbServer, $bdName, (string)$check_user->nombre_cliente, true);
+					return;
 				}
 
 				$data = array(
@@ -425,6 +442,35 @@ class Login extends CI_Controller
 	private function esVerdadero($v)
 	{
 		return $v === true || $v === 1 || in_array(strtolower(trim((string)$v)), array('t', 'true', '1'), true);
+	}
+
+	/**
+	 * 04-12-2026: la intranet validó al usuario, pero la base de la empresa no se puede usar. Se muestra
+	 * views/login/error_ingreso.php con el motivo y una referencia; la misma referencia queda en el log
+	 * (application/logs/log-AAAA-MM-DD.php, línea [LOGIN][BASE]) con el aviso completo de PostgreSQL.
+	 * @param bool $cambioEmpresa true desde relogin: la sesión sigue en la empresa anterior.
+	 */
+	private function errorIngreso($prueba, $nombreConexion, $dbServer, $bdName, $empresa, $cambioEmpresa = false)
+	{
+		$ref = strtoupper(bin2hex(random_bytes(3)));
+		log_message('error', sprintf('[LOGIN][BASE] ref=%s motivo=%s cambio_empresa=%d conexion="%s" srv="%s" bd="%s" detalle="%s"',
+			$ref, (string)$prueba['motivo'], $cambioEmpresa ? 1 : 0, (string)$nombreConexion, (string)$dbServer, (string)$bdName,
+			mb_substr(preg_replace('/\s+/u', ' ', (string)$prueba['detalle']), 0, 600)));
+		if (!$cambioEmpresa) {
+			// La entrada no se completó: sin Bearer a medias en la sesión (como falloConexion)
+			$this->session->unset_userdata(array('awl_bearer_access_token', 'awl_bearer_issued_at', 'awl_bearer_expires_at'));
+		}
+		list($titulo, $queHacer, $reintentar) = ConexionesTenant::textoMotivoBase($prueba['motivo']);
+		$this->load->view('login/error_ingreso.php', array(
+			'titulo' => $titulo,
+			'queHacer' => $queHacer,
+			'reintentar' => (bool)$reintentar,
+			'empresa' => trim((string)$empresa),
+			'referencia' => $ref,
+			'motivo' => (string)$prueba['motivo'],
+			'hora' => date('d-m-Y H:i'),
+			'cambioEmpresa' => (bool)$cambioEmpresa,
+		));
 	}
 
 	/** La intranet validó al usuario pero no entregó una base usable: se corta el login con un mensaje claro. */

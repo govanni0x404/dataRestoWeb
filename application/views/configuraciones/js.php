@@ -174,11 +174,23 @@
         }
         $('#txtUsuarioDte').on('input change', revisarUsuarioDte);
         revisarUsuarioDte();
+        // Al vaciar el usuario con API Key, el campo se oculta recién al cambiar de campo (no mientras se escribe)
+        $('#txtUsuarioDte').on('change', function () { mostrarAccesoDte(); });
 
-        // Acceso facturación: Basic usa la contraseña; X-API-Key, Bearer y Token, la API Key
+        // Acceso facturación: Basic usa el usuario y la contraseña; X-API-Key, Bearer y Token, solo la API Key.
+        // 04-12-2026: con API Key el usuario se oculta (se usa el RUT de esta empresa). Si tiene otro RUT guardado
+        // (ej. la cuenta demo) se sigue mostrando, porque se usa ese: así lo que se ve es lo que se usa.
         function mostrarAccesoDte() {
             var tipo = $('#cboTipoAuthDte').val() || 'basic';
             var datamaule = $('input[name="proveedor_dte"]:checked').val() === '1';
+            var u = $('#txtUsuarioDte').val();
+            var otroRut = !!u && !!rutEmpresaDte && normalizarRut(u) !== normalizarRut(rutEmpresaDte);
+            $('#grupoUsuarioDte').toggle(tipo === 'basic' || otroRut);
+            $('#notaUsuarioApiKey').remove();
+            if (tipo !== 'basic' && otroRut) {
+                $('#txtUsuarioDte').before('<p class="help-block" id="notaUsuarioApiKey"><i class="fa fa-info-circle"></i> '
+                    + 'Con API Key no hace falta el usuario: si lo dejas vacío se usa el RUT de esta empresa.</p>');
+            }
             $('#grupoClaveDte').toggle(tipo === 'basic');
             $('#grupoTokenDte').toggle(tipo !== 'basic');
             $('#ayudaClaveDatamaule').toggle(tipo === 'basic' && datamaule);
@@ -425,7 +437,267 @@
         $(function () { if ($('#empresa').hasClass('active')) cargar(); });
     })();
 </script>
-<?php if ((int)$this->session->userdata('id_rol') === 1) : ?>
+<script>
+    // 04-12-2026: Configuraciones > Comandas a cocina (Configuraciones::comandas / guardarComandas, libraries/Kds_resto.php).
+    // Se guarda al cambiar; los select no tienen name, así que no viajan con Grabar.
+    (function () {
+        var URL = '<?php echo base_url() ?>index.php/Configuraciones/';
+        var SALE_EN = { papel: 'Papel', monitor: 'Monitor', ambos: 'Papel y monitor', ninguno: 'Ninguno (sin impresión)' };
+        var cargada = false, ocupado = false;
+        function esc(t) { return $('<span>').text(t == null ? '' : String(t)).html(); }
+        function pintar(r) {
+            var $av = $('#comandasAviso').removeClass('alert-warning alert-info alert-danger').hide().empty();
+            $('#comandasTodos').toggle(!!(r.disponible && r.destinos.length));
+            if (!r.disponible) {
+                $av.addClass('alert-warning').text('Esta base todavía no tiene las migraciones del monitor de cocina: por ahora las comandas salen solo en papel, como siempre. Avísale a Datamaule.').show();
+                $('#cuerpoComandas').html('<tr><td colspan="2" class="emp-vacio">Sin datos.</td></tr>');
+                return;
+            }
+            var alMonitor = $.grep(r.destinos, function (d) { return d.sale_en === 'monitor' || d.sale_en === 'ambos'; }).length;
+            if (alMonitor && !r.vinculado) {
+                $av.addClass('alert-warning').html('<b>El monitor de cocina no está vinculado.</b> Las comandas de los destinos que dicen "Monitor" no salen en ninguna parte hasta que lo vincules en <a href="<?php echo base_url() ?>index.php/MonitorCocina">Herramientas &gt; Monitor de cocina</a>.').show();
+            }
+            var $t = $('#cuerpoComandas').empty();
+            if (!r.destinos.length) $t.append('<tr><td colspan="2" class="emp-vacio">No hay destinos de impresión.</td></tr>');
+            $.each(r.destinos, function (i, d) {
+                var $sel = $('<select class="form-control cmd-sale-en">').attr('aria-label', 'Dónde sale ' + d.nombre);
+                $.each(SALE_EN, function (k, n) { $sel.append($('<option>').val(k).text(n)); });
+                $sel.val(d.sale_en).data('antes', d.sale_en);
+                $t.append($('<tr>').attr('data-id', d.id).append($('<td>').text(d.nombre)).append($('<td>').append($sel)));
+            });
+        }
+        function cargar() {
+            cargada = true;
+            $.ajax({ url: URL + 'comandas', dataType: 'json', cache: false }).done(pintar).fail(function (x) {
+                $('#cuerpoComandas').html('<tr><td colspan="2" class="emp-vacio">' + esc((x.responseJSON && x.responseJSON.error) || 'No se pudieron cargar los destinos') + '</td></tr>');
+            });
+        }
+        function guardar(datos, listo, fallo) {
+            if (ocupado) return;
+            ocupado = true;
+            $('#cuerpoComandas select, #cboComandasTodos, #btnComandasTodos').prop('disabled', true);
+            $.ajax({ url: URL + 'guardarComandas', type: 'POST', dataType: 'json', data: datos }).done(function (r) {
+                ocupado = false;
+                pintar(r);
+                listo(r);
+            }).fail(function (x) {
+                ocupado = false;
+                toastr.error((x.responseJSON && x.responseJSON.error) || 'No se pudo guardar');
+                fallo();
+            }).always(function () {
+                $('#cuerpoComandas select, #cboComandasTodos').prop('disabled', false);
+                $('#btnComandasTodos').prop('disabled', !$('#cboComandasTodos').val());
+            });
+        }
+        $('#cuerpoComandas').on('change', '.cmd-sale-en', function () {
+            var $s = $(this), id = $s.closest('tr').data('id'), v = $s.val();
+            guardar({ id: id, sale_en: v }, function () { toastr.success('Guardado: ' + SALE_EN[v]); }, function () { $s.val($s.data('antes')); });
+        });
+        $('#cboComandasTodos').on('change', function () { $('#btnComandasTodos').prop('disabled', !this.value || ocupado); });
+        $('#btnComandasTodos').on('click', function () {
+            var v = $('#cboComandasTodos').val();
+            if (!v) return;
+            var texto = 'Todos los destinos de impresión quedan en "' + SALE_EN[v] + '", menos los que dicen Ninguno (sin impresión).' + (v === 'monitor' ? ' No se imprime ninguna comanda en papel.' : '');
+            var hacer = function () {
+                guardar({ todos: 1, sale_en: v }, function (r) {
+                    toastr.success(r.cambiados + ' destino(s) en "' + SALE_EN[v] + '"');
+                    $('#cboComandasTodos').val('');
+                }, function () {});
+            };
+            if (!window.confirmarSistema) { if (window.confirm(texto)) hacer(); return; }
+            window.confirmarSistema('¿Cambiar todos los destinos?', texto, 'Aplicar', hacer);
+        });
+        $(document).on('click', '.tablink', function () {
+            if (!cargada && /'comandas'/.test($(this).attr('onclick') || '')) cargar();
+        });
+        // Desde Monitor de cocina se llega con #comandas: se abre esa pestaña
+        $(function () {
+            if (location.hash !== '#comandas') return;
+            var b = $('.tablink').filter(function () { return /'comandas'/.test($(this).attr('onclick') || ''); })[0];
+            if (b) b.click();
+        });
+    })();
+</script>
+<?php if (!empty($multisucursal)) : ?>
+<script>
+    // 05-12-2026 (multisucursal): Configuraciones > Sucursales (Configuraciones::multisucursal y guardados; models/Msucursales.php).
+    // Se guarda al cambiar; los select no tienen name, así que no viajan con Grabar.
+    (function () {
+        var URL = '<?php echo base_url() ?>index.php/Configuraciones/';
+        var cargada = false, ocupado = false, datos = null;
+        var CAMPOS = [['id_bodega_venta', 'bodega'], ['id_bodega_compra', 'bodega'], ['id_bodega_merma', 'bodega'], ['id_lprecio', 'lista'], ['id_dimpresion_caja', 'destino']];
+        function nombreDe(lista, id) { for (var i = 0; i < lista.length; i++) if (lista[i].id === id) return lista[i].nombre; return ''; }
+        function opcionGeneral(campo) {
+            var g = datos.general || {}, n = '';
+            if (campo === 'id_bodega_venta') n = nombreDe(datos.bodegas, g.id_bodega_venta);
+            if (campo === 'id_bodega_compra') n = nombreDe(datos.bodegas, g.id_bodega_compra);
+            if (campo === 'id_bodega_merma') n = nombreDe(datos.bodegas, g.id_bodega_merma);
+            if (campo === 'id_lprecio') n = nombreDe(datos.listas, g.id_lprecio);
+            if (campo === 'id_dimpresion_caja') return 'La de Valores por defecto';
+            return 'La general' + (n ? ' (' + n + ')' : '');
+        }
+        function selectSucursal(valor, vacio) {
+            var $s = $('<select class="form-control input-sm">').append($('<option>').val(0).text(vacio));
+            $.each(datos.sucursales, function (i, s) { $s.append($('<option>').val(s.id).text(s.nombre)); });
+            return $s.val(valor).data('antes', valor);
+        }
+        function pintar(r) {
+            datos = r;
+            $('#sucAvisos').toggle(!!(r.avisos && r.avisos.length)).html($.map(r.avisos || [], function (a) { return $('<div>').text(a).prop('outerHTML'); }).join(''));
+            var $t = $('#cuerpoSucConfig').empty();
+            if (!r.disponible) { $t.append('<tr><td colspan="6" class="emp-vacio">Falta actualizar la base (migración de sucursales). Avísale a Datamaule.</td></tr>'); return; }
+            $.each(r.sucursales, function (i, s) {
+                var $tr = $('<tr>').attr('data-id', s.id).append($('<td>').append($('<b>').text(s.nombre))
+                    .append($('<div class="cmd-sub">').text(s.cajas + ' caja(s) · ' + s.recintos + ' recinto(s) · ' + s.bodegas + ' bodega(s)')));
+                $.each(CAMPOS, function (j, c) {
+                    var $sel = $('<select class="form-control input-sm suc-campo">').attr('data-campo', c[0]).append($('<option>').val(0).text(opcionGeneral(c[0])));
+                    var lista = c[1] === 'bodega' ? r.bodegas : (c[1] === 'lista' ? r.listas : r.destinos);
+                    $.each(lista, function (k, o) {
+                        if (c[1] === 'bodega' && o.id_sucursal > 0 && o.id_sucursal !== s.id) return;   // solo las de la sucursal y las centrales
+                        $sel.append($('<option>').val(o.id).text(o.nombre + (c[1] === 'bodega' && !o.id_sucursal ? ' (central)' : '')));
+                    });
+                    $sel.val(s[c[0]] || 0).data('antes', s[c[0]] || 0);
+                    $tr.append($('<td>').append($sel));
+                });
+                $t.append($tr);
+            });
+            var $r = $('#cuerpoSucRecintos').empty();
+            $.each(r.recintos, function (i, x) {
+                $r.append($('<tr>').attr('data-id', x.id).toggleClass('text-muted', !x.vigente)
+                    .append($('<td>').text(x.nombre + (x.vigente ? '' : ' (no vigente)'))).append($('<td>').text(x.mesas))
+                    .append($('<td>').append(selectSucursal(x.id_sucursal, 'Todas las sucursales').addClass('suc-recinto'))));
+            });
+            if (!r.recintos.length) $r.append('<tr><td colspan="3" class="emp-vacio">No hay recintos.</td></tr>');
+            var $b = $('#cuerpoSucBodegas').empty();
+            $.each(r.bodegas, function (i, x) {
+                $b.append($('<tr>').attr('data-id', x.id).append($('<td>').text(x.nombre))
+                    .append($('<td>').append(selectSucursal(x.id_sucursal, 'Central (todas)').addClass('suc-bodega'))));
+            });
+            if (!r.bodegas.length) $b.append('<tr><td colspan="2" class="emp-vacio">No hay bodegas.</td></tr>');
+            $('#btnQuitarNumeracion').toggle(!!r.numeradas);
+            var SALE = { papel: 'Papel', monitor: 'Monitor', ambos: 'Papel y monitor', ninguno: 'Ninguno' };
+            var $i = $('#cuerpoSucImpresoras').empty();
+            $.each(r.impresoras || [], function (k, x) {
+                var $sale = $('<select class="form-control input-sm imp-sale">').append($('<option>').val('').text('Como el destino (' + (SALE[x.base.sale_en] || '') + ')'));
+                $.each(SALE, function (v, t) { $sale.append($('<option>').val(v).text(t)); });
+                $sale.val(x.sale_en || '');
+                $i.append($('<tr>').attr({ 'data-d': x.id_dimpresion, 'data-s': x.id_sucursal })
+                    .append($('<td>').text(x.destino)).append($('<td>').text(x.sucursal))
+                    .append($('<td>').append($('<input class="form-control input-sm imp-ruta" maxlength="250">').val(x.ruta).attr('placeholder', x.base.ruta)))
+                    .append($('<td>').append($('<input class="form-control input-sm imp-ip" maxlength="60">').val(x.ip).attr('placeholder', x.base.ip)))
+                    .append($('<td>').append($('<input class="form-control input-sm imp-puerto" type="number" min="0" max="65535">').val(x.puerto || '').attr('placeholder', x.base.puerto || '')))
+                    .append($('<td>').append($sale))
+                    .append($('<td>').append('<button type="button" class="btn btn-orange btn-sm imp-guardar"><i class="fa fa-check"></i> Guardar</button>')));
+            });
+            if (!(r.impresoras || []).length) $i.append('<tr><td colspan="7" class="emp-vacio">No hay destinos de impresión.</td></tr>');
+            // 05-12-2026 (decisión 3): bodegas equivalentes. Por sucursal, cada bodega de OTRA sucursal que usa la carta
+            var $e = $('#cuerpoSucEquivalentes').empty();
+            $.each(r.equivalentes || [], function (k, x) {
+                var $sel = $('<select class="form-control input-sm suc-equivalente">').append($('<option>').val(0).text('La bodega de venta de la sucursal'));
+                $.each(r.bodegas, function (j, o) {
+                    if (o.id_sucursal > 0 && o.id_sucursal !== x.id_sucursal) return;   // de la sucursal o central
+                    $sel.append($('<option>').val(o.id).text(o.nombre + (!o.id_sucursal ? ' (central)' : '')));
+                });
+                $sel.val(x.id_bodega_sucursal || 0).data('antes', x.id_bodega_sucursal || 0);
+                $e.append($('<tr>').attr({ 'data-b': x.id_bodega, 'data-s': x.id_sucursal })
+                    .append($('<td>').text(x.sucursal)).append($('<td>').text(x.bodega + ' (' + x.de + ')'))
+                    .append($('<td>').append($sel)));
+            });
+            if (!(r.equivalentes || []).length) $e.append('<tr><td colspan="3" class="emp-vacio">Ninguna bodega de la carta es de una sucursal: no hace falta.</td></tr>');
+            // 05-12-2026 (decisión 4): usuarios por sucursal (una casilla por sucursal)
+            var $hu = $('#cabezaSucUsuarios').empty(), $u = $('#cuerpoSucUsuarios').empty();
+            var $cab = $('<tr>').append('<th>Usuario</th>');
+            $.each(r.sucursales, function (i, s) { $cab.append($('<th class="text-center">').text(s.nombre)); });
+            $hu.append($cab);
+            $.each(r.usuarios || [], function (k, x) {
+                var $tr = $('<tr>').attr('data-u', x.id).append($('<td>').text(x.nombre).append(x.todas ? $('<div class="cmd-sub">').text('Ve todas las sucursales') : ''));
+                $.each(r.sucursales, function (i, s) {
+                    $tr.append($('<td class="text-center">').append($('<input type="checkbox" class="suc-usuario">').attr('data-s', s.id)
+                        .prop('checked', $.inArray(s.id, x.sucursales) >= 0)));
+                });
+                $u.append($tr);
+            });
+            if (!(r.usuarios || []).length) $u.append('<tr><td colspan="' + (r.sucursales.length + 1) + '" class="emp-vacio">No hay usuarios.</td></tr>');
+        }
+        function cargar() {
+            cargada = true;
+            $.ajax({ url: URL + 'multisucursal', dataType: 'json', cache: false }).done(pintar).fail(function (x) {
+                $('#cuerpoSucConfig').html('<tr><td colspan="6" class="emp-vacio"></td></tr>').find('td').text((x.responseJSON && x.responseJSON.error) || 'No se pudieron cargar las sucursales');
+            });
+        }
+        function guardar(metodo, datosPost, $sel, mensaje) {
+            if (ocupado) { if ($sel) $sel.val($sel.data('antes')); return; }
+            ocupado = true;
+            $('#sucursales select, #sucursales button').prop('disabled', true);
+            $.ajax({ url: URL + metodo, type: 'POST', dataType: 'json', data: datosPost }).done(function (r) {
+                pintar(r);
+                toastr.success(mensaje);
+            }).fail(function (x) {
+                if ($sel) $sel.val($sel.data('antes'));
+                else if (datos) pintar(datos);   // casillas: vuelven a lo guardado
+                toastr.error((x.responseJSON && x.responseJSON.error) || 'No se pudo guardar');
+            }).always(function () {
+                ocupado = false;
+                $('#sucursales select, #sucursales button').prop('disabled', false);
+            });
+        }
+        $('#cuerpoSucConfig').on('change', '.suc-campo', function () {
+            var $s = $(this);
+            guardar('guardarMultisucursal', { id_sucursal: $s.closest('tr').data('id'), campo: $s.data('campo'), valor: $s.val() }, $s, 'Guardado');
+        });
+        $('#cuerpoSucRecintos').on('change', '.suc-recinto', function () {
+            var $s = $(this);
+            guardar('recintoSucursal', { id_recinto: $s.closest('tr').data('id'), id_sucursal: $s.val() }, $s, 'Recinto guardado');
+        });
+        $('#cuerpoSucBodegas').on('change', '.suc-bodega', function () {
+            var $s = $(this);
+            guardar('bodegaSucursal', { id_bodega: $s.closest('tr').data('id'), id_sucursal: $s.val() }, $s, 'Bodega guardada');
+        });
+        $('#cuerpoSucImpresoras').on('click', '.imp-guardar', function () {
+            var $tr = $(this).closest('tr');
+            guardar('impresoraSucursal', { id_dimpresion: $tr.data('d'), id_sucursal: $tr.data('s'), ruta: $tr.find('.imp-ruta').val(),
+                ip: $tr.find('.imp-ip').val(), puerto: $tr.find('.imp-puerto').val() || 0, sale_en: $tr.find('.imp-sale').val() }, null, 'Impresora de la sucursal guardada');
+        });
+        $('#cuerpoSucEquivalentes').on('change', '.suc-equivalente', function () {
+            var $s = $(this), $tr = $s.closest('tr');
+            guardar('bodegaEquivalente', { id_bodega: $tr.data('b'), id_sucursal: $tr.data('s'), id_bodega_sucursal: $s.val() }, $s, 'Bodega equivalente guardada');
+        });
+        $('#cuerpoSucUsuarios').on('change', '.suc-usuario', function () {
+            var $c = $(this);
+            if (ocupado) { $c.prop('checked', !$c.prop('checked')); return; }
+            guardar('usuarioSucursal', { id_usuario: $c.closest('tr').data('u'), id_sucursal: $c.data('s'), asignar: $c.prop('checked') ? 1 : 0 }, null, 'Sucursales del usuario guardadas');
+        });
+        $('#btnRecintosPorUso').on('click', function () {
+            confirmar('¿Asignar los recintos según sus pedidos?', 'Cada recinto sin sucursal toma la sucursal de sus pedidos del último año, solo si no hay dudas. Los que ya tienen sucursal no cambian.', 'Asignar', function () {
+                guardar('recintosPorUso', {}, null, 'Recintos revisados');
+            });
+        });
+        function confirmar(titulo, texto, boton, hacer) {
+            if (!window.confirmarSistema) { if (window.confirm(titulo + '\n' + texto)) hacer(); return; }
+            window.confirmarSistema(titulo, texto, boton, hacer);
+        }
+        $('#btnNumerarMesas').on('click', function () {
+            confirmar('¿Numerar las mesas?', 'Las mesas de cada sucursal quedan como Mesa 1, Mesa 2… por recinto. Los nombres puestos en el plano de mesas no cambian.', 'Numerar', function () {
+                guardar('numerarMesas', {}, null, 'Mesas numeradas desde 1 en cada sucursal');
+            });
+        });
+        $('#btnQuitarNumeracion').on('click', function () {
+            confirmar('¿Volver a la numeración de siempre?', 'Cada mesa vuelve a mostrarse con su número de siempre.', 'Volver', function () {
+                guardar('numerarMesas', { quitar: 1 }, null, 'Mesas con la numeración de siempre');
+            });
+        });
+        $(document).on('click', '.tablink', function () {
+            if (!cargada && /'sucursales'/.test($(this).attr('onclick') || '')) cargar();
+        });
+        $(function () {
+            if (location.hash !== '#sucursales') return;
+            var b = $('.tablink').filter(function () { return /'sucursales'/.test($(this).attr('onclick') || ''); })[0];
+            if (b) b.click();
+        });
+    })();
+</script>
+<?php endif; ?>
+<?php if (!empty($es_datamaule)) : /* 04-12-2026: solo el usuario DATAMAULE */ ?>
 <script>
     // v1.27.0: Configuraciones > Respaldos (Configuraciones::respaldos / respaldarAhora / descargarRespaldo)
     (function () {
@@ -473,6 +745,197 @@
         });
         $(document).on('click', '.tablink', function () {
             if (!cargada && /'respaldos'/.test($(this).attr('onclick') || '')) cargar();
+        });
+    })();
+</script>
+<script>
+    // 04-12-2026: Configuraciones > Migraciones (Configuraciones::migraciones / aplicarMigraciones, libraries/MigracionesResto.php)
+    (function () {
+        var URL = '<?php echo base_url() ?>index.php/Configuraciones/';
+        var cargada = false, aplicando = false;
+        var ORIGEN = { warmup: 'Al entrar', admin: 'Botón (Configuraciones)', reaplicar: 'Reaplicada (Configuraciones)', despliegue_cli: 'Consola (despliegue)', cli: 'Consola' };
+        function esc(t) { return $('<span>').text(t == null ? '' : String(t)).html(); }
+        function fecha(f) {   // 2026-12-04 06:00:12 -> 04-12-2026 06:00:12
+            if (!f) return '';
+            var p = String(f).split(' '), d = p[0].split('-');
+            return d.length === 3 ? d[2] + '-' + d[1] + '-' + d[0] + ' ' + (p[1] || '') : String(f);
+        }
+        function version(v) {   // 20261204060000 -> 04-12-2026 06:00 (la versión es la fecha del archivo)
+            v = String(v || '');
+            if (!/^\d{14}$/.test(v)) return v || '—';
+            return v.substr(6, 2) + '-' + v.substr(4, 2) + '-' + v.substr(0, 4) + ' ' + v.substr(8, 2) + ':' + v.substr(10, 2);
+        }
+        function duracion(ms) { return ms >= 1000 ? (ms / 1000).toFixed(1).replace('.', ',') + ' s' : (ms || 0) + ' ms'; }
+        function dato(titulo, valor, title) {
+            return '<div class="mig-dato"' + (title ? ' title="' + esc(title) + '"' : '') + '><b>' + esc(titulo) + '</b><span>' + valor + '</span></div>';
+        }
+        function pintar(r) {
+            var pend = r.pendientes || [], filas = r.filas || [];
+            var alDia = r.version_actual !== null && pend.length === 0;
+            var ultimoError = null;
+            $.each(filas, function (i, f) { if (f.resultado === 'error') { ultimoError = f; return false; } if (f.resultado === 'ok') return false; });
+
+            $('#migResumen').html(
+                dato('Base', esc(r.base || '—')) +
+                dato('Versión de la base', esc(r.version_actual === null ? 'sin tabla de versión' : version(r.version_actual)), r.version_actual || '') +
+                dato('Versión del sistema', esc(version(r.objetivo)), r.objetivo) +
+                dato('Pendientes', r.adelantada ? '<span class="emp-chip aviso">revisar</span>' : alDia ? '<span class="emp-chip ok">al día</span>' : '<span class="emp-chip aviso">' + pend.length + '</span>')
+            );
+
+            // 04-12-2026: base con versión más alta que la última migración del sistema
+            $('#migAdelantada').toggle(!!r.adelantada).html(r.adelantada
+                ? '<b>La base dice estar en la versión ' + esc(version(r.version_actual)) + ', más nueva que la última migración de este sistema (' + esc(version(r.objetivo)) + ').</b> ' +
+                  'La actualizó otra copia del sistema o se restauró de otra base. Por eso aquí no salen pendientes, pero a la base le pueden faltar migraciones de este sistema ' +
+                  '(por ejemplo, las del monitor de cocina). Revisa la lista de abajo y reaplica las que falten.'
+                : '');
+            pintarSistema(r.sistema || [], !!r.adelantada);
+
+            var $av = $('#migAviso').removeClass('alert-danger alert-warning alert-info').hide().empty();
+            if (!r.habilitadas) {
+                $av.addClass('alert-warning').text('Las migraciones están deshabilitadas en config/migration.php: no se aplican al entrar ni con el botón.').show();
+            } else if (r.freno) {
+                $av.addClass('alert-danger').html('<b>La última actualización de la base falló</b> (' + r.freno.intentos + ' intento(s)). ' +
+                    (r.freno.faltan > 0 ? 'Se reintenta cuando alguien entre al sistema, pasados ' + r.freno.faltan + ' s; o ahora con Aplicar pendientes.' : 'Se reintenta cuando alguien entre al sistema, o ahora con Aplicar pendientes.') +
+                    (ultimoError ? '<br><small>' + esc(String(ultimoError.mensaje || ultimoError.archivo || '').substr(0, 300)) + '</small>' : ''));
+                $av.show();
+            } else if (pend.length) {
+                $av.addClass('alert-info').html('Pendientes: ' + $.map(pend, function (p) { return '<code>' + esc(p.archivo) + '</code>'; }).join(', ')).show();
+            }
+            $('#btnAplicarMigraciones').prop('disabled', !r.habilitadas || !pend.length);
+
+            var $t = $('#cuerpoMigraciones').empty();
+            if (!filas.length) {
+                $t.append('<tr><td colspan="7" class="emp-vacio">Todavía no hay migraciones anotadas para esta base.</td></tr>');
+            }
+            $.each(filas, function (i, f) {
+                var ok = f.resultado === 'ok';
+                var $tr = $('<tr>');
+                $tr.append($('<td>').text(fecha(f.fecha)));
+                $tr.append($('<td class="mig-archivo">').text(f.archivo || '—'));
+                $tr.append($('<td>').html(ok ? '<span class="emp-chip ok">aplicada</span>' : '<span class="emp-chip error">falló</span>'));
+                $tr.append($('<td>').text(ORIGEN[f.origen] || f.origen || ''));
+                $tr.append($('<td class="text-right">').text(duracion(f.ms)));
+                $tr.append($('<td>').text(f.usuario || ''));
+                $tr.append($('<td class="text-right">').append($('<button type="button" class="btn btn-default btn-xs"><i class="fa fa-search"></i> Detalle</button>').on('click', function () {
+                    var $sig = $tr.next('.mig-detalle');
+                    if ($sig.length) { $sig.remove(); return; }
+                    var dl = '<dl>' +
+                        '<dt>Versión</dt><dd>' + esc(f.version || '—') + '</dd>' +
+                        (f.version_antes || f.version_despues ? '<dt>Base antes → después</dt><dd>' + esc(f.version_antes || '—') + ' → ' + esc(f.version_despues || '—') + '</dd>' : '') +
+                        (f.hash ? '<dt>MD5 del archivo</dt><dd>' + esc(f.hash) + '</dd>' : '') +
+                        (f.ip ? '<dt>IP</dt><dd>' + esc(f.ip) + '</dd>' : '') +
+                        '<dt>Fuente</dt><dd>' + (f.fuente === 'base' ? 'bitácora de la base' : 'registro del servidor (logs/migraciones_*.log)') + '</dd>' +
+                        '</dl>';
+                    var msg = f.mensaje ? '<pre>' + esc(f.mensaje) + '</pre>' : '<div class="emp-nota">Sin mensaje.</div>';
+                    $tr.after($('<tr class="mig-detalle">').append($('<td colspan="7">').html(dl + msg)));
+                })));
+                $t.append($tr);
+            });
+            $('#migNota').html('<i class="fa fa-info-circle"></i> ' + (r.tabla
+                ? filas.length + ' registro(s), lo más nuevo primero.'
+                : 'Esta base todavía no tiene la tabla de bitácora (llega con la migración 20261204060000): se muestra lo que hay en el registro del servidor.'));
+        }
+        // ---- Reaplicar (04-12-2026) ----
+        function pintarSistema(lista, abrir) {
+            var $t = $('#cuerpoMigSistema').empty();
+            $.each(lista, function (i, m) {
+                var estado = m.resultado === 'ok' ? '<span class="emp-chip ok">aplicada</span> <small>' + esc(fecha(m.fecha)) + '</small>'
+                    : m.resultado === 'error' ? '<span class="emp-chip error">falló</span> <small>' + esc(fecha(m.fecha)) + '</small>'
+                    : '<span class="emp-chip">sin anotar</span>';
+                var $tr = $('<tr>').attr('data-archivo', m.archivo);
+                $tr.append($('<td>').append($('<input type="checkbox" class="mig-marca">').attr('aria-label', 'Reaplicar ' + m.archivo)));
+                $tr.append($('<td class="mig-archivo">').text(m.archivo));
+                $tr.append($('<td>').html(estado));
+                $t.append($tr);
+            });
+            if (!lista.length) $t.append('<tr><td colspan="3" class="emp-vacio">No hay migraciones en la carpeta.</td></tr>');
+            $('#migMarcarTodas').prop('checked', false);
+            contarMarcadas();
+            if (abrir) mostrarSistema(true);
+        }
+        function marcadas() { return $('#cuerpoMigSistema .mig-marca:checked').map(function () { return $(this).closest('tr').attr('data-archivo'); }).get(); }
+        function contarMarcadas() {
+            var n = marcadas().length;
+            $('#cuerpoMigSistema tr').each(function () { $(this).toggleClass('mig-marcada', $(this).find('.mig-marca').prop('checked')); });
+            $('#btnReaplicarMigraciones').prop('disabled', !n || aplicando).html('<i class="fa fa-play"></i> Reaplicar seleccionadas' + (n ? ' (' + n + ')' : ''));
+        }
+        function mostrarSistema(ver) {
+            $('#migSistema').toggle(ver);
+            $('#btnVerReaplicar').attr('aria-expanded', ver ? 'true' : 'false');
+        }
+        $('#btnVerReaplicar').on('click', function () { mostrarSistema(!$('#migSistema').is(':visible')); });
+        $('#cuerpoMigSistema').on('change', '.mig-marca', contarMarcadas);
+        $('#migMarcarTodas').on('change', function () { $('#cuerpoMigSistema .mig-marca').prop('checked', this.checked); contarMarcadas(); });
+        function reaplicar(archivos) {
+            if (aplicando) return;
+            aplicando = true;
+            var $b = $('#btnReaplicarMigraciones').prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Reaplicando…');
+            $.ajax({ url: URL + 'reaplicarMigraciones', type: 'POST', dataType: 'json', data: { archivos: archivos } }).done(function (r) {
+                var x = r.resultado || {};
+                var n = (x.reaplicadas || []).length;
+                if (x.ok) {
+                    toastr.success('Se reaplicaron ' + n + ' migración(es)');
+                } else if (x.ocupada) {
+                    toastr.warning('Otro proceso está actualizando esta base. Prueba de nuevo en un momento.');
+                } else {
+                    toastr.error(x.error || 'La migración falló', n ? 'Se reaplicaron ' + n + ' y una falló' : 'No se pudo reaplicar');
+                }
+                aplicando = false;
+                pintar(r);
+                mostrarSistema(true);
+            }).fail(function (x) {
+                aplicando = false;
+                toastr.error((x.responseJSON && x.responseJSON.error) || 'No se pudieron reaplicar las migraciones');
+                contarMarcadas();
+            });
+        }
+        $('#btnReaplicarMigraciones').on('click', function () {
+            var lista = marcadas();
+            if (!lista.length) return;
+            var texto = 'Se vuelven a correr ' + lista.length + ' migración(es) en esta base, en orden, sin cambiar su versión. Conviene hacerlo con poco movimiento en la Caja.';
+            if (!window.confirmarSistema) { if (window.confirm(texto)) reaplicar(lista); return; }
+            window.confirmarSistema('¿Reaplicar las migraciones marcadas?', texto, 'Reaplicar', function () { reaplicar(lista); });
+        });
+
+        function cargar() {
+            cargada = true;
+            $('#btnRecargarMigraciones').prop('disabled', true);
+            $.ajax({ url: URL + 'migraciones', dataType: 'json', cache: false }).done(pintar).fail(function (x) {
+                $('#cuerpoMigraciones').html('<tr><td colspan="7" class="emp-vacio">' + esc((x.responseJSON && x.responseJSON.error) || 'No se pudieron cargar las migraciones') + '</td></tr>');
+            }).always(function () { $('#btnRecargarMigraciones').prop('disabled', false); });
+        }
+        function aplicar() {
+            if (aplicando) return;
+            aplicando = true;
+            var $b = $('#btnAplicarMigraciones').prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Aplicando…');
+            $.ajax({ url: URL + 'aplicarMigraciones', type: 'POST', dataType: 'json' }).done(function (r) {
+                var x = r.resultado || {};
+                if (x.ok) {
+                    toastr.success(x.aplicadas && x.aplicadas.length ? 'Se aplicaron ' + x.aplicadas.length + ' migración(es)' : 'La base ya estaba al día');
+                } else if (x.ocupada) {
+                    toastr.warning('Otro proceso está actualizando esta base. Prueba de nuevo en un momento.');
+                } else {
+                    toastr.error(x.error || 'La migración falló', 'No se pudo actualizar la base');
+                }
+                pintar(r);
+            }).fail(function (x) {
+                toastr.error((x.responseJSON && x.responseJSON.error) || 'No se pudieron aplicar las migraciones');
+                cargar();
+            }).always(function () {
+                aplicando = false;
+                $b.html('<i class="fa fa-play"></i> Aplicar pendientes');
+            });
+        }
+        $('#btnRecargarMigraciones').on('click', cargar);
+        $('#btnAplicarMigraciones').on('click', function () {
+            var n = $('#migResumen .emp-chip.aviso').text();
+            if (!window.confirmarSistema) { if (window.confirm('¿Aplicar las migraciones pendientes a esta base?')) aplicar(); return; }
+            window.confirmarSistema('¿Aplicar las migraciones pendientes?',
+                'Se aplican ' + (n || 'las') + ' migración(es) pendientes a esta base ahora mismo. Conviene hacerlo con poco movimiento en la Caja.',
+                'Aplicar', aplicar);
+        });
+        $(document).on('click', '.tablink', function () {
+            if (!cargada && /'migraciones'/.test($(this).attr('onclick') || '')) cargar();
         });
     })();
 </script>

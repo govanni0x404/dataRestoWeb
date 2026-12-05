@@ -64,7 +64,7 @@ class Mventasespera extends CI_Model
 				e.total, e.unidades, e.lineas, e.datos,
 				(" . self::BLOQUEA_CIERRE . ") AS bloquea
 			FROM caja_venta_espera e LEFT JOIN usuario u ON u.id_usuario = e.id_usuario
-			WHERE e.estado = 'espera'
+			WHERE e.estado = 'espera'" . $this->filtroSucursal($idCajaActual) . "
 			ORDER BY e.fecha DESC, e.id_venta_espera DESC LIMIT 200", array((int)$idCajaActual))->result();
 		$res = array();
 		foreach ($filas as $f) {
@@ -104,8 +104,26 @@ class Mventasespera extends CI_Model
 	{
 		if (!$this->disponible()) return array();
 		return $this->q("SELECT e.id_venta_espera, e.nombre FROM caja_venta_espera e
-			WHERE e.estado = 'espera' AND " . self::BLOQUEA_CIERRE . "
+			WHERE e.estado = 'espera' AND " . self::BLOQUEA_CIERRE . $this->filtroSucursal($idCaja) . "
 			ORDER BY e.fecha, e.id_venta_espera", array((int)$idCaja))->result();
+	}
+
+	/**
+	 * 05-12-2026 (multisucursal): solo las esperas de cajas de la misma sucursal que la caja $idCaja (y las de cajas sin
+	 * sucursal). Así la espera "paga en caja" del tótem de un local no aparece ni impide cerrar en otro. '' con una sola
+	 * sucursal (como antes).
+	 */
+	private function filtroSucursal($idCaja)
+	{
+		$db = $this->db();
+		$this->load->helper('sucursal_empresa');
+		if (!es_multisucursal($db)) return '';
+		$s = 0;
+		$f = $db->query('SELECT COALESCE(' . sucursal_de_id_caja_sql($db, '?') . ', 0) AS s', array((int)$idCaja));
+		$r = $f ? $f->row() : null;
+		if ($r) $s = (int)$r->s;
+		if ($s <= 0 || !isset(sucursales_base($db)[$s])) $s = sucursal_trabajo($db);
+		return sucursal_filtro_sql($db, sucursal_de_id_caja_sql($db, 'e.id_caja'), $s);
 	}
 
 	/** Opciones > Poner en espera. */
@@ -322,7 +340,8 @@ class Mventasespera extends CI_Model
 			'id_tdocumento' => (int)($p['id_tdocumento'] ?? 0),
 			'id_lprecio' => (int)($p['id_lprecio'] ?? 0),
 		);
-		if (!in_array($origen, array('manual', 'menu', 'recarga'), true)) $origen = 'manual';
+		// 04-12-2026: 'totem' = pedido del tótem con pago en caja (lo crea ApiTotem/pedido)
+		if (!in_array($origen, array('manual', 'menu', 'recarga', 'totem'), true)) $origen = 'manual';
 		// 16-11-2026 (QA): el total lo calcula la pantalla (con agregados y descuento) y solo se usa para mostrar la lista y
 		// en la auditoría; al recuperar la venta la Caja vuelve a poner los precios de la base. Nunca negativo (quedó una
 		// espera con total -5).

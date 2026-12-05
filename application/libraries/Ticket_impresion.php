@@ -55,6 +55,7 @@ class Ticket_impresion
 
 			$b .= $izq . $this->t('Fecha: ' . $v->fecha_texto) . "\n";
 			$b .= $this->t('Cajero: ' . $v->nombre_usuario) . "\n";
+			if (!empty($v->numero_atencion_web)) $b .= $neg . $alto . $this->lineas('Atencion: ' . $v->numero_atencion_web, $W) . $normal;   // 04-12-2026
 			if (!empty($v->nombre_retira)) $b .= $neg . $alto . $this->lineas('Retira: ' . $v->nombre_retira, $W) . $normal;
 			if ($v->rut) {
 				$b .= $this->lineas('Cliente: ' . $v->nombre_cliente, $W);

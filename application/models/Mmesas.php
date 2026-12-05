@@ -87,9 +87,12 @@ class Mmesas extends CI_Model
     $this->db->trans_begin();
     $this->db->query('LOCK TABLE mesa IN SHARE ROW EXCLUSIVE MODE');
     $hay = (int)$this->db->query('SELECT count(*) AS n FROM mesa')->row()->n;
-    if ($hay + $cantidad > self::MAX_MESAS) {
+    // 05-12-2026 (multisucursal): el tope es por sucursal (300 por cada sucursal de la intranet en esta base)
+    $this->load->helper('sucursal_empresa');
+    $maximo = self::MAX_MESAS * max(1, count(sucursales_base($this->db)));
+    if ($hay + $cantidad > $maximo) {
       $this->db->trans_rollback();
-      return array('error' => 'No se pueden tener más de ' . self::MAX_MESAS . ' mesas (hay ' . $hay . '). Reactiva mesas desactivadas en vez de crear nuevas.');
+      return array('error' => 'No se pueden tener más de ' . $maximo . ' mesas (hay ' . $hay . '). Reactiva mesas desactivadas en vez de crear nuevas.');
     }
 
     $this->load->model('Mtipomesa');

@@ -61,12 +61,39 @@ class Mcola_impresion extends CI_Model
 
 	// ---------- agentes ----------
 
-	/** Crea un agente y devuelve su clave completa ("<conexion>.<secreto>"); el secreto solo se ve esta vez. */
-	public function crearAgente($nombre, $nombreConexion)
+	/**
+	 * Crea un agente y devuelve su clave completa ("<conexion>.<secreto>"); el secreto solo se ve esta vez.
+	 * 05-12-2026 (multisucursal): $idSucursal = sucursal del equipo (toma solo los trabajos de su sucursal); 0 = todas.
+	 */
+	public function crearAgente($nombre, $nombreConexion, $idSucursal = 0)
 	{
 		$secreto = bin2hex(random_bytes(20));
-		$this->db->query('INSERT INTO agente_impresion (nombre, token_hash) VALUES (?, ?)', array(mb_substr(trim($nombre), 0, 60), hash('sha256', $secreto)));
+		if ($this->conSucursal('agente_impresion')) {
+			$this->db->query('INSERT INTO agente_impresion (nombre, token_hash, id_sucursal_intranet_web) VALUES (?, ?, ?)',
+				array(mb_substr(trim($nombre), 0, 60), hash('sha256', $secreto), (int)$idSucursal > 0 ? (int)$idSucursal : null));
+		} else {
+			$this->db->query('INSERT INTO agente_impresion (nombre, token_hash) VALUES (?, ?)', array(mb_substr(trim($nombre), 0, 60), hash('sha256', $secreto)));
+		}
 		return $nombreConexion . '.' . $secreto;
+	}
+
+	/** 05-12-2026 (multisucursal): ¿tiene la tabla la columna de la sucursal (migración 20261205100000)? */
+	private $conSuc = array();
+	public function conSucursal($tabla)
+	{
+		if (!isset($this->conSuc[$tabla])) {
+			$r = $this->db->query("SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = ? AND column_name = 'id_sucursal_intranet_web'", array($tabla));
+			$this->conSuc[$tabla] = (bool)($r && $r->row());
+		}
+		return $this->conSuc[$tabla];
+	}
+
+	/** 05-12-2026 (multisucursal): cambia la sucursal de un equipo (0 = todas las sucursales). */
+	public function sucursalAgente($id, $idSucursal)
+	{
+		if (!$this->conSucursal('agente_impresion')) return false;
+		$this->db->query('UPDATE agente_impresion SET id_sucursal_intranet_web = ? WHERE id_agente = ? AND activo', array((int)$idSucursal > 0 ? (int)$idSucursal : null, (int)$id));
+		return $this->db->affected_rows() > 0;
 	}
 
 	public function agenteDeSecreto($secreto)
@@ -82,8 +109,9 @@ class Mcola_impresion extends CI_Model
 
 	public function agentes()
 	{
+		$suc = $this->conSucursal('agente_impresion') ? 'COALESCE(id_sucursal_intranet_web, 0)' : '0';   // 05-12-2026
 		return $this->db->query("SELECT id_agente, nombre, impresoras, to_char(ultimo_contacto, 'DD/MM/YYYY HH24:MI:SS') AS ultimo,
-				COALESCE(ultimo_contacto > now() - interval '" . self::SEGUNDOS_ACTIVO . " seconds', false) AS conectado
+				COALESCE(ultimo_contacto > now() - interval '" . self::SEGUNDOS_ACTIVO . " seconds', false) AS conectado, $suc AS id_sucursal
 			FROM agente_impresion WHERE activo ORDER BY id_agente")->result();
 	}
 
@@ -95,8 +123,26 @@ class Mcola_impresion extends CI_Model
 
 	// ---------- cola ----------
 
-	public function encolar($destino, $impresora, $ip, $puerto, $bytes)
+	/**
+	 * 05-12-2026 (multisucursal): $idSucursal = sucursal del trabajo (la toma solo un agente de esa sucursal o uno de
+	 * todas). null = la sucursal de trabajo de quien imprime (helpers/sucursal_empresa_helper.php); 0 = cualquier agente.
+	 */
+	public function encolar($destino, $impresora, $ip, $puerto, $bytes, $idSucursal = null)
 	{
+		if ($this->conSucursal('cola_impresion')) {
+			if ($idSucursal === null) {
+				$idSucursal = 0;
+				try {
+					$this->load->helper('sucursal_empresa');
+					if (es_multisucursal($this->db)) $idSucursal = sucursal_trabajo($this->db);
+				} catch (Throwable $e) {
+					$idSucursal = 0;
+				}
+			}
+			$this->db->query('INSERT INTO cola_impresion (destino, impresora, ip, puerto, datos_b64, id_sucursal_intranet_web) VALUES (?, ?, ?, ?, ?, ?)',
+				array((string)$destino, (string)$impresora, (string)$ip, (int)$puerto, base64_encode($bytes), (int)$idSucursal > 0 ? (int)$idSucursal : null));
+			return (int)$this->db->insert_id();
+		}
 		$this->db->query('INSERT INTO cola_impresion (destino, impresora, ip, puerto, datos_b64) VALUES (?, ?, ?, ?, ?)',
 			array((string)$destino, (string)$impresora, (string)$ip, (int)$puerto, base64_encode($bytes)));
 		return (int)$this->db->insert_id();
@@ -115,9 +161,14 @@ class Mcola_impresion extends CI_Model
 		$this->db->query("UPDATE cola_impresion SET estado = 'error', error = 'La impresora no respondió' WHERE estado = 'imprimiendo' AND intentos >= 3 AND reclamado < now() - interval '2 minutes'");
 		$this->db->query("UPDATE cola_impresion SET estado = 'error', error = 'Ninguna PC con el agente tiene esta impresora' WHERE estado = 'pendiente' AND creado < now() - interval '" . self::MINUTOS_VENCE . " minutes'");
 		if (!$lista) $lista = array('');
+		// 05-12-2026 (multisucursal): un agente de una sucursal toma solo los trabajos de su sucursal y los sin sucursal;
+		// un agente sin sucursal (de antes, o "todas") toma todo, como antes
+		$suc = '';
+		$sucAgente = isset($agente->id_sucursal_intranet_web) ? (int)$agente->id_sucursal_intranet_web : 0;
+		if ($sucAgente > 0 && $this->conSucursal('cola_impresion')) $suc = ' AND COALESCE(id_sucursal_intranet_web, 0) IN (0, ' . $sucAgente . ')';
 		$r = $this->db->query("UPDATE cola_impresion SET estado = 'imprimiendo', intentos = intentos + 1, id_agente = ?, reclamado = now()
 			WHERE id_cola IN (SELECT id_cola FROM cola_impresion WHERE estado = 'pendiente'
-				AND (impresora = '' OR lower(impresora) IN ?) ORDER BY id_cola LIMIT 10 FOR UPDATE SKIP LOCKED)
+				AND (impresora = '' OR lower(impresora) IN ?)$suc ORDER BY id_cola LIMIT 10 FOR UPDATE SKIP LOCKED)
 			RETURNING id_cola, destino, impresora, ip, puerto, datos_b64", array((int)$agente->id_agente, $lista));
 		return $r ? $r->result() : array();
 	}

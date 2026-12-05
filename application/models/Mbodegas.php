@@ -8,13 +8,18 @@ class Mbodegas extends CI_Model
 		parent::__construct();
 	}
 
-	public function ListadoDeBodegas()
+	public function ListadoDeBodegas($soloSucursal = false)
 	{
 		if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
 			redirect(base_url()); //redireccionar al login
 		}
 		$this->load->helper('tenant'); $this->db = get_tenant_db($this);
-		$q = "SELECT b.id_bodega, b.nombre_bodega from bodega b order by b.id_bodega asc";
+		$filtro = '';
+		if ($soloSucursal) {
+			$this->load->helper('sucursal_empresa');
+			$filtro = bodega_filtro_sql($this->db, 'b');   // 05-12-2026 (multisucursal)
+		}
+		$q = "SELECT b.id_bodega, b.nombre_bodega from bodega b WHERE 1 = 1$filtro order by b.id_bodega asc";
 
 		$consulta = $this->db->query($q);
 		$sampleData = $consulta->result();

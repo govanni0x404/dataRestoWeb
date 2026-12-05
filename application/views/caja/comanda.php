@@ -108,6 +108,7 @@ $titulos = array('anulacion' => array('ANULACIÓN', 'NO PREPARAR'), 'traslado' =
 		<?php elseif ($v) : ?>
 			<div class="doc"><?php echo $h($v->nombre_tdocumento); ?> N° <?php echo $h($v->folio); ?></div>
 		<?php endif; ?>
+		<?php if ($v && !empty($v->numero_atencion_web)) : ?><div class="retira" style="font-weight:700;font-size:24px">ATENCIÓN <?php echo $h($v->numero_atencion_web); ?></div><?php endif; ?>
 		<?php if ($v && !empty($v->nombre_retira)) : ?><div class="retira">RETIRA: <?php echo $h(mb_strtoupper($v->nombre_retira)); ?></div><?php endif; ?>
 		<?php if (!empty($entrega)) : ?><div class="entrega"><?php foreach ($entrega as $t) : ?><div><?php echo $h($t); ?></div><?php endforeach; ?></div><?php endif; ?>
 		<?php if ($info) : ?>

@@ -46,6 +46,11 @@ class Configuraciones extends CI_Controller {
             'url' => (string)$this->config->item('impresion_local_url', 'impresion_local'),
             'clave' => (string)$this->config->item('impresion_local_clave', 'impresion_local'),
         );
+        // 04-12-2026: las pestañas Respaldos y Migraciones son solo para el usuario DATAMAULE (técnicos de Datamaule)
+        $data['es_datamaule'] = $this->esDatamaule();
+        // 05-12-2026 (multisucursal): la pestaña Sucursales solo con más de una sucursal de la intranet en esta base
+        $this->load->helper('sucursal_empresa');
+        $data['multisucursal'] = es_multisucursal($tenantDb);
         $this->load->view('menuTop.php', $data);
         $this->load->view('configuraciones/configuraciones', $data);
         $this->load->view('menuFooter.php');
@@ -81,10 +86,13 @@ class Configuraciones extends CI_Controller {
         if ($tipoAuth !== 'basic' && $token === '') {
             $token = dte_auth_token(get_tenant_db($this));
         }
+        // 04-12-2026: con API Key el usuario no se pide (oculto): vacío = el RUT de esta empresa, como al emitir
+        $usuarioDte = trim((string)$this->input->post('usuario'));
+        if ($tipoAuth !== 'basic' && $usuarioDte === '') $usuarioDte = $this->Mdte->rutEmpresaDte(get_tenant_db($this));
         echo json_encode($this->Mdte->consultarFolios(
             $proveedor,
             $tipoAuth,
-            trim((string)$this->input->post('usuario')),
+            $usuarioDte,
             (string)$this->input->post('clave'),
             $token,
             trim((string)$this->input->post('terminal')),
@@ -394,10 +402,15 @@ class Configuraciones extends CI_Controller {
     }
 
     // ==================== RESPALDOS (v1.27.0, ver libraries/Respaldo_bd.php) ====================
-    // Solo administradores: un respaldo tiene todos los datos de la empresa.
+    // Solo el usuario DATAMAULE (04-12-2026, antes cualquier rol 1): un respaldo tiene todos los datos de la empresa.
+
+    /** ¿La sesión es del usuario DATAMAULE (técnicos de Datamaule)? */
+    private function esDatamaule() {
+        return strtoupper(trim((string)$this->session->userdata('nombre_usuario'))) === 'DATAMAULE';
+    }
 
     private function soloAdmin() {
-        if ((int)$this->session->userdata('id_rol') !== 1) throw new Exception('Solo un administrador puede ver y hacer respaldos', 403);
+        if (!$this->esDatamaule()) throw new Exception('Solo el usuario DATAMAULE puede ver y hacer respaldos', 403);
         $this->load->library('Respaldo_bd');
         $this->load->helper('tenant');
         return array((string)$this->session->userdata('db_server'), (string)$this->session->userdata('bd_name'));
@@ -443,6 +456,194 @@ class Configuraciones extends CI_Controller {
         header('Cache-Control: no-store');
         readfile($f);
         exit;
+    }
+
+    // ==================== MIGRACIONES (04-12-2026, ver libraries/MigracionesResto.php) ====================
+    // Bitácora de las migraciones de la base de la sesión (tabla migracion_aplicada_resto y, lo anterior, el log del
+    // servidor) y aplicar las pendientes sin esperar el próximo inicio de sesión. Solo el usuario DATAMAULE.
+
+    private function soloDatamauleMigraciones() {
+        if (!$this->esDatamaule()) throw new Exception('Solo el usuario DATAMAULE puede ver las migraciones', 403);
+        $this->load->helper('tenant');
+        $this->load->library('MigracionesResto');
+        return array(get_tenant_db($this), (string)$this->session->userdata('db_server'), (string)$this->session->userdata('bd_name'));
+    }
+
+    public function migraciones() {
+        $this->responderJson(function () {
+            list($db, $srv, $bd) = $this->soloDatamauleMigraciones();
+            return $this->migracionesresto->resumenBase($db, $srv, $bd);
+        });
+    }
+
+    public function aplicarMigraciones() {
+        $this->responderJson(function () {
+            list($db, $srv, $bd) = $this->soloDatamauleMigraciones();
+            // La sesión se suelta mientras corren: las otras pestañas (la Caja) no esperan
+            if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+            $r = $this->migracionesresto->aplicarAhora($db, $srv, $bd);
+            return array('resultado' => array('ok' => $r['ok'], 'aplicadas' => $r['aplicadas'], 'error' => $r['error'], 'ocupada' => $r['ocupada']))
+                + $this->migracionesresto->resumenBase($db, $srv, $bd);
+        }, true);
+    }
+
+    /** 04-12-2026: vuelve a correr las migraciones elegidas (POST archivos[]), sin tocar la versión de la base. */
+    public function reaplicarMigraciones() {
+        $this->responderJson(function () {
+            list($db, $srv, $bd) = $this->soloDatamauleMigraciones();
+            $archivos = $this->input->post('archivos');
+            if (!is_array($archivos) || !$archivos) throw new Exception('Elige al menos una migración', 400);
+            if (count($archivos) > 200) throw new Exception('Demasiadas migraciones de una vez', 400);
+            $archivos = array_values(array_map('strval', $archivos));
+            if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+            $r = $this->migracionesresto->reaplicar($db, $archivos);
+            return array('resultado' => array('ok' => $r['ok'], 'reaplicadas' => $r['reaplicadas'], 'error' => $r['error'], 'ocupada' => $r['ocupada']))
+                + $this->migracionesresto->resumenBase($db, $srv, $bd);
+        }, true);
+    }
+
+    // ==================== COMANDAS A COCINA (04-12-2026, ver libraries/Kds_resto.php) ====================
+    // Por destino de impresión: si la comanda sale en papel (impresora del POS), en el monitor de cocina (KDS), en los
+    // dos o en ninguno. Guarda en las mismas columnas que Herramientas > Monitor de cocina (dimpresion.kds_activo_web y
+    // sin_impresion, que ya respetan la caja web y la app): la lógica de envío no cambia. La estación del monitor no se
+    // toca aquí (sigue en Monitor de cocina).
+
+    private function kdsComandas() {
+        $this->load->helper('tenant');
+        $this->load->library('Kds_resto');
+        return get_tenant_db($this);
+    }
+
+    private function datosComandas($db) {
+        $disponible = $this->kds_resto->disponible($db);
+        $vinculado = false;
+        if ($disponible) {
+            foreach ($this->kds_resto->configuraciones($db) as $v) {
+                if (!empty($v['activo']) && !empty($v['vinculado'])) { $vinculado = true; break; }
+            }
+        }
+        $destinos = array();
+        foreach ($disponible ? $this->kds_resto->destinos($db) : array() as $d) {
+            $destinos[] = array('id' => $d['id'], 'nombre' => $d['nombre'], 'sale_en' => $d['sale_en']);
+        }
+        return array('disponible' => $disponible, 'vinculado' => $vinculado, 'destinos' => $destinos);
+    }
+
+    // ---------------- 05-12-2026: Configuraciones > Sucursales (models/Msucursales.php) ----------------
+
+    /** Sucursales de la intranet con su configuración, recintos y bodegas. */
+    public function multisucursal() {
+        $this->responderJson(function () {
+            $this->load->model('Msucursales');
+            return $this->Msucursales->datos();
+        });
+    }
+
+    /** POST id_sucursal, campo (id_bodega_venta, id_bodega_compra, id_bodega_merma, id_lprecio, id_dimpresion_caja), valor (0 = el general). */
+    public function guardarMultisucursal() {
+        $this->responderJson(function () {
+            $this->load->model('Msucursales');
+            return $this->Msucursales->guardarConfig((int)$this->input->post('id_sucursal'), (string)$this->input->post('campo'),
+                (int)$this->input->post('valor'), (int)$this->session->userdata('id_usuario'));
+        }, true);
+    }
+
+    /** POST id_recinto, id_sucursal (0 = de todas). */
+    public function recintoSucursal() {
+        $this->responderJson(function () {
+            $this->load->model('Msucursales');
+            return $this->Msucursales->asignarRecinto((int)$this->input->post('id_recinto'), (int)$this->input->post('id_sucursal'));
+        }, true);
+    }
+
+    /** POST id_bodega, id_sucursal (0 = central). */
+    public function bodegaSucursal() {
+        $this->responderJson(function () {
+            $this->load->model('Msucursales');
+            return $this->Msucursales->asignarBodega((int)$this->input->post('id_bodega'), (int)$this->input->post('id_sucursal'));
+        }, true);
+    }
+
+    /** 05-12-2026 (decisión 4): POST id_usuario, id_sucursal, asignar (1 / 0). */
+    public function usuarioSucursal() {
+        $this->responderJson(function () {
+            $this->load->model('Msucursales');
+            return $this->Msucursales->guardarUsuarioSucursal((int)$this->input->post('id_usuario'), (int)$this->input->post('id_sucursal'),
+                (string)$this->input->post('asignar') === '1', (int)$this->session->userdata('id_usuario'));
+        }, true);
+    }
+
+    /** 05-12-2026 (decisión 3): POST id_bodega (de otra sucursal), id_sucursal, id_bodega_sucursal (0 = la de venta). */
+    public function bodegaEquivalente() {
+        $this->responderJson(function () {
+            $this->load->model('Msucursales');
+            return $this->Msucursales->guardarEquivalente((int)$this->input->post('id_bodega'), (int)$this->input->post('id_sucursal'),
+                (int)$this->input->post('id_bodega_sucursal'), (int)$this->session->userdata('id_usuario'));
+        }, true);
+    }
+
+    /** 05-12-2026 (decisión 1): recintos sin sucursal => la de sus pedidos, si no hay dudas. */
+    public function recintosPorUso() {
+        $this->responderJson(function () {
+            $this->load->model('Msucursales');
+            return $this->Msucursales->asociarRecintosPorUso();
+        }, true);
+    }
+
+    /** POST id_dimpresion, id_sucursal, ruta, ip, puerto, sale_en (todo vacío = como el destino). */
+    public function impresoraSucursal() {
+        $this->responderJson(function () {
+            $this->load->model('Msucursales');
+            $p = $this->input->post();
+            return $this->Msucursales->guardarImpresora((int)($p['id_dimpresion'] ?? 0), (int)($p['id_sucursal'] ?? 0), (string)($p['ruta'] ?? ''),
+                (string)($p['ip'] ?? ''), (int)($p['puerto'] ?? 0), (string)($p['sale_en'] ?? ''));
+        }, true);
+    }
+
+    /** POST quitar=1: volver al número de siempre; sin quitar: numerar desde 1 en cada sucursal. */
+    public function numerarMesas() {
+        $this->responderJson(function () {
+            $this->load->model('Msucursales');
+            return $this->Msucursales->numerarMesas((string)$this->input->post('quitar') === '1');
+        }, true);
+    }
+
+    public function comandas() {
+        $this->responderJson(function () {
+            return $this->datosComandas($this->kdsComandas());
+        });
+    }
+
+    /** POST id (un destino) o todos=1, y sale_en (papel, monitor, ambos o ninguno). */
+    public function guardarComandas() {
+        $this->responderJson(function () {
+            $db = $this->kdsComandas();
+            $saleEn = (string)$this->input->post('sale_en');
+            $todos = (string)$this->input->post('todos') === '1';
+            $id = (int)$this->input->post('id');
+            $destinos = $this->kds_resto->destinos($db);
+            // "Todos" no toca los destinos en Ninguno (sin impresión): esos productos no llevan comanda
+            if ($todos && $saleEn === 'ninguno') throw new Exception('Para dejar un destino sin impresión, cámbialo en su fila', 400);
+            $cambiar = array();
+            foreach ($destinos as $d) {
+                if ($todos ? $d['sale_en'] !== 'ninguno' : $d['id'] === $id) $cambiar[] = $d;
+            }
+            if (!$destinos && !$this->kds_resto->disponible($db)) {
+                throw new Exception('Falta actualizar la base (migraciones del monitor de cocina). Avísale a Datamaule.', 409);
+            }
+            if (!$cambiar) throw new Exception($todos ? 'No hay destinos que cambiar' : 'El destino no existe', 404);
+            // La estación del monitor de cada destino se conserva
+            $db->trans_begin();
+            try {
+                foreach ($cambiar as $d) $this->kds_resto->guardarDestino($db, $d['id'], $saleEn, $d['estacion']);
+                $db->trans_commit();
+            } catch (Exception $e) {
+                $db->trans_rollback();
+                throw $e;
+            }
+            log_message('info', '[COMANDAS] ' . ($todos ? 'todos los destinos' : 'destino ' . $id) . ' => ' . $saleEn . ' por ' . $this->session->userdata('nombre_usuario'));
+            return array('ok' => true, 'cambiados' => count($cambiar)) + $this->datosComandas($db);
+        }, true);
     }
 
     // ==================== EMPRESAS Y SUCURSALES (11-11-2026, ver Mempresas) ====================

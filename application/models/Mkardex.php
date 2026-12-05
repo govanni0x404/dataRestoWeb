@@ -14,7 +14,9 @@ class Mkardex extends CI_Model
             LEFT JOIN umedida u ON u.id_umedida = i.id_umedida_inventario
             LEFT JOIN grupo_insumo g ON g.id_grupo_insumo = i.id_grupo_insumo
             ORDER BY i.nombre_insumo, i.id_insumo')->result();
-        $bodegas = $db->query('SELECT id_bodega, nombre_bodega FROM bodega ORDER BY nombre_bodega')->result();
+        // 05-12-2026 (multisucursal): las bodegas de la sucursal de trabajo y las centrales
+        $this->load->helper('sucursal_empresa');
+        $bodegas = $db->query('SELECT b.id_bodega, b.nombre_bodega FROM bodega b WHERE 1 = 1' . bodega_filtro_sql($db, 'b') . ' ORDER BY b.nombre_bodega')->result();
         $insumo = array_column($insumos, null, 'id_insumo')[$filtros['insumo']] ?? null;
         $r = $db->query("SELECT to_regclass('public.kardex_insumo_web') IS NOT NULL
             AND to_regclass('public.kardex_corte_web') IS NOT NULL AS disponible")->row();

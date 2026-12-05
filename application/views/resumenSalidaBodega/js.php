@@ -402,7 +402,8 @@
     }
 
     function ListadoDeBodega(objSelected) {
-        $.post(base_url + "index.php/Productos/ListadoDeBodega", {
+        $.post(base_url + "index.php/Productos/ListadoDeBodega", { sucursal: 1,   // 05-12-2026: solo las bodegas de la sucursal de trabajo y las centrales
+
             id: ""
         }, function (datos) {
             var obj = jQuery.parseJSON(datos); // lo convierto a un objeto a json

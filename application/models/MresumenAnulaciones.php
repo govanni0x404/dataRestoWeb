@@ -28,6 +28,14 @@ class MresumenAnulaciones extends CI_Model
         join producto p on dc.id_producto=p.id_producto
         join usuario u on dc.id_garzon=u.id_usuario
         where c.fecha between ? and ?";
+        // 05-12-2026 (multisucursal): pedidos de la sucursal de los reportes (recinto de la mesa, caja o el pedido)
+        $this->load->helper('sucursal_empresa');
+        $sucRep = sucursal_reporte($this->db);
+        if ($sucRep > 0) {
+            $q .= " and c.id_cotizacion IN (SELECT cs.id_cotizacion FROM cotizacion cs LEFT JOIN mesa ms ON ms.id_mesa = cs.id_mesa
+                LEFT JOIN recinto rs ON rs.id_recinto = ms.id_recinto WHERE cs.fecha between ? and ?"
+                . sucursal_filtro_sql($this->db, sucursal_pedido_sql($this->db, 'cs', 'rs'), $sucRep, true) . ")";
+        }
         if ($id_usuario > 0) {
             $q = $q . " and u.id_usuario=" . (int)$id_usuario;
         }
@@ -42,7 +50,7 @@ class MresumenAnulaciones extends CI_Model
         }
 
 
-        $consulta = $this->db->query($q, array($de, $a));
+        $consulta = $this->db->query($q, $sucRep > 0 ? array($de, $a, $de, $a) : array($de, $a));
         $sampleData = $consulta->result();
         $data = array();
 

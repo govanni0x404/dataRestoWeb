@@ -95,9 +95,24 @@ class Mtipomesa extends CI_Model
 	 */
 	public function nombreSql($mesa = 'm', $tipo = 'tm')
 	{
-		if (!$this->conMesa()) return "('Mesa ' || $mesa.id_mesa)";
+		$n = $this->numeroSql($mesa);
+		if (!$this->conMesa()) return "('Mesa ' || $n)";
 		return "('Mesa ' || CASE WHEN COALESCE(trim($tipo.prefijo), '') = '' THEN ''
-			ELSE trim($tipo.prefijo) || CASE WHEN $tipo.espacio IS TRUE THEN ' ' ELSE '' END END || $mesa.id_mesa)";
+			ELSE trim($tipo.prefijo) || CASE WHEN $tipo.espacio IS TRUE THEN ' ' ELSE '' END END || $n)";
+	}
+
+	/**
+	 * 05-12-2026 (multisucursal): número visible de la mesa: el de su sucursal (mesa.numero_web, Configuraciones > Sucursales >
+	 * Numerar) o, sin él, su id_mesa como siempre.
+	 */
+	private $hayNumero = null;
+	public function numeroSql($mesa = 'm')
+	{
+		if ($this->hayNumero === null) {
+			$this->hayNumero = (bool)$this->q("SELECT 1 FROM information_schema.columns WHERE table_schema = 'public'
+				AND table_name = 'mesa' AND column_name = 'numero_web'")->row();
+		}
+		return $this->hayNumero ? "COALESCE($mesa.numero_web, $mesa.id_mesa)" : "$mesa.id_mesa";
 	}
 
 	public function joinSql($mesa = 'm', $tipo = 'tm')

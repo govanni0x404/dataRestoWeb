@@ -125,12 +125,6 @@
 	#modalMesaProductos .mp-campo { margin-top: 14px; }
 	/* Pago: propina legible y pie ordenado */
 	#modalPago .modal-title small { margin-left: 6px; font-size: 13px; font-weight: 400; color: var(--t-texto-suave, #7A6A5E); }
-	.propina-pregunta { padding: 24px 22px 20px; text-align: center; }
-	.propina-pregunta h4 { margin: 0 0 6px; font-size: 21px; font-weight: 700; }
-	.propina-pregunta label { display: block; margin: 16px 0 6px; font-size: 13px; color: var(--t-texto-suave, #7A6A5E); }
-	.propina-pregunta input { text-align: right; font-size: 22px; font-weight: 700; }
-	.propina-pregunta .btn-block { margin-top: 12px; height: 48px; font-weight: 600; }
-	.propina-pregunta #btnPropinaSi { margin-top: 18px; }
 	#modalPago .pago-propina { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 	#modalPago .pago-propina .checkbox { margin: 0 !important; }
 	html body #modalPago .pago-propina input[type=number] { width: 170px; height: 42px; font-size: 20px; font-weight: 700; text-align: right; padding: 4px 12px; }
@@ -1244,6 +1238,7 @@
 	.esp-origen { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; background: var(--t-oscuro-fondo-alt, #F3EEE7); color: var(--t-oscuro-texto, #5A4436); }
 	.esp-origen.menu { background: var(--t-info-fondo, #E8EEFB); color: var(--t-oscuro-info, #2F5BB7); }
 	.esp-origen.recarga { background: var(--t-aviso-fondo, #FFF4DF); color: #8A5D0B; }
+	.esp-origen.totem { background: var(--t-primario-suave, #E7F4EC); color: var(--t-primario-osc, #1E6B3A); }   /* 04-12-2026: pedido del tótem con pago en caja */
 	.esp-total { font-size: 18px; font-weight: 700; color: var(--t-texto-fuerte, #2A1D17); text-align: right; white-space: nowrap; }
 	.esp-productos { grid-column: 1; font-size: 13px; color: var(--t-texto, #3A2A22); overflow-wrap: anywhere; }
 	.esp-meta { grid-column: 1; font-size: 12px; color: var(--t-texto-suave, #7A6A5E); }
@@ -1491,6 +1486,50 @@
 		line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.mesa-card .prox-reserva .fa { margin-right: 3px; }
 	.mesas-leyenda i.prox-reserva { --mesa-fondo: #fff; border: 2px solid var(--mesa-reservada, #6d28d9); border-top-width: 5px; }
+	/* 05-12-2026: monitor de cocina (KDS) en la Caja: pestaña Cocina (venta directa), lista de Mesas y estado en cada mesa */
+	.caja-panel-selector .caja-espera-badge.cocina-badge, .kds-badge-listos { background: var(--t-ok, #15803D); color: #fff; }
+	.mesa-drawer .caja-panel-selector [data-panel="cocina"] { display: none !important; }
+	/* Pestaña Cocina: solo el ícono y la cantidad de listos (como la ★) */
+	.caja-panel-selector .sel-cocina { flex: 0 0 auto; min-width: 52px; gap: 0; padding: 0 12px; font-size: 17px; }
+	.caja-panel-selector:has(#btnPanelCocina:not([style*="none"])) button[data-panel]:not(.sel-cocina) { min-width: 0; overflow: hidden; white-space: nowrap; }
+	.kds-cab { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+	.kds-resumen { font-size: 12.5px; color: var(--t-texto-suave, #7A6A5E); }
+	.kds-recargar { flex: 0 0 auto; width: 34px; height: 34px; padding: 0; border: 1px solid var(--t-borde, #EADFD2); border-radius: 10px;
+		background: var(--t-superficie, #fff); color: var(--t-texto-suave, #7A6A5E); }
+	.kds-recargar:hover { background: var(--t-fondo-alt, #FBF8F3); color: var(--t-texto, #3A2A22); }
+	.kds-lista { display: flex; flex-direction: column; gap: 8px; }
+	.kds-vacio { padding: 18px 8px; text-align: center; color: var(--t-texto-suave, #7A6A5E); font-size: 13px; }
+	.kds-ped { padding: 8px 10px; border: 1px solid var(--t-borde, #EADFD2); border-left: 4px solid var(--t-texto-tenue, #A89A8E); border-radius: 12px;
+		background: var(--t-superficie, #fff); }
+	.kds-ped-cab { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+	.kds-ped-num { font-weight: 800; color: var(--t-texto-fuerte, #2A1D17); }
+	.kds-ped-hora { font-size: 12px; color: var(--t-texto-suave, #7A6A5E); }
+	.kds-estado { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 10px; font-size: 11.5px;
+		font-weight: 700; white-space: nowrap; }
+	.kds-ped-items { list-style: none; margin: 6px 0 0; padding: 0; font-size: 13px; color: var(--t-texto, #3A2A22); }
+	.kds-ped-items li { display: flex; align-items: baseline; gap: 6px; padding: 1px 0; }
+	.kds-ped-items li .fa { flex: 0 0 14px; text-align: center; color: var(--t-texto-tenue, #A89A8E); }
+	.kds-ped-items li.listo { color: var(--t-ok, #15803D); }
+	.kds-ped-items li.listo .fa { color: inherit; }
+	.kds-ped-items li.preparando .fa { color: var(--t-oscuro-aviso, #9A6B12); }
+	.kds-ped-items small { color: var(--t-texto-suave, #7A6A5E); }
+	.kds-ped-error { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 12px; color: var(--t-oscuro-peligro, #9B2C22); }
+	.kds-ped-error .btn { margin-left: auto; flex: 0 0 auto; }
+	.kds-ped.kds-listo { border-left-color: var(--t-ok, #15803D); }
+	.kds-ped.kds-preparando { border-left-color: var(--t-aviso, #E3A008); }
+	.kds-ped.kds-recibido, .kds-ped.kds-programado { border-left-color: var(--t-oscuro-info, #2F5BB7); }
+	.kds-ped.kds-error { border-left-color: var(--t-peligro, #C9372C); }
+	.kds-estado.kds-listo, .kds-mesa.kds-listo { background: var(--t-ok, #15803D); color: #fff; }
+	.kds-estado.kds-preparando, .kds-mesa.kds-preparando { background: var(--t-aviso-fondo, #FFF4DF); color: var(--t-oscuro-aviso, #9A6B12); }
+	.kds-estado.kds-recibido, .kds-estado.kds-programado, .kds-mesa.kds-recibido, .kds-mesa.kds-programado { background: var(--t-info-fondo, #E8EEFB); color: var(--t-oscuro-info, #2F5BB7); }
+	.kds-estado.kds-enviando, .kds-mesa.kds-enviando { background: var(--t-fondo-alt, #FBF8F3); color: var(--t-texto-suave, #7A6A5E); }
+	.kds-estado.kds-error, .kds-mesa.kds-error { background: var(--t-peligro-fondo, #FDE2E0); color: var(--t-oscuro-peligro, #9B2C22); }
+	/* Estado en la mesa del plano: etiqueta abajo de la mesa (la de reserva va arriba) */
+	.mesa-card .kds-mesa { position: absolute; left: 50%; bottom: -10px; transform: translateX(-50%); max-width: calc(100% - 12px); padding: 1px 8px;
+		border-radius: 10px; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); font-size: 11px; font-weight: 700; line-height: 16px; white-space: nowrap;
+		overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+	.mesa-card .kds-mesa .fa { margin-right: 3px; }
+	#modalKdsMesas .modal-dialog { width: 94%; max-width: 720px; }
 </style>
 
 <div class="row caja">
@@ -1618,6 +1657,8 @@
 								<button type="button" class="sel-fav" id="btnFavoritos" title="Favoritos" aria-label="Favoritos" aria-pressed="false" aria-controls="panelFavoritos"><i class="fa fa-star"></i></button>
 								<button type="button" class="active" data-panel="pago" role="tab" aria-selected="true" aria-controls="panelPago"><i class="fa fa-money"></i> Pagar</button>
 								<button type="button" data-panel="opciones" role="tab" aria-selected="false" aria-controls="panelOpciones"><i class="fa fa-sliders"></i> Opciones<span class="caja-espera-badge" id="esperasBadgeSel" title="Ventas en espera" hidden></span><span class="caja-espera-badge dte-badge" id="dteBadgeSel" title="Documentos pendientes de envío al SII" hidden></span></button>
+								<!-- 05-12-2026: pedidos de la venta directa en el monitor de cocina (KDS); solo si la sucursal de la caja lo tiene vinculado (js/17_monitor_cocina.php) -->
+								<button type="button" class="sel-cocina" data-panel="cocina" role="tab" aria-selected="false" aria-controls="panelCocina" id="btnPanelCocina" title="Pedidos en cocina" aria-label="Pedidos en cocina" style="display:none"><i class="fa fa-fire" aria-hidden="true"></i><span class="caja-espera-badge cocina-badge" id="cocinaBadgeSel" title="Pedidos listos para entregar" hidden></span></button>
 							</div>
 
 							<!-- Panel Pagar: el cobro de siempre (cliente, descuento, observación, totales y Cobrar) -->
@@ -1734,6 +1775,20 @@
 								</div>
 							</div>
 
+							<!-- 05-12-2026: panel Cocina: pedidos de venta directa (y tótem) enviados al monitor de cocina y su estado (js/17_monitor_cocina.php) -->
+							<div class="caja-panel" id="panelCocina" data-panel="cocina" role="tabpanel">
+								<div class="caja-tarjeta caja-cocina">
+									<div class="kds-cab">
+										<div>
+											<div class="caja-tarjeta-titulo">Pedidos en cocina</div>
+											<div class="kds-resumen" id="kdsResumenDirecta" aria-live="polite"></div>
+										</div>
+										<button type="button" class="kds-recargar" id="btnKdsRecargarDirecta" title="Actualizar" aria-label="Actualizar pedidos en cocina"><i class="fa fa-refresh" aria-hidden="true"></i></button>
+									</div>
+									<div class="kds-lista" id="kdsListaDirecta"></div>
+								</div>
+							</div>
+
 							<!-- Panel Favoritos: se abre con el botón ★ del selector (a la izquierda de Pagar) y sale desde la derecha.
 							     Los productos marcados «Favorito En Caja» en la Carta, con el precio de la lista elegida. Un clic agrega
 							     igual que el buscador; sin «Fijar» vuelve a Pagar. Lógica en js.php (panel Favoritos). -->
@@ -1779,6 +1834,8 @@
 								<select class="form-control input-sm" id="filtroTipoMesa" title="Ver las mesas de un tipo" style="display:none"></select>
 								<!-- 14-11-2026: recargar al tiro (pedidos que llegan de la app de garzones u otra caja) -->
 								<button type="button" class="btn btn-default btn-sm" id="btnActualizarMesas" title="Volver a cargar las mesas"><i class="fa fa-refresh"></i> Actualizar</button>
+								<!-- 05-12-2026: pedidos de mesa en el monitor de cocina (KDS); solo si la sucursal de la caja lo tiene vinculado -->
+								<button type="button" class="btn btn-default btn-sm" id="btnKdsMesas" style="display:none" title="Pedidos de mesa en el monitor de cocina"><i class="fa fa-fire"></i> Cocina <span class="badge kds-badge-listos" id="kdsBadgeMesas" title="Pedidos listos para llevar a la mesa" style="display:none">0</span></button>
 								<button type="button" class="btn btn-default btn-sm" id="btnOrganizarMesas"><i class="fa fa-arrows"></i> Organizar mesas</button>
 								<!-- v1.33.0: anular varias mesas a la vez (Configuraciones > Modo de la Caja web) -->
 								<button type="button" class="btn btn-default btn-sm" id="btnAnularVariasMesas" style="display:none"><i class="fa fa-ban"></i> Anular varias</button>
@@ -2233,6 +2290,25 @@
 </div>
 
 <!-- Opciones > Ventas en espera: lista para cargar (con la venta vacía) o anular con justificación -->
+<!-- 05-12-2026: pedidos de mesa en el monitor de cocina (KDS) y su estado (js/17_monitor_cocina.php) -->
+<div class="modal fade" id="modalKdsMesas" tabindex="-1" role="dialog" aria-labelledby="kdsMesasTitulo">
+	<div class="modal-dialog" role="document">
+		<div class="modal-content">
+			<div class="modal-header btn-success">
+				<button type="button" class="close" data-dismiss="modal" aria-label="Cerrar">&times;</button>
+				<h4 class="modal-title" id="kdsMesasTitulo"><i class="fa fa-fire"></i> Pedidos de mesa en cocina</h4>
+			</div>
+			<div class="modal-body">
+				<div class="kds-cab">
+					<div class="kds-resumen" id="kdsResumenMesas" aria-live="polite"></div>
+					<button type="button" class="kds-recargar" id="btnKdsRecargarMesas" title="Actualizar" aria-label="Actualizar pedidos de mesa en cocina"><i class="fa fa-refresh" aria-hidden="true"></i></button>
+				</div>
+				<div class="kds-lista" id="kdsListaMesas"></div>
+			</div>
+		</div>
+	</div>
+</div>
+
 <div class="modal fade" id="modalEsperas" tabindex="-1" role="dialog" aria-labelledby="esperasTitulo">
 	<div class="modal-dialog" role="document">
 		<div class="modal-content">
@@ -2434,24 +2510,7 @@
 	</div>
 </div>
 
-<div class="modal fade" id="modalPropina" tabindex="-1" role="dialog">
-	<div class="modal-dialog modal-sm" role="document">
-		<div class="modal-content">
-			<div class="modal-body propina-pregunta">
-				<h4>¿Agregar propina?</h4>
-				<p class="text-muted">Total de la venta <b id="propinaPregunta"></b></p>
-				<label for="txtPropinaPregunta" id="propinaPorcentaje"></label>
-				<div class="input-group input-group-lg">
-					<span class="input-group-addon">$</span>
-					<input type="number" min="0" step="1" class="form-control" id="txtPropinaPregunta">
-				</div>
-				<button type="button" class="btn btn-success btn-lg btn-block" id="btnPropinaSi"><i class="fa fa-check"></i> Sí, con propina</button>
-				<button type="button" class="btn btn-default btn-lg btn-block" id="btnPropinaNo">No, sin propina</button>
-			</div>
-		</div>
-	</div>
-</div>
-
+<!-- 05-12-2026: se quitó la ventana "¿Agregar propina?" (modalPropina): la propina se maneja en el pago (#bloquePropina) -->
 <!-- Datos de la factura (11-11-2026): se piden al cobrar con factura, también en las mesas y al cobrar una parte.
      Se guardan con la venta (venta_receptor): la emisión y el ticket usan estos datos. Ver js.php (datos de la factura). -->
 <div class="modal fade" id="modalFactura" tabindex="-1" role="dialog" aria-labelledby="facTitulo">

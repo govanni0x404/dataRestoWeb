@@ -196,22 +196,15 @@
 			if (cobrarAlEntregar()) { guardarDeliveryPendiente(); return; }
 			abrirPago();
 		});
-		// Antes del pago se pregunta por la propina (si corresponde): Sí = monto sugerido o el que se escriba, No = 0
+		// 05-12-2026 (pedido de Carlos): ya no se pregunta la propina antes del pago (ventana "¿Agregar propina?"): se maneja en el
+		// mismo pago (casilla Propina y su monto, que parte con la sugerida si corresponde) y puede superar el máximo configurado.
 		function abrirPago(conFactura) {
-			var cfg = catalogo.config;
 			if (!validarCobro()) return;
-			// Factura: primero sus datos (giro, dirección, quién la solicita); después la propina y el pago
+			// Factura: primero sus datos (giro, dirección, quién la solicita); después el pago
 			if (conFactura !== true && documentoActual().es_factura && cliente) { pedirDatosFactura(function () { abrirPago(true); }); return; }
-			// v1.23.0: la propina se pregunta solo donde Configuraciones la habilita (Usar propina + en mesas / en venta directa)
-			if (!conPropinaAqui()) { mostrarPago(0); return; }
-			var sugerida = propinaSugerida();
-			$('#propinaPregunta').text(fmt(totales().total));
-			$('#propinaPorcentaje').text((cfg.por_propina > 0 ? 'Sugerida: ' + cfg.por_propina + '% (' + fmt(sugerida) + ')' : 'Escribe el monto de la propina')
-				+ ' · Máximo ' + (cfg.propina_max_pct || 15) + '% (' + fmt(propinaMaxima()) + ')');
-			$('#txtPropinaPregunta').val(sugerida || '');
-			$('#modalPropina').modal('show');
+			// v1.23.0: la propina va solo donde Configuraciones la habilita (Usar propina + en mesas / en venta directa)
+			mostrarPago(conPropinaAqui() ? null : 0);
 		}
-		$('#modalPropina').on('shown.bs.modal', function () { $('#btnPropinaSi').focus(); });
 
 		// ---------------- datos de la factura ----------------
 		// Al cobrar con factura (venta directa, mesa o una parte de la mesa) se piden razón social, giro, dirección, comuna,
@@ -394,17 +387,6 @@
 			facConfirmado = true;
 			$('#modalFactura').modal('hide');
 		});
-		$('#txtPropinaPregunta').on('keydown', function (e) { if (e.which === 13) { e.preventDefault(); $('#btnPropinaSi').click(); } });
-		$('#btnPropinaSi, #btnPropinaNo').on('click', function () {
-			var monto = this.id === 'btnPropinaSi' ? Math.max(0, Math.round(Number($('#txtPropinaPregunta').val()) || 0)) : 0;
-			if (monto > propinaMaxima()) {
-				toastr.warning('La propina no puede superar el ' + (catalogo.config.propina_max_pct || 15) + '% del total (' + fmt(propinaMaxima()) + ')');
-				$('#txtPropinaPregunta').val(propinaMaxima()).focus().select();
-				return;
-			}
-			// El pago se abre cuando este modal terminó de cerrarse (Bootstrap 3 no apila bien dos modales)
-			$('#modalPropina').one('hidden.bs.modal', function () { mostrarPago(monto); }).modal('hide');
-		});
 		function validarCobro() {
 			var d = documentoActual();
 			if (!d || !d.habilitado) { swal('Atención', 'No hay documentos de venta disponibles (tdocumento.para_venta)', 'warning'); return false; }
@@ -467,12 +449,8 @@
 			ajustarPagoUnico();
 		});
 		$('#txtPropina').on('input', function () {
+			// 05-12-2026: sin tope: se puede dejar una propina mayor al máximo configurado (el máximo solo limita la sugerida)
 			propina = Math.max(0, Math.round(Number($(this).val()) || 0));
-			if (propina > propinaMaxima()) {
-				propina = propinaMaxima();
-				$(this).val(propina);
-				toastr.warning('La propina no puede superar el ' + (catalogo.config.propina_max_pct || 15) + '% del total (' + fmt(propina) + ')');
-			}
 			ajustarPagoUnico();
 		});
 

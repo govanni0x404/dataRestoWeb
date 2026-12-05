@@ -22,11 +22,16 @@ class Reservas extends CI_Controller
 		$this->load->view('menuFooter.php');
 	}
 
-	/** Reservas del día (?fecha=AAAA-MM-DD) y cuántas hay en cada día del mes. */
+	/** Reservas del día (?fecha=AAAA-MM-DD) y cuántas hay en cada día del mes. 05-12-2026: &vista=semana, las de su semana. */
 	public function listado()
 	{
 		$this->json(function () {
 			$f = (string)$this->input->get('fecha');
+			if ((string)$this->input->get('vista') === 'semana') {
+				$s = $this->Mreservas->deLaSemana($f);
+				return array('vista' => 'semana', 'desde' => $s['desde'], 'hasta' => $s['hasta'], 'reservas' => $s['reservas'],
+					'mes' => $this->Mreservas->porDiaDelMes($f));
+			}
 			return array('reservas' => $this->Mreservas->delDia($f), 'mes' => $this->Mreservas->porDiaDelMes($f));
 		});
 	}

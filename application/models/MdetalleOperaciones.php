@@ -36,6 +36,9 @@ class MdetalleOperaciones extends CI_Model
 			join lateral (SELECT string_agg(fp.nombre_fpago, ' + ' ORDER BY pv.id_pventa) AS nombre_fpago
 				FROM pago_venta pv JOIN fpago fp ON pv.id_fpago = fp.id_fpago WHERE pv.id_venta = v.id_venta) pg on pg.nombre_fpago IS NOT NULL
 			where v.fecha between ? and ?";
+        // 05-12-2026 (multisucursal): ventas de cajas de la sucursal de los reportes ('' = todas)
+        $this->load->helper('sucursal_empresa');
+        $q .= reporte_caja_filtro_sql($this->db, 'v.id_caja');
         if ($idFpago > 0) {
             $q = $q . " and EXISTS (SELECT 1 FROM pago_venta px WHERE px.id_venta = v.id_venta AND px.id_fpago = " . (int)$idFpago . ")";
         }

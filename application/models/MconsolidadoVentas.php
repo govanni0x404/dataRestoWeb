@@ -30,6 +30,9 @@ class MconsolidadoVentas extends CI_Model
                   JOIN fpago fp ON fp.id_fpago = pv.id_fpago
                   WHERE pv.id_venta = v.id_venta AND fp.escortesia = false
               )";
+        // 05-12-2026 (multisucursal): solo las ventas de cajas de la sucursal de los reportes (helpers/sucursal_empresa_helper.php)
+        $this->load->helper('sucursal_empresa');
+        $filtro .= reporte_caja_filtro_sql($db, 'v.id_caja');
 
         return $db->query($sql . $filtro . $agrupacion, array_merge($parametros, array($de, $zona, $a, $zona)))->result();
     }

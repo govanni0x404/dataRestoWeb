@@ -8,6 +8,20 @@ class MresumenDeCompras extends CI_Model
 		parent::__construct();
 	}
 
+	/**
+	 * 05-12-2026 (multisucursal): compras que entraron a bodegas de la sucursal de los reportes o centrales (la de la compra,
+	 * compra.id_bodega_web; sin ella, la de compras de Configuraciones). '' = todas.
+	 */
+	private function filtroSucursal()
+	{
+		$this->load->helper(array('tenant', 'sucursal_empresa'));
+		$db = get_tenant_db($this);
+		$bodega = suc_columna($db, 'compra', 'id_bodega_web')
+			? 'COALESCE(NULLIF(c.id_bodega_web, 0), (SELECT cf.id_bodega_compra FROM configuracion cf LIMIT 1))'
+			: '(SELECT cf.id_bodega_compra FROM configuracion cf LIMIT 1)';
+		return reporte_bodega_filtro_sql($db, $bodega);
+	}
+
 	public function resumenDeCompras($desde, $hasta)
 	{
         if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
@@ -25,7 +39,7 @@ class MresumenDeCompras extends CI_Model
 			from compra c 
 			join proveedor p on c.id_proveedor = p.id_proveedor
 			join tdocumento td on c.id_tdocumento = td.id_tdocumento
-			where fecha between ? and ?
+			where fecha between ? and ?" . $this->filtroSucursal() . "
 			order by c.id_compra desc";
 
 		$consulta = $this->db->query($q, array($de, $a));

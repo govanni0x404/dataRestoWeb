@@ -1,8 +1,9 @@
 # Migraciones en resportesResto
 
 Las reglas para **escribir** una migración son las de [`CONVENCIONES.md`](CONVENCIONES.md) (vienen de miPDV).
-Este archivo dice **cómo se ejecutan aquí**, porque resportesResto no tiene todo lo de miPDV: no hay panel de
-bitácora, ni envío a `update_pdv`, ni helper `mipdv_asegurar_*`.
+Este archivo dice **cómo se ejecutan aquí**, porque resportesResto no tiene todo lo de miPDV: no hay envío a
+`update_pdv` ni helper `mipdv_asegurar_*`. La bitácora sí (04-12-2026): tabla en cada base y pestaña
+**Configuraciones > Migraciones** (ver abajo).
 
 ## Qué hay
 
@@ -12,7 +13,10 @@ bitácora, ni envío a `update_pdv`, ni helper `mipdv_asegurar_*`.
 | Ejecutor | `libraries/MigracionesResto.php` |
 | Disparo web | `Login::postLoginWarmup`, que `menuFooter.php` llama por AJAX en segundo plano |
 | Consola | `controllers/Despliegue.php` → `php index.php despliegue estado` / `esquema` |
-| Bitácora | `application/logs/migraciones_AAAAMM.log` (una línea JSON por migración aplicada o fallida) |
+| Bitácora en la base | tabla **`public.migracion_aplicada_resto`** (como `migracion_aplicada` de miPDV): una fila por migración aplicada (`ok`) o fallida (`error`), con versión, archivo, MD5, origen (`warmup`, `admin`, `despliegue_cli`), mensaje/error, duración, versión antes y después, usuario e IP. La crea la migración `20261204060000_bitacora_migraciones_resto.php`; hasta que exista, no se anota nada en la base |
+| Bitácora en archivo | `application/logs/migraciones_AAAAMM.log` (una línea JSON por migración aplicada o fallida; se sigue escribiendo) |
+| Panel | **Configuraciones > Migraciones** (solo el usuario `DATAMAULE`): versión de la base vs. la del sistema, pendientes, freno, la bitácora con el detalle del error y el botón **Aplicar pendientes** (`Configuraciones/aplicarMigraciones`, origen `admin`, sin esperar el freno). Lo anterior a la tabla sale del archivo de log |
+| Reaplicar | **Configuraciones > Migraciones > Reaplicar…** (solo `DATAMAULE`, 04-12-2026): vuelve a correr el `up()` de las migraciones marcadas, en orden, **sin tocar** la versión de `migrations_resto` (`MigracionesResto::reaplicar`, origen `reaplicar`). Para una base **adelantada**: su versión es mayor que la última migración de esta carpeta (la actualizó otra copia del sistema o se restauró de otra base), así que lo de aquí con número menor nunca corre solo (Regla 8) y el panel lo avisa. Funciona porque las migraciones son idempotentes (CONVENCIONES.md) |
 
 La tabla de versión se llama `migrations_resto` y no `migrations` a propósito: si alguna base la compartiera con
 miPDV, las versiones de los dos sistemas no se mezclan (una versión ajena más alta haría que las de aquí se

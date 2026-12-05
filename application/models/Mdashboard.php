@@ -20,6 +20,30 @@ class Mdashboard extends CI_Model
         return "(" . preg_replace('/[^a-z0-9_]/i', '', $alias) . ".fecha_transaccion AT TIME ZONE '" . $tz . "')::date";
     }
 
+    /**
+     * 05-12-2026 (multisucursal): todas las consultas del dashboard leen sus ventas por la tabla caja. Con una sucursal de
+     * reportes (helpers/sucursal_empresa_helper.php, sucursal_reporte), cada "from caja X" / "join caja X" pasa a ser solo
+     * las cajas de esa sucursal. Sin sucursal de reportes (una sola sucursal o "Todas"), la consulta queda igual.
+     */
+    private function conSucursal($q)
+    {
+        $this->load->helper('sucursal_empresa');
+        $f = reporte_caja_filtro_sql($this->db, 'cxs.id_caja');
+        if ($f === '') return $q;
+        return preg_replace('/\b(from|join)\s+caja\s+(?!on\b|where\b)(\w+)/i', '$1 (SELECT cxs.* FROM caja cxs WHERE 1 = 1' . $f . ') $2', $q);
+    }
+
+    /** 05-12-2026 (multisucursal): pedidos (alias $co) de la sucursal de los reportes: recinto de la mesa, caja o el pedido. */
+    private function pedidoSucursal($co)
+    {
+        $this->load->helper('sucursal_empresa');
+        $s = sucursal_reporte($this->db);
+        if ($s <= 0) return '';
+        return " AND $co.id_cotizacion IN (SELECT cs.id_cotizacion FROM cotizacion cs LEFT JOIN mesa ms ON ms.id_mesa = cs.id_mesa
+            LEFT JOIN recinto rs ON rs.id_recinto = ms.id_recinto WHERE cs.id_venta = 0 AND cs.pagado = false"
+            . sucursal_filtro_sql($this->db, sucursal_pedido_sql($this->db, 'cs', 'rs'), $s) . ')';
+    }
+
     public function empresa()
     {
         if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
@@ -28,7 +52,7 @@ class Mdashboard extends CI_Model
         //$this->load->helper('tenant'); $this->db = get_tenant_db($this);
         $this->load->helper('tenant'); $this->db = get_tenant_db($this);
         $q = "SELECT * from empresa";
-        $query = $this->db->query($q)->result();
+        $query = $this->db->query($this->conSucursal($q))->result();
         return $query;
     }
 
@@ -53,7 +77,7 @@ class Mdashboard extends CI_Model
         if ($id_caja > 0) {
             $q = $q . " and c.id_caja = " . (int)$id_caja;
         }
-        $query = $this->db->query($q, array($de, $a))->result();
+        $query = $this->db->query($this->conSucursal($q), array($de, $a))->result();
         return $query;
     }
 
@@ -89,7 +113,7 @@ class Mdashboard extends CI_Model
 				join detalle_caja dc on dc.id_caja = c.id_caja
 				where c.fecha between ? and ?";
         }
-        $query = $this->db->query($q, array($de, $a, $de, $a, $de, $a, $de, $a))->result();
+        $query = $this->db->query($this->conSucursal($q), array($de, $a, $de, $a, $de, $a, $de, $a))->result();
         return $query;
     }
 
@@ -119,7 +143,7 @@ class Mdashboard extends CI_Model
         } else {
             $q = $q . " group by td.id_tdocumento";
         }
-        $query = $this->db->query($q, array($de, $a))->result();
+        $query = $this->db->query($this->conSucursal($q), array($de, $a))->result();
         return $query;
     }
 
@@ -151,7 +175,7 @@ class Mdashboard extends CI_Model
             $q = $q . " group by fp.id_fpago
 			order by  total desc, fp.id_fpago asc";
         }
-        $query = $this->db->query($q, array($de, $a))->result();
+        $query = $this->db->query($this->conSucursal($q), array($de, $a))->result();
         return $query;
     }
 
@@ -183,7 +207,7 @@ class Mdashboard extends CI_Model
             $q = $q . " group by fp.id_fpago
 			order by  total desc, fp.id_fpago asc";
         }
-        $query = $this->db->query($q, array($de, $a))->result();
+        $query = $this->db->query($this->conSucursal($q), array($de, $a))->result();
         return $query;
     }
 
@@ -200,10 +224,10 @@ class Mdashboard extends CI_Model
 			join detalle_cotizacion dc on co.id_cotizacion = dc.id_cotizacion
 			join usuario u on co.id_usuario = u.id_usuario
 			join cliente cl on co.id_cliente = cl.id_cliente
-			where co.id_venta = 0 and co.pagado = false and co.eseliminado = false and co.esanulado = false and co.vigente = true
+			where co.id_venta = 0 and co.pagado = false and co.eseliminado = false and co.esanulado = false and co.vigente = true" . $this->pedidoSucursal('co') . "
 			group by co.id_cotizacion, u.nombre_usuario, cl.nombre_cliente
 			order by co.id_mesa, co.id_cotizacion";
-        $consulta = $this->db->query($q);
+        $consulta = $this->db->query($this->conSucursal($q));
         $sampleData = $consulta->result();
         $data = array();
 
@@ -251,7 +275,7 @@ class Mdashboard extends CI_Model
             " group by p.nombre_producto, dc.bruto_un, hora_pedido, dc.mensaje
 			order by hora_pedido asc";
 
-        $consulta = $this->db->query($q);
+        $consulta = $this->db->query($this->conSucursal($q));
         $sampleData = $consulta->result();
         $data = array();
 
@@ -308,7 +332,7 @@ class Mdashboard extends CI_Model
             $q = $q . " group by u.nombre_usuario, co.venta_directa";
         }
 
-        $consulta = $this->db->query($q, array($de, $a));
+        $consulta = $this->db->query($this->conSucursal($q), array($de, $a));
         $sampleData = $consulta->result();
         $data = array();
 
@@ -369,7 +393,7 @@ class Mdashboard extends CI_Model
             WHERE x.monto_total > 0
             ORDER BY x.monto_total DESC";
 
-        $query = $this->db->query($q, array($de, $a))->result();
+        $query = $this->db->query($this->conSucursal($q), array($de, $a))->result();
         return $query;
     }
 
@@ -403,7 +427,7 @@ class Mdashboard extends CI_Model
             $q = $q . " group by f.id_familia";
         }
 
-        $consulta = $this->db->query($q, array($de, $a));
+        $consulta = $this->db->query($this->conSucursal($q), array($de, $a));
         $sampleData = $consulta->result();
         $data = array();
 
@@ -457,7 +481,7 @@ class Mdashboard extends CI_Model
             $q = $q . " group by p.nombre_producto";
         }
 
-        $consulta = $this->db->query($q, array($de, $a));
+        $consulta = $this->db->query($this->conSucursal($q), array($de, $a));
         $sampleData = $consulta->result();
         $data = array();
 
@@ -508,7 +532,7 @@ class Mdashboard extends CI_Model
 				order by v.id_mesa";
         }
 
-        $consulta = $this->db->query($q, array($de, $a));
+        $consulta = $this->db->query($this->conSucursal($q), array($de, $a));
         $sampleData = $consulta->result();
         $data = array();
 
@@ -551,7 +575,7 @@ class Mdashboard extends CI_Model
 			join usuario u on u.id_usuario = c.id_usuario
 			where c.fecha between ? and ?";
 
-        $query = $this->db->query($q, array($de, $a))->result();
+        $query = $this->db->query($this->conSucursal($q), array($de, $a))->result();
         return $query;
     }
 
@@ -564,7 +588,7 @@ class Mdashboard extends CI_Model
         //$this->load->helper('tenant'); $this->db = get_tenant_db($this);
         $this->load->helper('tenant'); $this->db = get_tenant_db($this);
         $q = "SELECT * from empresa";
-        $consulta = $this->db->query($q);
+        $consulta = $this->db->query($this->conSucursal($q));
         return $consulta->result();
     }
 
@@ -603,7 +627,7 @@ class Mdashboard extends CI_Model
 				join detalle_caja dc on dc.id_caja = c.id_caja
 				where c.fecha between ? and ?";
         }
-        $consulta = $this->db->query($q, array($de, $a, $de, $a, $de, $a, $de, $a));
+        $consulta = $this->db->query($this->conSucursal($q), array($de, $a, $de, $a, $de, $a, $de, $a));
         return $consulta->result();
     }
 
@@ -635,7 +659,7 @@ class Mdashboard extends CI_Model
             $q = $q . " group by td.id_tdocumento, nombre_tdocumento";
         }
 
-        $query = $this->db->query($q, array($de, $a))->result();
+        $query = $this->db->query($this->conSucursal($q), array($de, $a))->result();
         return $query;
     }
 
@@ -665,7 +689,7 @@ class Mdashboard extends CI_Model
             $q = $q . " group by fp.id_fpago";
         }
 
-        $query = $this->db->query($q, array($de, $a))->result();
+        $query = $this->db->query($this->conSucursal($q), array($de, $a))->result();
         return $query;
     }
 
@@ -694,7 +718,7 @@ class Mdashboard extends CI_Model
         } else {
             $q = $q . " group by fp.id_fpago";
         }
-        $query = $this->db->query($q, array($de, $a))->result();
+        $query = $this->db->query($this->conSucursal($q), array($de, $a))->result();
         return $query;
     }
 
@@ -720,7 +744,7 @@ class Mdashboard extends CI_Model
         if ($idCaja > 0) {
             $q = $q . " and c.id_caja = " . (int)$idCaja;
         }
-        $query = $this->db->query($q, array($de, $a))->result();
+        $query = $this->db->query($this->conSucursal($q), array($de, $a))->result();
         return $query;
     }
 
@@ -749,7 +773,7 @@ class Mdashboard extends CI_Model
             $q = $q . " and c.id_caja = " . (int)$id_caja;
         }
         $q = $q . " order by dc.id_detalle_caja asc"; // espacio inicial: sin él "id_caja = 2739order" falla en Postgres
-        $query = $this->db->query($q, array($de, $a))->result();
+        $query = $this->db->query($this->conSucursal($q), array($de, $a))->result();
         return $query;
     }
     public function obtenerDetalleDeRetiros($id_caja, $desde, $hasta)
@@ -777,7 +801,7 @@ class Mdashboard extends CI_Model
         } else {
             $q = $q . " order by dc.id_detalle_caja asc";
         }
-        $query = $this->db->query($q, array($de, $a))->result();
+        $query = $this->db->query($this->conSucursal($q), array($de, $a))->result();
         return $query;
     }
 
@@ -805,7 +829,7 @@ class Mdashboard extends CI_Model
         } else {
             $q = $q . " order by vee.id_venta asc";
         }
-        $query = $this->db->query($q, array($de, $a))->result();
+        $query = $this->db->query($this->conSucursal($q), array($de, $a))->result();
         return $query;
     }
 
@@ -837,7 +861,7 @@ class Mdashboard extends CI_Model
         $q = $q . " group by v.id_usuario_garzon, u.nombre_usuario, fp.nombre_fpago";
 
 
-        $consulta = $this->db->query($q, array($de, $a));
+        $consulta = $this->db->query($this->conSucursal($q), array($de, $a));
         $sampleData = $consulta->result();
         $data = array();
 

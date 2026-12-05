@@ -61,6 +61,18 @@ $fechaActual = date('Y-m-d');
                                 value="<?php echo date('d-m-Y'); ?>" />
                         </div>
                     </fieldset>
+                    <?php if (!empty($bodegasCompra)) : /* 05-12-2026 (multisucursal): bodega donde entra la compra */ ?>
+                    <fieldset>
+                        <div class="col-md-3">
+                            <label for="cboBodegaCompra">Bodega <small class="text-muted"><?php echo htmlspecialchars((string)($sucursalCompra ?? ''), ENT_QUOTES, 'UTF-8'); ?></small></label>
+                            <select id="cboBodegaCompra" class="form-control input-sm" style="width:100%">
+                                <?php foreach ($bodegasCompra as $b) : ?>
+                                    <option value="<?php echo (int)$b['id_bodega']; ?>"<?php echo (int)$b['id_bodega'] === (int)$idBodegaCompra ? ' selected' : ''; ?>><?php echo htmlspecialchars($b['nombre_bodega'] . ((int)$b['s'] === 0 ? ' (central)' : ''), ENT_QUOTES, 'UTF-8'); ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                    </fieldset>
+                    <?php endif; ?>
                 </div>
             </div>
 

@@ -18,6 +18,13 @@ class MventasPorProducto extends CI_Model
         return date('Y-m-d', $ts !== false ? $ts : time());
     }
 
+    /** 05-12-2026 (multisucursal): ventas de cajas de la sucursal de los reportes ('' = todas). */
+    private function filtroSucursal($alias)
+    {
+        $this->load->helper(array('tenant', 'sucursal_empresa'));
+        return reporte_caja_filtro_sql(get_tenant_db($this), $alias . '.id_caja');
+    }
+
     public function ListadoVentasPorProducto($desde, $hasta)
     {
         if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
@@ -36,7 +43,7 @@ class MventasPorProducto extends CI_Model
         join venta v on dv.id_venta = v.id_venta
         -- 19-11-2026 (auditoría): sin el filtro > 0 (dejaba fuera las devoluciones / notas de crédito, que restan) y sin
         -- cortesías (como Consolidado de ventas)
-        where v.fecha between ? and ? and EXISTS (SELECT 1 FROM pago_venta pv JOIN fpago fp ON fp.id_fpago = pv.id_fpago WHERE pv.id_venta = v.id_venta AND fp.escortesia = false)
+        where v.fecha between ? and ? and EXISTS (SELECT 1 FROM pago_venta pv JOIN fpago fp ON fp.id_fpago = pv.id_fpago WHERE pv.id_venta = v.id_venta AND fp.escortesia = false)" . $this->filtroSucursal('v') . "
         group by p.nombre_producto
         order by p.nombre_producto";
 
@@ -79,11 +86,11 @@ class MventasPorProducto extends CI_Model
             (select sum(dve.cantidad) 
             from detalle_venta dve 
             join venta ve on dve.id_venta = ve.id_venta 
-            where ve.fecha between ? and ? and EXISTS (SELECT 1 FROM pago_venta pv JOIN fpago fp ON fp.id_fpago = pv.id_fpago WHERE pv.id_venta = ve.id_venta AND fp.escortesia = false)))*100),3) as porcentaje
+            where ve.fecha between ? and ? and EXISTS (SELECT 1 FROM pago_venta pv JOIN fpago fp ON fp.id_fpago = pv.id_fpago WHERE pv.id_venta = ve.id_venta AND fp.escortesia = false)" . $this->filtroSucursal('ve') . "))*100),3) as porcentaje
         from producto p
         join detalle_venta dv on p.id_producto = dv.id_producto
         join venta v on dv.id_venta = v.id_venta
-		where v.fecha between ? and ? and EXISTS (SELECT 1 FROM pago_venta pv JOIN fpago fp ON fp.id_fpago = pv.id_fpago WHERE pv.id_venta = v.id_venta AND fp.escortesia = false)
+		where v.fecha between ? and ? and EXISTS (SELECT 1 FROM pago_venta pv JOIN fpago fp ON fp.id_fpago = pv.id_fpago WHERE pv.id_venta = v.id_venta AND fp.escortesia = false)" . $this->filtroSucursal('v') . "
         group by p.nombre_producto";
 
 

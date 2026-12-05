@@ -21,9 +21,15 @@ class AgenteImpresion extends CI_Controller
 		$this->sesion();
 		$this->Mcola_impresion->conectar();
 		$this->load->view('menuTop.php', array('nombreUsuario' => $this->session->userdata('nombre_usuario')));
+		// 05-12-2026 (multisucursal): con varias sucursales, cada equipo es de una sucursal (toma solo sus trabajos)
+		$this->load->helper(array('tenant', 'sucursal_empresa'));
+		$db = get_tenant_db($this);
+		$multi = es_multisucursal($db) && $this->Mcola_impresion->conSucursal('agente_impresion');
 		$this->load->view('agenteImpresion/agente.php', array(
 			'agentes' => $this->Mcola_impresion->agentes(),
 			'ultimos' => $this->Mcola_impresion->ultimos(15),
+			'sucursales' => $multi ? sucursales_base($db) : array(),
+			'sucursal_trabajo' => $multi ? sucursal_trabajo($db) : 0,
 		));
 		$this->load->view('menuFooter.php');
 	}
@@ -34,8 +40,30 @@ class AgenteImpresion extends CI_Controller
 		$this->Mcola_impresion->conectar();
 		$nombre = trim((string)$this->input->post('nombre'));
 		if ($nombre === '') return $this->json(array('error' => 'Escribe un nombre para el equipo (ej: Caja, Cocina)'), 400);
-		$token = $this->Mcola_impresion->crearAgente($nombre, $this->session->userdata('nombre_conexion'));
+		$token = $this->Mcola_impresion->crearAgente($nombre, $this->session->userdata('nombre_conexion'), $this->sucursalValida());
 		$this->json(array('token' => $token));
+	}
+
+	/** 05-12-2026 (multisucursal): POST id_agente, id_sucursal (0 = todas las sucursales). */
+	public function sucursal()
+	{
+		$this->sesion(true);
+		$this->Mcola_impresion->conectar();
+		if (!$this->Mcola_impresion->sucursalAgente((int)$this->input->post('id_agente'), $this->sucursalValida())) {
+			return $this->json(array('error' => 'El equipo ya no existe. Recarga la página.'), 404);
+		}
+		$this->json(array('ok' => true));
+	}
+
+	/** id_sucursal del POST si es una sucursal de esta base; 0 si no viene o la base tiene una sola sucursal. */
+	private function sucursalValida()
+	{
+		$id = (int)$this->input->post('id_sucursal');
+		if ($id <= 0) return 0;
+		$this->load->helper(array('tenant', 'sucursal_empresa'));
+		$db = get_tenant_db($this);
+		if (nombre_sucursal_base($db, $id) === '') $this->terminar(400, 'Esa sucursal no es de esta empresa');
+		return $id;
 	}
 
 	public function revocar()

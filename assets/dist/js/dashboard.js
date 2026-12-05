@@ -9,14 +9,12 @@ $(document).ready(function () {
     }
 
     //back to top
-    $('body').append('<div id="toTop" class="btn back-top"><span class="ti-arrow-up"></span></div>');
-    $(window).on("scroll", function () {
-        if ($(this).scrollTop() !== 0) {
-            $('#toTop').fadeIn();
-        } else {
-            $('#toTop').fadeOut();
-        }
-    });
+    // 05-12-2026: solo se ve cuando la página ya se bajó (antes se veía siempre, aunque no hubiera nada que desplazar)
+    $('body').append('<div id="toTop" class="btn back-top" role="button" tabindex="0" title="Volver arriba" aria-label="Volver arriba"><span class="ti-arrow-up" aria-hidden="true"></span></div>');
+    function revisarToTop() { $('#toTop').toggleClass('visible', $(window).scrollTop() > 150); }
+    $(window).on("scroll resize", revisarToTop);
+    revisarToTop();
+    $('#toTop').on('keydown', function (e) { if (e.which === 13 || e.which === 32) { e.preventDefault(); $(this).trigger('click'); } });
     $('#toTop').on("click", function () {
         $("html, body").animate({scrollTop: 0}, 600);
         return false;

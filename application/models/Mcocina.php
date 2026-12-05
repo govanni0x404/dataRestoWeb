@@ -75,6 +75,11 @@ class Mcocina extends CI_Model
 			$nombreMesa = "COALESCE(NULLIF(trim(pl.nombre), ''), $nombreMesa)";
 		}
 
+		// 05-12-2026 (multisucursal): solo los pedidos de la sucursal de trabajo (recinto, caja o el pedido) y los sin sucursal
+		$this->load->helper('sucursal_empresa');
+		$sucC = sucursal_filtro_sql($db, sucursal_pedido_sql($db, 'c', 'r'));
+		$sucV = sucursal_filtro_sql($db, sucursal_de_id_caja_sql($db, 'v.id_caja'));
+
 		// Mesas y delivery. v1.53.0: la mesa pagada ya no se muestra; el delivery sí (se paga antes de prepararlo)
 		$mesas = $db->query("SELECT 'c' AS origen, d.id_detalle_cotizacion AS id, d.id_cotizacion AS grupo,
 				to_char(d.fecha_hora_impresion, 'YYYY-MM-DD HH24:MI:SS') AS envio, d.cantidad, p.nombre_producto AS nombre,
@@ -100,7 +105,7 @@ class Mcocina extends CI_Model
 				AND (c.pagado IS NOT TRUE OR c.esdelivery IS TRUE)
 				AND d.es_menu IS NOT TRUE AND d.imprimir IS NOT FALSE $sinPromoC
 				AND NOT EXISTS (SELECT 1 FROM cocina_listo_web k WHERE k.origen = 'c' AND k.id_detalle = d.id_detalle_cotizacion)
-				$filtroC
+				$filtroC$sucC
 			ORDER BY d.fecha_hora_impresion, d.id_detalle_cotizacion", array($desde))->result();
 
 		// Venta directa (cada venta es una comanda)
@@ -121,7 +126,7 @@ class Mcocina extends CI_Model
 			WHERE v.fecha_transaccion >= ? AND COALESCE(v.venta_directa, false) AND COALESCE(v.id_mesa, 0) = 0
 				AND COALESCE(v.mensaje_pedido, '') NOT LIKE 'ANULADA%' AND dv.es_menu IS NOT TRUE $sinPromoV
 				AND NOT EXISTS (SELECT 1 FROM cocina_listo_web k WHERE k.origen = 'v' AND k.id_detalle = dv.id_detalle_venta)
-				$filtroV
+				$filtroV$sucV
 			ORDER BY v.fecha_transaccion, dv.id_detalle_venta", array($desde))->result();
 
 		$comandas = array();

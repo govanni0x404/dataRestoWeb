@@ -64,10 +64,15 @@ if (!function_exists('cfg_opciones')) {
                         <div class="tabs">
                             <button class="tablink active" onclick="openTab(event, 'general')"><i class="fa fa-sliders"></i>General</button>
                             <button class="tablink" onclick="openTab(event, 'otras')"><i class="fa fa-cogs"></i>Valores por defecto</button>
+                            <button class="tablink" onclick="openTab(event, 'comandas')"><i class="fa fa-cutlery"></i>Comandas a cocina</button>
+                            <?php if (!empty($multisucursal)) : /* 05-12-2026: solo con más de una sucursal de la intranet */ ?>
+                            <button class="tablink" onclick="openTab(event, 'sucursales')"><i class="fa fa-map-marker"></i>Sucursales</button>
+                            <?php endif; ?>
                             <button class="tablink" onclick="openTab(event, 'facturacion')"><i class="fa fa-file-text-o"></i>Facturación Electrónica</button>
                             <button class="tablink" onclick="openTab(event, 'empresa')"><i class="fa fa-building-o"></i>Datos de la Empresa</button>
-                            <?php if ((int)$this->session->userdata('id_rol') === 1) : ?>
+                            <?php if (!empty($es_datamaule)) : /* 04-12-2026: solo el usuario DATAMAULE (antes cualquier rol 1) */ ?>
                             <button class="tablink" onclick="openTab(event, 'respaldos')"><i class="fa fa-database"></i>Respaldos</button>
+                            <button class="tablink" onclick="openTab(event, 'migraciones')"><i class="fa fa-code-fork"></i>Migraciones</button>
                             <?php endif; ?>
                         </div>
 
@@ -530,6 +535,153 @@ En la Caja las salsas y los extras siempre son opcionales."); ?></div>
                                 </div>
                             </div>
 
+                            <!-- 04-12-2026: dónde sale la comanda de cada destino de impresión: papel (POS) o monitor de cocina (KDS).
+                                 Se guarda al cambiar (no con Grabar): los select no tienen name. Mismas columnas que Herramientas >
+                                 Monitor de cocina (libraries/Kds_resto.php). -->
+                            <div id="comandas" class="tab">
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <div class="config-card">
+                                            <div class="panel-heading emp-cabecera">
+                                                <h3 class="panel-title"><i class="fa fa-cutlery"></i>Comandas a cocina <?php cfg_info("Dónde sale la comanda de los productos de cada destino de impresión (cocina, barra, parrilla…).\nPapel: se imprime en la impresora del destino, como siempre.\nMonitor: va a la pantalla de cocina (monitor de cocina) y no se imprime en ninguna parte.\nPapel y monitor: las dos cosas.\nNinguno: no sale (lo que antes era \"sin impresión\").\nLo respetan la Caja web y la app de garzones. Se guarda al cambiar, sin apretar Grabar."); ?></h3>
+                                                <a class="btn btn-default btn-sm" href="<?php echo base_url() ?>index.php/MonitorCocina"><i class="fa fa-desktop"></i> Vínculo y estaciones del monitor</a>
+                                            </div>
+                                            <div class="panel-body">
+                                                <div id="comandasAviso" class="alert" style="display:none"></div>
+                                                <div class="cmd-todos" id="comandasTodos" style="display:none">
+                                                    <label for="cboComandasTodos">Todos los destinos <span class="cmd-sub">(menos los que dicen Ninguno)</span></label>
+                                                    <select class="form-control" id="cboComandasTodos">
+                                                        <option value="">Elegir…</option>
+                                                        <option value="papel">Papel</option>
+                                                        <option value="monitor">Monitor</option>
+                                                        <option value="ambos">Papel y monitor</option>
+                                                    </select>
+                                                    <button type="button" class="btn btn-orange btn-sm" id="btnComandasTodos" disabled><i class="fa fa-check"></i> Aplicar a todos</button>
+                                                </div>
+                                                <div class="table-responsive emp-tabla">
+                                                    <table class="table table-hover">
+                                                        <thead><tr><th>Destino de impresión</th><th style="width:260px">Sale en</th></tr></thead>
+                                                        <tbody id="cuerpoComandas">
+                                                            <tr><td colspan="2" class="emp-vacio"><i class="fa fa-spinner fa-spin"></i> Cargando…</td></tr>
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                                <p class="emp-nota"><i class="fa fa-info-circle"></i>Se guarda al cambiar. La estación del monitor (parrilla, fríos, bebidas…) se elige en Herramientas &gt; Monitor de cocina.</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <?php if (!empty($multisucursal)) : ?>
+                            <!-- 05-12-2026 (multisucursal): las sucursales vienen de la intranet. Aquí se elige lo propio de cada una
+                                 (bodegas, lista, impresora de la caja) y a qué sucursal pertenece cada recinto y cada bodega.
+                                 Se guarda al cambiar (los select no tienen name: no viajan con Grabar). models/Msucursales.php -->
+                            <div id="sucursales" class="tab">
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <div class="config-card">
+                                            <div class="panel-heading emp-cabecera">
+                                                <h3 class="panel-title"><i class="fa fa-map-marker"></i>Sucursales <?php cfg_info("Las sucursales vienen de la intranet (Datos de la Empresa > Actualizar desde la intranet).\nCada caja trabaja con la sucursal de su caja de Control de cajas; sin caja, con la del usuario en la intranet (o la primera de las asignadas abajo, en Usuarios por sucursal). Gerencia, administradores y los roles con \"Ver todas las sucursales\" (Privilegios) pueden cambiarla en el menú del usuario; quien tiene varias asignadas elige entre ellas.\nVacío = el valor de Valores por defecto, como antes.\nSe guarda al cambiar, sin apretar Grabar."); ?></h3>
+                                            </div>
+                                            <div class="panel-body">
+                                                <div id="sucAvisos" class="alert alert-warning" style="display:none"></div>
+                                                <div class="table-responsive emp-tabla">
+                                                    <table class="table table-hover">
+                                                        <thead><tr><th>Sucursal</th><th>Bodega de venta</th><th>Bodega de compras</th><th>Bodega de merma</th><th>Lista de precios</th><th>Impresora de la caja</th></tr></thead>
+                                                        <tbody id="cuerpoSucConfig"><tr><td colspan="6" class="emp-vacio"><i class="fa fa-spinner fa-spin"></i> Cargando…</td></tr></tbody>
+                                                    </table>
+                                                </div>
+                                                <p class="emp-nota"><i class="fa fa-info-circle"></i>Bodega de venta: de donde descuentan los productos cuya bodega es de otra sucursal (salvo que tenga una bodega equivalente, más abajo). Al cobrar, la bodega de la caja (Control de cajas) manda sobre todas; lo que se descuenta al enviar la comanda sale de la sucursal de quien la envía.</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row t-dos-columnas">
+                                    <div class="col-md-6">
+                                        <div class="config-card">
+                                            <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-th-large"></i>Recintos <?php cfg_info("Cada recinto (y sus mesas) se ve solo en la Caja, la app de garzones, reservas y cocina de su sucursal.\nSin sucursal: se ve en todas."); ?></h3></div>
+                                            <div class="panel-body">
+                                                <div class="table-responsive emp-tabla">
+                                                    <table class="table table-hover">
+                                                        <thead><tr><th>Recinto</th><th style="width:70px">Mesas</th><th style="width:220px">Sucursal</th></tr></thead>
+                                                        <tbody id="cuerpoSucRecintos"></tbody>
+                                                    </table>
+                                                </div>
+                                                <div class="cfg-fila" style="margin-top:8px">
+                                                    <button type="button" class="btn btn-default btn-sm" id="btnRecintosPorUso" title="A cada recinto sin sucursal le pone la sucursal de sus pedidos del último año, si no hay dudas (3 pedidos o más y el 90% en una sucursal)"><i class="fa fa-magic"></i> Asignar según sus pedidos</button>
+                                                    <button type="button" class="btn btn-default btn-sm" id="btnNumerarMesas"><i class="fa fa-sort-numeric-asc"></i> Numerar las mesas desde 1 en cada sucursal</button>
+                                                    <button type="button" class="btn btn-default btn-sm" id="btnQuitarNumeracion" style="display:none"><i class="fa fa-undo"></i> Volver a la numeración de siempre</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="config-card">
+                                            <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-cubes"></i>Bodegas <?php cfg_info("Cada bodega se ofrece solo en su sucursal (entradas, salidas, inventario, compras, producción, traspasos).\nCentral (sin sucursal): se ve en todas; sirve para abastecer a las sucursales con Bodega > Traspasos."); ?></h3></div>
+                                            <div class="panel-body">
+                                                <div class="table-responsive emp-tabla">
+                                                    <table class="table table-hover">
+                                                        <thead><tr><th>Bodega</th><th style="width:220px">Sucursal</th></tr></thead>
+                                                        <tbody id="cuerpoSucBodegas"></tbody>
+                                                    </table>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <div class="config-card">
+                                            <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-print"></i>Impresoras por sucursal <?php cfg_info("La misma impresora lógica (COCINA, BARRA…) puede ser otra impresora en cada local.\nRuta Windows, IP y puerto vacíos = los del destino (Mantención > Destinos de impresión).\nSale en: Papel, Monitor (monitor de cocina), las dos o Ninguno, solo para esta sucursal. Vacío = como el destino (Comandas a cocina).\nLos equipos con el agente de impresión de cada local toman solo los trabajos de su sucursal (Destino de impresión > Agente)."); ?></h3></div>
+                                            <div class="panel-body">
+                                                <div class="table-responsive emp-tabla">
+                                                    <table class="table table-hover">
+                                                        <thead><tr><th>Destino</th><th>Sucursal</th><th>Ruta Windows</th><th style="width:150px">IP</th><th style="width:90px">Puerto</th><th style="width:190px">Sale en</th><th style="width:90px"></th></tr></thead>
+                                                        <tbody id="cuerpoSucImpresoras"></tbody>
+                                                    </table>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <!-- 05-12-2026 (decisiones 3 y 4): bodegas independientes por sucursal y sucursales de cada usuario -->
+                                <div class="row t-dos-columnas">
+                                    <div class="col-md-6">
+                                        <div class="config-card">
+                                            <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-exchange"></i>Bodegas equivalentes <?php cfg_info("Para sucursales con bodegas independientes (por ejemplo su propio Bar y su propia Cocina).
+En la sucursal de la fila, lo que en la carta sale de la bodega de otra sucursal sale de la bodega elegida aquí.
+Vacío = la bodega de venta de la sucursal (tabla de arriba)."); ?></h3></div>
+                                            <div class="panel-body">
+                                                <div class="table-responsive emp-tabla">
+                                                    <table class="table table-hover">
+                                                        <thead><tr><th>Sucursal</th><th>Bodega de la carta</th><th style="width:220px">Sale de</th></tr></thead>
+                                                        <tbody id="cuerpoSucEquivalentes"></tbody>
+                                                    </table>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="config-card">
+                                            <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-users"></i>Usuarios por sucursal <?php cfg_info("Sucursales en que trabaja cada usuario, además de la de la intranet.
+Sin ninguna marcada: la de la intranet, como antes.
+Con varias: elige entre ellas en el menú y abre caja solo en ellas.
+Gerencia, administradores y los roles con \"Ver todas las sucursales\" (Privilegios) trabajan en todas."); ?></h3></div>
+                                            <div class="panel-body">
+                                                <div class="table-responsive emp-tabla">
+                                                    <table class="table table-hover">
+                                                        <thead id="cabezaSucUsuarios"></thead>
+                                                        <tbody id="cuerpoSucUsuarios"></tbody>
+                                                    </table>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <?php endif; ?>
+
                             <!-- Tab Facturación Electrónica -->
                             <div id="facturacion" class="tab">
                                 <div class="row t-dos-columnas">
@@ -641,7 +793,8 @@ En la Caja las salsas y los extras siempre son opcionales."); ?></div>
                                                         <p class="help-block text-warning"><i class="fa fa-exclamation-triangle"></i> Esta base aún no tiene las columnas de la migración 20261111100000: se aplica al entrar al sistema. Mientras tanto se emite con Cloud Apps y Basic, como antes.</p>
                                                     <?php endif; ?>
                                                 </div>
-                                                <div class="form-group">
+                                                <!-- 04-12-2026: el usuario solo se pide con Basic (con API Key se usa el RUT de la empresa); ver js.php mostrarAccesoDte -->
+                                                <div class="form-group" id="grupoUsuarioDte">
                                                     <?php $rutEmpresaDte = !empty($empresa['rut_empresa']) ? number_format((float)$empresa['rut_empresa'], 0, '', '') . '-' . strtoupper(trim($empresa['dv_empresa'] ?? '')) : ''; ?>
                                                     <label class="cfg-titulo" for="txtUsuarioDte">Usuario <?php cfg_info('El RUT de la empresa con guion y sin puntos' . ($rutEmpresaDte ? ' (' . $rutEmpresaDte . ').' : '.')); ?></label>
                                                     <input type="text" class="form-control" name="usuario_dte" id="txtUsuarioDte" value="<?php echo htmlspecialchars($config['usuario_dte'] ?? '', ENT_QUOTES); ?>" placeholder="<?php echo $rutEmpresaDte ? 'Ej: ' . $rutEmpresaDte : 'RUT de la empresa'; ?>">
@@ -764,8 +917,8 @@ En la Caja las salsas y los extras siempre son opcionales."); ?></div>
                                     </div>
                                 </div>
                             </div>
-                            <?php if ((int)$this->session->userdata('id_rol') === 1) : ?>
-                            <!-- v1.27.0: respaldos de la base (libraries/Respaldo_bd.php). Solo administradores. -->
+                            <?php if (!empty($es_datamaule)) : ?>
+                            <!-- v1.27.0: respaldos de la base (libraries/Respaldo_bd.php). Solo el usuario DATAMAULE (04-12-2026). -->
                             <div id="respaldos" class="tab">
                                 <div class="row">
                                     <div class="col-md-12">
@@ -785,6 +938,51 @@ En la Caja las salsas y los extras siempre son opcionales."); ?></div>
                                                     </table>
                                                 </div>
                                                 <p class="emp-nota" id="respaldoTotal"></p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <!-- 04-12-2026: bitácora de migraciones de esta base (libraries/MigracionesResto.php, tabla migracion_aplicada_resto). Solo DATAMAULE. -->
+                            <div id="migraciones" class="tab">
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <div class="config-card">
+                                            <div class="panel-heading emp-cabecera">
+                                                <h3 class="panel-title"><i class="fa fa-code-fork"></i>Migraciones de la base <?php cfg_info("Cambios a la estructura de la base (tablas, columnas, funciones) que trae cada versión del sistema.\nSe aplican solos cuando alguien entra al sistema; si una falla, se reintenta más tarde (cada vez con más espera) y las siguientes quedan pendientes.\nAquí se ve cada migración aplicada o fallida en esta base, con su error, y el botón Aplicar pendientes las aplica al tiro, sin esperar.\nLo anterior a esta bitácora sale del registro del servidor (columna Fuente: registro)."); ?></h3>
+                                                <div>
+                                                    <button type="button" class="btn btn-default btn-sm" id="btnRecargarMigraciones"><i class="fa fa-refresh"></i> Actualizar</button>
+                                                    <button type="button" class="btn btn-default btn-sm" id="btnVerReaplicar" aria-expanded="false" aria-controls="migSistema"><i class="fa fa-repeat"></i> Reaplicar…</button>
+                                                    <button type="button" class="btn btn-orange btn-sm" id="btnAplicarMigraciones" disabled><i class="fa fa-play"></i> Aplicar pendientes</button>
+                                                </div>
+                                            </div>
+                                            <div class="panel-body">
+                                                <div class="mig-resumen" id="migResumen"></div>
+                                                <div id="migAdelantada" class="alert alert-warning" style="display:none"></div>
+                                                <div id="migAviso" class="alert" style="display:none"></div>
+                                                <!-- 04-12-2026: reaplicar migraciones (las casillas no tienen name: no viajan con Grabar) -->
+                                                <div id="migSistema" class="mig-sistema" style="display:none">
+                                                    <div class="mig-sistema-cabecera">
+                                                        <h4><i class="fa fa-repeat"></i> Reaplicar migraciones</h4>
+                                                        <button type="button" class="btn btn-orange btn-sm" id="btnReaplicarMigraciones" disabled><i class="fa fa-play"></i> Reaplicar seleccionadas</button>
+                                                    </div>
+                                                    <p class="emp-ayuda"><i class="fa fa-info-circle"></i>Vuelve a correr las migraciones marcadas, en orden, sin cambiar la versión de la base. Sirve cuando a la base le falta algo de una migración con número menor que su versión (CI3 no las vuelve a mirar). Son seguras de repetir: si lo suyo ya está, no cambian nada. Se detiene en la primera que falle.</p>
+                                                    <div class="table-responsive emp-tabla mig-sistema-lista">
+                                                        <table class="table table-hover mig-tabla">
+                                                            <thead><tr><th style="width:34px"><input type="checkbox" id="migMarcarTodas" title="Marcar o desmarcar todas"></th><th>Migración</th><th>En esta base</th></tr></thead>
+                                                            <tbody id="cuerpoMigSistema"></tbody>
+                                                        </table>
+                                                    </div>
+                                                </div>
+                                                <div class="table-responsive emp-tabla">
+                                                    <table class="table table-hover mig-tabla">
+                                                        <thead><tr><th>Fecha</th><th>Migración</th><th>Resultado</th><th>Origen</th><th class="text-right">Duración</th><th>Usuario</th><th class="text-right"></th></tr></thead>
+                                                        <tbody id="cuerpoMigraciones">
+                                                            <tr><td colspan="7" class="emp-vacio"><i class="fa fa-spinner fa-spin"></i> Cargando…</td></tr>
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                                <p class="emp-nota" id="migNota"></p>
                                             </div>
                                         </div>
                                     </div>
@@ -896,6 +1094,33 @@ En la Caja las salsas y los extras siempre son opcionales."); ?></div>
     .emp-sucursales select.form-control, .emp-sucursales input.form-control { height: 32px; padding: 4px 8px; min-width: 150px; }
     .emp-sucursales input.emp-codigo { min-width: 110px; max-width: 130px; }
     .emp-modal-ancho { width: 96%; max-width: 1100px; }
+    /* 04-12-2026: Configuraciones > Comandas a cocina */
+    .cmd-todos { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 10px 12px; margin-bottom: 14px; border: 1px solid var(--t-borde); border-radius: 8px; background: var(--t-fondo-alt); }
+    .cmd-todos label { margin: 0; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .3px; color: var(--t-texto-suave); }
+    .cmd-todos select.form-control { width: auto; min-width: 200px; height: 32px; padding: 4px 8px; }
+    .cmd-todos .btn { margin-top: 0; }
+    .cmd-todos .cmd-sub { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--t-texto-tenue); }
+    #cuerpoComandas select.form-control { height: 32px; padding: 4px 8px; max-width: 240px; }
+    /* 04-12-2026: Configuraciones > Migraciones */
+    .mig-resumen { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+    .mig-dato { flex: 1 1 135px; border: 1px solid var(--t-borde); border-radius: 8px; padding: 10px 12px; background: var(--t-fondo-alt); }
+    .mig-dato b { display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .3px; color: var(--t-texto-suave); margin-bottom: 2px; }
+    .mig-dato span { font-size: 15px; font-weight: 600; color: var(--t-texto); word-break: break-all; }
+    .mig-tabla td.mig-archivo { font-family: Menlo, Consolas, monospace; font-size: 12px; word-break: break-all; }
+    .mig-tabla tr.mig-detalle td { background: var(--t-fondo-alt); white-space: normal; }
+    .mig-tabla tr.mig-detalle pre { margin: 6px 0 0; max-height: 260px; overflow: auto; white-space: pre-wrap; word-break: break-word; font-size: 12px; }
+    .mig-tabla tr.mig-detalle dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; font-size: 12px; }
+    .mig-tabla tr.mig-detalle dt { color: var(--t-texto-suave); font-weight: 600; }
+    .mig-tabla tr.mig-detalle dd { margin: 0; word-break: break-all; }
+    .emp-chip.error { background: #fdecec; color: #b91c1c; border-color: #f3b4b4; }
+    .mig-sistema { border: 1px solid var(--t-borde); border-radius: 8px; padding: 12px 14px; margin-bottom: 16px; }
+    .mig-sistema-cabecera { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
+    .mig-sistema-cabecera h4 { margin: 0; font-size: 14px; font-weight: 600; }
+    .mig-sistema-cabecera h4 i { margin-right: 6px; }
+    .mig-sistema-lista { max-height: 360px; overflow-y: auto; }
+    .mig-sistema-lista thead th { position: sticky; top: 0; background: var(--t-superficie, #fff); z-index: 1; }
+    .mig-sistema-lista input[type="checkbox"] { width: 16px; height: 16px; margin: 0; cursor: pointer; accent-color: var(--t-primario); }
+    .mig-sistema-lista tr.mig-marcada td { background: var(--t-primario-suave, #eef6ee); }
     @media (max-width: 767px) { .emp-modal-ancho { width: auto; margin: 10px; } .emp-acciones { white-space: normal; } }
 </style>
 

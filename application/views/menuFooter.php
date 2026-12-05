@@ -134,7 +134,7 @@
 <!-- Start Theme label Script
         =====================================================================-->
 <!-- Dashboard js -->
-<script src="<?php echo base_url() ?>assets/dist/js/dashboard.js?v=2"></script>
+<script src="<?php echo base_url() ?>assets/dist/js/dashboard.js?v=3"></script>
 <!-- Redirect js -->
 <script src="<?php echo base_url() ?>/assets/redirect/jquery.redirect.js"></script>
 <!-- Sweet Alert -->
@@ -696,9 +696,23 @@
       if (ctl / n >= .6) return 'col-c';
       return num / n >= .7 ? 'col-n' : 'col-t';
     }
+    // 05-12-2026: columna de ID o código (N° xxx, ID, Código...; o la primera columna): solo enteros sin separador de miles.
+    // Va angosta y al centro (col-id). Antes quedaba como cifra a la derecha y la tabla le daba un ancho enorme.
+    var reId = /^(n[°º.]|nro\b|n[uú]mero\b|id\b|c[oó]d)/i;
+    function esId($celdas, $th, indice) {
+      if (!(indice === 0 || reId.test($.trim($th.first().text())))) return false;
+      var hay = 0, ok = true;
+      $celdas.each(function () {
+        var t = $.trim($(this).text());
+        if (!t) return;
+        hay++;
+        if (!/^\d{1,14}$/.test(t)) { ok = false; return false; }
+      });
+      return ok && hay > 0;
+    }
     function marca($th, $celdas, clase) {
       var todos = $th.add($celdas);
-      todos.removeClass('col-t col-n col-c text-center text-right text-left').addClass(clase);
+      todos.removeClass('col-t col-n col-c col-id text-center text-right text-left').addClass(clase);
     }
     function alinear(tabla) {
       var $t = $(tabla);
@@ -711,7 +725,9 @@
           var $hClon = $t.closest('.dataTables_scroll').find('.dataTables_scrollHead th').eq(this.index());
           // v1.58.5: la fila de totales (pie) se alinea igual que su columna
           var $pie = $(this.footer()).add($t.closest('.dataTables_scroll').find('.dataTables_scrollFoot tfoot tr').first().children().eq(this.index()));
-          marca($h.add($hClon).add($pie), $celdas, tipo($celdas));
+          var clase = tipo($celdas);
+          if (clase === 'col-n' && esId($celdas, $h, this.index())) clase = 'col-id';
+          marca($h.add($hClon).add($pie), $celdas, clase);
         });
         return;
       }
@@ -719,7 +735,9 @@
       var cols = $t.children('thead').find('tr').last().children('th,td').length;
       for (var i = 0; i < cols; i++) {
         var $celdas = $filas.children(':nth-child(' + (i + 1) + ')').filter(function () { return !this.colSpan || this.colSpan === 1; });
-        marca($t.children('thead').find('tr').last().children().eq(i), $celdas, tipo($celdas));
+        var $th = $t.children('thead').find('tr').last().children().eq(i), clase = tipo($celdas);
+        if (clase === 'col-n' && esId($celdas, $th, i)) clase = 'col-id';
+        marca($th, $celdas, clase);
       }
     }
     var timer;

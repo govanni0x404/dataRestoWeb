@@ -96,9 +96,11 @@ class Caja extends CI_Controller
 	{
 		$this->load->model(array('Mcontrolcaja', 'Mempresas'));
 		$res = array('empresas' => array(), 'id_empresa' => 0, 'id_sucursal' => 0, 'cajas_control' => array(), 'cajas_en_uso' => 0,
-			'hay_cajas' => false);
+			'hay_cajas' => false, 'exige_caja' => false);
 		try {
 			$res['hay_cajas'] = $this->Mcontrolcaja->hayCajasVigentes();
+			// 04-12-2026: con Control de cajas en la base, abrir exige una caja de control (Mcaja::abrirCaja)
+			$res['exige_caja'] = $this->Mcontrolcaja->disponible();
 			$empresas = $this->Mempresas->selector();
 			// La empresa de inicio de sesión sin sucursales guardadas: se traen de la intranet una vez por sesión
 			if ($empresas && !empty($empresas[0]['sesion']) && !$empresas[0]['sucursales'] && !$this->session->userdata('empresa_sesion_sinc')) {
@@ -110,6 +112,13 @@ class Caja extends CI_Controller
 				}
 				$empresas = $this->Mempresas->selector();
 			}
+			// 05-12-2026 (multisucursal, decisión 4): con sucursales asignadas en DataRestoWeb, abre caja solo en ellas
+			$this->load->helper(array('tenant', 'sucursal_empresa'));
+			$dbSuc = get_tenant_db($this);
+			foreach ($empresas as &$e) {
+				$e['sucursales'] = array_values(array_filter($e['sucursales'], function ($s) use ($dbSuc) { return usuario_en_sucursal($dbSuc, (int)$s['id']); }));
+			}
+			unset($e);
 			if (!$empresas) {
 				$cajas = $this->Mcontrolcaja->paraAbrir($this->idUsuario());
 			} else {
@@ -121,7 +130,9 @@ class Caja extends CI_Controller
 					return false;
 				};
 				if (!$idSucursal || !$buscar($idSucursal)) {
-					$idSucursal = (int)$this->session->userdata('id_sucursal');
+					// 05-12-2026 (multisucursal): la sucursal elegida en el menú; si no, la de la intranet
+					$idSucursal = (int)$this->session->userdata('id_sucursal_trabajo') ?: (int)$this->session->userdata('id_sucursal');
+					if (!$buscar($idSucursal)) $idSucursal = (int)$this->session->userdata('id_sucursal');
 					if (!$buscar($idSucursal)) {
 						$idSucursal = 0;
 						foreach ($empresas as $e) {
@@ -217,6 +228,7 @@ class Caja extends CI_Controller
 		$this->ejecutar(function () {
 			$body = json_decode($this->input->raw_input_stream, true);
 			if (!is_array($body)) throw new Exception('Datos de venta inválidos', 400);
+			unset($body['numero_atencion_externo'], $body['origen_web']);   // 04-12-2026: solo los pone la API del tótem
 			$caja = $this->cajaRequerida();
 			// 19-11-2026: venta cobrada en la máquina POS: solo con el cobro aprobado, y una sola vez
 			$txPago = isset($body['pago_electronico_tx']) ? (string)$body['pago_electronico_tx'] : '';
@@ -417,6 +429,47 @@ class Caja extends CI_Controller
 			$this->soltarSesion();
 			return $this->Mcaja->mesas();
 		});
+	}
+
+	/**
+	 * 05-12-2026: pedidos pendientes en el monitor de cocina (KDS) de la sucursal de esta caja, separados en venta directa y
+	 * mesas, con su estado (Kds_resto::pedidosCaja). Sin vínculo activo: activo = false y la Caja no muestra nada.
+	 */
+	public function kdsPedidos()
+	{
+		$this->ejecutar(function () {
+			$caja = $this->cajaRequerida();
+			$suc = $this->Mcaja->sucursalCaja($caja);
+			$this->soltarSesion();
+			$inactivo = array('directa' => array('activo' => false, 'pedidos' => array(), 'listos' => 0),
+				'mesas' => array('activo' => false, 'pedidos' => array(), 'listos' => 0));
+			try {
+				$this->load->helper('tenant');
+				$this->load->library('Kds_resto');
+				$db = get_tenant_db($this);
+				$debug = $db->db_debug;
+				$db->db_debug = FALSE;
+				try {
+					return $this->kds_resto->pedidosCaja($db, $suc);
+				} finally {
+					$db->db_debug = $debug;
+				}
+			} catch (Throwable $e) {
+				log_message('error', 'Caja: pedidos del monitor de cocina: ' . $e->getMessage());
+				return $inactivo;
+			}
+		});
+	}
+
+	/** 05-12-2026: vuelve a mandar al monitor de cocina un pedido que quedó con error (se envía al tiro: kdsAhora). */
+	public function kdsReintentar()
+	{
+		$this->ejecutar(function () {
+			$this->cajaRequerida();
+			$this->load->helper('tenant');
+			$this->load->library('Kds_resto');
+			return array('reintentadas' => $this->kds_resto->reintentar(get_tenant_db($this), (int)$this->input->post('id')));
+		}, true);
 	}
 
 	public function guardarPlanoMesas()
@@ -1836,6 +1889,33 @@ class Caja extends CI_Controller
 		if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
 	}
 
+	/**
+	 * 04-12-2026: después de grabar algo que cambia las comandas (enviar a la mesa, vender, anular, mover o cobrar), manda
+	 * los cambios al monitor de cocina (KDS) apenas se graban, con tiempo límite corto (libraries/Kds_resto.php). Si la
+	 * empresa no usa el monitor no hace nada. Nunca cambia la respuesta de la Caja: lo que no salga aquí lo manda KdsCli.
+	 */
+	private function kdsAhora()
+	{
+		static $acciones = array('enviarmesa', 'vender', 'anular', 'anularlineamesa', 'anularpedidomesa', 'anularvariasmesas', 'movermesa',
+			'deliveryguardar', 'deliverycobrar', 'deliveryestado', 'liberarmesa', 'reenviarcomanda', 'kdsreintentar');
+		if (!in_array(strtolower($this->router->fetch_method()), $acciones, true)) return;
+		try {
+			$this->load->helper('tenant');
+			$db = get_tenant_db($this);
+			$this->load->library('Kds_resto');
+			if (!$this->kds_resto->disponible($db)) return;
+			$debug = $db->db_debug;
+			$db->db_debug = FALSE;
+			try {
+				$this->kds_resto->trabajar($db, true);
+			} finally {
+				$db->db_debug = $debug;
+			}
+		} catch (Throwable $e) {
+			log_message('error', 'Caja: monitor de cocina (envío inmediato): ' . $e->getMessage());
+		}
+	}
+
 	private function ejecutar($accion, $soloPost = false)
 	{
 		$this->output->set_content_type('application/json', 'utf-8');
@@ -1850,6 +1930,7 @@ class Caja extends CI_Controller
 				throw new Exception('Tu rol no tiene acceso a la Caja', 403);
 			}
 			$this->output->set_output(json_encode($accion()));
+			$this->kdsAhora();   // 04-12-2026: monitor de cocina (solo después de una acción que cambia comandas)
 		} catch (AutorizacionRequerida $e) {
 			// La pantalla pide la clave de un administrador y reintenta
 			$this->output->set_status_header(403)->set_output(json_encode(array(

@@ -10,7 +10,7 @@
 		var USUARIO = <?php echo (int)$this->session->userdata('id_usuario'); ?>;
 		var EMPRESA = '<?php echo md5($this->session->userdata('nombre_conexion') . '|' . $this->session->userdata('db_server') . '|' . $this->session->userdata('bd_name')); ?>';
 		var CLAVE_SALIDA = 'cajaWeb.salidaPendiente';
-		var ORIGEN_ESPERA = { menu: 'Al salir de la caja', recarga: 'Al recargar la página' };
+		var ORIGEN_ESPERA = { menu: 'Al salir de la caja', recarga: 'Al recargar la página', totem: 'Tótem · paga en caja' };   // totem: 04-12-2026
 		var esperas = [], esperasDisponible = false, esperasIniciadas = false, esperaAnulando = null;
 		var destinoSalida = null, saliendo = false, salidaEnviada = false;
 

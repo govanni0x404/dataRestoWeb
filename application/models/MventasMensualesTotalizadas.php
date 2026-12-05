@@ -3,6 +3,13 @@ defined('BASEPATH') or exit('No direct script access allowed');
 
 class MventasMensualesTotalizadas extends CI_Model
 {
+    /** 05-12-2026 (multisucursal): ventas de cajas de la sucursal de los reportes ('' = todas). */
+    private function filtroSucursal($alias)
+    {
+        $this->load->helper(array('tenant', 'sucursal_empresa'));
+        return reporte_caja_filtro_sql(get_tenant_db($this), $alias . '.id_caja');
+    }
+
     function __construct()
     {
         parent::__construct();
@@ -40,7 +47,7 @@ class MventasMensualesTotalizadas extends CI_Model
             -- 19-11-2026 (auditoría): sin anuladas ni cortesías, igual que los Top 10 de esta misma pantalla
             AND COALESCE(v.mensaje_pedido, '') NOT LIKE 'ANULADA%'
             AND EXISTS (SELECT 1 FROM pago_venta pv JOIN fpago fp ON fp.id_fpago = pv.id_fpago
-                WHERE pv.id_venta = v.id_venta AND fp.escortesia = false)
+                WHERE pv.id_venta = v.id_venta AND fp.escortesia = false)" . $this->filtroSucursal('v') . "
         GROUP BY 
             DATE(v.fecha)
         ORDER BY 
@@ -91,7 +98,7 @@ class MventasMensualesTotalizadas extends CI_Model
         FROM 
             venta v
         WHERE 
-            v.fecha BETWEEN ? AND ?
+            v.fecha BETWEEN ? AND ?" . $this->filtroSucursal('v') . "
         GROUP BY 
             DATE(v.fecha)
         ORDER BY 
@@ -124,7 +131,7 @@ class MventasMensualesTotalizadas extends CI_Model
                 -- 16-11-2026: sin anuladas ni cortesías (como el resto de los reportes)
                 AND COALESCE(v.mensaje_pedido, '') NOT LIKE 'ANULADA%'
                 AND EXISTS (SELECT 1 FROM pago_venta pv JOIN fpago fp ON fp.id_fpago = pv.id_fpago
-                    WHERE pv.id_venta = v.id_venta AND fp.escortesia = false)
+                    WHERE pv.id_venta = v.id_venta AND fp.escortesia = false)" . $this->filtroSucursal('v') . "
             GROUP BY 
                 DATE(v.fecha)
             -- 16-11-2026: mayor venta = mayor MONTO (antes ordenaba por cantidad de documentos)
@@ -159,7 +166,7 @@ class MventasMensualesTotalizadas extends CI_Model
             -- 16-11-2026: sin anuladas ni cortesías (como el resto de los reportes)
             AND COALESCE(v.mensaje_pedido, '') NOT LIKE 'ANULADA%'
             AND EXISTS (SELECT 1 FROM pago_venta pv JOIN fpago fp ON fp.id_fpago = pv.id_fpago
-                WHERE pv.id_venta = v.id_venta AND fp.escortesia = false)
+                WHERE pv.id_venta = v.id_venta AND fp.escortesia = false)" . $this->filtroSucursal('v') . "
         GROUP BY 
             DATE(v.fecha)
         -- 16-11-2026: menor venta = menor MONTO (antes ordenaba por cantidad de documentos)
@@ -182,7 +189,7 @@ class MventasMensualesTotalizadas extends CI_Model
         FROM venta v
         JOIN cliente c ON v.id_cliente = c.id_cliente
         JOIN tdocumento t ON v.id_tdocumento = t.id_tdocumento
-        WHERE DATE(v.fecha) = ?"; // antes '= .?.' era un error de sintaxis SQL
+        WHERE DATE(v.fecha) = ?" . $this->filtroSucursal('v'); // antes '= .?.' era un error de sintaxis SQL
 
         $consulta = $this->db->query($q, array($ventas_del_dia));
         $sampleData = $consulta->result();

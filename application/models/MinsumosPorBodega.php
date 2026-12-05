@@ -35,6 +35,9 @@ class MinsumosPorBodega extends CI_Model
 		if ($id_bodega > 0) {
 			$q = $q . " and b.id_bodega=" . (int)$id_bodega;
 		}
+		// 05-12-2026 (multisucursal): stock de bodegas de la sucursal de los reportes y centrales ('' = todas)
+		$this->load->helper('sucursal_empresa');
+		$q .= reporte_bodega_filtro_sql($this->db, 'si.id_bodega');
 		if ($id_grupo_insumo > 0) {
 			$q = $q . " and i.id_grupo_insumo=" . (int)$id_grupo_insumo;
 		}

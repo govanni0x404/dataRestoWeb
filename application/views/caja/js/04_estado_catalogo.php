@@ -35,11 +35,12 @@
 		// Herramientas > Control de cajas: al abrir se elige empresa, sucursal y una de sus cajas que no esté en uso
 		// (12-11-2026). Sin cajas en Control de cajas se abre como antes.
 		var cajasControl = [];
-		var apertura = { empresas: [], id_empresa: 0, id_sucursal: 0, hay_cajas: false, cajas_en_uso: 0 };
+		// 04-12-2026: exige_caja = la base tiene Control de cajas: siempre hay que elegir una (Mcaja::abrirCaja)
+		var apertura = { empresas: [], id_empresa: 0, id_sucursal: 0, hay_cajas: false, cajas_en_uso: 0, exige_caja: false };
 		var CLAVE_ULTIMA_CAJA = 'resto_caja_control_ultima';
 		function pintarApertura(r) {
 			apertura = { empresas: r.empresas || [], id_empresa: r.id_empresa || 0, id_sucursal: r.id_sucursal || 0,
-				hay_cajas: !!r.hay_cajas, cajas_en_uso: r.cajas_en_uso || 0 };
+				hay_cajas: !!r.hay_cajas, cajas_en_uso: r.cajas_en_uso || 0, exige_caja: !!r.exige_caja };
 			var hayEmpresas = apertura.empresas.length > 0;
 			$('#grupoEmpresaApertura, #grupoSucursalApertura').toggle(hayEmpresas);
 			if (hayEmpresas) {
@@ -90,9 +91,11 @@
 			cajasControl = cajas;
 			var hayEmpresas = apertura.empresas.length > 0;
 			var $s = $('#cboControlCaja').empty();
-			// Con empresas y sucursales la caja siempre se muestra (aunque la sucursal no tenga cajas libres)
-			$('#grupoControlCaja').toggle(cajas.length > 0 || (hayEmpresas && apertura.hay_cajas));
-			$('#textoApertura').html(cajas.length || (hayEmpresas && apertura.hay_cajas)
+			// Con empresas y sucursales la caja siempre se muestra (aunque la sucursal no tenga cajas libres); 04-12-2026: y
+			// siempre que la base tenga Control de cajas, porque abrir exige una
+			var pideCaja = cajas.length > 0 || (hayEmpresas && apertura.hay_cajas) || apertura.exige_caja;
+			$('#grupoControlCaja').toggle(pideCaja);
+			$('#textoApertura').html(pideCaja
 				? 'No tienes una caja abierta.<br>Elige la empresa, la sucursal y la caja, e ingresa el fondo inicial (sencillo).'
 				: 'No tienes una caja abierta.<br>Ingresa el fondo inicial (sencillo) para comenzar a vender.');
 			if (!cajas.length) {
@@ -118,8 +121,9 @@
 				$('#infoControlCaja').html(enUso
 					? '<i class="fa fa-exclamation-triangle"></i>' + (cajasControl.length ? '' : 'Todas las cajas de esta sucursal están en uso. ')
 						+ enUso + (enUso === 1 ? ' caja abierta' : ' cajas abiertas') + ' por otros usuarios.'
-					: (!cajasControl.length && apertura.id_sucursal && apertura.hay_cajas
-						? '<i class="fa fa-info-circle"></i>Esta sucursal no tiene cajas de DataRestoWeb autorizadas en la intranet.' : ''));
+					: (!cajasControl.length && (apertura.hay_cajas || apertura.exige_caja)
+						? '<i class="fa fa-info-circle"></i>' + (apertura.id_sucursal ? 'Esta sucursal' : 'Esta empresa') + ' no tiene cajas de DataRestoWeb autorizadas en la intranet.'
+							+ ' Créalas en la intranet y luego, en Herramientas &gt; Control de cajas, usa "Actualizar desde la intranet".' : ''));
 				return;
 			}
 			$('#infoControlCaja').html('<i class="fa fa-tags"></i>Lista de precios: <b>' + esc(c.lista) + '</b>' + (c.cambia_lista ? '' : ' (fija)')
@@ -134,8 +138,10 @@
 			var fondo = Number($('#fondoInicial').val());
 			if (!(fondo >= 0)) { swal('Atención', 'Ingresa un fondo válido', 'warning'); return; }
 			var idControl = Number($('#cboControlCaja').val()) || 0;
-			if ((cajasControl.length || (apertura.empresas.length && apertura.hay_cajas)) && !idControl) {
-				swal('Atención', 'Elige la empresa, la sucursal y la caja que vas a abrir', 'warning');
+			if ((cajasControl.length || (apertura.empresas.length && apertura.hay_cajas) || apertura.exige_caja) && !idControl) {
+				swal('Atención', cajasControl.length || apertura.hay_cajas
+					? 'Elige la empresa, la sucursal y la caja que vas a abrir'
+					: 'No hay cajas de DataRestoWeb autorizadas en la intranet para abrir. Créalas en la intranet y luego, en Herramientas > Control de cajas, usa "Actualizar desde la intranet".', 'warning');
 				return;
 			}
 			var $b = $(this).prop('disabled', true);

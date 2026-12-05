@@ -3,6 +3,13 @@ defined('BASEPATH') or exit('No direct script access allowed');
 
 class MresumenVentasProductosMes extends CI_Model
 {
+    /** 05-12-2026 (multisucursal): ventas de cajas de la sucursal de los reportes ('' = todas). */
+    private function filtroSucursal($alias)
+    {
+        $this->load->helper(array('tenant', 'sucursal_empresa'));
+        return reporte_caja_filtro_sql(get_tenant_db($this), $alias . '.id_caja');
+    }
+
     function __construct()
     {
         parent::__construct();
@@ -45,7 +52,7 @@ class MresumenVentasProductosMes extends CI_Model
               AND v.fecha <= ?
               -- 19-11-2026 (auditoría): sin cortesías (como Consolidado de ventas)
               AND EXISTS (SELECT 1 FROM pago_venta pv JOIN fpago fp ON fp.id_fpago = pv.id_fpago
-                  WHERE pv.id_venta = v.id_venta AND fp.escortesia = false)
+                  WHERE pv.id_venta = v.id_venta AND fp.escortesia = false)" . $this->filtroSucursal('v') . "
             GROUP BY
                 date_trunc('month', v.fecha),
                 p.id_producto,
@@ -112,7 +119,7 @@ class MresumenVentasProductosMes extends CI_Model
             LEFT JOIN cliente c ON v.id_cliente = c.id_cliente
             WHERE d.id_producto = ? AND v.fecha >= ? AND v.fecha < ?
               AND EXISTS (SELECT 1 FROM pago_venta pv JOIN fpago fp ON fp.id_fpago = pv.id_fpago
-                  WHERE pv.id_venta = v.id_venta AND fp.escortesia = false)
+                  WHERE pv.id_venta = v.id_venta AND fp.escortesia = false)" . $this->filtroSucursal('v') . "
             ORDER BY v.fecha_transaccion DESC, v.id_venta DESC";
         $data = array();
         foreach ($this->db->query($q, array((int)$id_producto, $desde, $hasta))->result() as $key) {

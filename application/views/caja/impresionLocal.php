@@ -19,5 +19,5 @@
 	window.IMAGEN_IMPRESION_FIRMA = <?php echo json_encode(isset($impresion_local['firma_imagen']) ? $impresion_local['firma_imagen'] : null, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
 </script>
 <script src="<?php echo base_url() ?>assets/js/vendor/html2canvas.min.js?v=1.4.1"></script>
-<script src="<?php echo base_url() ?>assets/js/impresion-local/imagenDocumento.js?v=7"></script>
+<script src="<?php echo base_url() ?>assets/js/impresion-local/imagenDocumento.js?v=8"></script>
 <?php endif; ?>

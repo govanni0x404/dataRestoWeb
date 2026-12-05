@@ -30,7 +30,8 @@ class Bodegas extends CI_Controller
     if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
       redirect(base_url()); //redireccionar al login
     }
-    echo json_encode($this->Mbodegas->ListadoDeBodegas());
+    // 05-12-2026 (multisucursal): sucursal=1 (producción): solo las de la sucursal de trabajo y las centrales
+    echo json_encode($this->Mbodegas->ListadoDeBodegas((string)$this->input->post('sucursal') === '1'));
   }
 
   public function grabarNuevaBodega()

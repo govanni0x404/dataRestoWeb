@@ -1326,14 +1326,15 @@ class Mcaja extends CI_Model
 		$db = $this->conexion();
 		$cols = $this->columnas($db, array('producto', 'familia', 'dimpresion', 'agregados'));
 		if (!isset($cols['dimpresion'])) return $res;
-		$sinImp = $this->sqlSinImpresion($db, 'd');
+		// 05-12-2026 (multisucursal): con la impresora y "Sale en" de la sucursal
+		list($joinSuc, $ruta, $ip, $puerto, $sinImp) = $this->destinoSql($db, 'd');
 		$destino = function ($r) {
 			return array('id' => (int)$r->id_dimpresion, 'nombre' => (string)$r->nombre_dimpresion,
 				'ip' => (string)$r->ip, 'puerto' => (string)$r->puerto, 'ruta_windows' => (string)$r->ruta_windows);
 		};
 		if (isset($cols['producto']['id_dimpresion2_web'])) {
-			foreach ($this->q($db, "SELECT p.id_producto, d.id_dimpresion, d.nombre_dimpresion, d.ip, d.puerto, d.ruta_windows
-				FROM producto p JOIN dimpresion d ON d.id_dimpresion = p.id_dimpresion2_web
+			foreach ($this->q($db, "SELECT p.id_producto, d.id_dimpresion, d.nombre_dimpresion, $ip AS ip, $puerto AS puerto, $ruta AS ruta_windows
+				FROM producto p JOIN dimpresion d ON d.id_dimpresion = p.id_dimpresion2_web $joinSuc
 				WHERE p.id_producto IN ? AND COALESCE(p.id_dimpresion2_web, 0) > 0 AND NOT $sinImp", array($ids))->result() as $r) {
 				$res['segundo'][(int)$r->id_producto] = $destino($r);
 			}
@@ -1341,11 +1342,12 @@ class Mcaja extends CI_Model
 		if (isset($cols['agregados']['usar_destino_impresion'], $cols['producto']['id_dimpresion'])) {
 			$famDest = isset($cols['familia']['id_dimpresion']) ? 'NULLIF(f.id_dimpresion, 0)' : 'NULL';
 			foreach ($this->q($db, "SELECT a.id_producto_maestro, pa.id_producto, pa.nombre_producto,
-					d.id_dimpresion, d.nombre_dimpresion, d.ip, d.puerto, d.ruta_windows
+					d.id_dimpresion, d.nombre_dimpresion, $ip AS ip, $puerto AS puerto, $ruta AS ruta_windows
 				FROM agregados a
 				JOIN producto pa ON pa.id_producto = a.id_producto
 				LEFT JOIN familia f ON f.id_familia = pa.id_familia
 				JOIN dimpresion d ON d.id_dimpresion = COALESCE(NULLIF(pa.id_dimpresion, 0), $famDest)
+				$joinSuc
 				WHERE a.id_producto_maestro IN ? AND a.usar_destino_impresion IS TRUE AND a.eliminado IS NOT TRUE AND NOT $sinImp",
 				array($ids))->result() as $r) {
 				$res['agregados'][(int)$r->id_producto_maestro][self::nombreAgregadoComanda($r->nombre_producto)] =
@@ -1386,11 +1388,13 @@ class Mcaja extends CI_Model
 		$cols = $this->columnas($db, array('producto', 'familia', 'dimpresion'));
 		if (!isset($cols['dimpresion']) || !isset($cols['producto']['id_dimpresion'])) return array();
 		$famDest = isset($cols['familia']['id_dimpresion']) ? 'NULLIF(f.id_dimpresion, 0)' : 'NULL';
-		$sinImp = $this->sqlSinImpresion($db, 'd');   // v1.23.2: también la ruta de Windows "SIN IMPRESION"
-		$rows = $this->q($db, "SELECT p.id_producto, d.id_dimpresion, d.nombre_dimpresion, d.ip, d.puerto, d.ruta_windows
+		// v1.23.2: también la ruta de Windows "SIN IMPRESION". 05-12-2026: con la impresora y "Sale en" de la sucursal
+		list($joinSuc, $ruta, $ip, $puerto, $sinImp) = $this->destinoSql($db, 'd');
+		$rows = $this->q($db, "SELECT p.id_producto, d.id_dimpresion, d.nombre_dimpresion, $ip AS ip, $puerto AS puerto, $ruta AS ruta_windows
 			FROM producto p
 			LEFT JOIN familia f ON f.id_familia = p.id_familia
 			JOIN dimpresion d ON d.id_dimpresion = COALESCE(NULLIF(p.id_dimpresion, 0), $famDest)
+			$joinSuc
 			WHERE p.id_producto IN ?
 				AND NOT $sinImp", array($ids))->result();
 		$res = array();
@@ -1411,6 +1415,70 @@ class Mcaja extends CI_Model
 		$flag = isset($cols['dimpresion']['sin_impresion']) ? "COALESCE($d.sin_impresion, false)" : 'false';
 		return "($flag OR upper(trim(COALESCE($d.nombre_dimpresion, ''))) LIKE 'SIN IMPRES%'"
 			. " OR upper(trim(COALESCE($d.ruta_windows, ''))) LIKE 'SIN IMPRES%')";
+	}
+
+	/**
+	 * 04-12-2026: "sin impresión" de la IMPRESORA DE LA CAJA (boleta, comprobante, precuenta, gaveta, cierre, anulación).
+	 * "Sale en: Monitor" (Configuraciones > Comandas a cocina) marca el destino con sin_impresion + kds_activo_web para que
+	 * sus comandas vayan al monitor y no al papel; eso no debe apagar los documentos de la caja. Aquí cuenta solo
+	 * "Ninguno" (sin_impresion sin monitor) y el nombre o la ruta "SIN IMPRESION", como antes. Las comandas siguen con
+	 * sqlSinImpresion.
+	 */
+	private function sqlSinImpresionCaja($db, $d = 'd')
+	{
+		$cols = $this->columnas($db, array('dimpresion'));
+		if (!isset($cols['dimpresion']['sin_impresion'])) return $this->sqlSinImpresion($db, $d);
+		$monitor = isset($cols['dimpresion']['kds_activo_web']) ? " AND $d.kds_activo_web IS NOT TRUE" : '';
+		return "((COALESCE($d.sin_impresion, false)$monitor) OR upper(trim(COALESCE($d.nombre_dimpresion, ''))) LIKE 'SIN IMPRES%'"
+			. " OR upper(trim(COALESCE($d.ruta_windows, ''))) LIKE 'SIN IMPRES%')";
+	}
+
+	/**
+	 * 05-12-2026 (multisucursal): sucursal cuyas impresoras se usan. La de trabajo (caja abierta; en la app, la del garzón)
+	 * o la que fija quien imprime para otra caja (el tótem: la de su caja, usarSucursalImpresion).
+	 */
+	private $sucursalImpresion = null;
+	public function usarSucursalImpresion($idSucursal)
+	{
+		$this->sucursalImpresion = $idSucursal === null ? null : (int)$idSucursal;
+	}
+
+	/** 05-12-2026 (multisucursal): sucursal de la caja con que se hizo una venta (Control de cajas); 0 si no se sabe. */
+	public function sucursalDeVenta($idVenta)
+	{
+		$db = $this->conexion();
+		$this->load->helper('sucursal_empresa');
+		$r = $this->q($db, 'SELECT COALESCE(' . sucursal_de_id_caja_sql($db, 'v.id_caja') . ', 0) AS s FROM venta v WHERE v.id_venta = ?', array((int)$idVenta))->row();
+		return $r ? (int)$r->s : 0;
+	}
+
+	public function sucursalImpresion($db = null)
+	{
+		if ($this->sucursalImpresion !== null) return $this->sucursalImpresion;
+		$db = $db ?: $this->conexion();
+		$this->load->helper('sucursal_empresa');
+		return sucursal_trabajo($db);
+	}
+
+	/**
+	 * 05-12-2026 (multisucursal): un destino de impresión ($d = alias de dimpresion) con lo propio de la sucursal
+	 * (dimpresion_sucursal_web: ruta, IP, puerto y "Sale en"). Devuelve [join, ruta, ip, puerto, no imprime papel].
+	 * Con una sola sucursal, sin la tabla o sin sucursal conocida: el destino como está (como antes).
+	 */
+	private function destinoSql($db, $d = 'd')
+	{
+		$this->load->helper('sucursal_empresa');
+		$base = array('', "$d.ruta_windows", "$d.ip", "$d.puerto", $this->sqlSinImpresion($db, $d));
+		if (!suc_columna($db, 'dimpresion_sucursal_web', 'sale_en') || !es_multisucursal($db)) return $base;
+		$s = $this->sucursalImpresion($db);
+		if ($s <= 0) return $base;
+		return array(
+			"LEFT JOIN dimpresion_sucursal_web dsw ON dsw.id_dimpresion = $d.id_dimpresion AND dsw.id_sucursal_intranet = " . (int)$s,
+			"COALESCE(NULLIF(trim(dsw.ruta_windows), ''), $d.ruta_windows)",
+			"COALESCE(NULLIF(trim(dsw.ip), ''), $d.ip)",
+			"COALESCE(NULLIF(dsw.puerto, 0)::text, $d.puerto::text)",   // dimpresion.puerto puede ser texto en algunas bases
+			"(CASE WHEN dsw.sale_en IN ('papel', 'ambos') THEN false WHEN dsw.sale_en IN ('monitor', 'ninguno') THEN true ELSE " . $base[4] . ' END)',
+		);
 	}
 
 	/** v1.23.2: el destino como lo usan la Caja y el agente, con la marca sin_impresion. */
@@ -1448,8 +1516,10 @@ class Mcaja extends CI_Model
 		$nombre = trim((string)$nombre);
 		if ($nombre === '') return null;
 		$db = $this->conexion();
-		$r = $this->q($db, 'SELECT d.id_dimpresion, d.nombre_dimpresion, d.ip, d.puerto, d.ruta_windows, ' . $this->sqlSinImpresion($db, 'd') . ' AS sin_impresion
-			FROM dimpresion d WHERE upper(trim(d.nombre_dimpresion)) = upper(?) ORDER BY d.id_dimpresion LIMIT 1', array($nombre))->row();
+		// 04-12-2026: es la impresora de la caja (impresora_cierre / Probar gaveta): "Monitor" no la apaga
+		list($joinSuc, $ruta, $ip, $puerto) = $this->destinoSql($db, 'd');   // 05-12-2026: la impresora de la sucursal
+		$r = $this->q($db, "SELECT d.id_dimpresion, d.nombre_dimpresion, $ip AS ip, $puerto AS puerto, $ruta AS ruta_windows, " . $this->sqlSinImpresionCaja($db, 'd') . " AS sin_impresion
+			FROM dimpresion d $joinSuc WHERE upper(trim(d.nombre_dimpresion)) = upper(?) ORDER BY d.id_dimpresion LIMIT 1", array($nombre))->row();
 		return $r ? $this->filaDestino($r) : null;
 	}
 
@@ -1511,8 +1581,25 @@ class Mcaja extends CI_Model
 	 */
 	public function destinoCaja()
 	{
+		// 05-12-2026 (multisucursal): la impresora de la caja elegida para la sucursal (Configuraciones > Sucursales)
+		$porSucursal = $this->destinoCajaSucursal();
+		if ($porSucursal) return $porSucursal;
 		$d = $this->destinoPorNombre($this->opciones()['impresora_cierre']);
 		return $d ?: $this->destinoCajaPos();
+	}
+
+	/** 05-12-2026 (multisucursal): impresora de la caja de la sucursal de trabajo (sucursal_config_web); null = la general. */
+	private function destinoCajaSucursal()
+	{
+		$db = $this->conexion();
+		$this->load->helper('sucursal_empresa');
+		if (!es_multisucursal($db)) return null;
+		$cfg = sucursal_config($db, $this->sucursalImpresion($db));
+		if ($cfg['id_dimpresion_caja'] <= 0) return null;
+		list($join, $ruta, $ip, $puerto) = $this->destinoSql($db, 'd');
+		$r = $this->q($db, "SELECT d.id_dimpresion, d.nombre_dimpresion, $ip AS ip, $puerto AS puerto, $ruta AS ruta_windows, "
+			. $this->sqlSinImpresionCaja($db, 'd') . " AS sin_impresion FROM dimpresion d $join WHERE d.id_dimpresion = ?", array($cfg['id_dimpresion_caja']))->row();
+		return $r ? $this->filaDestino($r) : null;
 	}
 
 	/** Impresora de la caja que deja el POS de escritorio (configuracion.id_dimpresion_caja); null si no hay. */
@@ -1521,8 +1608,9 @@ class Mcaja extends CI_Model
 		$db = $this->conexion();
 		$c = $this->columnas($db, array('configuracion', 'dimpresion'));
 		if (!isset($c['configuracion']['id_dimpresion_caja']) || !isset($c['dimpresion'])) return null;
-		$r = $this->q($db, 'SELECT d.id_dimpresion, d.nombre_dimpresion, d.ip, d.puerto, d.ruta_windows, ' . $this->sqlSinImpresion($db, 'd') . ' AS sin_impresion
-			FROM configuracion c JOIN dimpresion d ON d.id_dimpresion = c.id_dimpresion_caja LIMIT 1')->row();
+		list($joinSuc, $ruta, $ip, $puerto) = $this->destinoSql($db, 'd');   // 05-12-2026: la impresora de la sucursal
+		$r = $this->q($db, "SELECT d.id_dimpresion, d.nombre_dimpresion, $ip AS ip, $puerto AS puerto, $ruta AS ruta_windows, " . $this->sqlSinImpresionCaja($db, 'd') . " AS sin_impresion
+			FROM configuracion c JOIN dimpresion d ON d.id_dimpresion = c.id_dimpresion_caja $joinSuc LIMIT 1")->row();
 		return $r ? $this->filaDestino($r) : null;
 	}
 
@@ -1670,8 +1758,10 @@ class Mcaja extends CI_Model
 	// ====================== Escritura ======================
 
 	/**
-	 * $idControlCaja: la caja de Herramientas > Control de cajas que eligió el cajero. Si hay cajas vigentes es obligatoria,
-	 * vigente y no abierta por otro usuario; sin cajas (o sin la migración) se abre como antes.
+	 * $idControlCaja: la caja de Herramientas > Control de cajas que eligió el cajero: obligatoria, vigente y no abierta por
+	 * otro usuario. 04-12-2026 (pedido de Carlos): se exige siempre que la base tenga Control de cajas (antes, sin ninguna
+	 * caja vigente se abría "como antes", sin caja ni sucursal, y la empresa y sucursal elegidas se perdían). Así toda caja
+	 * queda con su sucursal (la de la caja de control): número de atención, monitor de cocina. Sin la migración, como antes.
 	 */
 	public function abrirCaja($idUsuario, $fondo, $idControlCaja = 0)
 	{
@@ -1682,10 +1772,20 @@ class Mcaja extends CI_Model
 		// 12-11-2026: la caja se elige después de la empresa y la sucursal (de cualquier sucursal). Si hay cajas vigentes
 		// de la intranet, hay que elegir una; sin cajas se abre como antes.
 		$elegible = null;
-		if ($this->Mcontrolcaja->hayCajasVigentes()) {
-			if ($idControlCaja <= 0) throw new Exception('Elige la empresa, la sucursal y la caja que vas a abrir', 400);
+		if ($this->Mcontrolcaja->disponible()) {
+			if ($idControlCaja <= 0) {
+				throw new Exception($this->Mcontrolcaja->hayCajasVigentes()
+					? 'Elige la empresa, la sucursal y la caja que vas a abrir'
+					: 'No hay cajas de DataRestoWeb autorizadas en la intranet. Créalas en la intranet y luego, en Herramientas > Control de cajas, usa "Actualizar desde la intranet".', 400);
+			}
 			$elegible = current($this->Mcontrolcaja->paraAbrir($idUsuario, null, $idControlCaja)) ?: null;
 			if (!$elegible) throw new Exception('La caja elegida ya no está vigente. Actualiza la página y elige otra.', 400);
+			// 05-12-2026 (multisucursal, decisión 4): con sucursales asignadas en DataRestoWeb, solo cajas de esas sucursales
+			$this->load->helper('sucursal_empresa');
+			$sucCaja = sucursal_control_caja($db, $idControlCaja);
+			if ($sucCaja > 0 && !usuario_en_sucursal($db, $sucCaja)) {
+				throw new Exception('Esa caja es de una sucursal que no tienes asignada (Configuraciones > Sucursales > Usuarios)', 403);
+			}
 		}
 		if ($elegible === null) $idControlCaja = 0;
 		$cols = $this->columnas($db, array('caja'));
@@ -2212,7 +2312,9 @@ class Mcaja extends CI_Model
 		if ($esDelivery && $idMesa) throw new Exception('Un delivery no va en una mesa', 400);
 
 		// --- Detalle: precios del servidor; en una mesa, lo ya pedido (con el precio al que se pidió)
-		if (!$idMesa && !$esDelivery && $this->modoCaja($db) === 'mesas') {
+		// 04-12-2026: el pedido del tótem es venta directa aunque el local venda solo por mesas (lo pone solo ApiTotem)
+		$esTotem = isset($p['origen_web']) && $p['origen_web'] === 'totem';
+		if (!$idMesa && !$esDelivery && !$esTotem && $this->modoCaja($db) === 'mesas') {
 			throw new Exception('Este local vende solo por mesas: abre una mesa para cobrar (deja una libre para la venta rápida)', 409);
 		}
 		$cotMesa = null;
@@ -2306,10 +2408,8 @@ class Mcaja extends CI_Model
 		if ($propina > 0 && !$config['propina'] && !$idMesa) throw new Exception('La propina en venta directa no está habilitada en Configuraciones', 400);
 		if ($propina > 0 && !$config['propina_mesas'] && $idMesa) throw new Exception('La propina en mesas no está habilitada en Configuraciones', 400);   // v1.23.0
 		if ($propina > 0 && $esCortesia) throw new Exception('Una cortesía no lleva propina', 400);
-		$propinaMax = (int)floor($total * self::PROPINA_MAX_PCT / 100);
-		if ($propina > $propinaMax) {
-			throw new Exception('La propina no puede superar el ' . self::PROPINA_MAX_PCT . '% del total ($' . number_format($propinaMax, 0, ',', '.') . ')', 400);
-		}
+		// 05-12-2026 (pedido de Carlos): la propina puede superar el máximo configurado (PROPINA_MAX_PCT solo limita la sugerida
+		// en la Caja). Antes: "La propina no puede superar el 15% del total".
 
 		$requerido = $total + $propina;
 		if ($suma < $requerido) throw new Exception('Falta pagar $' . number_format($requerido - $suma, 0, ',', '.'), 400);
@@ -2393,6 +2493,9 @@ class Mcaja extends CI_Model
 
 			$folio = $doc['electronico'] ? 0 : $this->siguienteFolio($db, $idTdoc, $doc['nombre']);
 
+			// 04-12-2026: número de atención diario de la venta directa (y el del tótem): la cocina y el cliente lo ven junto al folio
+			$numeroAtencion = !$idMesa && isset($cols['venta']['numero_atencion_web'])
+				? $this->numeroAtencion($db, $caja, $dia, isset($p['numero_atencion_externo']) ? $p['numero_atencion_externo'] : '') : null;
 			$idVenta = $this->insertar($db, $cols, 'venta', array(
 				'id_tdocumento' => $idTdoc,
 				'id_cliente' => $idCliente,
@@ -2425,6 +2528,8 @@ class Mcaja extends CI_Model
 				'mensaje_pedido' => $observacion === '' ? null : mb_substr($observacion, 0, 200),
 				'observacion' => $observacion === '' ? null : $observacion,
 				'nombre_retira' => $retira === '' ? null : $retira,   // migración 20261112120000 (sin la columna no se graba)
+				'numero_atencion_web' => $numeroAtencion,   // migración 20261204043000 (sin la columna no se graba)
+				'origen_web' => isset($p['origen_web']) && $p['origen_web'] === 'totem' ? 'totem' : null,   // migración del tótem (fase 4)
 				'es_cortesia' => $esCortesia,
 				'venta_directa' => !$idMesa,
 				'fecha_vencimiento' => $diaVence,
@@ -2452,6 +2557,7 @@ class Mcaja extends CI_Model
 
 			// El descuento global se reparte entre las líneas según su monto (montos())
 			$idsVenta = array();   // v1.41.0: índice de la línea => id_detalle_venta (para detalle_agregado_web / detalle_promo_web)
+			$bodegaWeb = $this->bodegasWebLineas($db, $config, $cols, $lineas);   // 05-12-2026 (multisucursal)
 			foreach ($lineas as $i => $l) {
 				$ml = $m['lineas'][$i];
 				$descLinea = $ml['descuento'];
@@ -2506,7 +2612,9 @@ class Mcaja extends CI_Model
 					'total_bruto_con_descuento' => $conDesc,
 					'monto_exento' => $ml['exento'] ? $conDesc : 0,
 				// Bodega de la caja (Control de cajas), si detalle_venta tiene la columna; sin bodega en la caja no se informa (como antes)
-				) + ((int)$config['id_bodega_caja'] > 0 ? array('id_bodega' => (int)$config['id_bodega_caja']) : array()), 'id_detalle_venta');
+				) + ((int)$config['id_bodega_caja'] > 0 ? array('id_bodega' => (int)$config['id_bodega_caja']) : array())
+				// 05-12-2026 (multisucursal): la bodega resuelta (caja, producto o sucursal): la usan f_addconsolidado y registrarStockVenta
+				+ (!empty($bodegaWeb[$i]) ? array('id_bodega_web' => $bodegaWeb[$i]) : array()), 'id_detalle_venta');
 			}
 			$this->anotarUniones($db, $lineas, $idsVenta, (int)$idVenta);   // v1.41.0
 
@@ -2688,7 +2796,7 @@ class Mcaja extends CI_Model
 				if (!empty($it['agregados'])) throw new Exception($prod->nombre_producto . ' es una promo de sushi: los extras se eligen dentro de la promo', 400);
 				$sel = $this->eleccionSushi($sushis[$id], $it['sushi'], $prod->nombre_producto);
 				$nota = mb_substr(trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', isset($it['nota']) ? (string)$it['nota'] : '')), 0, 150);
-				$bodegaCaja = !empty($config['id_bodega_caja']) ? (int)$config['id_bodega_caja'] : 0;
+				$bodegaCaja = !empty($config['id_bodega_caja']) ? (int)$config['id_bodega_caja'] : 0;   // 05-12-2026: ver bodegaLinea()
 				$unitario = (int)round((float)$prod->precio);
 				// v1.32.1 (pedido del usuario): precio según el envoltorio (solo por roll). Cada roll va en su línea con el precio
 				// de su envoltorio (el más caro si lleva varios), sin sumar lo adicional de rellenos ni bases; un roll cuyo
@@ -2702,18 +2810,18 @@ class Mcaja extends CI_Model
 				$lineas[] = array(
 					'id_producto' => $id, 'nombre' => $prod->nombre_producto, 'cantidad' => $cantidad,
 					'unitario' => $unitario, 'bruto' => $bruto, 'id_agregado' => 0, 'nota' => $nota, 'segun_stock' => $segunStock,
-					'recetas' => array(array((int)$prod->id_receta, $bodegaCaja ?: (int)$prod->id_bodega)), 'exento' => $exento,
+					'recetas' => array(array((int)$prod->id_receta, $this->bodegaLinea($config, (int)$prod->id_bodega))), 'exento' => $exento,
 					'es_menu' => true, 'id_menu' => 0,
 					'promo_sushi' => true, 'id_producto_promo' => $id,   // v1.45.0: se graba con sus marcas y en detalle_promo_sushi_web
 				);
-				$hijo = function ($o, $cant, $notaLinea, $imprimir) use (&$lineas, &$subtotal, $exento, $id, $idxPromo, $bodegaCaja) {
+				$hijo = function ($o, $cant, $notaLinea, $imprimir) use (&$lineas, &$subtotal, $exento, $id, $idxPromo, $bodegaCaja, $config) {
 					$b = (int)round($o['valor'] * $cant);
 					$o['valor'] = is_float($o['valor']) ? (int)round($o['valor']) : $o['valor'];   // v1.32.1: unitario entero (el total ya va exacto)
 					$subtotal += $b;
 					$lineas[] = array(
 						'id_producto' => $o['id_producto'], 'nombre' => $o['nombre'], 'cantidad' => $cant,
 						'unitario' => $o['valor'], 'bruto' => $b, 'id_agregado' => 0, 'nota' => mb_substr($notaLinea, 0, 250),
-						'segun_stock' => false, 'recetas' => array(array($o['id_receta'], $bodegaCaja ?: $o['id_bodega'])),
+						'segun_stock' => false, 'recetas' => array(array($o['id_receta'], $this->bodegaLinea($config, (int)$o['id_bodega']))),
 						'exento' => $exento, 'ila_de' => $id,
 						'es_detalle_menu' => true, 'id_menu' => 0, 'del_menu' => $idxPromo, 'imprimir' => $imprimir,
 						'promo_sushi' => true, 'id_producto_promo' => $id,   // v1.45.0
@@ -2770,7 +2878,7 @@ class Mcaja extends CI_Model
 				if (!empty($it['agregados'])) throw new Exception($prod->nombre_producto . ' es un menú: no lleva agregados', 400);
 				$elegidosMenu = $this->eleccionMenu($menus[$id], isset($it['menu']) ? $it['menu'] : array(), $prod->nombre_producto);
 				$nota = mb_substr(trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', isset($it['nota']) ? (string)$it['nota'] : '')), 0, 150);
-				$bodega = !empty($config['id_bodega_caja']) ? (int)$config['id_bodega_caja'] : (int)$prod->id_bodega;
+				$bodega = $this->bodegaLinea($config, (int)$prod->id_bodega);   // 05-12-2026: caja, producto o sucursal
 				$unitario = (int)round((float)$prod->precio);
 				$bruto = (int)round($unitario * $cantidad);
 				$subtotal += $bruto;
@@ -2794,7 +2902,7 @@ class Mcaja extends CI_Model
 						'id_producto' => $o['id_producto'], 'nombre' => $o['nombre'], 'cantidad' => $cantComp,
 						'unitario' => $o['adicional'], 'bruto' => $brutoComp, 'id_agregado' => 0, 'nota' => $notaComp,
 						'segun_stock' => false,
-						'recetas' => array(array($o['id_receta'], !empty($config['id_bodega_caja']) ? (int)$config['id_bodega_caja'] : $o['id_bodega'])),
+						'recetas' => array(array($o['id_receta'], $this->bodegaLinea($config, (int)$o['id_bodega']))),
 						'exento' => $exento, 'ila_de' => $id,
 						'es_detalle_menu' => true, 'id_menu' => (int)$menus[$id]['id_menu'], 'del_menu' => $idxMenu,
 						'imprimir' => $o['imprimir'],   // "Imprimir" del producto en el menú (no sale en comandas ni anulaciones)
@@ -2852,8 +2960,9 @@ class Mcaja extends CI_Model
 
 			$comanda[] = array('id_producto' => $id, 'nombre' => $prod->nombre_producto, 'cantidad' => $cantidad, 'nota' => $nota,
 				'agregados' => array_map(function ($a) use ($notaDe) { return $a->nombre_producto . ($notaDe($a) !== '' ? ' » ' . $notaDe($a) : ''); }, $elegidos));
-			// Bodega de la caja (Control de cajas); sin bodega en la caja, la de cada producto (como antes)
-			$bodega = !empty($config['id_bodega_caja']) ? (int)$config['id_bodega_caja'] : (int)$prod->id_bodega;
+			// Bodega de la caja (Control de cajas); sin bodega en la caja, la de cada producto (como antes).
+			// 05-12-2026 (multisucursal): si la del producto es de otra sucursal, la bodega de venta de la sucursal
+			$bodega = $this->bodegaLinea($config, (int)$prod->id_bodega);
 			// v1.42.0 (pedido del usuario: "como el menú, pero con sus propias tablas"):
 			//  - 1 agregado: como siempre, en id_agregado de la fila del producto (su valor y su receta van en esa fila);
 			//  - VARIOS: la fila del producto queda SIN id_agregado y marcada es_con_agregados_web; CADA agregado (también el
@@ -2897,7 +3006,7 @@ class Mcaja extends CI_Model
 				$lineas[] = array(
 					'id_producto' => (int)$a->id_producto, 'nombre' => $a->nombre_producto, 'cantidad' => $cantidad,
 					'unitario' => $valorDe($a), 'bruto' => $bruto, 'id_agregado' => 0, 'nota' => $notaDe($a),
-					'segun_stock' => $segunStock, 'recetas' => array(array((int)$a->id_receta, !empty($config['id_bodega_caja']) ? (int)$config['id_bodega_caja'] : (int)$a->id_bodega)),
+					'segun_stock' => $segunStock, 'recetas' => array(array((int)$a->id_receta, $this->bodegaLinea($config, (int)$a->id_bodega))),
 					'exento' => $exento,
 					'ila_de' => $id,   // v1.20.0: el agregado lleva el ILA de su producto, igual que el exento
 					'del_menu' => $idxProd,   // índice de su producto (para unirlo al grabar)
@@ -3201,6 +3310,15 @@ class Mcaja extends CI_Model
 		$c = $this->columnas($db, array('insumo', 'stock_insumo', 'bodega', 'inventario_turno', 'detalle_inventario_turno'));
 		if (!isset($c['insumo']['inventario_cierre_turno'], $c['stock_insumo'], $c['bodega'], $c['inventario_turno'], $c['detalle_inventario_turno'])) return array();
 
+		// 05-12-2026 (multisucursal): solo las bodegas de la sucursal de la caja (las propias; si no tiene, también las
+		// centrales). Nunca las de otra sucursal. Con una sola sucursal, todas (como antes).
+		$bodegasSuc = '';
+		$this->load->helper('sucursal_empresa');
+		$sucCierre = sucursal_trabajo($db);
+		if ($sucCierre > 0 && es_multisucursal($db) && suc_columna($db, 'bodega', 'id_sucursal_intranet_web')) {
+			$propias = (bool)$this->q($db, 'SELECT 1 FROM bodega WHERE id_sucursal_intranet_web = ? LIMIT 1', array($sucCierre))->row();
+			$bodegasSuc = ' AND s.id_bodega IN (SELECT bs.id_bodega FROM bodega bs WHERE 1 = 1' . sucursal_filtro_sql($db, 'bs.id_sucursal_intranet_web', $sucCierre, $propias) . ')';
+		}
 		// v1.56.2: una sola fila por insumo y bodega con la suma de sus filas de stock (como Inventario y la Caja al vender).
 		// Antes, si un insumo tenía dos filas en la misma bodega, salía dos veces con la misma clave y al cerrar solo se
 		// corregía la primera: el stock total no quedaba igual a lo contado.
@@ -3209,7 +3327,7 @@ class Mcaja extends CI_Model
 				COALESCE(bool_or(COALESCE(s.cantidad_entrada, 0) <> 0 OR COALESCE(s.cantidad_salida, 0) <> 0 OR COALESCE(s.saldo, 0) <> 0), false) AS con_mov
 			FROM insumo i
 			LEFT JOIN umedida um ON um.id_umedida = i.id_umedida_inventario
-			LEFT JOIN stock_insumo s ON s.id_insumo = i.id_insumo
+			LEFT JOIN stock_insumo s ON s.id_insumo = i.id_insumo" . $bodegasSuc . "
 			LEFT JOIN bodega b ON b.id_bodega = s.id_bodega
 			WHERE i.vigente IS NOT FALSE AND i.inventario_cierre_turno IS TRUE
 			GROUP BY i.id_insumo, i.nombre_insumo, um.nombre_umedida, s.id_bodega, b.nombre_bodega
@@ -3217,7 +3335,8 @@ class Mcaja extends CI_Model
 
 		$porInsumo = array();
 		foreach ($filas as $f) $porInsumo[(int)$f->id_insumo][] = $f;
-		$principal = $this->q($db, 'SELECT id_bodega, nombre_bodega FROM bodega ORDER BY id_bodega LIMIT 1')->row();
+		$principal = $this->q($db, 'SELECT b.id_bodega, b.nombre_bodega FROM bodega b WHERE 1 = 1'
+			. ($bodegasSuc !== '' ? sucursal_filtro_sql($db, 'b.id_sucursal_intranet_web', $sucCierre, $propias) : '') . ' ORDER BY b.id_bodega LIMIT 1')->row();
 
 		$res = array();
 		foreach ($porInsumo as $idInsumo => $lista) {
@@ -3395,8 +3514,10 @@ class Mcaja extends CI_Model
 		$colsDetalle = $this->columnas($db, array('detalle_venta'));
 		$colOrigenStock = isset($colsDetalle['detalle_venta']['id_detalle_venta_origen_stock_web']);
 		$stockComanda = $this->columnaStockComanda($db, 'detalle_venta', 'dv');
+		// 05-12-2026 (multisucursal): la NC devuelve a la bodega de donde salió cada línea (detalle_venta.id_bodega_web)
+		$bodegaWebSel = isset($colsDetalle['detalle_venta']['id_bodega_web']) ? 'COALESCE(dv.id_bodega_web, 0)' : '0';
 		$lineas =$this->q($db, "SELECT dv.id_detalle_venta, dv.id_producto, COALESCE(dv.id_agregado, 0) AS id_agregado,
-				$stockComanda AS stock_comanda_web,
+				$stockComanda AS stock_comanda_web, $bodegaWebSel AS id_bodega_web,
 				COALESCE(p.nombre_producto, 'Producto ' || dv.id_producto) || COALESCE(' + ' || pa.nombre_producto, '') AS nombre,
 				dv.cantidad, dv.bruto_un, dv.subtotal, (COALESCE(dv.poriva, 1) = 0) AS exento, COALESCE(dv.porila, 0) AS porila
 			FROM detalle_venta dv
@@ -3436,7 +3557,7 @@ class Mcaja extends CI_Model
 				$ya = min((float)$l->cantidad, $devuelto[$k]);
 				$devuelto[$k] -= $ya;
 			}
-			$res[] = ($bloquear ? array('stock_comanda_web' => $l->stock_comanda_web) : array()) + array(
+			$res[] = ($bloquear ? array('stock_comanda_web' => $l->stock_comanda_web, 'id_bodega_web' => (int)$l->id_bodega_web) : array()) + array(
 				'id_detalle_venta' => (int)$l->id_detalle_venta,
 				'id_producto' => (int)$l->id_producto,
 				'id_agregado' => (int)$l->id_agregado,
@@ -3707,7 +3828,9 @@ class Mcaja extends CI_Model
 					'monto_ila' => -$ml['ila_con_descuento'],
 					'total_bruto_con_descuento' => -$conDesc,
 					'monto_exento' => $ml['exento'] ? -$conDesc : 0,
-				) + ($bodegaNc > 0 ? array('id_bodega' => $bodegaNc) : array()), null);
+				) + ($bodegaNc > 0 ? array('id_bodega' => $bodegaNc) : array())
+				// 05-12-2026 (multisucursal): la misma bodega de la línea vendida
+				+ (!empty($l['id_bodega_web']) ? array('id_bodega_web' => (int)$l['id_bodega_web']) : array()), null);
 			}
 
 			$this->registrarStockVenta($db, $cols, $idVenta, $bodegaNc, true);
@@ -3973,7 +4096,9 @@ class Mcaja extends CI_Model
 
 	private function lineasStock($db, $idVenta, $idBodega = 0, $segunConsolidado = false, $soloComandas = false)
 	{
-		$bodega = 'COALESCE(p.id_bodega, 0)';
+		// 05-12-2026 (multisucursal): la bodega que resolvió la web al vender (id_bodega_web); sin ella, la del producto (como antes)
+		$cdv = $this->columnas($db, array('detalle_venta'));
+		$bodega = isset($cdv['detalle_venta']['id_bodega_web']) ? 'COALESCE(NULLIF(d.id_bodega_web, 0), p.id_bodega, 0)' : 'COALESCE(p.id_bodega, 0)';
 		if ($idBodega > 0) {
 			$bodega = (int)$idBodega;
 		} elseif ($segunConsolidado) {
@@ -4317,8 +4442,10 @@ class Mcaja extends CI_Model
 			LEFT JOIN usuario u ON u.id_usuario = d.id_usuario
 			LEFT JOIN venta v ON v.id_venta = d.id_venta
 			LEFT JOIN tdocumento td ON td.id_tdocumento = v.id_tdocumento
-			WHERE (d.estado NOT IN ('entregado', 'anulado') AND d.fecha > now() - interval '7 days')"
-			. ($todos ? " OR (d.fecha AT TIME ZONE ?)::date = (now() AT TIME ZONE ?)::date" : '') . "
+			WHERE ((d.estado NOT IN ('entregado', 'anulado') AND d.fecha > now() - interval '7 days')"
+			. ($todos ? " OR (d.fecha AT TIME ZONE ?)::date = (now() AT TIME ZONE ?)::date" : '') . ")"
+			// 05-12-2026 (multisucursal): los delivery de cajas de la sucursal de trabajo (y los de cajas sin sucursal)
+			. $this->filtroCajaSucursal($db, 'd.id_caja') . "
 			ORDER BY d.id_delivery DESC LIMIT 300";
 		$binds = array(self::TZ, self::TZ);
 		if ($todos) { $binds[] = self::TZ; $binds[] = self::TZ; }
@@ -4767,6 +4894,9 @@ class Mcaja extends CI_Model
 		$joinPlano .= ' ' . $this->Mtipomesa->joinSql('m', 'tmw');
 		$selPlano .= ', ' . $this->Mtipomesa->nombreSql('m', 'tmw') . ' AS nombre_tipo, '
 			. $this->Mtipomesa->idSql('m') . ' AS id_tipo_mesa';   // v1.22.0: sin tipo = el por defecto
+		// 05-12-2026 (multisucursal): solo los recintos de la sucursal de trabajo (la de la caja; en la app, la del garzón) y los
+		// sin sucursal. Con una sola sucursal, sin filtro (como antes).
+		$filtroSuc = $this->filtroRecintoSucursal($db, 'r');
 		$rows = $this->q($db, "SELECT $selPlano, m.id_mesa, m.disponible, m.bloqueo_caja, m.bloqueo_pedido, COALESCE(m.id_cotizacion, 0) AS ref_cotizacion,
 				COALESCE(r.id_recinto, 0) AS id_recinto, COALESCE(r.nombre_recinto, 'Sin recinto') AS recinto,
 				c.id_cotizacion, c.total, u.nombre_usuario AS atiende,
@@ -4794,7 +4924,7 @@ class Mcaja extends CI_Model
 			WHERE m.vigente IS NOT FALSE AND r.vigente IS NOT FALSE AND m.id_mesa <> ?
 				-- v1.61.2: una mesa sin recinto (o con un recinto que ya no existe) no sale en la Caja, salvo que tenga un
 				-- pedido abierto: así se puede cobrar o anular (queda en el grupo Sin recinto hasta que se libere)
-				AND (r.id_recinto IS NOT NULL OR c.id_cotizacion IS NOT NULL)
+				AND (r.id_recinto IS NOT NULL OR c.id_cotizacion IS NOT NULL)$filtroSuc
 			ORDER BY COALESCE(r.id_recinto, 999999), m.id_mesa", array($directa))->result();
 		$res = array();
 		foreach ($rows as $m) {
@@ -4841,7 +4971,7 @@ class Mcaja extends CI_Model
 		}
 		// También los recintos que aún no tienen mesas
 		$sectores = array();
-		foreach ($this->q($db, 'SELECT id_recinto, nombre_recinto FROM recinto WHERE vigente IS NOT FALSE ORDER BY id_recinto')->result() as $r) {
+		foreach ($this->q($db, 'SELECT r.id_recinto, r.nombre_recinto FROM recinto r WHERE r.vigente IS NOT FALSE' . $filtroSuc . ' ORDER BY r.id_recinto')->result() as $r) {
 			if ($modo === 'directa' && !isset($conMesas[(int)$r->id_recinto])) continue;
 			$sectores[] = array('id' => (int)$r->id_recinto, 'nombre' => $r->nombre_recinto);
 		}
@@ -5155,6 +5285,70 @@ class Mcaja extends CI_Model
 	}
 
 	/**
+	 * 04-12-2026 (tótem): total de un pedido con los precios del servidor, sin grabar nada. Son los mismos pasos de
+	 * registrarVenta (armarLineas, ILA, montos sin descuento) y la misma revisión de stock: lo que se cobra en el tótem
+	 * es lo que después da la venta. Para ApiTotem/validar.
+	 *
+	 * @return array lineas [{id_producto, nombre, cantidad, unitario, total}], total, notas
+	 */
+	public function cotizarDetalle($idLprecio, $detalle, $idTdocumento = 0)
+	{
+		$db = $this->conexion();
+		$config = $this->configuracion($db);
+		$cols = $this->columnas($db, array('venta', 'detalle_venta', 'pago_venta', 'consolidado_ventas', 'tdocumento', 'producto', 'ctacte_cliente',
+			'cotizacion', 'detalle_cotizacion'));
+		$idLprecio = (int)$idLprecio ?: $config['id_lprecio_publico'];
+		list($lineas, $subtotal, $notas) = $this->armarLineas($db, $config, $cols, $detalle, $idLprecio);
+		if ($subtotal <= 0) throw new Exception('El pedido debe tener un monto mayor a cero', 400);
+		foreach ($this->tiposDocumento($db) as $d) {
+			// Boleta y factura exentas: todo el documento es exento (igual que registrarVenta)
+			if ($d['id_tdocumento'] === (int)$idTdocumento && in_array($d['cod_sii'], array(34, 41))) {
+				foreach ($lineas as $i => $l) $lineas[$i]['exento'] = true;
+			}
+		}
+		$lineas = $this->conIla($db, $lineas);
+		$m = $this->montos($lineas, 0, false, $config['por_iva']);
+		$this->validarStock($db, $lineas);
+		$res = array();
+		foreach ($lineas as $l) {
+			$res[] = array('id_producto' => (int)$l['id_producto'], 'nombre' => (string)$l['nombre'], 'cantidad' => (float)$l['cantidad'],
+				'unitario' => (int)round((float)$l['unitario']), 'total' => (int)$l['bruto']);
+		}
+		return array('lineas' => $res, 'total' => (int)$m['total'], 'notas' => $notas);
+	}
+
+	/**
+	 * 04-12-2026: número de atención del día por sucursal (la de la caja en Control de cajas; 0 sin ella). Va dentro de la
+	 * transacción de la venta (UPDATE ... RETURNING: dos cajas a la vez no repiten número) y en un SAVEPOINT: si fallara,
+	 * la venta se graba igual, sin número. $externo: el número que ya trae el pedido (tótem, "A-117").
+	 */
+	private function numeroAtencion($db, $caja, $dia, $externo = '')
+	{
+		$externo = mb_substr(trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', is_scalar($externo) ? (string)$externo : '')), 0, 20);
+		if ($externo !== '') return $externo;
+		if (!$this->columnas($db, array('numero_atencion_web'))) return null;
+		$this->q($db, 'SAVEPOINT numero_atencion');
+		try {
+			$suc = 0;
+			if (!empty($caja->id_control_caja) && $this->columnas($db, array('control_caja'))) {
+				$this->load->helper('sucursal_empresa');
+				$r = $this->q($db, 'SELECT ' . control_caja_sucursal_sql($db, 'cc') . ' AS s FROM control_caja cc WHERE cc.id_control_caja = ?',
+					array((int)$caja->id_control_caja))->row();
+				$suc = $r ? (int)$r->s : 0;
+			}
+			$r = $this->q($db, 'INSERT INTO numero_atencion_web (fecha, id_sucursal_intranet, ultimo) VALUES (?, ?, 1)
+				ON CONFLICT (fecha, id_sucursal_intranet) DO UPDATE SET ultimo = numero_atencion_web.ultimo + 1 RETURNING ultimo',
+				array(substr((string)$dia, 0, 10), $suc))->row();
+			$this->q($db, 'RELEASE SAVEPOINT numero_atencion');
+			return $r ? (string)(int)$r->ultimo : null;
+		} catch (Throwable $e) {
+			$this->q($db, 'ROLLBACK TO SAVEPOINT numero_atencion');
+			log_message('error', 'Mcaja: no se asignó el número de atención: ' . $e->getMessage());
+			return null;
+		}
+	}
+
+	/**
 	 * v1.59.0: la venta directa deja también su pedido (cotizacion + detalle_cotizacion), como una mesa ya cobrada, en la
 	 * mesa de Configuraciones > "Mesa venta directa" (configuracion.id_mesa_venta_directa), como el POS de escritorio.
 	 * Así los informes que leen pedidos (atención por garzón, productos pedidos) incluyen la venta directa.
@@ -5212,12 +5406,44 @@ class Mcaja extends CI_Model
 	private function validarMesaUsable($m, $db)
 	{
 		if (!$m) throw new Exception('La mesa no existe o no está vigente', 404);
+		$this->exigirMesaDeSucursal($db, $m);   // 05-12-2026 (multisucursal)
 		if ($m->bloqueo_caja === 't' || $m->bloqueo_pedido === 't' || $m->bloqueo_caja === true || $m->bloqueo_pedido === true) {
 			throw new Exception('La mesa ' . (int)$m->id_mesa . ' está bloqueada', 409);
 		}
 		$libre = ($m->disponible === 't' || $m->disponible === true) && !(int)$m->id_cotizacion;
 		if (!$libre && !$this->cotizacionDeMesa($db, (int)$m->id_mesa)) {
 			throw new Exception('La mesa ' . (int)$m->id_mesa . ' figura ocupada pero no tiene un pedido abierto. Libérala primero.', 409);
+		}
+	}
+
+	/**
+	 * 05-12-2026 (multisucursal): condición SQL para ver solo los recintos (alias $r) de la sucursal de trabajo y los sin
+	 * sucursal. '' con una sola sucursal, sin la columna o sin sucursal conocida (como antes).
+	 */
+	private function filtroRecintoSucursal($db, $r = 'r')
+	{
+		$this->load->helper('sucursal_empresa');
+		if (!suc_columna($db, 'recinto', 'id_sucursal_intranet_web')) return '';
+		return sucursal_filtro_sql($db, "$r.id_sucursal_intranet_web");
+	}
+
+	/** 05-12-2026 (multisucursal): condición SQL para lo grabado por cajas (id de caja en $exprIdCaja) de la sucursal de trabajo. */
+	private function filtroCajaSucursal($db, $exprIdCaja)
+	{
+		$this->load->helper('sucursal_empresa');
+		return sucursal_filtro_sql($db, sucursal_de_id_caja_sql($db, $exprIdCaja));
+	}
+
+	/** 05-12-2026 (multisucursal): una mesa de un recinto de otra sucursal no se usa en esta caja ni desde la app de otra sucursal. */
+	private function exigirMesaDeSucursal($db, $m)
+	{
+		$this->load->helper('sucursal_empresa');
+		if (empty($m->id_recinto) || !suc_columna($db, 'recinto', 'id_sucursal_intranet_web') || !es_multisucursal($db)) return;
+		$s = sucursal_trabajo($db);
+		if ($s <= 0) return;
+		$r = $this->q($db, 'SELECT COALESCE(id_sucursal_intranet_web, 0) AS s FROM recinto WHERE id_recinto = ?', array((int)$m->id_recinto))->row();
+		if ($r && (int)$r->s > 0 && (int)$r->s !== $s) {
+			throw new Exception('Esa mesa es de otra sucursal (' . (nombre_sucursal_base($db, (int)$r->s) ?: (int)$r->s) . ')', 409);
 		}
 	}
 
@@ -5236,6 +5462,17 @@ class Mcaja extends CI_Model
 		$cols = $this->columnas($db, array('cotizacion', 'detalle_cotizacion', 'detalle_venta', 'producto'));
 		// v1.52.0: Configuraciones > Inventario. Sin marcar, la línea queda sin consumo y los insumos salen al cobrar.
 		$stockAlEnviar = !empty($config['stock_al_enviar_comanda']);
+		// 05-12-2026 (multisucursal, decisión 2): lo que se descuenta AL PEDIR sale de la sucursal de quien pide (su sucursal
+		// de trabajo), no de la bodega de una caja; lo que se descuenta AL PAGAR sigue la configuración de la caja que cobra.
+		// Con una sola sucursal, como antes.
+		if ($stockAlEnviar && !empty($config['multisucursal'])) {
+			$sucPide = sucursal_trabajo($db);
+			if ($sucPide > 0) {
+				$config['id_bodega_caja'] = 0;
+				$config['id_sucursal_venta'] = $sucPide;
+				$config['id_bodega_venta_sucursal'] = sucursal_config($db, $sucPide)['id_bodega_venta'];
+			}
+		}
 		if ($stockAlEnviar && !isset($cols['detalle_cotizacion']['stock_comanda_web'], $cols['detalle_venta']['stock_comanda_web'])) {
 			throw new Exception('El descuento de insumos está pendiente de actualizar. Vuelve a iniciar sesión e intenta otra vez.', 503);
 		}
@@ -5274,12 +5511,19 @@ class Mcaja extends CI_Model
 					'venta_directa' => false, 'index_comensal' => 0,
 					'id_canal_venta' => $this->primerId($db, 'canal_venta', 'id_canal_venta', 1),
 					'nombre_computador' => self::COMPUTADOR,
+					// 04-12-2026: sucursal donde se tomó el pedido (monitor de cocina); insertar() la omite sin la migración
+					'id_sucursal_intranet_web' => $this->sucursalPedido($db, $caja) ?: null,
 				), 'id_cotizacion');
 				$this->q($db, 'UPDATE mesa SET disponible = false, id_cotizacion = ?, id_garzon = ? WHERE id_mesa = ?', array($idCot, (int)$idUsuario, $idMesa));
 			}
+			// 04-12-2026: pedido abierto sin sucursal (lo abrió el POS de escritorio o antes de la migración): la de este envío
+			if ($cot && isset($cols['cotizacion']['id_sucursal_intranet_web']) && ($suc = $this->sucursalPedido($db, $caja)) > 0) {
+				$this->q($db, 'UPDATE cotizacion SET id_sucursal_intranet_web = ? WHERE id_cotizacion = ? AND COALESCE(id_sucursal_intranet_web, 0) = 0',
+					array($suc, $idCot));
+			}
 			kardex_contexto($db, 'comanda', $idUsuario, $idCot);
 			if ($stockAlEnviar) {
-				$consumos = $this->guardarStockComanda($db, $lineas, $config['id_bodega_venta']);
+				$consumos = $this->guardarStockComanda($db, $lineas, $this->bodegaVentaDefecto($config));   // 05-12-2026: la de la sucursal
 			} else {
 				$this->validarStock($db, $lineas);
 				$consumos = array_fill(0, count($lineas), null);
@@ -5325,6 +5569,10 @@ class Mcaja extends CI_Model
 		// imprimió); la web, la API móvil y el POS sí la ponen al imprimir. Sin esa columna no se puede: se ignora.
 		$forzar = $config['comandas_app_forzar'] && isset($cols['detalle_cotizacion']['fecha_hora_impresion']);
 		$pendiente = $forzar ? '(d.impreso IS NOT TRUE OR d.fecha_hora_impresion IS NULL)' : 'd.impreso IS NOT TRUE';
+		// 05-12-2026 (multisucursal): cada caja toma solo las comandas de los pedidos de su sucursal (y los sin sucursal)
+		$this->load->helper('sucursal_empresa');
+		$sucPedido = sucursal_filtro_sql($db, sucursal_pedido_sql($db, 'c', 'rs'));
+		$joinSuc = $sucPedido !== '' ? 'LEFT JOIN mesa ms ON ms.id_mesa = c.id_mesa LEFT JOIN recinto rs ON rs.id_recinto = ms.id_recinto' : '';
 		$db->trans_begin();
 		try {
 			$this->q($db, 'SET LOCAL TIME ZONE ' . $db->escape(self::TZ));
@@ -5336,10 +5584,11 @@ class Mcaja extends CI_Model
 				LEFT JOIN producto p ON p.id_producto = d.id_producto
 				LEFT JOIN producto pa ON pa.id_producto = d.id_agregado AND d.id_agregado > 0
 				LEFT JOIN usuario u ON u.id_usuario = c.id_usuario
+				$joinSuc
 				WHERE d.desde_android IS TRUE AND $pendiente
 					AND d.vigente IS NOT FALSE AND d.esanulado IS NOT TRUE AND d.eseliminado IS NOT TRUE
 					AND c.pagado IS NOT TRUE AND c.vigente IS NOT FALSE AND c.esanulado IS NOT TRUE AND c.eseliminado IS NOT TRUE
-					AND COALESCE(d.fecha_movimiento, c.fecha_transaccion) > now() - interval '3 hours'
+					AND COALESCE(d.fecha_movimiento, c.fecha_transaccion) > now() - interval '3 hours'$sucPedido
 				ORDER BY d.id_detalle_cotizacion
 				LIMIT 300
 				FOR UPDATE OF d SKIP LOCKED")->result();
@@ -5489,6 +5738,28 @@ class Mcaja extends CI_Model
 		return $this->insertar($db, $cols, 'detalle_cotizacion', $d, 'id_detalle_cotizacion');
 	}
 
+	/**
+	 * 04-12-2026: sucursal (de la intranet) donde se toma un pedido de mesa: la de la caja abierta (Control de cajas) o, sin
+	 * caja (app de garzones, que no exige caja abierta), la sucursal con que inició sesión el usuario o el garzón. 0 si no se
+	 * sabe. La usa el monitor de cocina cuando el recinto de la mesa no tiene sucursal (libraries/Kds_resto.php).
+	 */
+	/** 05-12-2026: sucursal de la caja abierta (Control de cajas) o, sin caja de control, la del usuario. Monitor de cocina en la Caja. */
+	public function sucursalCaja($caja)
+	{
+		return $this->sucursalPedido($this->conexion(), $caja);
+	}
+
+	private function sucursalPedido($db, $caja)
+	{
+		if ($caja && !empty($caja->id_control_caja) && $this->columnas($db, array('control_caja'))) {
+			$this->load->helper('sucursal_empresa');
+			$r = $this->q($db, 'SELECT ' . control_caja_sucursal_sql($db, 'cc') . ' AS s FROM control_caja cc WHERE cc.id_control_caja = ?',
+				array((int)$caja->id_control_caja))->row();
+			if ($r && (int)$r->s > 0) return (int)$r->s;
+		}
+		return max(0, (int)$this->session->userdata('id_sucursal'));
+	}
+
 	/** Pedido nuevo con los datos de $cot (lista de precios, quien atiende, hora de llegada) para $idMesa. */
 	private function copiarPedido($db, $cot, $idMesa, $idDivpedido)
 	{
@@ -5582,9 +5853,12 @@ class Mcaja extends CI_Model
 	private function mesasAbiertas($db)
 	{
 		if (!$this->tieneMesas($db)) return array();
+		// 05-12-2026 (multisucursal): las de la sucursal de trabajo (y las sin sucursal)
+		$filtroSuc = $this->filtroRecintoSucursal($db, 'r');
 		return array_map('intval', array_column($this->q($db, "SELECT m.id_mesa FROM mesa m JOIN cotizacion c ON c.id_cotizacion = m.id_cotizacion
+			LEFT JOIN recinto r ON r.id_recinto = m.id_recinto
 			WHERE m.id_cotizacion > 0 AND m.vigente IS NOT FALSE AND c.pagado IS NOT TRUE AND c.vigente IS NOT FALSE
-				AND c.eseliminado IS NOT TRUE AND c.esanulado IS NOT TRUE ORDER BY m.id_mesa")->result_array(), 'id_mesa'));
+				AND c.eseliminado IS NOT TRUE AND c.esanulado IS NOT TRUE$filtroSuc ORDER BY m.id_mesa")->result_array(), 'id_mesa'));
 	}
 
 	/** Datos para imprimir la precuenta de una mesa (en la impresora de la caja, antes de pagar). */
@@ -6064,11 +6338,68 @@ class Mcaja extends CI_Model
 			$config['caja_fija_lista'] = !$cc['permitir_cambio_lista'];
 			$config['caja_control'] = $cc;
 		}
+		// 05-12-2026 (multisucursal): sucursal con que se vende (la de la caja; sin caja, la del usuario o garzón) y su
+		// configuración (Configuraciones > Sucursales): lista de precios si la caja no tiene una propia, y bodega de venta
+		// para lo que viene de bodegas de otra sucursal. Con una sola sucursal, nada de esto se usa (como antes).
+		$this->load->helper('sucursal_empresa');
+		$config['multisucursal'] = es_multisucursal($db);
+		$config['id_sucursal_venta'] = 0;
+		$config['id_bodega_venta_sucursal'] = 0;
+		if ($config['multisucursal']) {
+			$suc = $cc ? sucursal_control_caja($db, $cc['id']) : 0;
+			if ($suc <= 0 || !isset(sucursales_base($db)[$suc])) $suc = sucursal_trabajo($db);
+			$config['id_sucursal_venta'] = $suc;
+			$cfgSuc = sucursal_config($db, $suc);
+			$config['id_bodega_venta_sucursal'] = $cfgSuc['id_bodega_venta'];
+			if ((!$cc || $cc['id_lprecio'] <= 0) && $cfgSuc['id_lprecio'] > 0) $config['id_lprecio_publico'] = $cfgSuc['id_lprecio'];
+		}
 		if (!$config['id_lprecio_publico']) {
 			$r = $this->q($db, 'SELECT min(id_lprecio) AS id FROM lprecio')->row();
 			$config['id_lprecio_publico'] = $r ? (int)$r->id : 0;
 		}
 		return $config;
+	}
+
+	/**
+	 * 05-12-2026 (multisucursal): bodega que descuenta una línea. La de la caja (Control de cajas) manda; si no, la del
+	 * producto o receta, salvo que sea de OTRA sucursal: entonces la bodega de venta de la sucursal
+	 * (helpers/sucursal_empresa_helper.php, bodega_para_sucursal). Con una sola sucursal, la del producto (como antes).
+	 */
+	private function bodegaLinea($config, $idBodegaProducto)
+	{
+		if (!empty($config['id_bodega_caja'])) return (int)$config['id_bodega_caja'];
+		if (empty($config['multisucursal'])) return (int)$idBodegaProducto;
+		return bodega_para_sucursal($this->conexion(), (int)$idBodegaProducto, (int)$config['id_sucursal_venta']);
+	}
+
+	/**
+	 * 05-12-2026 (multisucursal): bodega de cada línea de una venta (índice => id_bodega) para detalle_venta.id_bodega_web.
+	 * Las de la Caja traen su bodega en 'recetas'; las de una mesa, la de su producto resuelta para la sucursal. Vacío con
+	 * una sola sucursal o sin la columna: no se informa nada y todo descuenta como antes.
+	 */
+	private function bodegasWebLineas($db, $config, $cols, $lineas)
+	{
+		if (empty($config['multisucursal']) || !isset($cols['detalle_venta']['id_bodega_web'])) return array();
+		$res = array();
+		$faltan = array();
+		foreach ($lineas as $i => $l) {
+			if (!empty($l['recetas'])) $res[$i] = (int)$l['recetas'][0][1];
+			else $faltan[$i] = (int)$l['id_producto'];
+		}
+		if ($faltan) {
+			$bp = array();
+			foreach ($this->q($db, 'SELECT id_producto, COALESCE(id_bodega, 0) AS b FROM producto WHERE id_producto IN ?',
+					array(array_values(array_unique($faltan))))->result() as $r) $bp[(int)$r->id_producto] = (int)$r->b;
+			foreach ($faltan as $i => $idp) $res[$i] = $this->bodegaLinea($config, isset($bp[$idp]) ? $bp[$idp] : 0);
+		}
+		return $res;
+	}
+
+	/** 05-12-2026 (multisucursal): bodega para lo que no tiene bodega propia: la de venta de la sucursal o la de Configuraciones. */
+	private function bodegaVentaDefecto($config)
+	{
+		if (!empty($config['multisucursal']) && !empty($config['id_bodega_venta_sucursal'])) return (int)$config['id_bodega_venta_sucursal'];
+		return (int)$config['id_bodega_venta'];
 	}
 
 	/**

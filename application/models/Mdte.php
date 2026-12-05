@@ -586,8 +586,12 @@ class Mdte extends CI_Model
 			$t = $r ? $r->t : '';
 		}
 		$tipo = dte_auth_tipo($db);
+		$usuario = self::rutUsuario($u);
+		// 04-12-2026: con X-API-Key, Bearer o Token el usuario no va al proveedor (la API Key es de la empresa) y
+		// Configuraciones ya no lo pide: vacío = el RUT de esta empresa. Si hay uno guardado, se usa ese, como antes.
+		if ($tipo !== 'basic' && $usuario === '') $usuario = $this->rutEmpresaDte($db);
 		return array(
-			'usuario' => self::rutUsuario($u),
+			'usuario' => $usuario,
 			'clave' => $c,
 			'terminal' => $t,
 			'tipo' => $tipo,
@@ -624,6 +628,14 @@ class Mdte extends CI_Model
 		$m = $this->motivoAcceso($a['usuario'], $a['clave'], $a['terminal'], $a['tipo'], $a['token']);
 		if ($m !== '') return $m;
 		return $this->configuracion($db) ? '' : 'El usuario de Acceso facturación no es el RUT de esta empresa';
+	}
+
+	/** RUT de la empresa (la primera, como configuracion()) sin puntos y con guion; '' si no hay. */
+	public function rutEmpresaDte($db)
+	{
+		$e = $db->query('SELECT rut_empresa, dv_empresa FROM empresa ORDER BY id_empresa LIMIT 1')->row();
+		if (!$e || (float)$e->rut_empresa <= 0) return '';
+		return number_format((float)$e->rut_empresa, 0, '', '') . '-' . strtoupper(trim((string)$e->dv_empresa));
 	}
 
 	/** Usuario de Cloud Apps = RUT sin puntos y con guion: "66.666.666-6" o "666666666" => "66666666-6". */

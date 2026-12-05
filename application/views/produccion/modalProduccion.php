@@ -368,7 +368,7 @@ function cargarInsumosParaProduccion(idInsumoSeleccionado) {
 
 // Cargar bodegas
 function cargarBodegasParaProduccion() {
-    return $.post(base_url + "index.php/Bodegas/ListadoDeBodegas", {}, function (obj) {
+    return $.post(base_url + "index.php/Bodegas/ListadoDeBodegas", { sucursal: 1 }, function (obj) {   // 05-12-2026: las de la sucursal
         var tbl = '<option value="0">-- Seleccione --</option>';
         
         $.each(obj.aaData, function (index, v) {

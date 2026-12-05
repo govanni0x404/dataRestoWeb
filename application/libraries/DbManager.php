@@ -526,6 +526,71 @@ class DbManager
   }
 
   /**
+   * 04-12-2026: abre una conexion APARTE, sin la pagina de error de CI3 (db_debug FALSE), para saber si se puede
+   * entrar a una base antes de usarla. No queda en el pool: quien la pide la cierra ($db->close()).
+   *
+   * Lo usa el login (ConexionesTenant::probarBase) para explicar en una vista por que no se puede entrar, en vez
+   * de "No se pudo completar la operacion". get() no cambia.
+   *
+   * @param string $detalle  (salida) el aviso de PostgreSQL cuando no se pudo; solo para el log
+   * @return CI_DB_query_builder|null
+   */
+  public function conectarSinError($servidorKey, $database, &$detalle = null)
+  {
+    $detalle = '';
+    $servidorKey = trim((string) $servidorKey);
+    $database = trim((string) $database);
+    if ($servidorKey === '' || $database === '' || !isset($this->servers[$servidorKey])) {
+      $detalle = 'servidor o base vacios, o servidor fuera del diccionario';
+      return null;
+    }
+    if (!function_exists('pg_connect')) {
+      $detalle = 'Call to undefined function pg_connect(): falta la extension pgsql de PHP';
+      return null;
+    }
+
+    $cfg = $this->buildConfig($this->servers[$servidorKey], $database, ['db_debug' => FALSE, 'pconnect' => FALSE]);
+
+    // Sin usuario la clave del servidor no tiene datos: faltan sus variables de entorno (SetEnv de Apache o .env.php).
+    // Se dice cuáles faltan, nunca sus valores.
+    if (trim((string) ($cfg['username'] ?? '')) === '') {
+      $faltan = [];
+      foreach (['hostname' => 'HOSTNAME', 'username' => 'USERNAME', 'password' => 'PASSWORD'] as $campo => $sufijo) {
+        if (trim((string) ($cfg[$campo] ?? '')) === '') {
+          $faltan[] = 'MIPDV_DB_' . $this->_normalizeServerKeyForEnv($servidorKey) . '_' . $sufijo;
+        }
+      }
+      $detalle = 'servidor sin datos de conexion: faltan ' . implode(', ', $faltan) . ' en el entorno';
+      return null;
+    }
+
+    // El aviso de pg_connect() trae el motivo (clave rechazada, base inexistente, sin respuesta...): se captura aqui
+    // para que no salga por pantalla ni por el manejador de CI3.
+    $avisos = [];
+    set_error_handler(function ($nivel, $mensaje) use (&$avisos) {
+      $avisos[] = (string) $mensaje;
+      return true;
+    }, E_WARNING);   // solo avisos: las deprecaciones de PHP 8 siguen su camino normal
+    $db = null;
+    try {
+      $db = $this->CI->load->database($cfg, TRUE);
+    } catch (Throwable $e) {
+      $avisos[] = $e->getMessage();
+      $db = null;
+    } finally {
+      restore_error_handler();
+    }
+
+    if (!is_object($db) || empty($db->conn_id)) {
+      $detalle = $avisos ? implode(' | ', $avisos) : 'no se pudo abrir la conexion (sin detalle)';
+      // Nunca la clave en el log
+      $detalle = preg_replace('/password\s*=\s*\S+/i', 'password=***', $detalle);
+      return null;
+    }
+    return $db;
+  }
+
+  /**
    * Publica la identidad de la aplicacion en variables de sesion de PostgreSQL.
    *
    * Nombres: mipdv.id_usuario, mipdv.nombre_usuario, mipdv.origen, mipdv.ip.

@@ -69,6 +69,8 @@ class MapiMovil extends CI_Model
 			'nombre_conexion' => $fila->nombre_conexion,
 			'db_server' => $con['db_server'],
 			'bd_name' => $con['bd_name'],
+			// 04-12-2026: sucursal de la intranet del usuario (va en el token: pedidos sin caja abierta → monitor de cocina)
+			'id_sucursal' => isset($fila->id_sucursal) ? (int)$fila->id_sucursal : 0,
 		);
 	}
 

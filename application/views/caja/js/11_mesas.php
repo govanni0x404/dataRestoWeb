@@ -144,6 +144,7 @@
 				$g.append($c);
 			});
 			ajustarAltoPlano(todas);
+			kdsPintarMesas();   // 05-12-2026: estado de cocina (monitor de cocina) en cada mesa con pedido (js/17_monitor_cocina.php)
 		}
 		function renombrarMesa(id) {
 			var m = $.grep(mesasLista, function (x) { return x.id_mesa === id; })[0];

@@ -201,7 +201,7 @@ class Mcontrolcaja extends CI_Model
 				'turno' => $f->turno ? array('id_caja' => (int)$f->turno, 'usuario' => $f->turno_usuario, 'desde' => $f->turno_desde) : null,
 			);
 		}
-		return array('cajas' => $cajas, 'listas' => $this->listas(), 'bodegas' => $this->bodegas(), 'lista_publica' => $this->listaPublica(),
+		return array('cajas' => $cajas, 'listas' => $this->listas(), 'bodegas' => $this->bodegas($idSucursal), 'lista_publica' => $this->listaPublica(),
 			'pago_electronico' => $conPago, 'maquinas_pago' => $this->Mpagoelectronico->opciones());
 	}
 
@@ -215,6 +215,12 @@ class Mcontrolcaja extends CI_Model
 		if (!$this->q('SELECT 1 FROM control_caja WHERE id_control_caja = ?', array($id))->row()) throw new Exception('La caja no existe', 404);
 		if ($idLprecio > 0 && !$this->q('SELECT 1 FROM lprecio WHERE id_lprecio = ?', array($idLprecio))->row()) throw new Exception('La lista de precios no existe', 400);
 		if ($idBodega > 0 && !$this->q('SELECT 1 FROM bodega WHERE id_bodega = ?', array($idBodega))->row()) throw new Exception('La bodega no existe', 400);
+		// 05-12-2026 (multisucursal): la bodega de una caja es de su sucursal o central
+		if ($idBodega > 0) {
+			$this->load->helper('sucursal_empresa');
+			$sc = sucursal_control_caja($this->db(), $id);
+			if ($sc > 0 && !bodega_permitida($this->db(), $idBodega, $sc)) throw new Exception('Esa bodega es de otra sucursal', 400);
+		}
 		$this->q('UPDATE control_caja SET id_lprecio = ?, id_bodega = ?, permitir_cambio_lprecio_caja = ? WHERE id_control_caja = ?',
 			array($idLprecio, $idBodega, $permitir ? 't' : 'f', $id));
 		if ($idPagoElectronico !== null) {
@@ -285,12 +291,17 @@ class Mcontrolcaja extends CI_Model
 		return $this->q('SELECT id_lprecio, nombre_lprecio FROM lprecio ORDER BY nombre_lprecio')->result_array();
 	}
 
-	private function bodegas()
+	private function bodegas($idSucursal = null)
 	{
-		$q = 'SELECT id_bodega, nombre_bodega FROM bodega';
+		$q = 'SELECT b.id_bodega, b.nombre_bodega FROM bodega b WHERE 1 = 1';
 		$c = $this->q("SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'bodega' AND column_name = 'vigente'")->row();
-		if ($c) $q .= ' WHERE vigente IS NOT FALSE';
-		return $this->q($q . ' ORDER BY nombre_bodega')->result_array();
+		if ($c) $q .= ' AND b.vigente IS NOT FALSE';
+		// 05-12-2026 (multisucursal): las bodegas de la sucursal de las cajas que se muestran y las centrales
+		if ($idSucursal !== null && (int)$idSucursal > 0) {
+			$this->load->helper('sucursal_empresa');
+			$q .= bodega_filtro_sql($this->db(), 'b', (int)$idSucursal);
+		}
+		return $this->q($q . ' ORDER BY b.nombre_bodega')->result_array();
 	}
 
 	/** Nombre de la lista pública de Configuraciones (la que usa una caja sin lista propia). */

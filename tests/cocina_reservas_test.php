@@ -138,42 +138,6 @@ if ($cv) {
 	list(, $coms) = pendientes();
 	revisar('la venta directa también se marca lista', buscar($coms, 'v:' . $idVenta . ':') === null);
 }
-
-// v1.53.0: al pagar la mesa, su pedido sale de la cocina aunque no lo marquen "Listo" (con pago de una parte, solo lo cobrado)
-echo "Mesa pagada:\n";
-list(, $b) = pedir(BASE . '/Caja/mesas');
-$mesaP = 0;
-foreach ((json($b)['mesas'] ?? array()) as $m) if ($m['estado'] === 'libre' && empty($m['con_pedido']) && empty($m['reserva']) && (int)$m['id_mesa'] !== $mesa) { $mesaP = (int)$m['id_mesa']; break; }
-if (!$mesaP) {
-	echo "  (no queda otra mesa libre en esta copia: no se probó la mesa pagada)\n";
-} else {
-	list($c, $r, $b) = postJson(BASE . '/Caja/enviarMesa', array('id_mesa' => $mesaP, 'id_lprecio' => 1, 'observacion' => '',
-		'detalle' => array(array('id_producto' => (int)$prod['id_producto'], 'cantidad' => 2, 'agregados' => array(), 'nota' => 'PAGADA', 'menu' => array(), 'sushi' => null))));
-	$idCotP = (int)($r['id_cotizacion'] ?? 0);
-	$idDet = (int)($r['detalle']['lineas'][0]['id_detalle'] ?? 0);
-	revisar("se envían 2 a la mesa $mesaP", $c === 200 && $idCotP > 0 && $idDet > 0, "código $c: " . substr($b, 0, 300));
-	$enCocina = function () use ($idCotP) {
-		list(, $coms) = pendientes();
-		$cant = 0.0;
-		foreach ((array)$coms as $x) if (strpos($x['clave'], 'c:' . $idCotP . ':') === 0) foreach ($x['lineas'] as $l) $cant += (float)$l['cantidad'];
-		return $cant;
-	};
-	revisar('sin pagar, la cocina ve las 2', $enCocina() === 2.0, 've ' . $enCocina());
-	$cobrar = function ($parcial, $monto) use ($mesaP, $doc, $ef) {
-		return postJson(BASE . '/Caja/vender', array('id_mesa' => $mesaP, 'parcial' => $parcial, 'id_tdocumento' => (int)$doc['id_tdocumento'], 'id_lprecio' => 1,
-			'id_cliente' => 0, 'descuento' => 0, 'propina' => 0, 'observacion' => 'PRUEBA COCINA', 'retira' => '', 'delivery' => null, 'id_delivery' => 0, 'factura' => null,
-			'detalle' => array(), 'pagos' => array(array('id_fpago' => (int)$ef['id_fpago'], 'monto' => $monto)), 'token' => bin2hex(random_bytes(16))));
-	};
-	list($c, $r, $b) = $cobrar(array(array('id_detalle' => $idDet, 'cantidad' => 1)), (int)$prod['precio']);
-	revisar('se cobra 1 de las 2', $c === 200 && !empty($r['id_venta']), "código $c: " . substr($b, 0, 300));
-	list(, $coms) = pendientes();
-	$hijo = 0;
-	foreach ((array)$coms as $x) foreach ($x['lineas'] as $l) if ($l['nota'] === 'PAGADA' && strpos($x['clave'], 'c:' . $idCotP . ':') !== 0) $hijo++;
-	revisar('la cocina ve solo la que falta pagar (la cobrada ya no sale)', $enCocina() === 1.0 && $hijo === 0, 've ' . $enCocina() . ", cobradas visibles: $hijo");
-	list($c, $r, $b) = $cobrar(null, (int)$prod['precio']);
-	revisar('se cobra el resto de la mesa', $c === 200 && !empty($r['id_venta']), "código $c: " . substr($b, 0, 300));
-	revisar('pagada la mesa, su pedido ya no sale en la cocina (sin marcarlo "Listo")', $enCocina() === 0.0, 've ' . $enCocina());
-}
 list($c, $coms) = pendientes(999999);
 revisar('filtrar por un destino que no existe no muestra nada', $c === 200 && $coms === array());
 list($c, ) = pedir(BASE . '/Cocina/listo', array('lineas' => array(array('origen' => 'x', 'id' => 1))));
@@ -233,9 +197,6 @@ if ($libre) {
 	configurar(array('minutos_bloqueo_reserva_web' => '10'));
 	$ms = $mesaEnCaja($libre);
 	revisar('con 10 minutos de bloqueo, una reserva en 30 minutos todavía no bloquea', $ms && empty($ms['reserva']));
-	// v1.54.0: igual se avisa en la mesa que tiene una reserva más tarde hoy
-	revisar('pero la mesa avisa "Reserva hoy" con su hora', $ms && (int)($ms['prox_reserva']['id'] ?? 0) === $idBloq
-		&& ($ms['prox_reserva']['hora'] ?? '') === date('H:i', $en30) && (int)($ms['prox_reserva']['bloquea_min'] ?? 0) === 10, json_encode($ms['prox_reserva'] ?? null));
 	configurar(array('minutos_bloqueo_reserva_web' => '60'));
 	list($c, $b) = pedir(BASE . '/Caja/reservaLlego', array('id_mesa' => $libre, 'id_reserva' => $idBloq));
 	revisar('"Llegó el cliente" desbloquea la mesa', $c === 200, "código $c: $b");

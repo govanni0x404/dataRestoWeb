@@ -199,7 +199,7 @@
     <link href="<?php echo base_url() ?>assets/plugins/sweetalert/sweetalert.css" rel="stylesheet" type="text/css" />
     <link href="<?php echo base_url() ?>/assets/plugins/select2/select2.css" rel="stylesheet" />
     <link href="<?php echo base_url() ?>/assets/plugins/date-range-picker/daterangepicker.css" rel="stylesheet" />
-    <link href="<?php echo base_url() ?>assets/dist/css/theme.css?v=32" rel="stylesheet" type="text/css" />
+    <link href="<?php echo base_url() ?>assets/dist/css/theme.css?v=34" rel="stylesheet" type="text/css" />
     <link href="<?php echo base_url() ?>assets/dist/css/tema-f.css?v=9" rel="stylesheet" type="text/css" />
     <link id="restoTemaOscuro" href="<?php echo base_url() ?>assets/dist/css/tema-oscuro.css?v=9" rel="stylesheet" media="screen and (prefers-color-scheme: dark)">
     <link href="<?php echo base_url() ?>assets/dist/css/diseno-responsivo.css?v=3" rel="stylesheet" media="screen">
@@ -699,12 +699,38 @@
                             // Usuario y rol al pie de la barra lateral (escritorio), junto al engranaje de configuración
                             $__nombreUsuarioPie = trim((string)$this->session->userdata('nombre_usuario'));
                             $__nombreRolPie = nombre_rol_web($this);
+                            // 05-12-2026 (multisucursal): sucursal de trabajo (de la intranet). Solo con más de una sucursal en
+                            // la base; un error aquí nunca deja la página sin menú (helpers/sucursal_empresa_helper.php).
+                            $__sucMenu = null;
+                            try {
+                                $this->load->helper(array('tenant', 'sucursal_empresa'));
+                                $__ciSuc = get_instance();
+                                $__dbSuc = get_tenant_db($__ciSuc);
+                                $__debugSuc = $__dbSuc->db_debug;
+                                $__dbSuc->db_debug = FALSE;
+                                if (es_multisucursal($__dbSuc)) {
+                                    $__idSucMenu = sucursal_trabajo($__dbSuc);
+                                    $__sucMenu = array(
+                                        'id' => $__idSucMenu,
+                                        'nombre' => $__idSucMenu > 0 ? nombre_sucursal_base($__dbSuc, $__idSucMenu) : ((int)$this->session->userdata('id_sucursal_trabajo') < 0 ? 'Todas las sucursales' : ''),
+                                        'caja' => isset(sucursales_base($__dbSuc)[sucursal_caja_abierta($__dbSuc, (int)$this->session->userdata('id_usuario'))]),
+                                        'elegida' => (int)$this->session->userdata('id_sucursal_trabajo'),
+                                        'lista' => sucursales_elegibles($__dbSuc),   // todas, o las asignadas al usuario
+                                        'puede' => puede_elegir_sucursal($__dbSuc),
+                                        'todas' => puede_ver_todas_sucursales($__dbSuc),
+                                    );
+                                }
+                                $__dbSuc->db_debug = $__debugSuc;
+                            } catch (Throwable $__e) {
+                                $__sucMenu = null;
+                            }
                             ?>
                             <a class="dropdown-toggle" data-toggle="dropdown" href="#" title="Configuración">
                                 <i class="dropdowm-icon ti-settings"></i>
                                 <span class="t-usuario-pie">
                                     <b><?php echo htmlspecialchars($__nombreUsuarioPie, ENT_QUOTES, 'UTF-8') ?></b>
                                     <?php if ($__nombreRolPie !== '') : ?><small><?php echo htmlspecialchars($__nombreRolPie, ENT_QUOTES, 'UTF-8') ?></small><?php endif; ?>
+                                    <?php if ($__sucMenu && $__sucMenu['nombre'] !== '') : ?><small class="t-sucursal-pie" title="Sucursal de trabajo"><i class="fa fa-map-marker" aria-hidden="true"></i> <?php echo htmlspecialchars($__sucMenu['nombre'], ENT_QUOTES, 'UTF-8') ?></small><?php endif; ?>
                                 </span>
                             </a>
                             <ul class="dropdown-menu dropdown-user">
@@ -722,6 +748,41 @@
                                 ?>
                                 <?php if ($this->session->userdata('id_rol') == 1 && menu_visible('Configuraciones')) : ?>
                                     <li class="active"><a href="<?php echo base_url() ?>index.php/Configuraciones"><i class=""></i>Configuraciones</a></li>
+                                <?php endif; ?>
+                                <?php if ($__sucMenu && $__sucMenu['puede']) : ?>
+                                    <li class="t-perfil-apariencia" id="restoOpcionSucursal">
+                                        <label class="sr-only" for="restoSucursalTrabajo">Sucursal de trabajo</label>
+                                        <div class="t-perfil-tema" title="<?php echo $__sucMenu['caja'] ? 'Con tu caja abierta, la Caja trabaja con la sucursal de la caja; lo elegido aquí rige los reportes' : 'Sucursal de trabajo: lo que muestran las bodegas, compras y reportes' ?>">
+                                            <i class="fa fa-map-marker" aria-hidden="true"></i>
+                                            <select id="restoSucursalTrabajo" aria-label="Sucursal de trabajo">
+                                                <option value="0"<?php echo $__sucMenu['elegida'] === 0 ? ' selected' : '' ?>>Mi sucursal (intranet)</option>
+                                                <?php foreach ($__sucMenu['lista'] as $__idS => $__nomS) : ?>
+                                                    <option value="<?php echo (int)$__idS ?>"<?php echo (int)$__idS === (int)$__sucMenu['elegida'] ? ' selected' : '' ?>><?php echo htmlspecialchars($__nomS, ENT_QUOTES, 'UTF-8') ?></option>
+                                                <?php endforeach; ?>
+                                                <?php if ($__sucMenu['todas']) : ?><option value="-1"<?php echo $__sucMenu['elegida'] < 0 ? ' selected' : '' ?>>Todas las sucursales</option><?php endif; ?>
+                                            </select>
+                                            <i class="fa fa-angle-down" aria-hidden="true"></i>
+                                        </div>
+                                    </li>
+                                    <script>
+                                        (function () {
+                                            var sel = document.getElementById('restoSucursalTrabajo');
+                                            if (!sel || !window.fetch) return;
+                                            sel.addEventListener('change', function () {
+                                                sel.disabled = true;
+                                                fetch('<?php echo base_url() ?>index.php/SucursalTrabajo/elegir', {
+                                                    method: 'POST', credentials: 'same-origin',
+                                                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Content-Type': 'application/x-www-form-urlencoded' },
+                                                    body: 'id_sucursal=' + encodeURIComponent(sel.value)
+                                                }).then(function (r) {
+                                                    return r.json().then(function (j) { return { ok: r.ok, j: j }; });
+                                                }).then(function (x) {
+                                                    if (!x.ok) { sel.disabled = false; window.alert((x.j && x.j.error) || 'No se pudo cambiar la sucursal'); return; }
+                                                    location.reload();
+                                                }).catch(function () { sel.disabled = false; window.alert('No se pudo cambiar la sucursal'); });
+                                            });
+                                        })();
+                                    </script>
                                 <?php endif; ?>
                                 <li class="t-perfil-apariencia" id="restoOpcionApariencia" hidden>
                                     <label class="sr-only" for="restoApariencia">Apariencia</label>
@@ -881,7 +942,9 @@
                         $__showSalidaBodega = menu_visible('SalidaBodega');
                         $__showCompras = menu_visible('Compras');
                         $__showInventario = menu_visible('Inventario');
-                        $__showProcesosComprasInv = $__showEntradaBodega || $__showSalidaBodega || $__showCompras || $__showInventario;
+                        // 05-12-2026 (multisucursal): traspasos entre bodegas, solo con más de una sucursal
+                        $__showTraspasoBodega = !empty($__sucMenu) && menu_visible('TraspasoBodega');
+                        $__showProcesosComprasInv = $__showEntradaBodega || $__showSalidaBodega || $__showCompras || $__showInventario || $__showTraspasoBodega;
                         $__showBodega = $__showProcesosComprasInv;   // 11-11-2026: grupo Bodega en la raíz (antes Procesos > Compras e Inventario)
 
                         $__showListaDePrecios = menu_visible('ListaDePrecios');
@@ -955,7 +1018,9 @@
                         $__showMesas = $__isAdmin || menu_visible('Mesas');
                         $__showControlCaja = $__isAdmin || menu_visible('ControlCaja');   // 11-11-2026
                         $__showAparienciaMesas = menu_visible('AparienciaMesas');
-                        $__showHerramientas = $__showPrivilegiosUsuario || $__showMesas || $__showControlCaja || $__showAparienciaMesas;
+                        $__showIntegraciones = $__isAdmin || menu_visible('Integraciones');   // 04-12-2026
+                        $__showMonitorCocina = $__isAdmin || menu_visible('MonitorCocina');   // 04-12-2026
+                        $__showHerramientas = $__showPrivilegiosUsuario || $__showMesas || $__showControlCaja || $__showAparienciaMesas || $__showIntegraciones || $__showMonitorCocina;
 
                         ?>
                         <ul class="nav navbar-nav navbar-left" data-in="" data-out="">
@@ -1261,6 +1326,9 @@
                                         <?php if ($__showInventario) : ?>
                                             <li class="active"><a href="<?php echo base_url() ?>index.php/Inventario"><i class="fa fa-clipboard"></i>Inventario</a></li>
                                         <?php endif; ?>
+                                        <?php if ($__showTraspasoBodega) : ?>
+                                            <li class="active"><a href="<?php echo base_url() ?>index.php/TraspasoBodega"><i class="fa fa-exchange"></i>Traspasos</a></li>
+                                        <?php endif; ?>
                                     </ul>
                                 </li>
                             <?php endif; ?>
@@ -1351,6 +1419,12 @@
                                         <?php endif; ?>
                                         <?php if ($__showAparienciaMesas) : ?>
                                             <li><a href="<?php echo site_url('AparienciaMesas') ?>"><i class="fa fa-paint-brush" aria-hidden="true"></i>Apariencia de mesas</a></li>
+                                        <?php endif; ?>
+                                        <?php if ($__showIntegraciones) : ?>
+                                            <li><a href="<?php echo site_url('Integraciones') ?>"><i class="fa fa-plug" aria-hidden="true"></i>Integraciones</a></li>
+                                        <?php endif; ?>
+                                        <?php if ($__showMonitorCocina) : ?>
+                                            <li><a href="<?php echo site_url('MonitorCocina') ?>"><i class="fa fa-television" aria-hidden="true"></i>Monitor de cocina</a></li>
                                         <?php endif; ?>
                                     </ul>
                                 </li>

@@ -441,7 +441,7 @@ function GrabarIngresoDeCompra() {
     var $btn = $('#GrabaIngresoDeCompra').attr("disabled", true);
     $.ajax({ url: base_url + "index.php/Compras/grabarCompraCompleta", type: 'POST', dataType: 'json',
         data: { compra: { id_proveedor: $('#cboProveedorCompra').val(), id_tdocumento: $('#cboDocumentoCompra').val(),
-            numero_documento: $('#FolioDocumento').val(), fecha: $('#FechaCompra').val() }, detalle: detalleCompra } })
+            numero_documento: $('#FolioDocumento').val(), fecha: $('#FechaCompra').val(), id_bodega: $('#cboBodegaCompra').val() || 0 }, detalle: detalleCompra } })
         .done(function (r) {
             if (!r || !r.ok) {
                 showAppAlert('error', (r && r.error) || 'No se pudo grabar la compra', { duration: 7000, image: base_url + 'assets/img/errorGif.gif' });

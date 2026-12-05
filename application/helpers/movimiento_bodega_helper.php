@@ -22,6 +22,13 @@ function movimiento_bodega_grabar($db, $tipo, $idEsBodega, $idBodega, $detalle, 
 		movimiento_bodega_borrar_vacio($db, $idEsBodega);
 		return array('error' => 'La bodega elegida no existe');
 	}
+	// 05-12-2026 (multisucursal): no se mueve stock de una bodega de otra sucursal
+	$CI = get_instance();
+	$CI->load->helper('sucursal_empresa');
+	if (!bodega_permitida($db, $idBodega)) {
+		movimiento_bodega_borrar_vacio($db, $idEsBodega);
+		return array('error' => 'La bodega elegida es de otra sucursal');
+	}
 
 	// Líneas: insumo existente y cantidad > 0. Se suman las repetidas para revisar el stock de una salida.
 	$lineas = array();

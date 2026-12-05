@@ -23,6 +23,27 @@ class Subrecetas extends CI_Controller
 		$this->pantalla($db, $subreceta);
 	}
 
+	/** 05-12-2026: filas de la tabla (DataTable) de Subrecetas. */
+	public function listado()
+	{
+		$db = get_tenant_db($this);
+		$filas = array();
+		foreach ($this->Msubrecetas->catalogo($db, 0, true) as $s) {
+			$costo = (float)$s['costo_porcion'];
+			$filas[] = array(
+				'id_subreceta' => (int)$s['id_subreceta'],
+				'nombre' => (string)$s['nombre'],
+				'rendimiento' => $this->numeroVisible($s['rendimiento']),
+				'insumos' => is_array($s['insumos'] ?? null) ? count($s['insumos']) : 0,
+				'costo_porcion' => '$' . number_format($costo, 2, ',', '.'),   // igual que la lista anterior
+				'costo_num' => round($costo, 6),
+				'recetas' => (int)$s['recetas'],
+			);
+		}
+		return $this->output->set_content_type('application/json')->set_output(json_encode(array(
+			'disponible' => $this->Msubrecetas->disponible($db), 'data' => $filas)));
+	}
+
 	public function catalogo()
 	{
 		$db = get_tenant_db($this);
@@ -35,6 +56,7 @@ class Subrecetas extends CI_Controller
 	public function guardar()
 	{
 		if ($this->input->method() !== 'post') show_error('Usa el formulario de Subrecetas para guardar.', 405);
+		$ajax = $this->input->is_ajax_request();
 		$db = get_tenant_db($this);
 		$id = max(0, (int)$this->input->post('id_subreceta'));
 		$datos = array(
@@ -64,12 +86,32 @@ class Subrecetas extends CI_Controller
 			if (!$insumos) throw new RuntimeException('Agrega al menos un insumo a la subreceta.');
 
 			$idGuardado = $this->Msubrecetas->grabar($db, $id, $datos, $insumos);
+			// 05-12-2026: la ventana (modal) guarda por AJAX y recibe JSON; sin JavaScript, como antes (vuelve a la pantalla)
+			if ($ajax) return $this->json(200, array('ok' => true, 'id_subreceta' => (int)$idGuardado, 'mensaje' => 'Subreceta guardada.'));
 			$this->session->set_flashdata('subreceta_guardada', 'Subreceta guardada.');
-			redirect(site_url('Subrecetas') . '?id=' . $idGuardado, 'location', 303);
+			redirect(site_url('Subrecetas'), 'location', 303);
 		} catch (RuntimeException $e) {
+			if ($ajax) return $this->json(422, array('error' => $e->getMessage()));
 			$this->output->set_status_header(422);
 			$this->pantalla($db, $datos, $e->getMessage());
+		} catch (Throwable $e) {
+			if (!$ajax) throw $e;
+			log_message('error', 'Subrecetas::guardar: ' . $e->getMessage());
+			return $this->json(500, array('error' => 'No se pudo guardar la subreceta. Intenta de nuevo.'));
 		}
+	}
+
+	private function json($status, $datos)
+	{
+		return $this->output->set_status_header($status)->set_content_type('application/json', 'utf-8')
+			->set_output(json_encode($datos, JSON_UNESCAPED_UNICODE));
+	}
+
+	/** 10.500000 → 10.5 (como se ve en el formulario) */
+	private function numeroVisible($valor)
+	{
+		$texto = is_scalar($valor) ? (string)$valor : '';
+		return strpos($texto, '.') !== false ? rtrim(rtrim($texto, '0'), '.') : $texto;
 	}
 
 	private function pantalla($db, $subreceta, $error = '')
@@ -77,7 +119,6 @@ class Subrecetas extends CI_Controller
 		$this->load->view('menuTop.php', array('nombreUsuario' => $this->session->userdata('nombre_usuario')));
 		$this->load->view('subrecetas/pantalla.php', array(
 			'disponible' => $this->Msubrecetas->disponible($db),
-			'subrecetas' => $this->Msubrecetas->catalogo($db),
 			'insumos' => $this->Mrecetas->llenarCboInsumos(),
 			'subreceta' => $subreceta,
 			'error' => $error,

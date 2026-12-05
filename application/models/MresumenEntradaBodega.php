@@ -33,6 +33,9 @@ class MresumenEntradaBodega extends CI_Model
         join bodega b on eb.id_bodega=b.id_bodega
         join usuario u on eb.id_usuario=u.id_usuario
         where eb.entrada_a_bodega=true and eb.fecha_transaccion between ? and ?";
+        // 05-12-2026 (multisucursal): movimientos de bodegas de la sucursal de los reportes y centrales ('' = todas)
+        $this->load->helper('sucursal_empresa');
+        $q .= reporte_bodega_filtro_sql($this->db, 'eb.id_bodega');
         
         if ($id_usuario > 0) {
             $q = $q . " and u.id_usuario=" . (int)$id_usuario;

@@ -74,6 +74,8 @@ class Ticket_local
 			$this->op('textaling', 'left');
 			$this->texto('Fecha: ' . $v->fecha_texto);
 			$this->texto('Cajero: ' . $v->nombre_usuario);
+			// 04-12-2026: número de atención del día (venta directa y tótem), para llamar al cliente
+			if (!empty($v->numero_atencion_web)) $this->destacado('ATENCION ' . $v->numero_atencion_web, 26, true, 'center');
 			if (!empty($v->nombre_retira)) {
 				// Quien retira el pedido (venta directa): destacado para llamarlo al entregar
 				$this->destacado('RETIRA: ' . mb_strtoupper($v->nombre_retira), 26, true, 'center');   // texto.3: solo centrado

@@ -12,13 +12,14 @@ $origenes = array(
     'devolucion' => 'Devolución',
     'comanda' => 'Comanda enviada',
     'anulacion_comanda' => 'Anulación de comanda',
+    'traspaso' => 'Traspaso entre bodegas',   // 05-12-2026 (multisucursal)
     'otro' => 'Origen sin registrar',
 );
 // v1.58.5: el número de cada origen con su nombre (antes solo "#46")
 $referencias = array(
     'entrada_bodega' => 'Movimiento', 'salida_bodega' => 'Movimiento', 'compra' => 'Compra', 'produccion' => 'Producción',
     'inventario' => 'Inventario', 'cierre' => 'Caja', 'venta' => 'Venta', 'anulacion_venta' => 'Venta', 'devolucion' => 'Venta',
-    'comanda' => 'Pedido', 'anulacion_comanda' => 'Pedido',
+    'comanda' => 'Pedido', 'anulacion_comanda' => 'Pedido', 'traspaso' => 'Traspaso',
 );
 $paginaUrl = static function ($pagina) use ($ruta, $filtros) {
     return $ruta . '?' . http_build_query(array_replace($filtros, array('pagina' => $pagina)));

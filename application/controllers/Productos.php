@@ -116,7 +116,9 @@ class Productos extends CI_Controller
 			echo json_encode(['error' => 'Sesión expirada']);
 			return;
 		}
-		echo json_encode($this->Mproductos->ListadoDeBodega());
+		// 05-12-2026 (multisucursal): sucursal=1 (entradas, salidas, stock, movimientos): solo las bodegas de la sucursal de
+		// trabajo y las centrales. La Carta (bodega del producto) sigue viendo todas.
+		echo json_encode($this->Mproductos->ListadoDeBodega((string)$this->input->post('sucursal') === '1'));
 	}
 
 	public function ListadoDeImpuestos()

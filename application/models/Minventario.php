@@ -44,6 +44,10 @@ class Minventario extends CI_Model {
         if ($id_bodega) {
             $db_tenant->where('i.id_bodega', (int)$id_bodega);
         }
+        // 05-12-2026 (multisucursal): solo los inventarios de bodegas de la sucursal de trabajo y centrales
+        $this->load->helper('sucursal_empresa');
+        $f = bodega_filtro_sql($db_tenant, 'bs');
+        if ($f !== '') $db_tenant->where('i.id_bodega IN (SELECT bs.id_bodega FROM bodega bs WHERE 1 = 1' . $f . ')', null, false);
 
         $db_tenant->order_by('i.fecha_movimiento', 'DESC');
 
@@ -54,7 +58,11 @@ class Minventario extends CI_Model {
     {
         $db_tenant = $this->db();
         $db_tenant->select('id_bodega, nombre_bodega');
-        $db_tenant->from('bodega');
+        $db_tenant->from('bodega b');
+        // 05-12-2026 (multisucursal): las de la sucursal de trabajo y las centrales
+        $this->load->helper('sucursal_empresa');
+        $f = bodega_filtro_sql($db_tenant, 'b');
+        if ($f !== '') $db_tenant->where('1 = 1' . $f, null, false);
         $db_tenant->order_by('nombre_bodega', 'ASC');
         return $db_tenant->get()->result();
     }
@@ -181,6 +189,8 @@ class Minventario extends CI_Model {
         if (!$this->q($db, 'SELECT 1 FROM bodega WHERE id_bodega = ?', array((int)$idBodega))->row()) {
             throw new Exception('La bodega no existe', 400);
         }
+        $this->load->helper('sucursal_empresa');
+        if (!bodega_permitida($db, $idBodega)) throw new Exception('La bodega es de otra sucursal', 400);   // 05-12-2026
     }
 
     private function cabecera($db, $idBodega, $observacion)

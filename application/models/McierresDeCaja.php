@@ -25,7 +25,7 @@ class McierresDeCaja extends CI_Model
 			c.efectivo_fpago as subtotal, c.efectivo_fpago as efectivo, c.efectivo_entregado, c.diferencia, c.propina, COALESCE(u.nombre_usuario, '(usuario borrado)') as cajero, sum(fondo_fijo+c.ventas_local) as total_sistema
 			from caja c
 			left join usuario u on c.id_usuario = u.id_usuario   -- 19-11-2026: también cajas de usuarios borrados
-			where c.fecha between ? and ?
+			where c.fecha between ? and ?" . $this->filtroSucursal() . "
             group by c.id_caja, u.nombre_usuario
 			order by c.id_caja desc";
 
@@ -318,6 +318,13 @@ class McierresDeCaja extends CI_Model
         $b = array($id_caja ? (int)$id_caja : $this->idsCajas($listadoCajas));
         $consulta = $this->db->query($q, $b);
         return $consulta->result();
+    }
+
+    /** 05-12-2026 (multisucursal): cajas (alias c) de la sucursal de los reportes ('' = todas). */
+    private function filtroSucursal()
+    {
+        $this->load->helper(array('tenant', 'sucursal_empresa'));
+        return reporte_caja_filtro_sql(get_tenant_db($this), 'c.id_caja');
     }
 
     // Convierte la lista '1,2,3' de cajas en un array de enteros para usar con IN ?

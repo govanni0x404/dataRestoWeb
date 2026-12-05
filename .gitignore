@@ -54,3 +54,13 @@ instaladores/*.zip
 
 # v1.27.0: respaldos de las bases (Configuraciones > Respaldos): nunca a git
 /backups/
+
+# v1.64.0: copias comprimidas del proyecto (pueden traer claves) y extras de FPDF: nunca a git
+/*.zip
+/fpdf/doc/
+/fpdf/tutorial/
+/fpdf/makefont/
+/fpdf/FAQ.htm
+/fpdf/changelog.htm
+/fpdf/install.txt
+/fpdf/fpdf.css

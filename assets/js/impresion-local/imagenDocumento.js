@@ -8,7 +8,7 @@
  *
  * Pasos:
  * 1. La página se abre en un marco oculto (?imagen=1, sin window.print).
- * 2. Cada hoja (.ticket) se dibuja con html2canvas al ancho del papel (576 puntos en 80 mm, 384 en 58 mm) y se pasa a
+ * 2. Cada hoja (.ticket) se dibuja con html2canvas al ancho del papel (512 puntos en 80 mm, 384 en 58 mm) y se pasa a
  *    blanco y negro puro (la térmica no tiene grises).
  * 3. Se sube al servidor (Caja/subirImagenImpresion), que la guarda 10 minutos.
  * 4. Al agente se le manda img_url con ImagenImpresion/ver/<clave>.png, más avance y corte.
@@ -157,7 +157,9 @@
 			for (var i = 0; i < hojas.length; i++) {
 				var el = hojas[i];
 				var mm = el.offsetWidth / 96 * 25.4;
-				var ancho = mm < 66 ? 384 : 576;   // 58 mm o 80 mm
+				// 04-12-2026: 80 mm a 512 (antes 576). La pos80 del Mac (agente en Python) deja en blanco las imágenes de más de
+				// 512 puntos de ancho, aunque se le avise 576; 512 entra también en las de 576 (sale un poco más angosta).
+				var ancho = mm < 66 ? 384 : 512;   // 58 mm o 80 mm
 				var c = await global.html2canvas(el, {
 					scale: ancho / el.offsetWidth, backgroundColor: '#ffffff', logging: false,
 					windowWidth: doc.documentElement.scrollWidth, windowHeight: doc.documentElement.scrollHeight
@@ -184,6 +186,7 @@
 		var urls = await Promise.all(hojas.map(async function (h) { return subir(opciones.subir, await aBlob(h), opciones); }));
 		tiempos.subida = ms(t0);
 		urls.tiempos = tiempos;   // {pagina, dibujo, subida} en ms
+		urls.ancho = hojas.length ? hojas[0].width : 0;   // 04-12-2026: ancho de la imagen, para el agente (raster_max_width)
 		urls.listo = performance.now();
 		return urls;
 	}
@@ -202,7 +205,8 @@
 			urls.forEach(function (u) { job.img_url(u).feed(3).cut(); });
 		}
 		// Imágenes largas: el agente las descarga y las convierte, le damos más tiempo que a un texto
-		return global.ImpresionLocal.imprimir(destino, job.operaciones, { tiempo: 60000 }).then(function (res) {
+		// 04-12-2026: el ancho del raster es el de la imagen (sin esto, una impresora "pos80" recibía 384 y la imagen salía en blanco)
+		return global.ImpresionLocal.imprimir(destino, job.operaciones, { tiempo: 60000, raster_max_width: urls.ancho || undefined }).then(function (res) {
 			tiempos.impresora = ms(t0);
 			return Object.assign({}, res, { tiempos: tiempos });
 		});

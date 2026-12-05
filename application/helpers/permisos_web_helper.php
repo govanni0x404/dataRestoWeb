@@ -77,6 +77,7 @@ function permisos_web_catalogo()
 			'EntradaBodega' => 'Entrada a bodega',
 			'SalidaBodega' => 'Salida de bodega',
 			'Inventario' => 'Inventario',
+			'TraspasoBodega' => 'Traspasos entre bodegas',   // 05-12-2026 (multisucursal)
 		),
 		'Consultas' => array(
 			'InsumosPorBodega' => 'Stock de insumos',
@@ -99,6 +100,11 @@ function permisos_web_catalogo()
 			'Mesas' => 'Mesas',
 			'ControlCaja' => 'Control de cajas',
 			'AparienciaMesas' => 'Apariencia de mesas',
+			'Integraciones' => 'Integraciones (tótem)',   // 04-12-2026
+			'MonitorCocina' => 'Monitor de cocina (KDS)',   // 04-12-2026
+			// 05-12-2026 (multisucursal, decisión 7): no es una pantalla; con más de una sucursal, deja elegir cualquier
+			// sucursal en el menú y ver "Todas las sucursales" en los reportes (gerencia y administradores siempre pueden)
+			'TodasLasSucursales' => 'Ver todas las sucursales (con más de una sucursal)',
 		),
 		'Configuración' => array(
 			'Configuraciones' => 'Configuraciones',
@@ -109,7 +115,7 @@ function permisos_web_catalogo()
 /** Módulos que con la regla antigua exigían permiso explícito. */
 function permisos_web_sensibles()
 {
-	return array('usuario', 'privilegiosusuario', 'configuraciones', 'controlcaja', 'pagoelectronico', 'aparienciamesas');
+	return array('usuario', 'privilegiosusuario', 'configuraciones', 'controlcaja', 'pagoelectronico', 'aparienciamesas', 'integraciones', 'monitorcocina');
 }
 
 /** nombre en minúsculas => true, de todos los módulos del catálogo. */
@@ -187,6 +193,18 @@ function permiso_web($CI, $modulo, $idRol = null)
 	}
 	if (!array_key_exists($k, $a['accesos'])) return !in_array($k, permisos_web_sensibles(), true);
 	return $a['accesos'][$k];
+}
+
+/**
+ * 05-12-2026: permiso que no es una pantalla (ej. TodasLasSucursales): solo si gerencia lo marcó para el rol en
+ * Privilegios. Sin la tabla permiso_web (regla antigua) no lo tiene nadie más que gerencia.
+ */
+function permiso_web_explicito($CI, $modulo, $idRol = null)
+{
+	if ($idRol === null) $idRol = (int)$CI->session->userdata('id_rol');
+	if ((int)$idRol === 1) return true;
+	$a = permisos_web_accesos($CI, (int)$idRol);
+	return $a['modo'] === 'web' && !empty($a['accesos'][strtolower(trim((string)$modulo))]);
 }
 
 /**

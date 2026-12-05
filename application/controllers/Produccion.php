@@ -72,6 +72,13 @@ class Produccion extends CI_Controller
                 $insumo['costo_neto'] = $this->Mproduccion->obtenerCostoPPP($insumo['id_insumo']);
                 $insumo['costo_total'] = round($insumo['costo_neto'] * $insumo['cantidad'], 2);
 
+                // 05-12-2026 (multisucursal): no se descuenta de una bodega de otra sucursal
+                $this->load->helper('sucursal_empresa');
+                if (!bodega_permitida($dbTenant, $insumo['id_bodega'])) {
+                    $dbTenant->trans_rollback();
+                    echo json_encode(array('success' => false, 'message' => 'La bodega de ' . $nombre . ' es de otra sucursal: elige una bodega de esta sucursal o una central'));
+                    return;
+                }
                 // Sin fila de stock en esa bodega, el descuento se perdía (el trigger solo hace UPDATE): se crea en 0
                 $this->Mproduccion->asegurarFilaStock($insumo['id_insumo'], $insumo['id_bodega']);
                 // Obtener stock actual (fila bloqueada hasta terminar: dos producciones a la vez no pisan el saldo)
@@ -134,10 +141,12 @@ class Produccion extends CI_Controller
                 echo json_encode(array('success' => false, 'message' => 'Falta el producto elaborado, su bodega de destino o la cantidad producida (mayor que 0)'));
                 return;
             }
+            $this->load->helper('sucursal_empresa');
             if (!$dbTenant->query('SELECT 1 FROM insumo WHERE id_insumo = ?', array($id_insumo_elaborado))->row()
-                || !$dbTenant->query('SELECT 1 FROM bodega WHERE id_bodega = ?', array($id_bodega_destino))->row()) {
+                || !$dbTenant->query('SELECT 1 FROM bodega WHERE id_bodega = ?', array($id_bodega_destino))->row()
+                || !bodega_permitida($dbTenant, $id_bodega_destino)) {   // 05-12-2026: ni a una bodega de otra sucursal
                 $dbTenant->trans_rollback();
-                echo json_encode(array('success' => false, 'message' => 'El producto elaborado o la bodega de destino no existen'));
+                echo json_encode(array('success' => false, 'message' => 'El producto elaborado o la bodega de destino no existen (o la bodega es de otra sucursal)'));
                 return;
             }
             // El trigger solo hace UPDATE: sin fila de stock en la bodega de destino, la entrada se perdía. Se crea en 0.

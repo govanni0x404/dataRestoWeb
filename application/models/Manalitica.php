@@ -257,6 +257,9 @@ class Manalitica extends CI_Model
 		$folioCot = isset($v['folio_cotizacion']) ? 'COALESCE(v.folio_cotizacion, 0)' : '0';
 		$cortesia = isset($v['es_cortesia']) ? 'v.es_cortesia IS TRUE' : 'false';
 		$filtroCaja = $idCaja > 0 ? ' AND v.id_caja = ' . (int)$idCaja : '';
+		// 05-12-2026 (multisucursal): ventas de cajas de la sucursal de los reportes ('' = todas)
+		$this->load->helper('sucursal_empresa');
+		$filtroCaja .= reporte_caja_filtro_sql($this->db2, 'v.id_caja');
 		// v1.38.2 (pedido del usuario): por el día de cada venta (hora local), no por el día en que se abrió su caja
 		$tz = date_default_timezone_get();
 		if (!in_array($tz, timezone_identifiers_list(), true)) $tz = 'America/Santiago';

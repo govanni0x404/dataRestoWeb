@@ -76,7 +76,7 @@ class Mauditoriacaja extends CI_Model
 					count(*) FILTER (WHERE NOT ($anulada) AND $cortesia) AS cortesias
 				FROM venta v WHERE v.id_caja IN (SELECT id_caja FROM caja WHERE fecha::date BETWEEN ? AND ?) GROUP BY v.id_caja) v ON v.id_caja = c.id_caja
 			$joinAud
-			WHERE c.fecha::date BETWEEN ? AND ?
+			WHERE c.fecha::date BETWEEN ? AND ?" . $this->filtroSucursal('c.id_caja') . "
 			ORDER BY c.id_caja DESC LIMIT 500", $binds);
 		$res = array();
 		foreach ($filas as $f) {
@@ -87,6 +87,13 @@ class Mauditoriacaja extends CI_Model
 			$res[] = $f;
 		}
 		return array('desde' => $de, 'hasta' => $a, 'cajas' => $res, 'bitacora' => $aud);
+	}
+
+	/** 05-12-2026 (multisucursal): lo de cajas de la sucursal de los reportes ('' = todas). */
+	private function filtroSucursal($exprIdCaja)
+	{
+		$this->load->helper(array('tenant', 'sucursal_empresa'));
+		return reporte_caja_filtro_sql(get_tenant_db($this), $exprIdCaja);
 	}
 
 	/** Todo lo de una caja. */
@@ -239,7 +246,7 @@ class Mauditoriacaja extends CI_Model
 				FROM caja_venta_espera e
 				LEFT JOIN usuario ua ON ua.id_usuario = e.id_usuario_cierre
 				LEFT JOIN usuario uc ON uc.id_usuario = e.id_usuario
-				WHERE e.estado = 'anulada' AND e.fecha_cierre::date BETWEEN ? AND ?", array($de, $a)) as $e) {
+				WHERE e.estado = 'anulada' AND e.fecha_cierre::date BETWEEN ? AND ?" . $this->filtroSucursal('COALESCE(NULLIF(e.id_caja_cierre, 0), e.id_caja)'), array($de, $a)) as $e) {
 				$d = json_decode((string)$e['datos'], true);
 				$filas[] = array(
 					'tipo' => 'espera', 'fecha' => $e['fecha'], 'referencia' => 'Venta en espera «' . $e['nombre'] . '»',
@@ -262,7 +269,7 @@ class Mauditoriacaja extends CI_Model
 				LEFT JOIN tdocumento td ON td.id_tdocumento = v.id_tdocumento
 				LEFT JOIN usuario u ON u.id_usuario = $usuario
 				LEFT JOIN cliente cl ON cl.id_cliente = v.id_cliente
-				WHERE COALESCE(v.mensaje_pedido, '') LIKE 'ANULADA%' AND ($fecha)::date BETWEEN ? AND ?
+				WHERE COALESCE(v.mensaje_pedido, '') LIKE 'ANULADA%' AND ($fecha)::date BETWEEN ? AND ?" . $this->filtroSucursal('v.id_caja') . "
 				ORDER BY 5 DESC LIMIT 2000", array($de, $a));
 			foreach ($pg as $d) {
 				$filas[] = array(

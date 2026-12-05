@@ -223,13 +223,18 @@ class Mproductos extends CI_Model
 		return $query;
 	}
 
-	public function ListadoDeBodega()
+	public function ListadoDeBodega($soloSucursal = false)
 	{
 		if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
 			redirect(base_url()); //redireccionar al login
 		}
 		 $this->load->helper('tenant'); $this->db = get_tenant_db($this);
-		$q = "SELECT id_bodega, nombre_bodega from bodega order by nombre_bodega asc";
+		$filtro = '';
+		if ($soloSucursal) {
+			$this->load->helper('sucursal_empresa');
+			$filtro = bodega_filtro_sql($this->db, 'b');   // 05-12-2026 (multisucursal): '' con una sola sucursal
+		}
+		$q = "SELECT b.id_bodega, b.nombre_bodega from bodega b WHERE 1 = 1$filtro order by b.nombre_bodega asc";
 		$query = $this->db->query($q)->result();
 		return $query;
 	}

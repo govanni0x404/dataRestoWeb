@@ -28,12 +28,19 @@
       <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-desktop"></i> Equipos</h3></div>
       <div class="panel-body">
         <table class="table table-bordered no-alinear" id="tablaAgentes">
-          <thead><tr><th>Equipo</th><th>Estado</th><th>Último contacto</th><th>Impresoras que ve</th><th style="width:90px"></th></tr></thead>
+          <?php $sucs = isset($sucursales) ? $sucursales : array(); /* 05-12-2026: multisucursal */ ?>
+          <thead><tr><th>Equipo</th><?php if ($sucs) : ?><th style="width:200px">Sucursal</th><?php endif; ?><th>Estado</th><th>Último contacto</th><th>Impresoras que ve</th><th style="width:90px"></th></tr></thead>
           <tbody>
-          <?php if (!$agentes) : ?><tr><td colspan="5" class="text-center">Aún no hay equipos.</td></tr><?php endif; ?>
+          <?php if (!$agentes) : ?><tr><td colspan="<?php echo $sucs ? 6 : 5 ?>" class="text-center">Aún no hay equipos.</td></tr><?php endif; ?>
           <?php foreach ($agentes as $a) : $imp = json_decode($a->impresoras, true); ?>
             <tr>
               <td><b><?php echo $h($a->nombre); ?></b></td>
+              <?php if ($sucs) : ?>
+              <td><select class="form-control input-sm sel-sucursal-agente" data-id="<?php echo (int)$a->id_agente; ?>" data-antes="<?php echo (int)$a->id_sucursal; ?>">
+                <option value="0">Todas las sucursales</option>
+                <?php foreach ($sucs as $idS => $nomS) : ?><option value="<?php echo (int)$idS; ?>"<?php echo (int)$idS === (int)$a->id_sucursal ? ' selected' : ''; ?>><?php echo $h($nomS); ?></option><?php endforeach; ?>
+              </select></td>
+              <?php endif; ?>
               <td><?php echo $a->conectado === 't' || $a->conectado === true || $a->conectado === '1' ? '<span class="label label-success">Conectado</span>' : '<span class="label label-default">Sin conexión</span>'; ?></td>
               <td><?php echo $h($a->ultimo ?: 'nunca'); ?></td>
               <td><?php echo $h(is_array($imp) ? implode(' · ', $imp) : ''); ?></td>
@@ -44,6 +51,12 @@
         </table>
         <form id="formAgente" class="form-inline" onsubmit="return false">
           <input type="text" id="nombreAgente" class="form-control" maxlength="60" placeholder="Nombre del equipo (ej: Caja)">
+          <?php if ($sucs) : ?>
+          <select id="sucursalAgente" class="form-control" title="Sucursal del equipo: toma solo los trabajos de su sucursal">
+            <option value="0">Todas las sucursales</option>
+            <?php foreach ($sucs as $idS => $nomS) : ?><option value="<?php echo (int)$idS; ?>"<?php echo (int)$idS === (int)$sucursal_trabajo ? ' selected' : ''; ?>><?php echo $h($nomS); ?></option><?php endforeach; ?>
+          </select>
+          <?php endif; ?>
           <button type="button" id="btnAgregarAgente" class="btn btn-success"><i class="fa fa-plus"></i> Agregar equipo</button>
         </form>
         <div id="resultadoAgente" style="display:none; margin-top:14px" class="alert alert-info">
@@ -82,10 +95,21 @@ window.addEventListener('load', function () {
   $('#btnAgregarAgente').on('click', function () {
     var nombre = $.trim($('#nombreAgente').val());
     if (!nombre) { $('#nombreAgente').focus(); return; }
-    $.post(base + 'crear', { nombre: nombre }, null, 'json').done(function (r) {
+    $.post(base + 'crear', { nombre: nombre, id_sucursal: $('#sucursalAgente').val() || 0 }, null, 'json').done(function (r) {
       $('#tokenAgente').val(r.token);
       $('#resultadoAgente').show();
     }).fail(function (x) { showAppAlert('error', (x.responseJSON && x.responseJSON.error) || 'No se pudo crear el equipo'); });
+  });
+  // 05-12-2026 (multisucursal): sucursal del equipo (se guarda al cambiar)
+  $('#tablaAgentes').on('change', '.sel-sucursal-agente', function () {
+    var $s = $(this);
+    $.post(base + 'sucursal', { id_agente: $s.data('id'), id_sucursal: $s.val() }, null, 'json').done(function () {
+      $s.data('antes', $s.val());
+      if (window.toastr) toastr.success('Sucursal del equipo guardada');
+    }).fail(function (x) {
+      $s.val($s.data('antes'));
+      showAppAlert('error', (x.responseJSON && x.responseJSON.error) || 'No se pudo guardar');
+    });
   });
   $('#tablaAgentes').on('click', '.btn-revocar', function () {
     var id = $(this).data('id');

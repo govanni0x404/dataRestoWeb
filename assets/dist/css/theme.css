@@ -595,6 +595,9 @@ body .rep-kpis .statistic-box.rep-kpi-destacado .statistic_icon i { color: var(-
 .checkbox-success input[type="checkbox"]:checked + label::before,
 .checkbox-primary input[type="checkbox"]:checked + label::before { background-color: var(--t-primario); border-color: var(--t-primario); }
 #toTop { background: var(--t-primario) !important; color: #fff; }
+/* 05-12-2026: el botón Volver arriba solo aparece cuando la página ya se bajó (dashboard.js le pone .visible) */
+#toTop { transition: opacity .2s ease, visibility .2s ease; }
+#toTop:not(.visible) { opacity: 0; visibility: hidden; pointer-events: none; }
 .page-loader { background: rgba(246, 241, 232, .6); }
 
 /* =====================================================================
@@ -946,6 +949,8 @@ html body div:has(> canvas#chartProductos), html body div:has(> canvas#chartFami
 html body table .col-t, html body table th.col-t { text-align: left !important; }
 html body table .col-n, html body table th.col-n { text-align: right !important; font-variant-numeric: tabular-nums; white-space: nowrap; }
 html body table .col-c, html body table th.col-c { text-align: center !important; }
+/* 05-12-2026: columna de ID o código (menuFooter.php): angosta, al ancho de su contenido, y al centro */
+html body table .col-id, html body table th.col-id { width: 1% !important; text-align: center !important; white-space: nowrap; font-variant-numeric: tabular-nums; }
 html body table.dataTable thead th.col-n { padding-right: 24px; }
 html body table.dataTable td, html body table.dataTable th { padding-left: 12px; padding-right: 12px; }
 html body table.dataTable thead th.col-n.sorting, html body table.dataTable thead th.col-n.sorting_asc, html body table.dataTable thead th.col-n.sorting_desc { padding-right: 26px; }

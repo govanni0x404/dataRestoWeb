@@ -79,6 +79,22 @@ class Mcompra extends CI_Model
       $db->db_debug = FALSE;
       $cfg = $db->query('SELECT COALESCE(id_bodega_compra, 0) AS b FROM configuracion LIMIT 1')->row();
       $bodega = $cfg ? (int)$cfg->b : 0;
+      // 05-12-2026 (multisucursal): la bodega elegida en la compra (de la sucursal o central) o la de compras de la
+      // sucursal (Configuraciones > Sucursales). Se graba en compra.id_bodega_web y el trigger f_addptocomprado suma ahí.
+      // Con una sola sucursal: la de Configuraciones, como antes.
+      $this->load->helper('sucursal_empresa');
+      $bodegaWeb = null;
+      if (es_multisucursal($db) && suc_columna($db, 'compra', 'id_bodega_web')) {
+          $elegida = (int)($cab['id_bodega'] ?? 0);
+          if ($elegida > 0) {
+              if (!bodega_permitida($db, $elegida)) return array('error' => 'La bodega elegida es de otra sucursal');
+              $bodega = $elegida;
+          } else {
+              $cfgSuc = sucursal_config($db, sucursal_trabajo($db));
+              if ($cfgSuc['id_bodega_compra'] > 0) $bodega = $cfgSuc['id_bodega_compra'];
+          }
+          $bodegaWeb = $bodega;
+      }
       if ($bodega <= 0 || !$db->query('SELECT 1 FROM bodega WHERE id_bodega = ?', array($bodega))->row()) {
           return array('error' => 'Falta la bodega de compras: elígela en Configuraciones > Valores por defecto > Bodega de compra. Sin ella el stock no se puede sumar.');
       }
@@ -96,8 +112,12 @@ class Mcompra extends CI_Model
           $db->trans_rollback();
           return array('code' => 'DUPLICATE', 'error' => 'Esta compra ya está registrada (mismo proveedor, documento y folio), ingresada el ' . $dup->fecha . '.', 'fecha' => $dup->fecha);
       }
-      if ($db->query('INSERT INTO compra (id_proveedor, fecha, id_tdocumento, numero_documento, total, id_usuario) VALUES (?, ?, ?, ?, ?, ?)',
-              array((int)$cab['id_proveedor'], $cab['fecha'] . ' 00:00:00', (int)$cab['id_tdocumento'], (float)$cab['numero_documento'], $total, (int)$idUsuario)) === false) {
+      $insertado = $bodegaWeb !== null
+          ? $db->query('INSERT INTO compra (id_proveedor, fecha, id_tdocumento, numero_documento, total, id_usuario, id_bodega_web) VALUES (?, ?, ?, ?, ?, ?, ?)',
+              array((int)$cab['id_proveedor'], $cab['fecha'] . ' 00:00:00', (int)$cab['id_tdocumento'], (float)$cab['numero_documento'], $total, (int)$idUsuario, $bodegaWeb))
+          : $db->query('INSERT INTO compra (id_proveedor, fecha, id_tdocumento, numero_documento, total, id_usuario) VALUES (?, ?, ?, ?, ?, ?)',
+              array((int)$cab['id_proveedor'], $cab['fecha'] . ' 00:00:00', (int)$cab['id_tdocumento'], (float)$cab['numero_documento'], $total, (int)$idUsuario));
+      if ($insertado === false) {
           log_message('error', 'grabarCompraCompleta cabecera: ' . json_encode($db->error()));
           return $falla('No se pudo grabar la compra: ' . $this->mensajeBase($db));
       }

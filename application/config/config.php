@@ -35,10 +35,22 @@ $hostPedido = isset($_SERVER['HTTP_HOST']) ? strtolower($_SERVER['HTTP_HOST']) :
 // v1.38.4 (pedido del usuario): también cualquier IP de la red local (192.168.x.x, 10.x.x.x, 172.16-31.x.x) con su puerto, para
 // probar desde otro equipo aunque el router le cambie la IP a este (antes solo 192.168.100.163 y volvía a localhost).
 $esIpLocal = (bool)preg_match('/^(192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})(:\d{1,5})?$/', $hostPedido);
-$hostUsado = (in_array($hostPedido, $hostsPermitidos, true) || $esIpLocal) ? $hostPedido : $hostsPermitidos[0];
+// 04-12-2026: también este computador en cualquier puerto (localhost / 127.0.0.1): la web en 8001, la copia de pruebas en
+// 8002 (tests/*), docker en 8082. Antes todo lo que no era :8001 armaba los enlaces con localhost:8001 y la página no
+// cargaba sus imágenes, estilos ni AJAX.
+$esEsteEquipo = (bool)preg_match('/^(localhost|127\.0\.0\.1)(:\d{1,5})?$/', $hostPedido);
+$hostUsado = (in_array($hostPedido, $hostsPermitidos, true) || $esIpLocal || $esEsteEquipo) ? $hostPedido : $hostsPermitidos[0];
 $rutaSitio = isset($_SERVER['SCRIPT_NAME']) ? str_replace(basename($_SERVER['SCRIPT_NAME']), '', $_SERVER['SCRIPT_NAME']) : '/';
-$config['base_url'] = getenv('RESTO_BASE_URL') ?: (($esHttps ? 'https' : 'http') . '://' . $hostUsado . $rutaSitio);
-unset($hostsPermitidos, $hostPedido, $hostUsado, $rutaSitio);
+// Pedido desde este computador o la red local: la dirección es la del pedido (cada copia carga lo suyo), aunque
+// RESTO_BASE_URL diga otra. Con el dominio (VPS) manda RESTO_BASE_URL, como antes.
+$config['base_url'] = (($esEsteEquipo || $esIpLocal) ? '' : getenv('RESTO_BASE_URL'))
+	?: (($esHttps ? 'https' : 'http') . '://' . $hostUsado . $rutaSitio);
+unset($hostsPermitidos, $hostPedido, $hostUsado, $rutaSitio, $esEsteEquipo);
+
+
+// 04-12-2026: desactivada, fijaba localhost:8001 para todo (en :8002 no cargaban las imágenes). La dirección se arma arriba.
+// $config['base_url'] = "http://localhost:8001/";   // v1.20.0: se puede fijar con RESTO_BASE_URL en el .env.php; si no, se arma con el host de la petición (solo si está en la lista de hostsPermitidos).
+
 
 /*
 |--------------------------------------------------------------------------

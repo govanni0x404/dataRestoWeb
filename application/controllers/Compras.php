@@ -18,9 +18,10 @@ class Compras extends CI_Controller
       'nombreUsuario' => $this->session->userdata('nombre_usuario'),
       'idDocCompra' => $this->documentoCompraDefecto(),
     );
+    $data += $this->bodegasCompra();   // 05-12-2026 (multisucursal)
     $this->load->view('menuTop.php', $data);
     // La vista va antes del pie (como en Mesas o Productos) para quedar dentro del área de contenido
-    $this->load->view('compras/compras.php');
+    $this->load->view('compras/compras.php', $data);
     $this->load->view('menuFooter.php');
     // v1.20.1: nuevo proveedor e insumos traen su JavaScript: van después del pie, donde ya está cargado jQuery
     // (antes los cargaba compras.php antes del pie y el navegador daba "$ is not defined")
@@ -87,10 +88,34 @@ class Compras extends CI_Controller
 
     $nivel = error_reporting(0);   // un error de la base no sale como página HTML: se responde el mensaje
     $r = $this->Mcompra->grabarCompraCompleta(array('id_proveedor' => $idProveedor, 'id_tdocumento' => $idDoc,
-      'numero_documento' => (float)$folio, 'fecha' => $fecha), $lineas, (int)$this->session->userdata('id_usuario'));
+      'numero_documento' => (float)$folio, 'fecha' => $fecha,
+      'id_bodega' => (int)($c['id_bodega'] ?? 0)),   // 05-12-2026 (multisucursal): 0 = la de compras de la sucursal o de Configuraciones
+      $lineas, (int)$this->session->userdata('id_usuario'));
     error_reporting($nivel);
     if (isset($r['error'])) set_status_header(isset($r['code']) ? 409 : 400);
     echo json_encode($r);
+  }
+
+  /**
+   * 05-12-2026 (multisucursal): con varias sucursales, la compra elige su bodega (las de la sucursal de trabajo y las
+   * centrales), por defecto la de compras de la sucursal (Configuraciones > Sucursales) o la de Configuraciones. Con una
+   * sola sucursal no se muestra nada y la compra entra a la bodega de compras de siempre.
+   */
+  private function bodegasCompra()
+  {
+    $this->load->helper(array('tenant', 'sucursal_empresa'));
+    $db = get_tenant_db($this);
+    if (!es_multisucursal($db) || !suc_columna($db, 'compra', 'id_bodega_web')) return array('bodegasCompra' => array(), 'idBodegaCompra' => 0);
+    $lista = $db->query('SELECT b.id_bodega, b.nombre_bodega, COALESCE(b.id_sucursal_intranet_web, 0) AS s FROM bodega b WHERE 1 = 1'
+      . bodega_filtro_sql($db, 'b') . ' ORDER BY b.nombre_bodega')->result_array();
+    $cfg = sucursal_config($db, sucursal_trabajo($db));
+    $defecto = $cfg['id_bodega_compra'];
+    if ($defecto <= 0) {
+      $g = $db->query('SELECT COALESCE(id_bodega_compra, 0) AS b FROM configuracion LIMIT 1')->row();
+      $defecto = $g ? (int)$g->b : 0;
+    }
+    if (!in_array($defecto, array_map('intval', array_column($lista, 'id_bodega')), true)) $defecto = $lista ? (int)$lista[0]['id_bodega'] : 0;
+    return array('bodegasCompra' => $lista, 'idBodegaCompra' => $defecto, 'sucursalCompra' => nombre_sucursal_base($db, sucursal_trabajo($db)));
   }
 
   /** La cabecera recién creada sin ninguna línea se borra (quedaba como compra vacía cuando fallaba el detalle). */

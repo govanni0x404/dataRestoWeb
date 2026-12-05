@@ -347,6 +347,96 @@ class ConexionesTenant
 		return $this->conectar($par['srv'], $par['bd'], $overrides);
 	}
 
+	/**
+	 * 04-12-2026: ¿se puede entrar a la base de la empresa? Abre una conexión aparte, sin la página de error de CI3
+	 * ("No se pudo completar la operación"), revisa que se pueda leer la tabla usuario y la cierra.
+	 * El login la llama antes de usar la base: si falla, muestra el motivo en views/login/error_ingreso.php.
+	 *
+	 * @return array ok (bool), motivo (clave de textoMotivoBase()), detalle (aviso de PostgreSQL: solo para el log)
+	 */
+	public function probarBase($dbServer, $bdName)
+	{
+		if (!$this->esValida($dbServer, $bdName)) {
+			return array('ok' => false, 'motivo' => 'servidor_desconocido',
+				'detalle' => sprintf('servidor "%s" fuera del diccionario o base "%s" no válida', (string)$dbServer, (string)$bdName));
+		}
+		$detalle = '';
+		$db = $this->CI->dbmanager->conectarSinError(trim((string)$dbServer), trim((string)$bdName), $detalle);
+		if (!$db) {
+			return array('ok' => false, 'motivo' => self::motivoConexion($detalle), 'detalle' => $detalle);
+		}
+		$res = array('ok' => true, 'motivo' => '', 'detalle' => '');
+		// El aviso de pg_query() (ej. permission denied) no sale por pantalla: el motivo se toma de $db->error()
+		set_error_handler(function () { return true; }, E_WARNING);
+		try {
+			$q = $db->query("SELECT to_regclass('public.usuario') IS NOT NULL AS hay");
+			$fila = $q ? $q->row() : null;
+			if (!$fila) {
+				$e = $db->error();
+				$res = array('ok' => false, 'motivo' => 'consulta', 'detalle' => is_array($e) ? (string)($e['message'] ?? '') : '');
+			} elseif ($fila->hay !== 't' && $fila->hay !== true) {
+				$res = array('ok' => false, 'motivo' => 'sin_tabla_usuario', 'detalle' => 'la base no tiene la tabla public.usuario');
+			} elseif (!$db->query('SELECT 1 FROM usuario LIMIT 1')) {
+				$e = $db->error();
+				$msg = is_array($e) ? (string)($e['message'] ?? '') : '';
+				$res = array('ok' => false, 'motivo' => stripos($msg, 'permission denied') !== false ? 'sin_permiso' : 'consulta', 'detalle' => $msg);
+			}
+		} catch (Throwable $e) {
+			$res = array('ok' => false, 'motivo' => 'consulta', 'detalle' => $e->getMessage());
+		} finally {
+			restore_error_handler();
+		}
+		$db->close();
+		return $res;
+	}
+
+	/** Clasifica el aviso de pg_connect() para explicarlo en pantalla (el texto completo queda en el log). */
+	public static function motivoConexion($detalle)
+	{
+		$d = (string)$detalle;
+		$reglas = array(
+			'sin_extension' => '/undefined function pg_connect/i',
+			'servidor_sin_configurar' => '/servidor sin datos de conexion/i',
+			'credenciales' => '/password authentication failed|no password supplied|authentication failed|role "[^"]*" does not exist/i',
+			'base_inexistente' => '/database "[^"]*" does not exist/i',
+			'acceso_denegado' => '/pg_hba\.conf|no pg_hba/i',
+			'saturado' => '/too many connections|remaining connection slots/i',
+			'servidor_no_encontrado' => '/could not translate host name|Name or service not known|nodename nor servname|Temporary failure in name resolution/i',
+			'sin_respuesta' => '/Connection refused|timeout expired|timed out|No route to host|Network is unreachable|could not connect|server closed the connection|Connection reset/i',
+		);
+		foreach ($reglas as $motivo => $patron) {
+			if (preg_match($patron, $d)) return $motivo;
+		}
+		return 'otro';
+	}
+
+	/**
+	 * Texto para la persona que intenta entrar: [título, qué hacer, ¿sirve reintentar?].
+	 * Sin datos del servidor (como error_db.php en producción): eso queda en el log con la referencia.
+	 */
+	public static function textoMotivoBase($motivo)
+	{
+		$avisar = 'Es un problema de configuración del sistema, no de tu usuario ni de tu contraseña. Avísale a Datamaule con la referencia de abajo.';
+		$textos = array(
+			'sin_respuesta' => array('El servidor de base de datos de tu empresa no respondió.',
+				'Puede ser un corte momentáneo. Espera un minuto y vuelve a intentarlo; si se repite, avísale a Datamaule con la referencia de abajo.', true),
+			'saturado' => array('El servidor de base de datos de tu empresa está con demasiadas conexiones en este momento.',
+				'Espera un minuto y vuelve a intentarlo; si se repite, avísale a Datamaule con la referencia de abajo.', true),
+			'servidor_no_encontrado' => array('No se encontró el servidor de base de datos de tu empresa.', $avisar, false),
+			'credenciales' => array('El servidor de base de datos rechazó la conexión del sistema (usuario o clave de la base).', $avisar, false),
+			'acceso_denegado' => array('El servidor de base de datos no acepta conexiones desde este sistema.', $avisar, false),
+			'base_inexistente' => array('La base de datos registrada para tu empresa no existe en el servidor.', $avisar, false),
+			'sin_tabla_usuario' => array('La base de datos registrada para tu empresa no tiene la tabla de usuarios de DataRestoWeb.', $avisar, false),
+			'sin_permiso' => array('El sistema no tiene permiso para leer los usuarios en la base de datos de tu empresa.', $avisar, false),
+			'consulta' => array('No se pudieron leer los usuarios en la base de datos de tu empresa.', $avisar, false),
+			'servidor_desconocido' => array('El servidor de base de datos de tu empresa no está configurado en este sistema.', $avisar, false),
+			'servidor_sin_configurar' => array('Faltan los datos de conexión al servidor de base de datos de tu empresa en este sistema.', $avisar, false),
+			'sin_extension' => array('Al servidor web le falta el soporte de PostgreSQL.', $avisar, false),
+		);
+		return isset($textos[$motivo]) ? $textos[$motivo]
+			: array('No se pudo abrir la base de datos de tu empresa.', 'Vuelve a intentarlo; si se repite, avísale a Datamaule con la referencia de abajo.', true);
+	}
+
 	// ======================================================================
 	// 3) Diccionario local nombre_conexion -> {srv, bd}
 	// ======================================================================
