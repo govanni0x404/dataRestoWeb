@@ -275,3 +275,28 @@ function opcion_config_activa($CI, $columna)
 	return in_array(strtolower((string)opcion_config_web($CI, $columna)), array('t', 'true', '1'), true);
 }
 
+
+/**
+ * v1.65.0: módulos que se encienden con una casilla de Configuraciones > Cocina y reservas.
+ * controlador en minúsculas => array(columna de configuracion, nombre para el aviso).
+ */
+function modulos_con_casilla()
+{
+	return array(
+		'integraciones' => array('usar_totem_web', 'El tótem'),
+		'monitorcocina' => array('usar_monitor_cocina_web', 'El monitor de cocina'),
+	);
+}
+
+/**
+ * v1.65.0: aviso si el módulo está apagado en Configuraciones; null si se puede usar. Lo usan el menú y hooks/Permisos.php.
+ * Sin la columna (falta la migración) no se esconde: queda como antes de la casilla.
+ */
+function modulo_apagado($CI, $modulo)
+{
+	$m = modulos_con_casilla();
+	$clave = strtolower((string)$modulo);
+	if (!isset($m[$clave])) return null;
+	if (opcion_config_web($CI, $m[$clave][0]) === null || opcion_config_activa($CI, $m[$clave][0])) return null;
+	return $m[$clave][1] . ' está desactivado. Actívalo en Configuraciones > Cocina y reservas.';
+}

@@ -1023,8 +1023,8 @@
                         $__showMesas = $__isAdmin || menu_visible('Mesas');
                         $__showControlCaja = $__isAdmin || menu_visible('ControlCaja');   // 11-11-2026
                         $__showAparienciaMesas = menu_visible('AparienciaMesas');
-                        $__showIntegraciones = $__isAdmin || menu_visible('Integraciones');   // 04-12-2026
-                        $__showMonitorCocina = $__isAdmin || menu_visible('MonitorCocina');   // 04-12-2026
+                        $__showIntegraciones = ($__isAdmin || menu_visible('Integraciones')) && modulo_apagado(get_instance(), 'Integraciones') === null;   // 04-12-2026; v1.65.0: casilla en Configuraciones
+                        $__showMonitorCocina = ($__isAdmin || menu_visible('MonitorCocina')) && modulo_apagado(get_instance(), 'MonitorCocina') === null;   // 04-12-2026; v1.65.0: casilla en Configuraciones
                         $__showHerramientas = $__showPrivilegiosUsuario || $__showMesas || $__showControlCaja || $__showAparienciaMesas || $__showIntegraciones || $__showMonitorCocina;
 
                         ?>

@@ -75,6 +75,12 @@ class Permisos
 		'insumos' => array('Insumos', 'Compras', 'EntradaBodega', 'SalidaBodega', 'Inventario', 'Productos', 'Recetas', 'InsumosPorBodega'),
 		'compras' => array('Compras', 'ResumenDeCompras'),
 		'reservas' => array('Reservas'),   // v1.28.0: nombres y teléfonos de quienes reservan
+		// v1.65.0 (revisión de privilegios): costos, recetas y stock. Antes cualquier rol (ej. garzón) podía pedir
+		// Produccion/obtenerCostoPPP, Recetas/listadoRecetas o Inventario/buscar sin tener esos módulos.
+		'produccion' => array('Insumos'),
+		'recetas' => array('Recetas', 'Productos'),   // Productos usa Recetas/llenarCboInsumos
+		'subrecetas' => array('Recetas'),
+		'inventario' => array('Inventario'),
 	);
 
 	/** Consultas de apoyo: listados y búsquedas de solo lectura. */
@@ -101,6 +107,11 @@ class Permisos
 		}
 		$this->exigirCsrf($CI);
 		if (in_array($clase, self::$libres, true)) return;
+
+		// v1.65.0: tótem y monitor de cocina apagados en Configuraciones: nadie entra (tampoco gerencia) hasta encenderlos
+		$CI->load->helper('permisos_web');
+		$apagado = modulo_apagado($CI, $clase);
+		if ($apagado !== null) $this->negar($CI, 409, $apagado);
 
 		$idRol = (int)$CI->session->userdata('id_rol');
 		if ($idRol === 1) return;

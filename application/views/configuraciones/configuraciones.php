@@ -64,7 +64,10 @@ if (!function_exists('cfg_opciones')) {
                         <div class="tabs">
                             <button class="tablink active" onclick="openTab(event, 'general')"><i class="fa fa-sliders"></i>General</button>
                             <button class="tablink" onclick="openTab(event, 'otras')"><i class="fa fa-cogs"></i>Valores por defecto</button>
+                            <?php // v1.65.0: con el monitor de cocina apagado, la pestaña no se muestra (el servidor tampoco deja mandar a "Monitor")
+                            if (!array_key_exists('usar_monitor_cocina_web', $config) || in_array($config['usar_monitor_cocina_web'] ?? null, array(true, 't', 1, '1'), true)) : ?>
                             <button class="tablink" onclick="openTab(event, 'comandas')"><i class="fa fa-cutlery"></i>Comandas a cocina</button>
+                            <?php endif; ?>
                             <?php if (!empty($multisucursal)) : /* 05-12-2026: solo con más de una sucursal de la intranet */ ?>
                             <button class="tablink" onclick="openTab(event, 'sucursales')"><i class="fa fa-map-marker"></i>Sucursales</button>
                             <?php endif; ?>
@@ -144,6 +147,13 @@ if (!function_exists('cfg_opciones')) {
                                             <div class="panel-body">
                                                 <div class="cfg-fila"><label><input type="checkbox" name="usar_cocina_web" value="1" <?php echo $__activa('usar_cocina_web') ? 'checked' : ''; ?>> Usar la pantalla de cocina</label><?php cfg_info("Para una tablet o monitor en la cocina: las comandas se ven en pantalla, el cocinero las toma (\"Siendo preparado por…\") y las marca listas.\nLas comandas en papel siguen saliendo igual.\nQuién la ve: gerencia siempre; los demás roles, si se les da \"Cocina\" en Privilegios de Usuario."); ?></div>
                                                 <div class="cfg-fila"><label><input type="checkbox" name="usar_reservas_web" value="1" <?php echo $__activa('usar_reservas_web') ? 'checked' : ''; ?>> Usar reservas de mesas</label><?php cfg_info("Agrega el menú Reservas para anotar quién viene, a qué hora, cuántas personas y en qué mesa.\nQuién la ve: gerencia siempre; los demás roles, si se les da \"Reservas\" en Privilegios de Usuario."); ?></div>
+                                                <?php if (array_key_exists('usar_totem_web', $config)) : ?>
+                                                <!-- v1.65.0 (pedido del usuario): tótem y monitor de cocina, desarrollados aparte (migración 20261205140000) -->
+                                                <div class="cfg-fila"><label><input type="checkbox" name="usar_totem_web" value="1" <?php echo $__activa('usar_totem_web') ? 'checked' : ''; ?>> Usar tótem de autoatención</label><?php cfg_info("Agrega Herramientas > Integraciones para vincular un tótem donde el cliente pide y paga solo.\nSin marcar: el menú no aparece y nadie puede vincular un tótem. La Caja funciona igual.\nPara apagarla, primero desvincula los tótems en Herramientas > Integraciones.\nQuién la ve: gerencia siempre; los demás roles, si se les da \"Integraciones (tótem)\" en Privilegios de Usuario."); ?></div>
+                                                <?php endif; ?>
+                                                <?php if (array_key_exists('usar_monitor_cocina_web', $config)) : ?>
+                                                <div class="cfg-fila"><label><input type="checkbox" name="usar_monitor_cocina_web" value="1" <?php echo $__activa('usar_monitor_cocina_web') ? 'checked' : ''; ?>> Usar monitor de cocina (KDS)</label><?php cfg_info("Agrega Herramientas > Monitor de cocina y la pestaña \"Comandas a cocina\": las comandas pueden salir en una pantalla de la cocina en vez de papel.\nSin marcar: las comandas salen en papel como siempre y esos menús no aparecen.\nPara apagarla, primero deja todos los destinos en Papel (Comandas a cocina) y desvincula el monitor.\nQuién la ve: gerencia siempre; los demás roles, si se les da \"Monitor de cocina (KDS)\" en Privilegios de Usuario."); ?></div>
+                                                <?php endif; ?>
                                                 <div class="form-group">
                                                     <label class="cfg-titulo" for="minBloqueoReserva">Bloquear la mesa reservada (minutos antes) <?php cfg_info("Desde esos minutos antes de la hora de la reserva, la mesa sale \"Reservada\" en la Caja y no acepta pedidos.\nSe desbloquea al marcar que el cliente llegó (tocando la mesa en la Caja), que no vino o que se canceló, o cuando pasa 1 hora de la hora reservada.\n0 = no bloquear."); ?></label>
                                                     <input type="number" min="0" max="720" step="5" class="form-control" id="minBloqueoReserva" name="minutos_bloqueo_reserva_web" value="<?php echo (int)($config['minutos_bloqueo_reserva_web'] ?? 60); ?>">
@@ -538,6 +548,7 @@ En la Caja las salsas y los extras siempre son opcionales."); ?></div>
                             <!-- 04-12-2026: dónde sale la comanda de cada destino de impresión: papel (POS) o monitor de cocina (KDS).
                                  Se guarda al cambiar (no con Grabar): los select no tienen name. Mismas columnas que Herramientas >
                                  Monitor de cocina (libraries/Kds_resto.php). -->
+                            <?php if (!array_key_exists('usar_monitor_cocina_web', $config) || in_array($config['usar_monitor_cocina_web'] ?? null, array(true, 't', 1, '1'), true)) : ?>
                             <div id="comandas" class="tab">
                                 <div class="row">
                                     <div class="col-md-12">
@@ -572,6 +583,7 @@ En la Caja las salsas y los extras siempre son opcionales."); ?></div>
                                     </div>
                                 </div>
                             </div>
+                            <?php endif; ?>
 
                             <?php if (!empty($multisucursal)) : ?>
                             <!-- 05-12-2026 (multisucursal): las sucursales vienen de la intranet. Aquí se elige lo propio de cada una

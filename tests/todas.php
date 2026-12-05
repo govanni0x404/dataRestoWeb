@@ -44,6 +44,7 @@ if ($copia) {
 	$pruebas['menu_id_menu_test.php'] = array($base, 'COPIA');   // v1.61.8: id_menu del menú como el POS (línea principal) y migración
 	$pruebas['multisucursal_test.php'] = array($base, 'COPIA');   // v1.64.0: sucursal de trabajo, bodegas, mesas, impresoras y traspasos por sucursal
 	if (getenv('PRUEBA_PSQL')) $pruebas['correcciones_v164_test.php'] = array($base, 'COPIA');   // v1.64.0: inventario sin negativos, coma decimal, impuestos y maestros
+	if (getenv('PRUEBA_PSQL')) $pruebas['totem_monitor_v165_test.php'] = array($base, 'COPIA');   // v1.65.0: casillas del tótem y del monitor; consultas de costos con privilegios
 	// v1.55.0: envío directo a Mercado Pago / TUU, con el simulador (ver el comentario de pago_directo_test.php)
 	if (getenv('PRUEBA_SIMULADOR') && getenv('PRUEBA_PSQL')) $pruebas['pago_directo_test.php'] = array($base, 'COPIA');
 	if (is_file(__DIR__ . '/cocina_reservas_test.php')) $pruebas['cocina_reservas_test.php'] = array($base, 'COPIA');   // pantalla de cocina y reservas (rama de prueba)

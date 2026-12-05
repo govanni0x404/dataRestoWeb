@@ -160,6 +160,8 @@ class Configuraciones extends CI_Controller {
             'agrupar_productos_web',  // v1.24.8: agrupar productos iguales en la Caja (migración 20261120170000)
             'usar_cocina_web',        // v1.29.0: pantalla de cocina (migración 20261121140000)
             'usar_reservas_web',      // v1.29.0: reservas de mesas
+            'usar_totem_web',         // v1.65.0: tótem (Herramientas > Integraciones) (migración 20261205140000)
+            'usar_monitor_cocina_web',  // v1.65.0: monitor de cocina (KDS) y la pestaña Comandas a cocina
             'stock_al_enviar_comanda_web',  // v1.52.0: insumos al enviar la comanda o al cobrar (migración 20261130100000)
             'cierre_sin_mesas_abiertas_web',  // v1.57.0: no cerrar la caja con mesas abiertas (migración 20261130140000)
             'cierre_sin_dte_pendiente_web',   // v1.61.0: no cerrar con documentos pendientes de envío al SII (migración 20261202150000)
@@ -187,6 +189,15 @@ class Configuraciones extends CI_Controller {
             } elseif (in_array($f, $casillas, true)) {
                 $update_config[$f] = false;
             }
+        }
+
+        // v1.65.0: no se apaga el tótem ni el monitor de cocina mientras estén en uso: un tótem vinculado seguiría vendiendo
+        // y un destino en "Monitor" dejaría las comandas sin salir en ninguna parte
+        $enUso = $this->totemMonitorEnUso($update_config);
+        if ($enUso !== null) {
+            header('Content-Type: application/json');
+            echo json_encode(['status' => 'error', 'mensaje' => $enUso . ' No se grabó ningún cambio.']);
+            return;
         }
 
         // NUMÉRICOS (nombres exactos según la BD)
@@ -360,6 +371,34 @@ class Configuraciones extends CI_Controller {
         // La configuración debe quedar guardada; empresa puede venir sin cambios
         $ok = $ok_config && ($ok_empresa || empty($update_empresa));
         echo json_encode(['status' => $ok ? 'success' : 'error']);
+    }
+
+    /** v1.65.0: aviso si se quiere apagar el tótem o el monitor de cocina mientras se usan; null si se puede. */
+    private function totemMonitorEnUso($update) {
+        $this->load->helper('tenant');
+        $db = get_tenant_db($this);
+        $apaga = function ($col) use ($update) { return array_key_exists($col, $update) && !$update[$col]; };
+        $existe = function ($tabla, $col) use ($db) {
+            return (int)$db->query("SELECT count(*) AS n FROM information_schema.columns WHERE table_schema = 'public' AND table_name = ? AND column_name = ?",
+                array($tabla, $col))->row()->n > 0;
+        };
+        if ($apaga('usar_totem_web') && $existe('integracion_web', 'revocado')
+            && (int)$db->query('SELECT count(*) AS n FROM integracion_web WHERE activo AND revocado IS NULL')->row()->n > 0) {
+            return 'Hay tótems vinculados: desvincúlalos primero en Herramientas > Integraciones para apagar el tótem.';
+        }
+        if ($apaga('usar_monitor_cocina_web')) {
+            if ($existe('dimpresion', 'kds_activo_web') && (int)$db->query('SELECT count(*) AS n FROM dimpresion WHERE kds_activo_web')->row()->n > 0) {
+                return 'Hay destinos de impresión que salen en el monitor: déjalos en Papel en la pestaña Comandas a cocina para apagar el monitor.';
+            }
+            if ($existe('kds_config_web', 'activo') && (int)$db->query('SELECT count(*) AS n FROM kds_config_web WHERE activo')->row()->n > 0) {
+                return 'El monitor de cocina está vinculado: desvincúlalo primero en Herramientas > Monitor de cocina para apagarlo.';
+            }
+        }
+        // Al apagar el tótem, los códigos de vínculo sin usar (duran 10 minutos) dejan de servir
+        if ($apaga('usar_totem_web') && $existe('codigo_vinculo_web', 'usado')) {
+            $db->query("UPDATE codigo_vinculo_web SET vence = now() WHERE usado IS NULL AND vence > now()");
+        }
+        return null;
     }
 
     /** Correo de prueba (botón "Probar envío") a los correos escritos, con el servidor de correo del sistema. */
@@ -632,6 +671,11 @@ class Configuraciones extends CI_Controller {
                 throw new Exception('Falta actualizar la base (migraciones del monitor de cocina). Avísale a Datamaule.', 409);
             }
             if (!$cambiar) throw new Exception($todos ? 'No hay destinos que cambiar' : 'El destino no existe', 404);
+            // v1.65.0: con el monitor apagado en Configuraciones solo se puede dejar en Papel o Ninguno
+            $this->load->helper('permisos_web');
+            if (in_array($saleEn, array('monitor', 'ambos'), true) && ($apagado = modulo_apagado($this, 'MonitorCocina')) !== null) {
+                throw new Exception($apagado, 409);
+            }
             // La estación del monitor de cada destino se conserva
             $db->trans_begin();
             try {
