@@ -578,6 +578,9 @@
             tbl += "<td class='text-right'>" + (v.costo_adicional_venta || 0) + "</td>";
             tbl += "<td class='text-center'>" + (v.permite_cambio == 't' || v.permite_cambio == true ? 'SÍ' : 'NO') + "</td>";
             tbl += "<td class='text-center'>" + (v.imprimir == 't' || v.imprimir == true ? 'SÍ' : 'NO') + "</td>";
+            // v1.61.6 (pedido del usuario): quitar desde la misma fila, con el ícono rojo
+            tbl += "<td class='pc-quitar'><button type='button' class='pc-btn-quitar' title='Quitar de la categoría' aria-label='Quitar "
+                + escaparHtml(v.nombre_producto) + "' onclick='event.stopPropagation(); QuitarProductoDeCategoria(" + idDetalle + ")'><i class='fa fa-trash'></i></button></td>";
             tbl += "</tr>";
 
             totalCostoReceta += parseFloat(v.costo_receta) || 0;
@@ -585,7 +588,7 @@
         });
 
         // v1.24.10: categoría vacía con un aviso
-        if (!cantItems) tbl = "<tr class='pc-sin'><td colspan='6'><div class='pc-vacio'><i class='fa fa-cutlery'></i>Aún no hay productos en esta categoría.<br>Elige uno a la izquierda y presiona <b>Añadir</b>.</div></td></tr>";
+        if (!cantItems) tbl = "<tr class='pc-sin'><td colspan='7'><div class='pc-vacio'><i class='fa fa-cutlery'></i>Aún no hay productos en esta categoría.<br>Elige uno a la izquierda y presiona <b>Añadir</b>.</div></td></tr>";
         $("#DetalleCategoria").html(tbl);
         $("#lblCantProductosCategoria").text(cantItems);
     }
@@ -797,8 +800,9 @@
     }
 
     // QUITAR: solo elimina del array local (no llama al servidor)
-    function QuitarProductoDeCategoria() {
-        let id_detalle = $('#IdDetalleCategoriaReal').val();
+    function QuitarProductoDeCategoria(idFila) {
+        // v1.61.6: llega el id de la fila (ícono rojo); sin él, el producto elegido en la lista
+        let id_detalle = idFila != null ? String(idFila) : $('#IdDetalleCategoriaReal').val();
         
         if(!id_detalle || id_detalle == "" || id_detalle == "0") {
             showAppAlert('error', "Por favor, seleccione un producto de la tabla haciendo clic sobre él.", {
@@ -813,11 +817,98 @@
         });
 
         renderizarTablaDetalleCategoria();
-        NuevoDetalleProducto();
+        if (idFila == null || String($('#IdDetalleCategoriaReal').val()) === String(idFila)) NuevoDetalleProducto();
         showAppAlert('warning', "Producto quitado. Presione GRABAR para confirmar los cambios.", {
             duration: 4000
         });
     }
+
+    // ---- v1.61.6 (pedido del usuario): cuadro verde junto al producto (como en la Caja): productos por familia, marcar
+    // varios y añadirlos juntos. Igual que de a uno, quedan en la lista y se confirman con GRABAR. ----
+    var ep = { familia: '', elegidos: {} };
+    function epProductos() {
+        var info = typeof productosCarta !== 'undefined' ? productosCarta : {};
+        return $('#cboSelectorProductosFinal option').map(function () {
+            if (!this.value || this.value === '0') return null;
+            var d = info[this.value] || {};
+            return { id: String(this.value), nombre: $(this).text(), familia: $.trim(d.nombre_familia || '') || 'Sin familia' };
+        }).get();
+    }
+    function epYaEstan() {
+        var ya = {};
+        $.each(detallesCategoriaActual, function (i, d) { ya[String(d.id_producto)] = true; });
+        return ya;
+    }
+    function abrirElegirProductosCategoria() {
+        ep = { familia: '', elegidos: {} };
+        $('#epBuscar').val('');
+        $('#epRuta').text($('#labelMenuCategoriaDestacado').text());
+        pintarElegirProductos();
+        $('#ModalElegirProductosCat').modal('show');
+    }
+    $('#ModalElegirProductosCat').on('shown.bs.modal', function () { $('#epBuscar').trigger('focus'); });
+    function pintarElegirProductos() {
+        var todos = epProductos(), ya = epYaEstan(), texto = $.trim($('#epBuscar').val()).toLowerCase();
+        var familias = {};
+        $.each(todos, function (i, p) { familias[p.familia] = (familias[p.familia] || 0) + 1; });
+        var nombres = Object.keys(familias).sort(function (a, b) { return a.localeCompare(b); });
+        if (ep.familia && !familias[ep.familia]) ep.familia = '';
+        var chip = function (f, n, etiqueta) {
+            return '<button type="button" class="ep-familia' + (ep.familia === f ? ' activa' : '') + '" data-familia="' + escaparHtml(f) + '" role="tab" aria-selected="' + (ep.familia === f) + '">'
+                + escaparHtml(etiqueta) + ' <small>' + n + '</small></button>';
+        };
+        $('#epFamilias').html(chip('', todos.length, 'Todas') + $.map(nombres, function (f) { return chip(f, familias[f], f); }).join(''));
+        var lista = $.grep(todos, function (p) {
+            return (!ep.familia || p.familia === ep.familia) && (!texto || p.nombre.toLowerCase().indexOf(texto) >= 0);
+        });
+        $('#epGrilla').html(!todos.length ? '<div class="ep-vacio"><i class="fa fa-spinner fa-spin"></i> Cargando productos…</div>'
+            : !lista.length ? '<div class="ep-vacio">No hay productos con ese nombre</div>'
+            : $.map(lista, function (p) {
+                if (ya[p.id]) return '<button type="button" class="ep-prod ya-esta" disabled title="Ya está en esta categoría">' + escaparHtml(p.nombre) + '<small>Ya está</small></button>';
+                var on = !!ep.elegidos[p.id];
+                return '<button type="button" class="ep-prod' + (on ? ' elegido' : '') + '" data-id="' + escaparHtml(p.id) + '" aria-pressed="' + on + '">' + escaparHtml(p.nombre) + '<small>' + escaparHtml(p.familia) + '</small></button>';
+            }).join(''));
+        contarElegirProductos();
+    }
+    function contarElegirProductos() {
+        var n = Object.keys(ep.elegidos).length;
+        $('#epCuenta').text(n === 0 ? 'Toca los productos para marcarlos' : (n === 1 ? '1 producto marcado' : n + ' productos marcados'));
+        $('#epAnadir').prop('disabled', !n).html('<i class="fa fa-plus-circle"></i> ' + (n > 1 ? 'Añadir ' + n + ' productos' : 'Añadir'));
+    }
+    $(document).on('click', '#epFamilias .ep-familia', function () { ep.familia = String($(this).data('familia') || ''); pintarElegirProductos(); });
+    $(document).on('input', '#epBuscar', pintarElegirProductos);
+    $(document).on('click', '#epGrilla .ep-prod[data-id]', function () {
+        var id = String($(this).data('id')), on = !ep.elegidos[id];
+        if (on) ep.elegidos[id] = true; else delete ep.elegidos[id];
+        $(this).toggleClass('elegido', on).attr('aria-pressed', on);
+        contarElegirProductos();
+    });
+    $(document).on('click', '#epLimpiar', function () { ep.elegidos = {}; pintarElegirProductos(); });
+    $(document).on('opciones-cargadas', '#cboSelectorProductosFinal', function () { if ($('#ModalElegirProductosCat').hasClass('in')) pintarElegirProductos(); });
+
+    /** Añade los marcados a la lista de la categoría: cada uno con el costo de su receta; adicional, cambio e imprimir de la izquierda */
+    $(document).on('click', '#epAnadir', function () {
+        var ids = Object.keys(ep.elegidos), ya = epYaEstan(), n = 0;
+        var idCat = $("#labelMenuCategoriaDestacado").attr('data-id-categoria');
+        var adicional = $('#AdicionalCategoriaMenu').val() || 0, cambio = $('#ckPermiteCambio').is(':checked'), imprimir = $('#ckImprimir').is(':checked');
+        $.each(ids, function (i, id) {
+            if (ya[id]) return;
+            var info = (typeof productosCarta !== 'undefined' && productosCarta[id]) || {};
+            detallesCategoriaActual.push({
+                'id_detalle_categoria_menu': nextTempId, 'id_categoria_menu': idCat, 'id_producto': id,
+                'nombre_producto': info.nombre_producto || $('#cboSelectorProductosFinal option[value="' + id + '"]').text(),
+                'costo_receta': info.pponderado || info.precio_ucompra || 0, 'costo_adicional_venta': adicional,
+                'permite_cambio': cambio, 'imprimir': imprimir, '_es_nuevo': true
+            });
+            nextTempId--; n++;
+        });
+        $('#ModalElegirProductosCat').modal('hide');
+        renderizarTablaDetalleCategoria();
+        NuevoDetalleProducto();
+        showAppAlert('success', (n === 1 ? "1 producto agregado" : n + " productos agregados") + ". Presione GRABAR para confirmar los cambios.", {
+            duration: 4000, image: base_url + 'assets/img/success.gif'
+        });
+    });
 
     function ObtenerConfiguracionesCategoriaMenu(id_categoria_menu) {
         $.post(base_url + "index.php/Productos/ObtenerConfiguracionesCategoriaMenu", {

@@ -1234,16 +1234,21 @@ class Mcaja extends CI_Model
 	 * Datos del ticket de cierre (caja cerrada) o informe X (caja abierta, sin rendición).
 	 * Solo cajas de la caja web.
 	 */
-	public function datosCierre($idCaja)
+	public function datosCierre($idCaja, $cualquiera = false)
 	{
 		$db = $this->conexion();
+		// v1.62.0: el PDF del cierre (Cierres de caja) también sirve para las cajas del POS ($cualquiera)
+		$turno = isset($this->columnas($db, array('turno'))['turno']['nombre_turno']);
 		$caja = $this->q($db, "SELECT c.*, to_char(c.fecha_movimiento, 'DD/MM/YYYY HH24:MI') AS apertura,
 				to_char(c.fecha_rendicion, 'DD/MM/YYYY HH24:MI') AS cierre_texto,
-				COALESCE(u.nombre_usuario, '') AS nombre_usuario
+				COALESCE(u.nombre_usuario, '') AS nombre_usuario, " . ($turno ? "COALESCE(t.nombre_turno, '')" : "''") . " AS nombre_turno
 			FROM caja c LEFT JOIN usuario u ON u.id_usuario = c.id_usuario
-			WHERE c.id_caja = ? AND c.nombre_computador = ?", array((int)$idCaja, self::COMPUTADOR))->row();
+			" . ($turno ? 'LEFT JOIN turno t ON t.id_turno = c.id_turno' : '') . "
+			WHERE c.id_caja = ?" . ($cualquiera ? '' : ' AND c.nombre_computador = ?'),
+			$cualquiera ? array((int)$idCaja) : array((int)$idCaja, self::COMPUTADOR))->row();
 		if (!$caja) return null;
 		$cerrada = $caja->cerrada === 't' || $caja->cerrada === true;
+		$web = $caja->nombre_computador === self::COMPUTADOR;
 		$resumen = $this->resumenCaja($caja);
 
 		$rendido = array();
@@ -1282,9 +1287,13 @@ class Mcaja extends CI_Model
 			if (!isset($formas[$id])) {
 				$formas[$id] = array('nombre' => $r['nombre'], 'efectivo' => $this->esEfectivo($config, $id, $r['nombre']), 'esperado' => 0, 'rendido' => null);
 			}
-			$formas[$id]['rendido'] = $formas[$id]['efectivo'] ? $r['monto'] + (int)$caja->fondo_fijo : $r['monto'];
+			$formas[$id]['rendido'] = $formas[$id]['efectivo'] && $web ? $r['monto'] + (int)$caja->fondo_fijo : $r['monto'];
 		}
-		if ($cerrada) {
+		if ($cerrada && !$web) {
+			// v1.62.0: caja del POS de escritorio (PDF de Cierres de caja): lo rendido tal como lo grabó el POS, como Auditoría
+			foreach ($formas as &$f) if ($f['rendido'] === null) $f['rendido'] = 0;
+			unset($f);
+		} elseif ($cerrada) {
 			// Contado en efectivo = lo entregado + lo que quedó de fondo (aunque no haya fila rendida)
 			foreach ($formas as &$f) {
 				if ($f['efectivo'] && $f['rendido'] === null) $f['rendido'] = (int)$caja->efectivo_entregado + (int)$caja->fondo_fijo;
@@ -1301,7 +1310,184 @@ class Mcaja extends CI_Model
 			'inventario' => $cerrada ? $this->inventarioCierreDeCaja($db, (int)$idCaja) : array(),
 			'empresa' => $this->q($db, 'SELECT * FROM empresa ORDER BY id_empresa LIMIT 1')->row(),
 			'config' => $config,
+			'detalle' => $this->detalleCierre($db, array((int)$idCaja), $config),   // v1.62.0
 		);
+	}
+
+	/**
+	 * v1.62.0 (pedido del usuario: "que salga detallado y correcto todo"): el cierre de VARIAS cajas juntas (Cierres de
+	 * caja > PDF consolidado). Suma el cierre de cada una (Mcaja::datosCierre) y su detalle; null si no hay ninguna.
+	 */
+	public function datosCierreVarias($ids)
+	{
+		$ids = array_values(array_unique(array_filter(array_map('intval', (array)$ids))));
+		$res = null;
+		$cajas = array();
+		$abiertas = array();
+		foreach ($ids as $id) {
+			$d = $this->datosCierre($id, true);
+			if (!$d) continue;
+			// Una caja abierta todavía no tiene rendición: no se suma (sus ventas salen en su informe X)
+			if (!$d['cerrada']) { $abiertas[] = $id; continue; }
+			$cajas[] = $d['caja'];
+			if ($res === null) { $res = $d; $res['inventario'] = array(); continue; }
+			foreach ($d['resumen'] as $k => $v) if (is_int($v) && isset($res['resumen'][$k]) && is_int($res['resumen'][$k])) $res['resumen'][$k] += $v;
+			foreach ($d['formas'] as $f) {
+				$k = mb_strtoupper(trim($f['nombre']), 'UTF-8');
+				$hay = null;
+				foreach ($res['formas'] as $i => $g) if (mb_strtoupper(trim($g['nombre']), 'UTF-8') === $k) $hay = $i;
+				if ($hay === null) { $res['formas']['x' . count($res['formas']) . '_' . $k] = $f; continue; }
+				$res['formas'][$hay]['esperado'] += (int)$f['esperado'];
+				$res['formas'][$hay]['rendido'] = (int)$res['formas'][$hay]['rendido'] + (int)$f['rendido'];
+			}
+			$res['cerrada'] = $res['cerrada'] && $d['cerrada'];
+		}
+		if ($res === null) return null;
+		$db = $this->conexion();
+		$idsOk = array_map(function ($c) { return (int)$c->id_caja; }, $cajas);
+		$res['cajas'] = $cajas;
+		$res['abiertas'] = $abiertas;
+		$res['detalle'] = $this->detalleCierre($db, $idsOk, $res['config']);
+		$res['diferencia'] = array_sum(array_map(function ($c) { return (int)$c->diferencia; }, $cajas));
+		$res['efectivo_entregado'] = array_sum(array_map(function ($c) { return (int)$c->efectivo_entregado; }, $cajas));
+		$res['fondo_fijo'] = array_sum(array_map(function ($c) { return (int)$c->fondo_fijo; }, $cajas));
+		return $res;
+	}
+
+	/**
+	 * v1.62.0: detalle del cierre de una o varias cajas, para el PDF y el ticket:
+	 *  - documentos: ventas por tipo de documento (sin anuladas; las NC restan);
+	 *  - familias: productos vendidos por familia, con su costo (receta o precio ponderado de compra) para la ganancia
+	 *    estimada (venta sin IVA - costo); sin ventas anuladas ni NC;
+	 *  - movimientos: ingresos y retiros de dinero; anuladas: ventas anuladas; lineas_anuladas: productos anulados o
+	 *    eliminados de mesas; propinas: por garzón; atencion: mesas, ventas y tiempo promedio por garzón.
+	 * Cada parte revisa sus columnas: en una base sin alguna, esa parte sale vacía.
+	 */
+	private function detalleCierre($db, $ids, $config)
+	{
+		$ids = array_values(array_filter(array_map('intval', (array)$ids)));
+		$det = array('documentos' => array(), 'familias' => array(), 'movimientos' => array(), 'anuladas' => array(),
+			'lineas_anuladas' => array(), 'propinas' => array(), 'atencion' => array(), 'ganancia' => null);
+		if (!$ids) return $det;
+		$en = $this->sqlEn($ids);
+		$enNc = $this->sqlEn($this->idsNotaCredito($db));
+		$cols = $this->columnas($db, array('venta', 'detalle_venta', 'producto', 'receta', 'detalle_caja', 'detalle_cotizacion', 'cotizacion', 'tdocumento', 'familia'));
+		$noAnulada = "COALESCE(v.mensaje_pedido, '') NOT LIKE 'ANULADA%'";
+
+		if (isset($cols['tdocumento']['nombre_tdocumento'])) {
+			foreach ($this->q($db, "SELECT COALESCE(td.nombre_tdocumento, 'SIN DOCUMENTO') AS nombre, count(*) AS cantidad, COALESCE(sum(v.total), 0) AS total
+				FROM venta v LEFT JOIN tdocumento td ON td.id_tdocumento = v.id_tdocumento
+				WHERE v.id_caja $en AND $noAnulada AND v.es_cortesia IS NOT TRUE
+				GROUP BY 1 ORDER BY 3 DESC, 1")->result() as $r) {
+				$det['documentos'][] = array('nombre' => $r->nombre, 'cantidad' => (int)$r->cantidad, 'total' => (int)$r->total);
+			}
+		}
+
+		if (isset($cols['detalle_venta']['total_bruto'], $cols['producto']['id_familia'])) {
+			$dv = $cols['detalle_venta'];
+			$p = $cols['producto'];
+			$neto = isset($dv['subtotal_neto_con_descuento'])
+				? 'COALESCE(dv.subtotal_neto_con_descuento, 0) + ' . (isset($dv['monto_exento_con_descuento']) ? 'COALESCE(dv.monto_exento_con_descuento, 0)' : '0')
+				: 'dv.total_bruto / ' . (1 + $config['por_iva'] / 100);
+			$conReceta = isset($p['id_receta'], $cols['receta']['costo_porcion']);
+			$costo = 'CASE WHEN ' . ($conReceta ? 'COALESCE(p.id_receta, 0) > 0 AND COALESCE(r.costo_porcion, 0) > 0 THEN r.costo_porcion' : 'false THEN 0')
+				// pponderado = 1 es el valor de relleno al crear el producto (Productos), no un costo
+				. (isset($p['pponderado']) ? ' WHEN COALESCE(p.pponderado, 0) > 1 THEN p.pponderado' : '')
+				. (isset($p['precio_ucompra']) ? ' WHEN COALESCE(p.precio_ucompra, 0) > 0 THEN p.precio_ucompra' : '') . ' ELSE NULL END';
+			$fam = isset($cols['familia']['nombre_familia']) ? "COALESCE(f.nombre_familia, 'SIN FAMILIA')" : "'SIN FAMILIA'";
+			$rows = $this->q($db, "SELECT $fam AS familia, p.id_producto, p.nombre_producto, sum(dv.cantidad) AS cantidad,
+					COALESCE(sum(dv.total_bruto), 0) AS total, COALESCE(sum($neto), 0) AS neto, max($costo) AS costo_un
+				FROM detalle_venta dv
+				JOIN venta v ON v.id_venta = dv.id_venta
+				JOIN producto p ON p.id_producto = dv.id_producto
+				" . ($conReceta ? 'LEFT JOIN receta r ON r.id_receta = p.id_receta' : '') . "
+				" . (isset($cols['familia']) ? 'LEFT JOIN familia f ON f.id_familia = p.id_familia' : '') . "
+				WHERE v.id_caja $en AND $noAnulada AND NOT v.id_tdocumento $enNc
+				GROUP BY 1, p.id_producto, p.nombre_producto
+				ORDER BY 1, 5 DESC, 3")->result();
+			$familias = array();
+			$gVenta = 0; $gCosto = 0; $gNeto = 0; $sinCosto = 0;
+			foreach ($rows as $r) {
+				$cant = (float)$r->cantidad;
+				$costoTot = $r->costo_un !== null ? round((float)$r->costo_un * $cant) : null;
+				$neto = (int)round((float)$r->neto);
+				if ($costoTot !== null) { $gNeto += $neto; $gCosto += $costoTot; } elseif ((int)$r->total !== 0) $sinCosto++;
+				if (!isset($familias[$r->familia])) $familias[$r->familia] = array('nombre' => $r->familia, 'cantidad' => 0, 'total' => 0, 'productos' => array());
+				$familias[$r->familia]['cantidad'] += $cant;
+				$familias[$r->familia]['total'] += (int)$r->total;
+				$familias[$r->familia]['productos'][] = array('nombre' => $r->nombre_producto, 'cantidad' => $cant, 'total' => (int)$r->total,
+					'neto' => $neto, 'costo' => $costoTot, 'ganancia' => $costoTot !== null ? $neto - $costoTot : null);
+				$gVenta += (int)$r->total;
+			}
+			usort($familias, function ($a, $b) { return $b['total'] <=> $a['total'] ?: strcmp($a['nombre'], $b['nombre']); });
+			$det['familias'] = $familias;
+			$det['ganancia'] = array('venta_productos' => $gVenta, 'neto_con_costo' => $gNeto, 'costo' => $gCosto,
+				'ganancia' => $gNeto - $gCosto, 'productos_sin_costo' => $sinCosto);
+		}
+
+		if (isset($cols['detalle_caja']['ingreso'])) {
+			$hora = isset($cols['detalle_caja']['fecha_movimiento']) ? "to_char(fecha_movimiento, 'DD/MM HH24:MI')" : "''";
+			$texto = isset($cols['detalle_caja']['descripcion_corta']) ? "COALESCE(NULLIF(trim(observacion), ''), NULLIF(trim(descripcion_corta), ''), '(sin detalle)')" : "COALESCE(NULLIF(trim(observacion), ''), '(sin detalle)')";
+			foreach ($this->q($db, "SELECT $hora AS hora, $texto AS texto, COALESCE(ingreso, 0) AS ingreso, COALESCE(egreso, 0) AS egreso
+				FROM detalle_caja WHERE id_caja $en AND (COALESCE(ingreso, 0) <> 0 OR COALESCE(egreso, 0) <> 0)
+				ORDER BY id_detalle_caja")->result() as $r) {
+				$det['movimientos'][] = array('hora' => $r->hora, 'texto' => $r->texto, 'ingreso' => (int)$r->ingreso, 'egreso' => (int)$r->egreso);
+			}
+		}
+
+		$td = isset($cols['tdocumento']['nombre_tdocumento']) ? "COALESCE(td.nombre_tdocumento, '')" : "''";
+		foreach ($this->q($db, "SELECT $td AS documento, COALESCE(v.folio, 0) AS folio, to_char(v.fecha_transaccion, 'DD/MM HH24:MI') AS hora,
+				v.mensaje_pedido AS texto, v.total
+			FROM venta v " . (isset($cols['tdocumento']) ? 'LEFT JOIN tdocumento td ON td.id_tdocumento = v.id_tdocumento' : '') . "
+			WHERE v.id_caja $en AND COALESCE(v.mensaje_pedido, '') LIKE 'ANULADA%' ORDER BY v.id_venta")->result() as $r) {
+			// "ANULADA ($12000): motivo": el monto y el motivo salen del texto (la venta anulada queda en $0)
+			$monto = preg_match('/^ANULADA \(\$(-?\d+)\)/', (string)$r->texto, $mm) ? (int)$mm[1] : (int)$r->total;
+			$motivo = trim((string)preg_replace('/^ANULADA( \(\$-?\d+\))?:?\s*/', '', (string)$r->texto));
+			$det['anuladas'][] = array('documento' => $r->documento, 'folio' => (int)$r->folio, 'hora' => (string)$r->hora, 'total' => $monto, 'motivo' => $motivo);
+		}
+
+		$dc = isset($cols['detalle_cotizacion']) ? $cols['detalle_cotizacion'] : array();
+		if (isset($dc['id_caja'], $dc['esanulado'], $dc['eseliminado'])) {
+			$cuando = isset($dc['hora_anulacion']) ? "COALESCE(dc.hora_anulacion, dc.fecha_movimiento)" : 'dc.fecha_movimiento';
+			foreach ($this->q($db, "SELECT p.nombre_producto, dc.cantidad, COALESCE(dc.total_bruto, 0) AS total, (dc.esanulado IS TRUE) AS anulado,
+					COALESCE(co.id_mesa, 0) AS mesa, to_char($cuando, 'DD/MM HH24:MI') AS hora,
+					" . (isset($dc['motivo_anulacion']) ? "COALESCE(dc.motivo_anulacion, '')" : "''") . " AS motivo
+				FROM detalle_cotizacion dc
+				JOIN producto p ON p.id_producto = dc.id_producto
+				LEFT JOIN cotizacion co ON co.id_cotizacion = dc.id_cotizacion
+				WHERE dc.id_caja $en AND (dc.esanulado IS TRUE OR dc.eseliminado IS TRUE)
+				ORDER BY $cuando, dc.id_detalle_cotizacion")->result() as $r) {
+				$det['lineas_anuladas'][] = array('producto' => $r->nombre_producto, 'cantidad' => (float)$r->cantidad, 'total' => (int)$r->total,
+					'tipo' => ($r->anulado === 't' || $r->anulado === true) ? 'Anulado' : 'Eliminado', 'mesa' => (int)$r->mesa,
+					'hora' => (string)$r->hora, 'motivo' => (string)$r->motivo);
+			}
+		}
+
+		// Propinas por garzón: mismas filas que el total de propinas del cierre (Mcaja::resumenCaja)
+		$garzon = isset($cols['venta']['id_usuario_garzon']) ? 'NULLIF(v.id_usuario_garzon, 0)' : 'NULL';
+		foreach ($this->q($db, "SELECT COALESCE(u.nombre_usuario, '(sin garzón)') AS nombre, sum(COALESCE(pv.propina, 0)) AS propina
+			FROM pago_venta pv JOIN venta v ON v.id_venta = pv.id_venta
+			LEFT JOIN usuario u ON u.id_usuario = $garzon
+			WHERE v.id_caja $en GROUP BY 1 HAVING sum(COALESCE(pv.propina, 0)) <> 0 ORDER BY 2 DESC, 1")->result() as $r) {
+			$det['propinas'][] = array('nombre' => $r->nombre, 'propina' => (int)$r->propina);
+		}
+
+		$co = isset($cols['cotizacion']) ? $cols['cotizacion'] : array();
+		if (isset($co['id_venta'], $co['id_usuario'], $co['fecha_transaccion'], $co['id_mesa'])) {
+			$directa = isset($co['venta_directa']) ? 'AND co.venta_directa IS NOT TRUE' : '';
+			foreach ($this->q($db, "SELECT COALESCE(u.nombre_usuario, '(sin garzón)') AS nombre, count(DISTINCT co.id_cotizacion) AS mesas,
+					COALESCE(sum(v.total), 0) AS ventas,
+					avg(EXTRACT(EPOCH FROM (v.fecha_transaccion - co.fecha_transaccion))) FILTER (WHERE v.fecha_transaccion >= co.fecha_transaccion) AS segundos
+				FROM venta v
+				JOIN cotizacion co ON co.id_venta = v.id_venta
+				LEFT JOIN usuario u ON u.id_usuario = co.id_usuario
+				WHERE v.id_caja $en AND $noAnulada AND COALESCE(co.id_mesa, 0) > 0 $directa
+				GROUP BY 1 ORDER BY 3 DESC, 1")->result() as $r) {
+				$det['atencion'][] = array('nombre' => $r->nombre, 'mesas' => (int)$r->mesas, 'ventas' => (int)$r->ventas,
+					'minutos' => $r->segundos !== null ? (int)round((float)$r->segundos / 60) : null);
+			}
+		}
+		return $det;
 	}
 
 	/**
@@ -4776,7 +4962,11 @@ class Mcaja extends CI_Model
 		$si = function ($v) { return $v === true || $v === 't'; };
 		$ultimoMenu = 0;
 		$vigentes = array();
-		foreach ($rows as $r) $vigentes[(int)$r->id_detalle_cotizacion] = true;
+		$filasMenu = array();   // v1.61.8: líneas principales de menú (un plato del menú apunta a una de ellas con id_menu)
+		foreach ($rows as $r) {
+			$vigentes[(int)$r->id_detalle_cotizacion] = true;
+			if ($r->es_menu === true || $r->es_menu === 't') $filasMenu[(int)$r->id_detalle_cotizacion] = true;
+		}
 		// v1.41.0: uniones de las tablas detalle_agregado_web y detalle_promo_web (los pedidos antiguos siguen con la columna)
 		$agHijo = array(); $agPrimeros = array(); $prHijo = array(); $prPadre = array(); $suHijo = array();
 		$tu = $this->columnas($db, array('detalle_agregado_web', 'detalle_promo_web', 'detalle_promo_sushi_web'));
@@ -4841,7 +5031,9 @@ class Mcaja extends CI_Model
 				$menuDe = isset($vigentes[$agHijo[$idFila]['padre']]) ? $agHijo[$idFila]['padre'] : 0;
 				$extra['agregado_de'] = array('orden' => $agHijo[$idFila]['orden'], 'mensaje' => $agHijo[$idFila]['mensaje'], 'valor' => $agHijo[$idFila]['valor']);
 			} elseif ($esDetMenu) {
-				$menuDe = (int)$r->menu_de > 0 ? (int)$r->menu_de : $ultimoMenu;
+				// v1.61.8: id_menu = la línea principal del menú (como el POS); id_detalle_menu_web solo en pedidos antiguos
+				$menuDe = (int)$r->menu_de > 0 ? (int)$r->menu_de
+					: ((int)$r->id_menu > 0 && isset($filasMenu[(int)$r->id_menu]) ? (int)$r->id_menu : $ultimoMenu);
 				if (!isset($vigentes[$menuDe])) $menuDe = 0;   // su menú ya no está (anulado): queda suelto
 			} elseif (!$esMenu) {
 				$ultimoMenu = 0;
@@ -4854,6 +5046,7 @@ class Mcaja extends CI_Model
 			$notaPartida = self::partirNotaFila((string)$r->nota, (string)$r->agregado);
 			$lineas[] = $extra + array(
 				'es_menu' => $esMenu, 'es_detalle_menu' => $esDetMenu, 'id_menu' => (int)$r->id_menu, 'menu_de' => $menuDe,
+				'menu_web' => (int)$r->menu_de,   // v1.61.8: lo que trae id_detalle_menu_web (pedidos antiguos)
 				'imprimir' => $si($r->imprimir),
 				'id_detalle' => (int)$r->id_detalle_cotizacion, 'id_producto' => (int)$r->id_producto, 'nombre' => $r->nombre,
 				'agregado' => (string)$r->agregado, 'cantidad' => $cantidad, 'unitario' => (int)round((float)$r->bruto_un), 'bruto' => $bruto,
@@ -5260,11 +5453,16 @@ class Mcaja extends CI_Model
 		$conTablasUnion = (bool)$this->columnas($db, array('detalle_agregado_web', 'detalle_promo_web'));   // v1.41.0
 		foreach ($lineas as $iLin => $l) {
 			$sushiPorTabla = !empty($l['promo_sushi']) && isset($cols['detalle_cotizacion']['es_promo_sushi_web']);   // v1.45.0
+			// v1.61.8 (pedido del usuario, como el POS de escritorio): en un MENÚ, id_menu es el id_detalle_cotizacion de la
+			// línea principal del menú, en ella misma y en cada plato elegido. Ya no se usa id_detalle_menu_web para el menú
+			// (queda solo para pedidos antiguos). Las promos siguen con sus tablas propias.
+			$menuReal = !empty($l['es_menu']) && !empty($l['id_menu']) && empty($l['promo']);
+			$platoMenu = !empty($l['es_detalle_menu']) && !empty($l['id_menu']) && empty($l['promo']) && isset($l['del_menu'], $idsMenu[$l['del_menu']]);
 			$idsMenu[$iLin] = $this->insertar($db, $cols, 'detalle_cotizacion', self::marcasFila($l, $cols['detalle_cotizacion']) + array(
 				// v1.24.0: menú y productos elegidos del menú (cada uno apunta a la línea de su menú); marcas en marcasFila()
-				'id_menu' => isset($l['id_menu']) ? (int)$l['id_menu'] : 0,
+				'id_menu' => $platoMenu ? (int)$idsMenu[$l['del_menu']] : ($menuReal ? 0 : (isset($l['id_menu']) ? (int)$l['id_menu'] : 0)),
 				// v1.41.0: los agregados (varios) y los productos de una promo normal se unen en sus tablas (anotarUniones)
-				'id_detalle_menu_web' => isset($l['del_menu'], $idsMenu[$l['del_menu']]) && !$sushiPorTabla
+				'id_detalle_menu_web' => !$platoMenu && isset($l['del_menu'], $idsMenu[$l['del_menu']]) && !$sushiPorTabla
 					&& !(($conTablasUnion) && (isset($l['agregado_de']) || !empty($l['promo'])))
 					? $idsMenu[$l['del_menu']] : null,
 				// v1.42.0: producto con VARIOS agregados y cada uno de sus agregados (como es_menu / es_detalle_menu)
@@ -5279,6 +5477,8 @@ class Mcaja extends CI_Model
 				'id_garzon' => (int)$idUsuario, 'nombre_computador' => $desdeApp ? 'APP MOVIL' : self::COMPUTADOR,
 				'id_dimpresion' => isset($destinos[$l['id_producto']]) ? $destinos[$l['id_producto']]['id'] : 0,
 			), !empty($l['es_menu']) || !empty($l['con_hijos']) || isset($l['del_menu']) ? 'id_detalle_cotizacion' : null);
+			// v1.61.8: la línea principal del menú apunta a sí misma (su id recién creado)
+			if ($menuReal && $idsMenu[$iLin]) $this->q($db, 'UPDATE detalle_cotizacion SET id_menu = ? WHERE id_detalle_cotizacion = ?', array((int)$idsMenu[$iLin], (int)$idsMenu[$iLin]));
 		}
 		if ($conTablasUnion) $this->anotarUniones($db, $lineas, $idsMenu);   // v1.41.0
 		return $idsMenu;
@@ -5706,8 +5906,16 @@ class Mcaja extends CI_Model
 			$c = $cambios;
 			// v1.41.0: los unidos por tabla (agregados varios, promo normal) no usan la columna: se copian con copiarUniones
 			$porTabla = isset($l['agregado_de']) || (!empty($l['promo']) && !empty($l['es_detalle_menu'])) || !empty($l['sushi_tabla']);   // v1.45.0
-			if (!$porTabla && !empty($l['menu_de']) && isset($nuevos[$l['menu_de']])) $c['id_detalle_menu_web'] = $nuevos[$l['menu_de']];
+			if (!$porTabla && !empty($l['menu_de']) && isset($nuevos[$l['menu_de']])) {
+				// v1.61.8: el plato copiado apunta a la copia de su menú (id_menu como el POS; id_detalle_menu_web si es antiguo)
+				if (!empty($l['menu_web'])) $c['id_detalle_menu_web'] = $nuevos[$l['menu_de']];
+				elseif ((int)$l['id_menu'] === (int)$l['menu_de']) $c['id_menu'] = $nuevos[$l['menu_de']];
+			}
 			$nuevos[$l['id_detalle']] = $this->partirLinea($db, $l['id_detalle'], $l['cantidad'], $idCotDestino, $c);
+			// v1.61.8: la copia de la línea principal de un menú apunta a sí misma
+			if (!empty($l['es_menu']) && (int)$l['id_menu'] === (int)$l['id_detalle'] && (int)$nuevos[$l['id_detalle']] !== (int)$l['id_detalle']) {
+				$this->q($db, 'UPDATE detalle_cotizacion SET id_menu = ? WHERE id_detalle_cotizacion = ?', array((int)$nuevos[$l['id_detalle']], (int)$nuevos[$l['id_detalle']]));
+			}
 		}
 		$this->copiarUniones($db, $sel, $nuevos);
 		return $nuevos;

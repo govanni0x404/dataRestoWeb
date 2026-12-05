@@ -225,4 +225,84 @@ class MrecetaProduccion extends CI_Model
         return array('ok' => true, 'id' => $id, 'costo' => round($costo, 2),
             'costo_unidad' => $rindeInv > 0 ? round($costo / $rindeInv, 2) : 0, 'unidad' => (string)$el->nombre_umedida_inventario);
     }
+
+    /**
+     * v1.63.0 (pedido del usuario: "un módulo solo para los insumos que tienen producción, para saber cuáles son y ver su
+     * producción"): cada insumo con al menos una receta de producción, con su stock, su costo y sus recetas (lo que rinde,
+     * los insumos que lleva y cuánto cuesta con el costo promedio de hoy). Misma cuenta que el editor (aInventario).
+     */
+    public function insumosConProduccion()
+    {
+        $db = $this->dbt();
+        $recetas = $db->query("SELECT r.id_receta_produccion AS id, r.id_insumo, r.nombre_receta_produccion AS nombre,
+                COALESCE(r.cantidad, 0) AS cantidad, COALESCE(r.id_umedida, 0) AS id_umedida, COALESCE(u.nombre_umedida, '') AS unidad,
+                (r.vigente IS NOT FALSE) AS vigente
+            FROM receta_produccion r LEFT JOIN umedida u ON u.id_umedida = r.id_umedida
+            ORDER BY (r.vigente IS NOT FALSE) DESC, r.nombre_receta_produccion, r.id_receta_produccion")->result();
+        if (!$recetas) return array();
+        $ids = array();
+        foreach ($recetas as $r) $ids[(int)$r->id_insumo] = true;
+        $lineas = array();
+        foreach ($db->query("SELECT d.id_receta_produccion, d.id_insumo, COALESCE(d.cantidad, 0) AS cantidad, COALESCE(d.id_umedida, 0) AS id_umedida,
+                COALESCE(u.nombre_umedida, '') AS unidad, COALESCE(b.nombre_bodega, '') AS bodega
+            FROM detalle_receta_produccion d
+            LEFT JOIN umedida u ON u.id_umedida = d.id_umedida
+            LEFT JOIN bodega b ON b.id_bodega = d.id_bodega
+            WHERE d.vigente IS NOT FALSE
+            ORDER BY d.id_detalle_receta_produccion")->result() as $l) {
+            $lineas[(int)$l->id_receta_produccion][] = $l;
+            $ids[(int)$l->id_insumo] = true;
+        }
+        $ins = array();
+        foreach ($db->query($this->sqlInsumo('i.id_insumo IN (' . implode(',', array_map('intval', array_keys($ids))) . ')'))->result() as $x) {
+            $ins[(int)$x->id_insumo] = $x;
+        }
+        $stock = array();
+        foreach ($db->query('SELECT id_insumo, SUM(COALESCE(saldo, 0)) AS saldo FROM stock_insumo GROUP BY id_insumo')->result() as $x) {
+            $stock[(int)$x->id_insumo] = (float)$x->saldo;
+        }
+
+        $salida = array();
+        foreach ($recetas as $r) {
+            $idEl = (int)$r->id_insumo;
+            if (!isset($ins[$idEl])) continue;   // receta de un insumo que ya no existe
+            $el = $ins[$idEl];
+            if (!isset($salida[$idEl])) {
+                $salida[$idEl] = array('id_insumo' => $idEl, 'nombre_insumo' => (string)$el->nombre_insumo,
+                    'unidad' => (string)$el->nombre_umedida_inventario, 'costo' => round((float)$el->costo, 2),
+                    'stock' => round($stock[$idEl] ?? 0, 3), 'recetas' => array());
+            }
+            $costo = 0.0; $sinCosto = array(); $items = array();
+            foreach ($lineas[(int)$r->id] ?? array() as $l) {
+                $i = $ins[(int)$l->id_insumo] ?? null;
+                $inv = $i ? $this->aInventario($i, $l->cantidad, $l->id_umedida) : null;
+                $c = ($inv !== null && $i) ? $inv * (float)$i->costo : 0.0;
+                $costo += $c;
+                if ($i && !((float)$i->costo > 0)) $sinCosto[] = (string)$i->nombre_insumo;
+                $items[] = array('nombre' => $i ? (string)$i->nombre_insumo : 'Insumo que ya no existe', 'cantidad' => (float)$l->cantidad,
+                    'unidad' => (string)($l->unidad !== '' ? $l->unidad : ($i ? $i->nombre_umedida_inventario : '')),
+                    'bodega' => (string)$l->bodega, 'costo' => round($c, 2));
+            }
+            $rindeInv = $this->aInventario($el, $r->cantidad, $r->id_umedida);
+            $salida[$idEl]['recetas'][] = array('id' => (int)$r->id, 'nombre' => (string)$r->nombre,
+                'cantidad' => (float)$r->cantidad, 'unidad' => (string)($r->unidad !== '' ? $r->unidad : $el->nombre_umedida_inventario),
+                'vigente' => $r->vigente === 't' || $r->vigente === true, 'insumos' => $items, 'costo' => round($costo, 2),
+                'costo_unidad' => $rindeInv > 0 ? round($costo / $rindeInv, 2) : 0, 'sin_costo' => $sinCosto);
+        }
+        usort($salida, function ($a, $b) { return strcasecmp($a['nombre_insumo'], $b['nombre_insumo']); });
+        return $salida;
+    }
+
+    /** Insumos vigentes que todavía no tienen receta de producción (para "Nueva producción"). */
+    public function insumosSinProduccion()
+    {
+        $db = $this->dbt();
+        $r = array();
+        foreach ($db->query("SELECT i.id_insumo, i.nombre_insumo FROM insumo i
+            WHERE i.vigente IS NOT FALSE AND NOT EXISTS (SELECT 1 FROM receta_produccion r WHERE r.id_insumo = i.id_insumo)
+            ORDER BY i.nombre_insumo")->result() as $x) {
+            $r[] = array('id' => (int)$x->id_insumo, 'nombre' => (string)$x->nombre_insumo);
+        }
+        return $r;
+    }
 }

@@ -305,6 +305,13 @@ function ListadoDeMenu(objSelected) {
     });
 }
 
+/** v1.61.6 (pedido del usuario): deja el producto sin receta (como "Quitar" del menú); se guarda al grabar el producto */
+function QuitarRecetaDeProducto() {
+    var $r = $('#cboReceta');
+    $r.find('option[value="0"]').prop('disabled', false);
+    $r.data('elegidoUsuario', '0').val('0').trigger('change');
+}
+
 function ListadoDeReceta(objSelected, idSel) {
     var turno = turnoLista('#cboReceta');   // v1.23.3
     // 19-11-2026 (auditoría): con idSel se elige por número (con nombres repetidos, ej. dos bodegas "AA", el nombre

@@ -59,6 +59,21 @@
 
 
 <script src="<?php echo base_url() ?>assets/plugins/select2/select2.js"></script>
+<script>
+  // v1.61.6 (pedido del usuario: "no funciona el buscador" en Comuna, Menú, productos del menú…): select2 3.4 dibuja su
+  // lista y su buscador fuera de la ventana (en el body) y Bootstrap 3 le quitaba el foco para devolverlo a la ventana,
+  // así que no se podía escribir. Ahora la ventana deja el foco en el buscador de select2 y en otra ventana abierta encima.
+  if ($.fn.modal && $.fn.modal.Constructor) {
+    $.fn.modal.Constructor.prototype.enforceFocus = function () {
+      $(document).off('focusin.bs.modal').on('focusin.bs.modal', $.proxy(function (e) {
+        if (document !== e.target && this.$element[0] !== e.target && !this.$element.has(e.target).length
+            && !$(e.target).closest('.select2-drop, .select2-container, .modal').length) {
+          this.$element.trigger('focus');
+        }
+      }, this));
+    };
+  }
+</script>
 <script src="<?php echo base_url() ?>assets/plugins/toastr/toastr.min.js"></script>
 <script>
   // 11-11-2026: todos los avisos (verde, rojo, naranjo y azul) traen una X para cerrarlos, en todo el sistema
@@ -710,7 +725,10 @@
       });
       return ok && hay > 0;
     }
+    // v1.61.5 (pedido del usuario): un código (de barras, de producto…) no es una cifra: va al centro aunque sean solo números
+    var reCodigo = /c[oó]digo|barras/i;
     function marca($th, $celdas, clase) {
+      if (clase === 'col-n' && reCodigo.test($.trim($th.first().text()))) clase = 'col-c';
       var todos = $th.add($celdas);
       todos.removeClass('col-t col-n col-c col-id text-center text-right text-left').addClass(clase);
     }

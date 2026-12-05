@@ -82,6 +82,7 @@ $papel = isset($papel) ? (int)$papel : 80;
 			<?php if (!$cerrada) : ?><div>Caja abierta · resumen parcial</div><?php endif; ?></div>
 		<table>
 			<tr><td>Cajero</td><td class="r"><?php echo $h($c->nombre_usuario); ?></td></tr>
+			<?php if (!empty($c->nombre_turno)) : ?><tr><td>Turno</td><td class="r"><?php echo $h($c->nombre_turno); ?></td></tr><?php endif; ?>
 			<tr><td>Apertura</td><td class="r"><?php echo $h($c->apertura); ?></td></tr>
 			<tr><td><?php echo $cerrada ? 'Cierre' : 'Emitido'; ?></td><td class="r"><?php echo $cerrada ? $h($c->cierre_texto) : date('d/m/Y H:i'); ?></td></tr>
 		</table>
@@ -141,6 +142,38 @@ $papel = isset($papel) ? (int)$papel : 80;
 				<div class="b"><?php echo $dif > 0 ? 'SOBRA ' . $m($dif) : ($dif < 0 ? 'FALTA ' . $m(-$dif) : 'CAJA CUADRADA'); ?></div></div>
 		<?php else : ?>
 			<div class="caja-dif c"><div>EFECTIVO EN CAJA</div><div class="monto"><?php echo $m($r['efectivo_esperado']); ?></div></div>
+		<?php endif; ?>
+
+		<?php /* v1.62.0 (pedido del usuario: "que salga detallado"): igual que Ticket_impresion::cierre */
+		$det = isset($detalle) ? $detalle : array();
+		$cn0 = function ($n) { return rtrim(rtrim(number_format((float)$n, 3, ',', '.'), '0'), ','); }; ?>
+		<?php if (!empty($det['documentos'])) : ?>
+			<div class="sec">VENTAS POR DOCUMENTO</div>
+			<table><?php foreach ($det['documentos'] as $x) : ?><tr><td><?php echo $h($x['nombre']); ?> (<?php echo (int)$x['cantidad']; ?>)</td><td class="r"><?php echo $m($x['total']); ?></td></tr><?php endforeach; ?></table>
+		<?php endif; ?>
+		<?php if (!empty($det['familias'])) : ?>
+			<div class="sec">VENTAS POR FAMILIA</div>
+			<table><?php foreach ($det['familias'] as $x) : ?><tr><td><?php echo $h($x['nombre']); ?> (<?php echo $cn0($x['cantidad']); ?>)</td><td class="r"><?php echo $m($x['total']); ?></td></tr><?php endforeach; ?></table>
+		<?php endif; ?>
+		<?php if (!empty($det['propinas'])) : ?>
+			<div class="sec">PROPINAS POR GARZÓN</div>
+			<table><?php foreach ($det['propinas'] as $x) : ?><tr><td><?php echo $h($x['nombre']); ?></td><td class="r"><?php echo $m($x['propina']); ?></td></tr><?php endforeach; ?></table>
+		<?php endif; ?>
+		<?php if ($ver('cierre_ingresos') && !empty($det['movimientos'])) : ?>
+			<div class="sec">INGRESOS Y RETIROS</div>
+			<table><?php foreach ($det['movimientos'] as $x) : ?><tr><td><?php echo $h($x['hora'] . ' ' . $x['texto']); ?></td><td class="r"><?php echo $x['ingreso'] ? '+' . $m($x['ingreso']) : $m(-$x['egreso']); ?></td></tr><?php endforeach; ?></table>
+		<?php endif; ?>
+		<?php if ($ver('cierre_anulaciones') && (!empty($det['anuladas']) || !empty($det['lineas_anuladas']))) : ?>
+			<div class="sec">ANULACIONES</div>
+			<table>
+				<?php foreach ($det['anuladas'] as $x) : ?>
+					<tr><td class="b"><?php echo $h($x['documento'] . ($x['folio'] ? ' N° ' . $x['folio'] : '') . ' ' . $x['hora']); ?></td><td class="r"><?php echo $m($x['total']); ?></td></tr>
+					<?php if ($x['motivo'] !== '') : ?><tr><td colspan="2"><small>Motivo: <?php echo $h($x['motivo']); ?></small></td></tr><?php endif; ?>
+				<?php endforeach; ?>
+				<?php foreach ($det['lineas_anuladas'] as $x) : ?>
+					<tr><td><?php echo $h($cn0($x['cantidad']) . ' x ' . $x['producto'] . ($x['mesa'] ? ' (mesa ' . $x['mesa'] . ')' : '')); ?><br><small><?php echo $h($x['tipo'] . ' ' . $x['hora'] . ($x['motivo'] !== '' ? ' · ' . $x['motivo'] : '')); ?></small></td><td class="r"><?php echo $m($x['total']); ?></td></tr>
+				<?php endforeach; ?>
+			</table>
 		<?php endif; ?>
 
 		<?php if ($cerrada && !empty($inventario)) : ?>

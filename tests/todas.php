@@ -15,13 +15,36 @@ $pruebas = array(
 	'consultas_sesion_test.php' => array($base),         // consultas con "?" y sesión vencida
 	'caja_js_test.php' => array($base),                  // la Caja dividida completa y el JavaScript de cada pantalla
 	'respaldo_test.php' => array($base),                 // respaldos de la base y fotos en webp
+	'cierre_pdf_test.php' => array($base),               // v1.62.0: PDF y ticket del cierre de caja detallados (solo lee)
+	'insumos_produccion_test.php' => array($base),       // v1.63.0: módulo Producción, insumos con receta de producción (solo lee)
 	'navegador_test.mjs' => array($base),                // cada pantalla abre en un navegador sin errores de JavaScript (Node + Chrome)
+	'tema_claro_test.mjs' => array($base),               // v1.52.1: modo claro por defecto aunque el dispositivo esté en oscuro (Node + Chrome)
 );
 if ($copia) {
 	$pruebas['venta_caja_test.php'] = array($base, 'COPIA');   // abrir, cobrar, anular y cerrar (graba)
 	$pruebas['stock_bajo_test.php'] = array($base, 'COPIA');   // aviso de stock bajo de la Caja (crea un insumo)
 	$pruebas['doble_comanda_test.php'] = array($base, 'COPIA');   // un producto en dos impresoras y el agregado en la suya
 	$pruebas['privilegios_test.php'] = array($base, 'COPIA');   // lo nuevo con un rol que no es gerencia (ver el archivo)
+	$pruebas['agregados_mesa_test.php'] = array($base, 'COPIA');   // v1.30.3: máximo de agregados, agregados unidos en la mesa, descuento 0
+	$pruebas['promo_sushi_opciones_test.php'] = array($base, 'COPIA');   // v1.32.0: promos de sushi: varios a la vez, salsas, máximos, precio por envoltorio, fija
+	$pruebas['anular_varias_test.php'] = array($base, 'COPIA');
+	$pruebas['recetas_unidades_test.php'] = array($base, 'COPIA');   // v1.34.0: kilos y gramos en insumos, recetas y producción   // v1.33.0: anular todas las ventas en espera y varias mesas a la vez
+	$pruebas['agregados_extras_categorias_test.php'] = array($base, 'COPIA');   // v1.35.0: agregados extra con costo y categorías de agregados
+	$pruebas['promos_test.php'] = array($base, 'COPIA');   // v1.36.0: promos normales (Carta > Promos)
+	$pruebas['receta_produccion_test.php'] = array($base, 'COPIA');   // v1.37.0: receta de producción completa, costos y producción
+	$pruebas['unidades_volumen_test.php'] = array($base, 'COPIA');   // v1.37.16: litros y mililitros en insumos, recetas y producción
+	$pruebas['tablas_union_test.php'] = array($base, 'COPIA');   // v1.41.0: tablas de agregados varios y promos (revisa la base con PRUEBA_PSQL)
+	$pruebas['stock_comanda_test.php'] = array($base, 'COPIA');   // v1.52.0: insumos al enviar la comanda o al cobrar (revisa la base con PRUEBA_PSQL)
+	$pruebas['inventario_cierre_test.php'] = array($base, 'COPIA');   // v1.56.2: inventario de insumos al cierre de turno (revisa la base con PRUEBA_PSQL)
+	$pruebas['kardex_test.php'] = array($base, 'COPIA');   // v1.58.5: Kardex de insumos, cada origen y saldos que cuadran (revisa la base con PRUEBA_PSQL)
+	$pruebas['venta_directa_pedido_test.php'] = array($base, 'COPIA');   // v1.59.0: la venta directa deja su pedido (cotización) como una mesa (revisa la base con PRUEBA_PSQL)
+	$pruebas['comanda_dibujada_test.php'] = array($base, 'COPIA');   // v1.60.0: comandas en texto con letra dibujada (servicio de impresión 3.0)
+	$pruebas['cierre_mesas_test.php'] = array($base, 'COPIA');   // v1.57.0: no cerrar la caja con mesas abiertas (revisa la base con PRUEBA_PSQL)
+	$pruebas['mesas_sin_recinto_test.php'] = array($base, 'COPIA');   // v1.61.2: mesas sin recinto no salen en la Caja (salvo con pedido)
+	$pruebas['menu_id_menu_test.php'] = array($base, 'COPIA');   // v1.61.8: id_menu del menú como el POS (línea principal) y migración
+	$pruebas['multisucursal_test.php'] = array($base, 'COPIA');   // v1.64.0: sucursal de trabajo, bodegas, mesas, impresoras y traspasos por sucursal
+	// v1.55.0: envío directo a Mercado Pago / TUU, con el simulador (ver el comentario de pago_directo_test.php)
+	if (getenv('PRUEBA_SIMULADOR') && getenv('PRUEBA_PSQL')) $pruebas['pago_directo_test.php'] = array($base, 'COPIA');
 	if (is_file(__DIR__ . '/cocina_reservas_test.php')) $pruebas['cocina_reservas_test.php'] = array($base, 'COPIA');   // pantalla de cocina y reservas (rama de prueba)
 }
 

@@ -47,7 +47,7 @@ class Permisos
 		'ventasmensualestotalizadas', 'ventasporproducto', 'auditoriacaja', 'anulacionventas');
 
 	/** Controladores sin menú propio: se rigen por el módulo de la pantalla que los usa. */
-	private static $modulo = array('imagenproducto' => 'Productos', 'produccion' => 'Insumos', 'recetaproduccion' => 'Insumos',
+	private static $modulo = array('imagenproducto' => 'Productos', 'produccion' => 'Insumos', 'recetaproduccion' => 'Insumos', 'insumosproduccion' => 'Insumos',
 		'subrecetas' => 'Recetas');
 
 	/**

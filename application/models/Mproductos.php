@@ -414,7 +414,9 @@ class Mproductos extends CI_Model
 	{
 if (strlen((string)$this->session->userdata("nombre_usuario")) == 0) { return array(); }
 		 $this->load->helper('tenant'); $this->db = get_tenant_db($this);
-		$q = "SELECT id_producto, nombre_producto, pponderado, precio_ucompra from producto order by nombre_producto asc";
+		// v1.61.6: también la familia, para elegir productos por familia (cuadro verde de Productos de la categoría del menú)
+		$q = "SELECT p.id_producto, p.nombre_producto, p.pponderado, p.precio_ucompra, COALESCE(f.nombre_familia, '') AS nombre_familia
+			FROM producto p LEFT JOIN familia f ON f.id_familia = p.id_familia ORDER BY p.nombre_producto ASC";
 		$query = $this->db->query($q)->result();
 		return $query;
 	}

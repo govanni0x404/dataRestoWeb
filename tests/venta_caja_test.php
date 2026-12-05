@@ -138,6 +138,9 @@ if ($c === 403 && !empty($ra['autorizacion'])) {
 }
 
 echo "Cerrar la caja:\n";
+// v1.60.0: con "Inventario de insumos al cierre" encendida (como en la base local) el cierre pide contar los insumos y esta
+// prueba no los cuenta: en la COPIA se apaga (el inventario al cierre lo prueba inventario_cierre_test.php)
+pedir(BASE . '/Configuraciones/guardar', array('inventario_cierre_caja' => '0'));
 $cf = caja();
 $declarado = array();
 foreach ($cf['por_forma_pago'] ?? array() as $f) if (empty($f['efectivo'])) $declarado[(int)$f['id_fpago']] = (int)$f['monto'];
