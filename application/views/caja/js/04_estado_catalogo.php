@@ -36,11 +36,12 @@
 		// (12-11-2026). Sin cajas en Control de cajas se abre como antes.
 		var cajasControl = [];
 		// 04-12-2026: exige_caja = la base tiene Control de cajas: siempre hay que elegir una (Mcaja::abrirCaja)
-		var apertura = { empresas: [], id_empresa: 0, id_sucursal: 0, hay_cajas: false, cajas_en_uso: 0, exige_caja: false };
+		// v1.65.1: sin_caja_local = desarrollo o modo local: se puede abrir sin elegir caja (Mcaja::abrirSinCajaLocal)
+		var apertura = { empresas: [], id_empresa: 0, id_sucursal: 0, hay_cajas: false, cajas_en_uso: 0, exige_caja: false, sin_caja_local: false };
 		var CLAVE_ULTIMA_CAJA = 'resto_caja_control_ultima';
 		function pintarApertura(r) {
 			apertura = { empresas: r.empresas || [], id_empresa: r.id_empresa || 0, id_sucursal: r.id_sucursal || 0,
-				hay_cajas: !!r.hay_cajas, cajas_en_uso: r.cajas_en_uso || 0, exige_caja: !!r.exige_caja };
+				hay_cajas: !!r.hay_cajas, cajas_en_uso: r.cajas_en_uso || 0, exige_caja: !!r.exige_caja, sin_caja_local: !!r.sin_caja_local };
 			var hayEmpresas = apertura.empresas.length > 0;
 			$('#grupoEmpresaApertura, #grupoSucursalApertura').toggle(hayEmpresas);
 			if (hayEmpresas) {
@@ -99,14 +100,15 @@
 				? 'No tienes una caja abierta.<br>Elige la empresa, la sucursal y la caja, e ingresa el fondo inicial (sencillo).'
 				: 'No tienes una caja abierta.<br>Ingresa el fondo inicial (sencillo) para comenzar a vender.');
 			if (!cajas.length) {
-				$s.append($('<option>').val('').text(apertura.id_sucursal ? 'No hay cajas libres en esta sucursal' : 'Elige la sucursal'));
+				$s.append($('<option>').val('').text(apertura.sin_caja_local ? 'Sin caja (modo local, solo para probar)'
+					: (apertura.id_sucursal ? 'No hay cajas libres en esta sucursal' : 'Elige la sucursal')));
 				infoCajaControl();
 				return;
 			}
 			var ultima = 0;
 			try { ultima = Number(localStorage.getItem(CLAVE_ULTIMA_CAJA)) || 0; } catch (e) { ultima = 0; }
 			var elegir = $.grep(cajas, function (c) { return c.id === ultima; })[0] || (cajas.length === 1 ? cajas[0] : null);
-			$s.append($('<option>').val('').text('— Elige la caja —'));
+			$s.append($('<option>').val('').text(apertura.sin_caja_local ? 'Sin caja (modo local, solo para probar)' : '— Elige la caja —'));
 			$.each(cajas, function (i, c) {
 				$s.append($('<option>').val(c.id).text((c.nombre || 'Caja ' + c.caja_n) + (c.terminal ? ' · ' + c.terminal : '')));
 			});
@@ -116,6 +118,10 @@
 		function infoCajaControl() {
 			var id = Number($('#cboControlCaja').val()) || 0;
 			var c = $.grep(cajasControl, function (x) { return x.id === id; })[0];
+			if (!c && apertura.sin_caja_local) {
+				$('#infoControlCaja').html('<i class="fa fa-flask"></i>Modo local de pruebas: puedes abrir sin elegir caja. En el servidor real hay que elegir una.');
+				return;
+			}
 			if (!c) {
 				var enUso = apertura.cajas_en_uso;
 				$('#infoControlCaja').html(enUso
@@ -138,7 +144,7 @@
 			var fondo = Number($('#fondoInicial').val());
 			if (!(fondo >= 0)) { swal('Atención', 'Ingresa un fondo válido', 'warning'); return; }
 			var idControl = Number($('#cboControlCaja').val()) || 0;
-			if ((cajasControl.length || (apertura.empresas.length && apertura.hay_cajas) || apertura.exige_caja) && !idControl) {
+			if ((cajasControl.length || (apertura.empresas.length && apertura.hay_cajas) || apertura.exige_caja) && !idControl && !apertura.sin_caja_local) {
 				swal('Atención', cajasControl.length || apertura.hay_cajas
 					? 'Elige la empresa, la sucursal y la caja que vas a abrir'
 					: 'No hay cajas de DataRestoWeb autorizadas en la intranet para abrir. Créalas en la intranet y luego, en Herramientas > Control de cajas, usa "Actualizar desde la intranet".', 'warning');

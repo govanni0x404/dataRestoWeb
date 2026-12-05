@@ -101,6 +101,7 @@ class Caja extends CI_Controller
 			$res['hay_cajas'] = $this->Mcontrolcaja->hayCajasVigentes();
 			// 04-12-2026: con Control de cajas en la base, abrir exige una caja de control (Mcaja::abrirCaja)
 			$res['exige_caja'] = $this->Mcontrolcaja->disponible();
+			$res['sin_caja_local'] = Mcaja::abrirSinCajaLocal();   // v1.65.1: en el computador de pruebas se abre sin caja
 			$empresas = $this->Mempresas->selector();
 			// La empresa de inicio de sesión sin sucursales guardadas: se traen de la intranet una vez por sesión
 			if ($empresas && !empty($empresas[0]['sesion']) && !$empresas[0]['sucursales'] && !$this->session->userdata('empresa_sesion_sinc')) {

@@ -378,9 +378,11 @@
 	.caja-frame-impresion { position: absolute; left: -10000px; top: 0; width: 400px; height: 600px; border: 0; }
 	.caja-apertura { max-width: 460px; margin: 30px auto; }
 	/* Sin caja abierta: de fondo la misma foto del login, oscurecida para que se lea la tarjeta (11-11-2026) */
-	body.caja-sin-abrir .content-wrapper {
+	/* v1.65.1: "html body.caja-sin-abrir" y !important: el modo oscuro (tema-oscuro.css) pinta el fondo de toda página con
+	   "html body .content-wrapper { background: ... !important }" y tapaba la foto */
+	html body.caja-sin-abrir .content-wrapper {
 		background: linear-gradient(rgba(20, 14, 10, .45), rgba(20, 14, 10, .45)),
-			url("<?php echo base_url() ?>assets/dist/img/imgfondoo.jpg") center / cover no-repeat fixed;
+			url("<?php echo base_url() ?>assets/dist/img/imgfondoo.jpg") center / cover no-repeat fixed !important;
 	}
 	body.caja-sin-abrir .caja-apertura { margin-top: 8vh; border: 0; box-shadow: 0 20px 60px rgba(0, 0, 0, .35); }
 	.caja-apertura .icono { width: 88px; height: 88px; line-height: 88px; margin: 6px auto 14px; border-radius: 50%; background: var(--t-primario-suave, #FBEEE8);

@@ -1949,6 +1949,15 @@ class Mcaja extends CI_Model
 	 * caja vigente se abría "como antes", sin caja ni sucursal, y la empresa y sucursal elegidas se perdían). Así toda caja
 	 * queda con su sucursal (la de la caja de control): número de atención, monitor de cocina. Sin la migración, como antes.
 	 */
+	/**
+	 * v1.65.1 (pedido del usuario): en desarrollo o en modo local (CI_ENV=development o RESTO_CONEXION=2, el computador de
+	 * pruebas) se puede abrir la Caja sin elegir una caja de Control de cajas. En el servidor (production) se sigue exigiendo.
+	 */
+	public static function abrirSinCajaLocal()
+	{
+		return ENVIRONMENT === 'development' || (defined('RESTO_MODO_LOCAL') && RESTO_MODO_LOCAL);
+	}
+
 	public function abrirCaja($idUsuario, $fondo, $idControlCaja = 0)
 	{
 		$db = $this->conexion();
@@ -1958,7 +1967,7 @@ class Mcaja extends CI_Model
 		// 12-11-2026: la caja se elige después de la empresa y la sucursal (de cualquier sucursal). Si hay cajas vigentes
 		// de la intranet, hay que elegir una; sin cajas se abre como antes.
 		$elegible = null;
-		if ($this->Mcontrolcaja->disponible()) {
+		if ($this->Mcontrolcaja->disponible() && !($idControlCaja <= 0 && self::abrirSinCajaLocal())) {
 			if ($idControlCaja <= 0) {
 				throw new Exception($this->Mcontrolcaja->hayCajasVigentes()
 					? 'Elige la empresa, la sucursal y la caja que vas a abrir'

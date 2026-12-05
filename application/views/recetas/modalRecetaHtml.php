@@ -37,8 +37,10 @@
 	#modalReceta #preparacionReceta:focus { outline: none; border-color: var(--t-primario); box-shadow: 0 0 0 3px rgba(180, 67, 46, .12); }
 	#modalReceta .modal-footer { clear: both; }
 	/* v1.37.15 (pedido del usuario): a lo ancho. Izquierda: datos de la receta y agregar insumo; derecha: la tabla y el resumen */
-	#modalReceta .modal-dialog { width: min(1440px, calc(100% - 24px)); margin: 14px auto; }
-	#modalReceta .h-panel.rec-ancho { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 7fr); gap: 16px; align-items: start; }
+	/* v1.65.1 (pedido del usuario): más ancho, para que la tabla de insumos no tenga barra para el lado. custom.css deja
+	   las .modal-xl en 1280 px como máximo: aquí se sube a 1600 y la tabla (derecha) se lleva más espacio */
+	#modalReceta .modal-dialog { width: min(1600px, calc(100% - 24px)); max-width: 1600px; margin: 14px auto; }
+	#modalReceta .h-panel.rec-ancho { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 16px; align-items: start; }
 	#modalReceta .rec-ancho > .rec-izq > .panel, #modalReceta .rec-ancho > .panel { margin-bottom: 12px; }
 	#modalReceta .rec-izq .panel > .panel-body { padding: 12px 14px 2px; }
 	#modalReceta .rec-izq fieldset > [class*="col-"] { flex: 1 1 28%; width: auto; min-inline-size: 0; max-width: none; margin-bottom: 10px; }
