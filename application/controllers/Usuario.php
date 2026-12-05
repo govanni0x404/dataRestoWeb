@@ -133,6 +133,17 @@ class Usuario extends CI_Controller
         $miId = (int)$this->session->userdata('id_usuario');
 
         if ($data['nombre_usuario'] === '') return 'El nombre de usuario es obligatorio';
+        // v1.65.2: el nombre DATAMAULE abre Respaldos y Migraciones (Configuraciones::esDatamaule). Solo el propio DATAMAULE
+        // crea, renombra o modifica un usuario con ese nombre; nadie más puede ponérselo a otro ni tocar el suyo.
+        if (strtoupper(trim((string)$this->session->userdata('nombre_usuario'))) !== 'DATAMAULE') {
+            if (!$esNuevo) {
+                $nombreActual = $db->query('SELECT nombre_usuario FROM usuario WHERE id_usuario = ?', array((int)$id))->row();
+                if ($nombreActual && strtoupper(trim((string)$nombreActual->nombre_usuario)) === 'DATAMAULE') {
+                    return 'El usuario DATAMAULE solo lo puede modificar el propio DATAMAULE';
+                }
+            }
+            if (strtoupper(trim($data['nombre_usuario'])) === 'DATAMAULE') return 'El nombre DATAMAULE es reservado para los técnicos de Datamaule';
+        }
         if (mb_strlen($data['nombre_usuario']) > 50) return 'El nombre de usuario es demasiado largo';
         if ($data['clave'] === '') {
             if ($esNuevo) return 'La clave es obligatoria';
