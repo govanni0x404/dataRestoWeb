@@ -109,7 +109,7 @@ class Mtraspaso extends CI_Model
 		foreach (array_values($lineas) as $n => $l) {
 			$fila = $n + 1;
 			$id = (int)(isset($l['id_insumo']) ? $l['id_insumo'] : 0);
-			$txt = str_replace(',', '', trim((string)(isset($l['cantidad']) ? $l['cantidad'] : '')));   // la coma es separador de miles
+			$txt = self::numeroChile(isset($l['cantidad']) ? $l['cantidad'] : '');   // v1.64.0: la coma es decimal (1,5 = uno y medio)
 			if ($id <= 0 || !is_numeric($txt) || (float)$txt <= 0 || (float)$txt >= 100000000) {
 				throw new Exception("Línea $fila: elige el insumo y una cantidad mayor que 0", 400);
 			}
@@ -137,9 +137,18 @@ class Mtraspaso extends CI_Model
 				if (!$filas || $saldo + 0.0000001 < $cant) {
 					throw new Exception('No alcanza el stock de ' . $nombres[$id] . ' en la bodega de origen (hay ' . round($saldo, 3) . ', se pide ' . round($cant, 3) . ')', 409);
 				}
-				$this->q($db, 'UPDATE stock_insumo SET cantidad_salida = COALESCE(cantidad_salida, 0) + ?,
-						saldo = COALESCE(cantidad_entrada, 0) - (COALESCE(cantidad_salida, 0) + ?) WHERE id_stock_insumo = ?',
-					array($cant, $cant, (int)$filas[0]->id_stock_insumo));
+				// v1.64.0: con filas repetidas (mismo insumo y bodega) se descuenta de cada una hasta su saldo, para que ninguna
+				// quede negativa (antes todo salía de la primera aunque el saldo se revisara sumando todas)
+				$falta = $cant;
+				foreach ($filas as $i => $f) {
+					$quita = ($i === count($filas) - 1) ? $falta : min($falta, max(0.0, (float)$f->saldo));
+					if ($quita <= 0) continue;
+					$this->q($db, 'UPDATE stock_insumo SET cantidad_salida = COALESCE(cantidad_salida, 0) + ?,
+							saldo = COALESCE(cantidad_entrada, 0) - (COALESCE(cantidad_salida, 0) + ?) WHERE id_stock_insumo = ?',
+						array($quita, $quita, (int)$f->id_stock_insumo));
+					$falta = round($falta - $quita, 6);
+					if ($falta <= 0) break;
+				}
 				$dest = $this->q($db, 'SELECT id_stock_insumo FROM stock_insumo WHERE id_insumo = ? AND id_bodega = ? ORDER BY id_stock_insumo LIMIT 1 FOR UPDATE',
 					array($id, $idDestino))->row();
 				if ($dest) {
@@ -187,5 +196,16 @@ class Mtraspaso extends CI_Model
 				'usuario' => $r->usuario, 'observacion' => $r->observacion, 'detalle' => (string)$r->detalle);
 		}
 		return $res;
+	}
+
+	/**
+	 * v1.64.0: cantidad escrita como en Chile: la coma es decimal ("1,5" = 1.5) y el punto separa miles ("1.250,5").
+	 * Sin coma, el punto es decimal ("1.5", como lo manda un input numérico). Devuelve el texto listo para is_numeric.
+	 */
+	public static function numeroChile($v)
+	{
+		$t = str_replace(' ', '', trim((string)$v));
+		if (strpos($t, ',') !== false) $t = str_replace(',', '.', str_replace('.', '', $t));
+		return $t;
 	}
 }

@@ -9,7 +9,10 @@ services:
       dockerfile: docker/Dockerfile
     container_name: dataresto_web
     ports:
-      - "8082:80"
+      # v1.64.0: solo este computador. Todo lo que entra al puerto llega desde 172.28.0.1 (la puerta de enlace), que
+      # /login/dev acepta sin clave: con el puerto abierto a la red, cualquiera del local entraba sin contraseña.
+      # Para abrirlo a la red (sabiendo eso), en el .env de Docker: RESTO_DOCKER_IP=0.0.0.0
+      - "${RESTO_DOCKER_IP:-127.0.0.1}:8082:80"
     volumes:
       - .:/var/www/html
       # Apache lee los .htaccess y no deja ver .git, respaldos ni scripts SQL (docker/apache-seguridad.conf)

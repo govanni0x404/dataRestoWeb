@@ -128,6 +128,12 @@ class Minventario extends CI_Model {
             foreach ($porInsumo as $id => $cantidad) {
                 $actual = $this->stockActual($db, $id, $idBodega);
                 $nuevo = $modo === 'sumar' ? $actual + $cantidad : $cantidad;
+                // v1.64.0: al sumar se puede restar (cantidad negativa), pero el stock no puede quedar bajo 0
+                if ($modo === 'sumar' && round($nuevo, 6) < 0) {
+                    $n = $db->query('SELECT nombre_insumo FROM insumo WHERE id_insumo = ?', array((int)$id))->row();
+                    throw new Exception('No se puede restar ' . abs($cantidad) . ' de "' . ($n ? $n->nombre_insumo : 'insumo ' . $id)
+                        . '": en esta bodega hay ' . round($actual, 3) . '. Revisa la cantidad.', 409);
+                }
                 $this->aplicar($db, $idInv, $id, $idBodega, $actual, $nuevo, $costos[$id]);
             }
             return $idInv;

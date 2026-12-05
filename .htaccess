@@ -18,5 +18,6 @@ Options -Indexes
     # Archivos de configuración y documentación del proyecto (en la raíz)
     RedirectMatch 404 "(?i)/(docker-compose\.ya?ml|composer\.(json|lock)|readme\.rst|license\.txt|c\.txt)$"
     # Tipos que nunca son parte de la página: volcados de base, respaldos, registros, scripts, claves
-    RedirectMatch 404 "(?i)\.(sql|bak|old|orig|swp|log|sh|bat|ps1|key|pem|env|ini|dist|dump)$"
+    # v1.64.0: también comprimidos (.zip, .tar.gz...): una copia del proyecto en la raíz traía las claves (.env.php)
+    RedirectMatch 404 "(?i)\.(sql|bak|old|orig|swp|log|sh|bat|ps1|key|pem|env|ini|dist|dump|zip|tar|gz|tgz|7z|rar)$"
 </IfModule>

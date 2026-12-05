@@ -696,7 +696,11 @@
 						'precio_ucompra': precio_ucompra,
 						'observaciones': observaciones,
 						'inv_cierre': inv_cierre,
-						'stock_minimo': stock_minimo
+						'stock_minimo': stock_minimo,
+						// v1.64.0: costos como estaban al abrir la ficha (Insumos::grabarInsumo no los graba si no cambiaron)
+						'costo_neto_abierto': $("#costoReceta").data('abierto'),
+						'costo_bruto_abierto': $("#costoBruto").data('abierto'),
+						'precio_ucompra_abierto': $("#costoUltCompra").data('abierto')
 					};
 				} else {
 					var miJson = {
@@ -715,7 +719,11 @@
 						'precio_ucompra': precio_ucompra,
 						'observaciones': observaciones,
 						'inv_cierre': inv_cierre,
-						'stock_minimo': stock_minimo
+						'stock_minimo': stock_minimo,
+						// v1.64.0: costos como estaban al abrir la ficha (Insumos::grabarInsumo no los graba si no cambiaron)
+						'costo_neto_abierto': $("#costoReceta").data('abierto'),
+						'costo_bruto_abierto': $("#costoBruto").data('abierto'),
+						'precio_ucompra_abierto': $("#costoUltCompra").data('abierto')
 					};
 				}
 				$.post(base_url + "index.php/Insumos/buscarInsumo", {

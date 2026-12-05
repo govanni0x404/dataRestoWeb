@@ -375,6 +375,19 @@ class ApiMovil extends CI_Controller
 			$this->load->library('ConexionesTenant');
 			$this->conexionestenant->recordar($payload['con'], $payload['srv'], $payload['bd']);
 		}
+		// v1.64.0: el token dura 30 días; si el usuario se dio de baja (no vigente o borrado) deja de servir altiro.
+		// Si la base no responde no se decide aquí: lo que siga fallará con su propio aviso.
+		if (!empty($payload['con']) && !empty($payload['uid'])) {
+			$this->load->library('ConexionesTenant');
+			$db = $this->conexionestenant->conectarPorNombre($payload['con'], array('db_debug' => FALSE));
+			if ($db && $db->conn_id) {
+				$q = $db->query('SELECT 1 FROM usuario WHERE id_usuario = ? AND vigente IS NOT FALSE', array((int)$payload['uid']));
+				if ($q && !$q->row()) {
+					$this->error(401, 'Tu usuario ya no está vigente en la empresa. Vuelve a ingresar.');
+					return null;
+				}
+			}
+		}
 		return $payload;
 	}
 

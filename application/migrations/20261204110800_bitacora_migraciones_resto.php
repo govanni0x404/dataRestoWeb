@@ -2,7 +2,7 @@
 defined('BASEPATH') or exit('No direct script access allowed');
 
 /**
- * Migración: 20261204060000
+ * Migración: 20261204110800 (antes 20261204060000: renumerada en v1.64.0 para que corra después de 20261204100000)
  * Timestamp: 2026-12-04 06:00:00
  *
  * Bitácora de migraciones en la base (como migracion_aplicada de mipdv_web), para Configuraciones > Migraciones.

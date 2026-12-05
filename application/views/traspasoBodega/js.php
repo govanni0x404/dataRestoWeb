@@ -1,11 +1,16 @@
 <script>
-// 05-12-2026 (multisucursal): Bodega > Traspasos (TraspasoBodega::datos / insumos / grabar). Cantidades con punto decimal.
+// 05-12-2026 (multisucursal): Bodega > Traspasos (TraspasoBodega::datos / insumos / grabar). Cantidades con coma decimal (v1.64.0).
 $(function () {
     var URL = '<?php echo base_url() ?>index.php/TraspasoBodega/';
     var lineas = [], resultados = [], activo = -1, elegido = null, timer = null, buscandoN = 0, grabando = false;
     function esc(t) { return $('<span>').text(t == null ? '' : String(t)).html(); }
-    function num(v) { var n = parseFloat(String(v).replace(/,/g, '')); return isFinite(n) ? n : NaN; }   // la coma es separador de miles
-    function fmt(n) { return (Math.round(n * 1000) / 1000).toLocaleString('en-US', { maximumFractionDigits: 3 }); }
+    // v1.64.0: como en Chile, la coma es decimal (1,5 = uno y medio) y el punto separa miles (1.250,5); sin coma, el punto es decimal
+    function num(v) {
+        var t = String(v == null ? '' : v).replace(/\s/g, '');
+        if (t.indexOf(',') >= 0) t = t.replace(/\./g, '').replace(',', '.');
+        var n = Number(t); return t !== '' && isFinite(n) ? n : NaN;
+    }
+    function fmt(n) { return (Math.round(n * 1000) / 1000).toLocaleString('es-CL', { maximumFractionDigits: 3 }); }
     function error(x, defecto) { return (x && x.responseJSON && x.responseJSON.error) || defecto; }
     function aviso(t) { if (window.toastr) toastr.error(t); else window.alert(t); }
 

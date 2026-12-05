@@ -104,7 +104,68 @@ class MigracionesResto
 	 * Aplica lo pendiente a esa base. Nunca lanza: devuelve
 	 * ok, base, version_inicial, version_final, pendientes[], aplicadas[], error, ocupada (otro proceso migrando).
 	 */
+	/**
+	 * v1.64.0: migraciones renumeradas para que corran después de 20261204100000 (antes 20261204030000 a 20261204060000).
+	 * Una base que ya tenía una versión más alta (otra copia del sistema la actualizó con los números viejos) no las
+	 * vería nunca: aplicar() las reaplica solas si no están "ok" en la bitácora. Son idempotentes (CONVENCIONES.md).
+	 */
+	const RENUMERADAS_V164 = array(
+		'20261204110000_integracion_web.php', '20261204110100_kds_destino_impresion_web.php', '20261204110200_kds_config_web.php',
+		'20261204110300_kds_envio_web.php', '20261204110400_numero_atencion_web.php', '20261204110500_totem_pedido_web.php',
+		'20261204110600_totem_catalogo_web.php', '20261204110700_configuracion_totem_web.php', '20261204110800_bitacora_migraciones_resto.php',
+	);
+
 	public function aplicar($db, $origen, $simular = false)
+	{
+		$res = $this->aplicarPendientes($db, $origen, $simular);
+		if (!$res['ok'] || !empty($res['ocupada']) || !is_object($db)) return $res;
+		$huecos = $this->renumeradasFaltantes($db);
+		if (!$huecos) return $res;
+		if ($simular) {
+			$res['pendientes'] = array_merge($res['pendientes'], $huecos);
+			return $res;
+		}
+		// La que crea la bitácora va primero: así las demás quedan anotadas y no se vuelven a correr en el próximo ingreso
+		$bitacora = '20261204110800_bitacora_migraciones_resto.php';
+		$r = array('ok' => true, 'reaplicadas' => array(), 'error' => '', 'ocupada' => false);
+		if (in_array($bitacora, $huecos, true) && !$this->tieneTablaBitacora($db)) {
+			$r = $this->reaplicar($db, array($bitacora));
+			$huecos = array_values(array_diff($huecos, array($bitacora)));
+		}
+		if ($r['ok'] && $huecos) {
+			$r2 = $this->reaplicar($db, $huecos);
+			$r = array('ok' => $r2['ok'], 'reaplicadas' => array_merge($r['reaplicadas'], $r2['reaplicadas']), 'error' => $r2['error'], 'ocupada' => $r2['ocupada']);
+		}
+		$res['aplicadas'] = array_merge($res['aplicadas'], $r['reaplicadas']);
+		if (empty($r['ok'])) {
+			$res['ok'] = false;
+			$res['ocupada'] = !empty($r['ocupada']);
+			$res['error'] = $r['error'];
+		}
+		return $res;
+	}
+
+	/** v1.64.0: las renumeradas que la base ya "pasó" (versión mayor) pero que no figuran aplicadas en su bitácora. */
+	public function renumeradasFaltantes($db)
+	{
+		$todos = $this->archivos();
+		$actual = (int)$this->versionActual($db);
+		$this->hayTablaBitacora = null;
+		$ok = array();
+		if ($this->tieneTablaBitacora($db)) {
+			$r = $db->query("SELECT DISTINCT version FROM public." . self::TABLA_BITACORA . " WHERE resultado = 'ok'");
+			foreach ($r ? $r->result() : array() as $f) $ok[(string)$f->version] = true;
+		}
+		$faltan = array();
+		foreach (self::RENUMERADAS_V164 as $archivo) {
+			$v = array_search($archivo, $todos, true);
+			if ($v === false || (int)$v > $actual) continue;   // si no la pasó, la aplica el camino normal
+			if (!isset($ok[(string)$v])) $faltan[] = $archivo;
+		}
+		return $faltan;
+	}
+
+	private function aplicarPendientes($db, $origen, $simular = false)
 	{
 		$res = array(
 			'ok' => true, 'base' => is_object($db) ? (string)$db->database : '', 'version_inicial' => null,

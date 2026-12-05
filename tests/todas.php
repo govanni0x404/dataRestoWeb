@@ -43,6 +43,7 @@ if ($copia) {
 	$pruebas['mesas_sin_recinto_test.php'] = array($base, 'COPIA');   // v1.61.2: mesas sin recinto no salen en la Caja (salvo con pedido)
 	$pruebas['menu_id_menu_test.php'] = array($base, 'COPIA');   // v1.61.8: id_menu del menú como el POS (línea principal) y migración
 	$pruebas['multisucursal_test.php'] = array($base, 'COPIA');   // v1.64.0: sucursal de trabajo, bodegas, mesas, impresoras y traspasos por sucursal
+	if (getenv('PRUEBA_PSQL')) $pruebas['correcciones_v164_test.php'] = array($base, 'COPIA');   // v1.64.0: inventario sin negativos, coma decimal, impuestos y maestros
 	// v1.55.0: envío directo a Mercado Pago / TUU, con el simulador (ver el comentario de pago_directo_test.php)
 	if (getenv('PRUEBA_SIMULADOR') && getenv('PRUEBA_PSQL')) $pruebas['pago_directo_test.php'] = array($base, 'COPIA');
 	if (is_file(__DIR__ . '/cocina_reservas_test.php')) $pruebas['cocina_reservas_test.php'] = array($base, 'COPIA');   // pantalla de cocina y reservas (rama de prueba)

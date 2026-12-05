@@ -17,6 +17,12 @@ class Mkardex extends CI_Model
         // 05-12-2026 (multisucursal): las bodegas de la sucursal de trabajo y las centrales
         $this->load->helper('sucursal_empresa');
         $bodegas = $db->query('SELECT b.id_bodega, b.nombre_bodega FROM bodega b WHERE 1 = 1' . bodega_filtro_sql($db, 'b') . ' ORDER BY b.nombre_bodega')->result();
+        // v1.64.0: el kardex y el stock también se limitan a esas bodegas (antes solo la lista: "Todas" o una bodega
+        // escrita a mano mostraban movimientos y stock de otras sucursales). null = sin filtro (una sola sucursal).
+        $filtros['permitidas'] = bodega_filtro_sql($db, 'b') === '' ? null : array_map('intval', array_column($bodegas, 'id_bodega'));
+        if ($filtros['permitidas'] !== null && $filtros['bodega'] > 0 && !in_array((int)$filtros['bodega'], $filtros['permitidas'], true)) {
+            $filtros['bodega'] = 0;
+        }
         $insumo = array_column($insumos, null, 'id_insumo')[$filtros['insumo']] ?? null;
         $r = $db->query("SELECT to_regclass('public.kardex_insumo_web') IS NOT NULL
             AND to_regclass('public.kardex_corte_web') IS NOT NULL AS disponible")->row();
@@ -44,7 +50,7 @@ class Mkardex extends CI_Model
                 COALESCE(sum(GREATEST(m.cantidad, 0)), 0) AS entradas, COALESCE(sum(GREATEST(-m.cantidad, 0)), 0) AS salidas
             FROM $desde", $params)->row();
         $stock = $db->query('SELECT COALESCE(round(sum(saldo::numeric), 9), 0) AS stock FROM stock_insumo
-            WHERE id_insumo = ?' . ($filtros['bodega'] > 0 ? ' AND id_bodega = ?' : ''),
+            WHERE id_insumo = ?' . ($filtros['bodega'] > 0 ? ' AND id_bodega = ?' : $this->sqlPermitidas($filtros, 'id_bodega', false)),
             $filtros['bodega'] > 0 ? array($filtros['insumo'], $filtros['bodega']) : array($filtros['insumo']))->row();
         return array('stock' => (float)$stock->stock, 'entradas' => (float)$t->entradas, 'salidas' => (float)$t->salidas,
             'movimientos' => (int)$t->movimientos);
@@ -108,6 +114,8 @@ class Mkardex extends CI_Model
         if ($filtros['bodega'] > 0) {
             $donde[] = 'm.id_bodega = ?';
             $params[] = $filtros['bodega'];
+        } elseif (($p = $this->sqlPermitidas($filtros, 'm.id_bodega', true)) !== '') {
+            $donde[] = substr($p, 5);   // sin el " AND "
         }
         if ($filtros['desde'] !== '') {
             $donde[] = 'm.fecha >= ?::date';
@@ -154,5 +162,16 @@ class Mkardex extends CI_Model
                 LEFT JOIN caja c ON c.id_caja = t.id_caja
                 WHERE d.id_insumo = ? AND d.id_detalle_inventario_turno <= ? AND d.cantidad IS NOT NULL AND d.stock IS NOT NULL",
         );
+    }
+
+    /**
+     * v1.64.0 (multisucursal): " AND col IN (...)" con las bodegas que se pueden ver; '' sin filtro. $conNulos: también
+     * lo sin bodega (compras antiguas del POS), que no es de ninguna sucursal en particular.
+     */
+    private function sqlPermitidas($filtros, $col, $conNulos)
+    {
+        if (!isset($filtros['permitidas']) || $filtros['permitidas'] === null) return '';
+        $ids = $filtros['permitidas'] ? implode(',', array_map('intval', $filtros['permitidas'])) : '-1';
+        return ' AND ' . ($conNulos ? "($col IS NULL OR $col IN ($ids))" : "$col IN ($ids)");
     }
 }

@@ -2,7 +2,7 @@
 defined('BASEPATH') or exit('No direct script access allowed');
 
 /**
- * Migración: 20261204052000
+ * Migración: 20261204110700 (antes 20261204052000: renumerada en v1.64.0 para que corra después de 20261204100000)
  * Timestamp: 2026-12-04 05:20:00
  *
  * Fase 4: configuración del tótem (Herramientas > Integraciones > Tótem).

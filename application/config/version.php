@@ -2,15 +2,15 @@
 defined('BASEPATH') OR exit('No direct script access allowed');
 
 /**
- * Archivo generado automáticamente por Git Hook
- * Versión auto-incrementada en cada commit
+ * Versión que se ve en la esquina inferior (views/menuFooter.php, helpers/version_helper.php).
+ * Se actualiza a mano en cada versión (no hay git hook que la cambie).
  */
 
 $config['version'] = [
-    'number' => '1.63.0',
-    'commit' => '503d471',
+    'number' => '1.64.0',
+    'commit' => '27c5474',
     'branch' => 'main',
-    'date' => '2026-11-30 17:03:26',
-    'build' => 214,
-    'full' => '1.63.0+503d471'
+    'date' => '2026-12-05 15:00:00',
+    'build' => 215,
+    'full' => '1.64.0+27c5474'
 ];

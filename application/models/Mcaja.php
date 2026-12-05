@@ -2075,10 +2075,13 @@ class Mcaja extends CI_Model
 		$cols = $this->columnas($db, array('detalle_caja', 'caja'));
 		$db->trans_begin();
 		try {
+			// v1.64.0: ingresos y retiros bloquean la caja y revisan que siga abierta (como la venta): uno que llegaba justo
+			// después del cierre quedaba en una caja ya rendida, fuera del cuadre
+			$c = $this->q($db, 'SELECT cerrada FROM caja WHERE id_caja = ? FOR UPDATE', array((int)$caja->id_caja))->row();
+			if (!$c || $c->cerrada === 't' || $c->cerrada === true) throw new Exception('La caja ya está cerrada', 409);
 			if (!$esIngreso) {
 				// Un retiro no puede sacar más efectivo del que hay en la caja (fondo + ventas en efectivo + ingresos
-				// - retiros - propinas pagadas). La caja queda bloqueada para que dos retiros a la vez no lo pasen.
-				$this->q($db, 'SELECT id_caja FROM caja WHERE id_caja = ? FOR UPDATE', array((int)$caja->id_caja));
+				// - retiros - propinas pagadas). La caja ya quedó bloqueada arriba para que dos retiros a la vez no lo pasen.
 				$res = $this->resumenCaja($caja);
 				$disponible = (int)$res['efectivo_esperado'];
 				// Configuraciones > Permitir retiro fondo fijo: si está desmarcado, el fondo inicial no se puede retirar
@@ -2714,7 +2717,7 @@ class Mcaja extends CI_Model
 				'mensaje_pedido' => $observacion === '' ? null : mb_substr($observacion, 0, 200),
 				'observacion' => $observacion === '' ? null : $observacion,
 				'nombre_retira' => $retira === '' ? null : $retira,   // migración 20261112120000 (sin la columna no se graba)
-				'numero_atencion_web' => $numeroAtencion,   // migración 20261204043000 (sin la columna no se graba)
+				'numero_atencion_web' => $numeroAtencion,   // migración 20261204110400 (sin la columna no se graba)
 				'origen_web' => isset($p['origen_web']) && $p['origen_web'] === 'totem' ? 'totem' : null,   // migración del tótem (fase 4)
 				'es_cortesia' => $esCortesia,
 				'venta_directa' => !$idMesa,
@@ -3282,6 +3285,10 @@ class Mcaja extends CI_Model
 	{
 		$db->trans_begin();
 		try {
+			// v1.64.0: la caja se bloquea y debe seguir abierta: una anulación que llegaba justo después del cierre
+			// cambiaba los totales de una caja ya rendida
+			$c = $this->q($db, 'SELECT cerrada FROM caja WHERE id_caja = ? FOR UPDATE', array((int)$caja->id_caja))->row();
+			if (!$c || $c->cerrada === 't' || $c->cerrada === true) throw new Exception('La caja ya está cerrada: la venta no se puede anular', 409);
 			$v = $this->q($db, 'SELECT v.id_venta, v.id_caja, v.id_tdocumento, v.folio, v.total, COALESCE(v.mensaje_pedido, \'\') AS mensaje_pedido,
 					v.fecha_transaccion::date AS dia, COALESCE(v.folio_dte, 0) AS folio_dte,
 					COALESCE((SELECT td.cod_sii FROM tdocumento td WHERE td.id_tdocumento = v.id_tdocumento), 0) AS cod_sii
@@ -3291,6 +3298,20 @@ class Mcaja extends CI_Model
 			// Un documento ya informado al SII no se borra: se compensa con nota de crédito
 			if (in_array((int)$v->cod_sii, self::COD_SII_ELECTRONICOS) && (int)$v->folio_dte > 0) {
 				throw new Exception('Un documento electrónico emitido no se puede anular. Usa Devolver para emitir la nota de crédito.', 409);
+			}
+			// v1.64.0: sin folio, pero el último envío al proveedor quedó sin respuesta clara (se cortó o falló su servidor):
+			// la boleta pudo quedar emitida en el SII. Antes se anulaba igual. Primero hay que reenviarla: si ya estaba emitida,
+			// el proveedor devuelve su folio (mismo número interno) y se usa Devolver; si no, queda emitida o rechazada con claridad.
+			if (in_array((int)$v->cod_sii, self::COD_SII_ELECTRONICOS) && (int)$v->folio_dte <= 0
+				&& $this->q($db, "SELECT to_regclass('public.dte_envio_web') IS NOT NULL AS hay")->row()->hay !== 'f') {
+				$u = $this->q($db, 'SELECT ok, COALESCE(http, 0) AS http, COALESCE(respuesta, \'\') AS respuesta FROM dte_envio_web
+					WHERE id_venta = ? ORDER BY id_envio DESC LIMIT 1', array((int)$v->id_venta))->row();
+				$dudoso = $u && $u->ok !== 't' && $u->ok !== true
+					&& ((int)$u->http === 0 || (int)$u->http >= 500 || $u->respuesta === '' || strpos($u->respuesta, 'cURL') === 0);
+				if ($dudoso) {
+					throw new Exception('El último envío de este documento al SII quedó sin respuesta: pudo quedar emitido. '
+						. 'Reenvíalo primero (Documentos > Reenviar pendientes). Si sale emitido, usa Devolver; si lo rechazan, ahí se puede anular.', 409);
+				}
 			}
 			// Anular una NC interna sí se puede (revierte su devolución); una venta con NC vigentes, no
 			$idsNc = $this->idsNotaCredito($db);

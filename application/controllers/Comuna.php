@@ -43,7 +43,18 @@ class Comuna extends CI_Controller
     	echo json_encode(array('error' => 'Datos incompletos'));
     	return;
     }
-    $id = intval($d['id_comuna']);
+    $id = intval($d['id_comuna'] ?? 0);
+    // v1.64.0: nombre vacío o repetido = aviso claro, como en Familias (antes se grababa igual)
+    $nombre = trim((string)($d['nombre_comuna'] ?? ''));
+    if ($nombre === '') { set_status_header(400); echo json_encode(array('error' => 'Escribe el nombre')); return; }
+    if ((int)($d['id_provincia'] ?? 0) <= 0) { set_status_header(400); echo json_encode(array('error' => 'Elige la provincia')); return; }
+    $this->load->helper('tenant');
+    if (get_tenant_db($this)->query('SELECT 1 FROM comuna WHERE upper(trim(nombre_comuna)) = upper(trim(?)) AND id_comuna <> ? AND id_provincia = ? LIMIT 1',
+      array($nombre, (int)$id, (int)($d['id_provincia'] ?? 0)))->row()) {
+      set_status_header(409);
+      echo json_encode(array('error' => 'Ya existe una comuna llamada "' . $nombre . '"'));
+      return;
+    }
     $miData = array(
       'nombre_comuna' => $d['nombre_comuna'],
       'id_provincia' => $d['id_provincia'],

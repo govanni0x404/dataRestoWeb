@@ -159,6 +159,16 @@ class Insumos extends CI_Controller
 			echo json_encode(array('success' => false, 'status' => 'error', 'msg' => 'El código ' . $miData['cbarra'] . ' ya lo usa el insumo "' . $dup->nombre_insumo . '"'));
 			return;
 		}
+		// v1.64.0: al modificar, un costo que no se tocó en la ficha no se graba: así no se pisa el costo promedio que dejó
+		// una compra o una producción hecha mientras la ficha estaba abierta. Si se escribió otro costo, se graba ese.
+		if ($id > 0) {
+			foreach (array('costo_neto_ppp' => 'costo_neto_abierto', 'costo_bruto_ppp' => 'costo_bruto_abierto', 'precio_ucompra' => 'precio_ucompra_abierto') as $campo => $abierto) {
+				if (isset($d[$abierto]) && (string)$d[$abierto] !== '' && is_numeric($d[$abierto]) && is_numeric($miData[$campo])
+					&& round((float)$d[$abierto], 6) === round((float)$miData[$campo], 6)) {
+					unset($miData[$campo]);
+				}
+			}
+		}
 		$r = $this->Minsumos->grabarInsumo($id, $miData);
 		// Una sola respuesta JSON: antes se imprimían dos objetos seguidos (JSON inválido). El modelo devuelve
 		// un arreglo de filas ([{id_insumo}]), por eso el id se lee de la primera fila.

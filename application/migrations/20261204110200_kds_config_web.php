@@ -2,7 +2,7 @@
 defined('BASEPATH') or exit('No direct script access allowed');
 
 /**
- * Migración: 20261204041000
+ * Migración: 20261204110200 (antes 20261204041000: renumerada en v1.64.0 para que corra después de 20261204100000)
  * Timestamp: 2026-12-04 04:10:00
  *
  * Fase 2 (monitor de cocina, multisucursal): un vínculo con el KDS por sucursal de la intranet (0 = toda la base).

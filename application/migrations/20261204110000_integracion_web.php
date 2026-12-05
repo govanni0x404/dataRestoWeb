@@ -2,7 +2,7 @@
 defined('BASEPATH') or exit('No direct script access allowed');
 
 /**
- * Migración: 20261204030000
+ * Migración: 20261204110000 (antes 20261204030000: renumerada en v1.64.0 para que corra después de 20261204100000)
  * Timestamp: 2026-12-04 03:00:00
  *
  * Fase 1 de la integración con el tótem (TotemOne) y el monitor de cocina: sistemas vinculados y códigos de vinculación.

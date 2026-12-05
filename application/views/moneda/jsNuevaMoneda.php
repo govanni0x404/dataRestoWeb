@@ -87,8 +87,9 @@
                     $('#ModalNuevaMoneda').modal('hide');
                     tablaMoneda.ajax.reload();
                 })
-                .fail(function() {
-                    showAppAlert('error',"Se produjo un error al realizar el proceso, favor contacte a su administrador", {
+                .fail(function(x) {
+                    // v1.64.0: muestra el motivo del servidor (nombre vacío o repetido)
+                    showAppAlert('error', (x && x.responseJSON && x.responseJSON.error) || "Se produjo un error al realizar el proceso, favor contacte a su administrador", {
                         duration: 5000,
                         image: base_url+ 'assets/img/errorGif.gif'
                     });

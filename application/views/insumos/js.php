@@ -249,6 +249,10 @@ function listarInsumos() {
             $("#costoReceta").val(rowData[0].costo_neto_ppp);
             $("#costoBruto").val(rowData[0].costo_bruto_ppp);
             $("#costoUltCompra").val(rowData[0].precio_ucompra);
+            // v1.64.0: costos como estaban al abrir: si no se tocan, al grabar no pisan lo que dejó una compra hecha mientras tanto
+            $("#costoReceta").data('abierto', String(rowData[0].costo_neto_ppp));
+            $("#costoBruto").data('abierto', String(rowData[0].costo_bruto_ppp));
+            $("#costoUltCompra").data('abierto', String(rowData[0].precio_ucompra));
             $("#stockMinimo").val(Number(rowData[0].stock_minimo_web) || 0);   // v1.27.0
             $("#obsInsumo").val(rowData[0].observaciones);
             tabsInsumos();

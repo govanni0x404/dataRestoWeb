@@ -17,6 +17,14 @@ register_shutdown_function(function () { @unlink($GLOBALS['__cookies']); });
 
 function pedir($url, $post = null, $conToken = true, $cabeceras = array())
 {
+	// v1.64.0: abrir la Caja exige elegir una caja de Control de cajas (pedido de Carlos, 04-12-2026). Las pruebas que abren
+	// sin decir cuál usan la primera que ofrece la Caja, como lo haría el cajero.
+	if (is_array($post) && substr($url, -strlen('/Caja/abrir')) === '/Caja/abrir' && empty($post['id_control_caja'])) {
+		list(, $b) = pedir(substr($url, 0, -strlen('/abrir')) . '/cajasParaAbrir');
+		$ap = json_decode($b, true);
+		$primera = is_array($ap) && !empty($ap['cajas_control'][0]) ? $ap['cajas_control'][0] : array();
+		if (!empty($primera['id'])) $post['id_control_caja'] = (int)$primera['id'];
+	}
 	$ch = curl_init($url);
 	$h = array('X-Requested-With: XMLHttpRequest');
 	if ($conToken && $GLOBALS['__token']) $h[] = 'X-CSRF-Token: ' . $GLOBALS['__token'];

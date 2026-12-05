@@ -43,7 +43,17 @@ class CentroCosto extends CI_Controller
     	echo json_encode(array('error' => 'Datos incompletos'));
     	return;
     }
-    $id = intval($d['id_ccosto']);
+    $id = intval($d['id_ccosto'] ?? 0);
+    // v1.64.0: nombre vacío o repetido = aviso claro, como en Familias (antes se grababa igual)
+    $nombre = trim((string)($d['nombre_ccosto'] ?? ''));
+    if ($nombre === '') { set_status_header(400); echo json_encode(array('error' => 'Escribe el nombre')); return; }
+    $this->load->helper('tenant');
+    if (get_tenant_db($this)->query('SELECT 1 FROM ccosto WHERE upper(trim(nombre_ccosto)) = upper(trim(?)) AND id_ccosto <> ? LIMIT 1',
+      array($nombre, (int)$id))->row()) {
+      set_status_header(409);
+      echo json_encode(array('error' => 'Ya existe un centro de costo llamado "' . $nombre . '"'));
+      return;
+    }
     $miData = array(
       'nombre_ccosto' => $d['nombre_ccosto'],
       'esingreso' => $d['esingreso'],

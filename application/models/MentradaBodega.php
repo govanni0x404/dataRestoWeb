@@ -45,7 +45,9 @@ class MentradaBodega extends CI_Model
       // Se actualiza igual que los triggers de la BD (compras, ventas, producción): cantidad_entrada y saldo = entrada - salida.
       // Antes solo se fijaba 'saldo' y el siguiente trigger lo recalculaba desde entrada/salida, perdiendo este movimiento.
       $cant = (float)$dataUpdateStock['cantidad'];
-      $this->db->query("UPDATE stock_insumo SET cantidad_entrada = cantidad_entrada + ?, saldo = cantidad_entrada + ? - cantidad_salida WHERE id_insumo = ? AND id_bodega = ?",
+      // v1.64.0: COALESCE (una cantidad NULL dejaba el saldo vacío) y una sola fila (con filas repetidas se sumaba dos veces)
+      $this->db->query("UPDATE stock_insumo SET cantidad_entrada = COALESCE(cantidad_entrada, 0) + ?, saldo = COALESCE(cantidad_entrada, 0) + ? - COALESCE(cantidad_salida, 0)
+        WHERE id_stock_insumo = (SELECT min(id_stock_insumo) FROM stock_insumo WHERE id_insumo = ? AND id_bodega = ?)",
         array($cant, $cant, (int)$dataUpdateStock['id_insumo'], (int)$dataUpdateStock['id_bodega_stock']));
 
       // Si el insumo aún no tiene fila de stock en esa bodega se crea (antes el movimiento no quedaba en el stock)

@@ -73,8 +73,10 @@ function movimiento_bodega_grabar($db, $tipo, $idEsBodega, $idBodega, $detalle, 
 		// Saldo actual bloqueado hasta terminar: dos movimientos a la vez no se pisan
 		$saldos = array();
 		foreach (array_keys($porInsumo) as $idInsumo) {
-			$r = $db->query('SELECT saldo FROM stock_insumo WHERE id_insumo = ? AND id_bodega = ? FOR UPDATE', array($idInsumo, (int)$idBodega))->row();
-			$saldos[$idInsumo] = $r ? (float)$r->saldo : 0.0;
+			// v1.64.0: suma todas las filas del insumo en la bodega (antes solo la primera: con filas repetidas el aviso se equivocaba)
+			$saldos[$idInsumo] = 0.0;
+			foreach ($db->query('SELECT COALESCE(saldo, 0) AS saldo FROM stock_insumo WHERE id_insumo = ? AND id_bodega = ? FOR UPDATE',
+				array($idInsumo, (int)$idBodega))->result() as $r) $saldos[$idInsumo] += (float)$r->saldo;
 		}
 		if ($salida) {
 			foreach ($lineas as $l) {

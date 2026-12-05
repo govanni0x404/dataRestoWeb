@@ -513,6 +513,25 @@ class Kds_resto
 			throw new Exception('Firma inválida', 401);
 		}
 		$entrega = mb_substr(trim((string)$entrega), 0, 80);
+		// v1.64.0: marcar la entrega como recibida y aplicar el estado van en una sola transacción. Antes se marcaba primero:
+		// si lo demás fallaba, el reintento del KDS respondía "repetido" y el estado se perdía.
+		$db->trans_begin();
+		try {
+			$r = $this->recibirAplicar($db, $c, $cuerpo, $entrega, $evento);
+			if ($db->trans_status() === false) throw new Exception('No se pudo guardar el aviso del monitor de cocina', 500);
+			$db->trans_commit();
+		} catch (Throwable $e) {
+			$db->trans_rollback();
+			throw $e;
+		}
+		// Limpieza: lo de más de 3 días ya no sirve para evitar repetidos
+		if (mt_rand(1, 50) === 1) $db->query("DELETE FROM kds_webhook_recibido_web WHERE recibido < now() - interval '3 days'");
+		return $r;
+	}
+
+	/** v1.64.0: lo que hacía recibir() después de verificar la firma; corre dentro de su transacción. */
+	private function recibirAplicar($db, $c, $cuerpo, $entrega, $evento)
+	{
 		if ($entrega !== '') {
 			$db->query('INSERT INTO kds_webhook_recibido_web (id_entrega, evento) VALUES (?, ?) ON CONFLICT DO NOTHING', array($entrega, mb_substr((string)$evento, 0, 40)));
 			if (!$db->affected_rows()) return array('repetido' => true);
@@ -551,8 +570,6 @@ class Kds_resto
 		if ($tipo === 'order.status_changed' && $estado !== '') {
 			$db->query('UPDATE kds_comanda_web SET kds_estado = ?, actualizado = now() WHERE id_kds_comanda = ?', array(mb_substr($estado, 0, 12), (int)$k->id_kds_comanda));
 		}
-		// Limpieza: lo de más de 3 días ya no sirve para evitar repetidos
-		if (mt_rand(1, 50) === 1) $db->query("DELETE FROM kds_webhook_recibido_web WHERE recibido < now() - interval '3 days'");
 		return array('aplicado' => true, 'evento' => $tipo, 'lineas' => count($lineas), 'id_kds_comanda' => (int)$k->id_kds_comanda, 'estado' => $estado);
 	}
 

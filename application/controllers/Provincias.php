@@ -51,7 +51,17 @@ class Provincias extends CI_Controller
     	echo json_encode(array('error' => 'Datos incompletos'));
     	return;
     }
-    $id = intval($d['id_provincia']);
+    $id = intval($d['id_provincia'] ?? 0);
+    // v1.64.0: nombre vacío o repetido = aviso claro, como en Familias (antes se grababa igual)
+    $nombre = trim((string)($d['nombre_provincia'] ?? ''));
+    if ($nombre === '') { set_status_header(400); echo json_encode(array('error' => 'Escribe el nombre')); return; }
+    $this->load->helper('tenant');
+    if (get_tenant_db($this)->query('SELECT 1 FROM provincia WHERE upper(trim(nombre_provincia)) = upper(trim(?)) AND id_provincia <> ? LIMIT 1',
+      array($nombre, (int)$id))->row()) {
+      set_status_header(409);
+      echo json_encode(array('error' => 'Ya existe una provincia llamada "' . $nombre . '"'));
+      return;
+    }
     $miData = array(
       'nombre_provincia' => $d['nombre_provincia'],
     );

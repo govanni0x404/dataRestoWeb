@@ -47,10 +47,16 @@ class CierresDeCaja extends CI_Controller
         $idCaja = (int)$this->input->post('id_caja');
         $listadoCajas = (string)$this->input->post('listaCajas');
         $this->load->model('Mcaja');
+        $ids = $idCaja > 0 ? array($idCaja) : array_values(array_filter(array_map('intval', explode(',', $listadoCajas))));
+        $ids = $this->cajasPermitidas($ids);
+        if ($ids === null) {
+            set_status_header(403);
+            echo 'Solo puedes ver el cierre de tus propias cajas ya cerradas.';
+            return;
+        }
         if ($idCaja > 0) {
-            $datos = $this->Mcaja->datosCierre($idCaja, true);
+            $datos = $ids ? $this->Mcaja->datosCierre($idCaja, true) : null;
         } else {
-            $ids = array_filter(array_map('intval', explode(',', $listadoCajas)));
             $datos = $ids ? $this->Mcaja->datosCierreVarias($ids) : null;
         }
         if (!$datos) {
@@ -67,5 +73,31 @@ class CierresDeCaja extends CI_Controller
         $this->output->set_content_type('application/pdf')
             ->set_header('Content-Disposition: inline; filename="' . $nombre . '"')
             ->set_output($pdf);
+    }
+
+    /**
+     * v1.64.0: qué cajas puede ver quien pide el PDF. El PDF también se abre desde la Caja (permiso compartido):
+     * - con el reporte Cierres de caja: las cajas de la sucursal de los reportes (multisucursal), abiertas o cerradas;
+     * - solo con la Caja: una sola caja, suya y ya cerrada (antes veía cualquier caja, incluso lo esperado de su caja
+     *   abierta, y eso rompía el cierre ciego). null = sin permiso para lo pedido.
+     */
+    private function cajasPermitidas(array $ids)
+    {
+        if (!$ids) return array();
+        $this->load->helper(array('tenant', 'permisos_web', 'sucursal_empresa'));
+        $db = get_tenant_db($this);
+        if (permiso_web($this, 'CierresDeCaja')) {
+            $filas = $db->query('SELECT c.id_caja FROM caja c WHERE c.id_caja IN ?' . reporte_caja_filtro_sql($db, 'c.id_caja'),
+                array(array_map('intval', $ids)))->result();
+            $ok = array_map(function ($f) { return (int)$f->id_caja; }, $filas);
+            if (count($ok) === count(array_unique($ids))) return $ok;
+            // Las que faltan: si existen son de otra sucursal (sin permiso); si no existen, "no se encontraron datos"
+            $otras = $db->query('SELECT count(*) AS n FROM caja WHERE id_caja IN ?', array(array_map('intval', $ids)))->row();
+            return ($otras && (int)$otras->n > count($ok)) ? null : $ok;
+        }
+        if (count($ids) !== 1) return null;
+        $c = $db->query('SELECT id_usuario, (cerrada IS TRUE) AS cerrada FROM caja WHERE id_caja = ?', array((int)$ids[0]))->row();
+        $cerrada = $c && ($c->cerrada === 't' || $c->cerrada === true);
+        return ($c && $cerrada && (int)$c->id_usuario === (int)$this->session->userdata('id_usuario')) ? $ids : null;
     }
 }

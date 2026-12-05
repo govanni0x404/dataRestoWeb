@@ -2,23 +2,24 @@
 defined('BASEPATH') or exit('No direct script access allowed');
 
 /**
- * Migración: 20261204051000
- * Timestamp: 2026-12-04 05:10:00
+ * Migración: 20261204110100 (antes 20261204040000: renumerada en v1.64.0 para que corra después de 20261204100000)
+ * Timestamp: 2026-12-04 04:00:00
  *
- * Fase 4: qué se ve en el tótem (Herramientas > Integraciones > Tótem).
- * - familia.totem_visible_web (por defecto sí) y familia.totem_orden_web (orden en el tótem; vacío = por nombre).
- * - producto.totem_visible_web: NULL = lo que diga su familia; true / false = el producto manda.
+ * Fase 2 (monitor de cocina): cada destino de impresión dice si sus comandas van al monitor (KDS) y a qué estación.
+ * - kds_activo_web: el destino va al monitor. "Sale en: Monitor" además marca la columna existente sin_impresion
+ *   (que ya respetan la caja web y la app): así nadie la imprime. "Papel y monitor" deja sin_impresion como está.
+ * - kds_estacion_web: código de la estación en el KDS (PAR, FRI, BEB...); vacío = la estación por defecto del KDS.
  *
  * Idempotente (IF NOT EXISTS). Tablas y columnas nuevas con "_web": el POS de escritorio no las usa. PostgreSQL 10+.
  */
-class Migration_totem_catalogo_web extends CI_Migration
+class Migration_kds_destino_impresion_web extends CI_Migration
 {
     public function up()
     {
-        $this->ejecutar("ALTER TABLE public.familia ADD COLUMN IF NOT EXISTS totem_visible_web boolean DEFAULT true", 'ADD COLUMN familia.totem_visible_web');
-        $this->ejecutar("ALTER TABLE public.familia ADD COLUMN IF NOT EXISTS totem_orden_web integer", 'ADD COLUMN familia.totem_orden_web');
-        $this->ejecutar("ALTER TABLE public.producto ADD COLUMN IF NOT EXISTS totem_visible_web boolean", 'ADD COLUMN producto.totem_visible_web');
-        foreach (array(array('familia', 'totem_visible_web'), array('familia', 'totem_orden_web'), array('producto', 'totem_visible_web')) as $c) {
+        $this->ejecutar("ALTER TABLE public.dimpresion ADD COLUMN IF NOT EXISTS kds_activo_web boolean DEFAULT false", 'ADD COLUMN dimpresion.kds_activo_web');
+        $this->ejecutar("ALTER TABLE public.dimpresion ADD COLUMN IF NOT EXISTS kds_estacion_web character varying(10)", 'ADD COLUMN dimpresion.kds_estacion_web');
+        // Regla 7: comprobar en el catálogo antes de darse por aplicada
+        foreach (array(array('dimpresion', 'kds_activo_web'), array('dimpresion', 'kds_estacion_web')) as $c) {
             if (!$this->existe($c[0], $c[1])) {
                 throw new RuntimeException(__METHOD__ . ": falta {$c[0]}.{$c[1]} después de crearla. Se reintenta en la próxima ejecución.");
             }

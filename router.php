@@ -33,7 +33,7 @@ $prohibido = array(
 	// Archivos del proyecto en la raíz
 	'#^/(docker-compose\.ya?ml|composer\.(json|lock)|readme\.rst|license\.txt|c\.txt|router\.php)$#i',
 	// Tipos que nunca son parte de la página
-	'#\.(sql|bak|old|orig|swp|log|sh|bat|ps1|key|pem|env|ini|dist|dump)$#i',
+	'#\.(sql|bak|old|orig|swp|log|sh|bat|ps1|key|pem|env|ini|dist|dump|zip|tar|gz|tgz|7z|rar)$#i',
 	// uploads/: solo imágenes, nunca código
 	'#^/uploads/.*\.(php[0-9]?|phtml|phar|pl|py|cgi)$#i',
 );
