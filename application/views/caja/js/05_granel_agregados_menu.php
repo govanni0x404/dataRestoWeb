@@ -167,11 +167,11 @@
 				var notaAg = linea && linea.notas_agregados ? (linea.notas_agregados[a.id_agregado] || '') : '';
 				// Estructura del tema (checkbox-success): el input va antes del label
 				return '<div class="ag-item' + (marcado ? ' marcado' : '') + '" data-id="' + a.id_agregado + '"><div class="checkbox checkbox-success"><input type="checkbox" class="chk-agregado" id="ag' + a.id_agregado + '" value="' + a.id_agregado + '"' + (marcado ? ' checked' : '') + '>'
-					+ '<label for="ag' + a.id_agregado + '">' + esc(a.nombre) + ' <span class="valor"></span></label></div>'
+					+ '<label for="ag' + a.id_agregado + '">' + esc(a.nombre) + ' <span class="valor"></span>' + (sinStock(a.id_producto) ? ' <span class="op-sin-stock" title="Venta según stock: no le alcanza el stock para 1 unidad">sin stock</span>' : '') + '</label></div>'
 					+ '<input type="text" class="form-control input-sm ag-nota" data-id="' + a.id_agregado + '" maxlength="60" placeholder="Mensaje para ' + esc(a.nombre) + ' (opcional)" value="' + esc(notaAg) + '"' + (marcado ? '' : ' style="display:none"') + '></div>';
 			};
 			// v1.35.0 (pedido del usuario): con "Categorías de agregados" activado, cada categoría en su cuadro con su nombre
-			var grupos = gruposAgregados(ags);
+			var grupos = gruposAgregados(ags, p);   // 05-12-2026: también con reglas propias del producto
 			$('#listaAgregados').toggleClass('con-categorias', !!grupos).html(!grupos ? $.map(ags, itemAg).join('') : $.map(grupos, function (g) {
 				return '<div class="ag-cat ag-color-' + g.color + '" data-cat="' + g.id + '"><div class="ag-cat-titulo"><span>' + esc(g.nombre) + '</span><small class="ag-cat-regla"></small></div>'
 					+ '<div class="ag-cat-lista">' + $.map(g.agregados, itemAg).join('') + '</div></div>';
@@ -227,7 +227,7 @@
 					+ $.map(c.opciones, function (o) {
 						var q = menuElegido[o.id] || 0;
 						return '<div class="menu-op' + (q ? ' elegida' : '') + '" data-id="' + o.id + '" data-cat="' + c.id + '">'
-							+ '<span class="nombre">' + esc(o.nombre) + (o.adicional ? ' <span class="adicional">+' + fmt(o.adicional) + '</span>' : '') + '</span>'
+							+ '<span class="nombre">' + esc(o.nombre) + (o.adicional ? ' <span class="adicional">+' + fmt(o.adicional) + '</span>' : '') + (sinStock(o.id_producto) ? ' <span class="op-sin-stock">sin stock</span>' : '') + '</span>'
 							+ (q ? '<input type="text" class="form-control input-sm menu-nota" maxlength="80" placeholder="Comentario (ej: sin cebolla)" value="' + esc(menuNotas[o.id] || '') + '" aria-label="Comentario de ' + esc(o.nombre) + '">' : '')
 							+ (c.max === 1 ? '<i class="fa ' + (q ? 'fa-dot-circle-o' : 'fa-circle-o') + '"></i>'
 								: '<span class="menu-cant"><button type="button" class="btn btn-default btn-xs menu-menos"' + (q ? '' : ' disabled') + '><i class="fa fa-minus"></i></button><b>' + q + '</b>'
@@ -297,9 +297,45 @@
 		var plural = function (n, t) { return n + ' ' + t + (n === 1 ? '' : 's'); };
 		function cfgAg() { return (catalogo && catalogo.config) || {}; }
 		function conCategoriasAg() { return !!cfgAg().agregados_categorias; }
-		function categoriaAg(a) { return conCategoriasAg() ? Number(a.id_categoria) || 0 : 0; }
-		// v1.35.1: el máximo por categoría es uno solo (Configuraciones); 0 = sin límite
-		function limiteCategoriaAg(p, cat) { return cat && conCategoriasAg() ? Number(cfgAg().max_categoria_agregados) || 0 : 0; }
+		// 05-12-2026 (combos y tamaños): topes y mínimos propios del producto por categoría (Carta > Agregados del producto)
+		function reglasAg(p) { var r = catalogo && catalogo.reglas_agregados; return (p && r && r[p.id_producto]) || null; }
+		function reglaCatAg(p, cat) { var r = reglasAg(p); return (r && cat && r[cat]) || null; }
+		/** Las categorías se usan con «Categorías de agregados» (Configuraciones) o si el producto tiene reglas propias */
+		function usaCategoriasAg(p) { return conCategoriasAg() || !!reglasAg(p); }
+		function productoOpciones() { return opcionEdicion ? producto(opcionEdicion.id_producto) : null; }
+		function categoriaAg(a, p) { return usaCategoriasAg(p || productoOpciones()) ? Number(a.id_categoria) || 0 : 0; }
+		// v1.35.1: el máximo por categoría es uno solo (Configuraciones); 0 = sin límite. 05-12-2026: el del producto manda
+		function limiteCategoriaAg(p, cat) {
+			var r = reglaCatAg(p, cat);
+			if (r && Number(r.max) > 0) return Number(r.max);
+			return cat && conCategoriasAg() ? Number(cfgAg().max_categoria_agregados) || 0 : 0;
+		}
+		/** 05-12-2026: cuántos hay que elegir de la categoría (0 = opcional), sin pasar de los que el producto ofrece */
+		function minimoCategoriaAg(p, cat) {
+			var r = reglaCatAg(p, cat), min = r ? Number(r.min) || 0 : 0;
+			if (!min || !p) return 0;
+			var hay = $.grep(agregadosDe(p.id_producto), function (a) { return Number(a.id_categoria) === Number(cat); }).length;
+			return Math.min(min, hay);
+		}
+		/** 05-12-2026: lo que falta elegir para cumplir los mínimos del producto; null si está todo */
+		function faltaMinimoAg(p, marcados) {
+			var r = reglasAg(p), falta = null;
+			if (!r || maxAg(p) === 0) return null;
+			$.each(r, function (cat, regla) {
+				var min = minimoCategoriaAg(p, Number(cat));
+				if (!min || falta) return;
+				var n = $.grep(marcados, function (id) { var a = agregado(id); return a && Number(a.id_categoria) === Number(cat); }).length;
+				if (n < min) {
+					var g = $.grep((catalogo.categorias_agregados || []), function (x) { return x.id === Number(cat); })[0];
+					falta = 'En ' + (g ? g.nombre : 'una categoría') + ' hay que elegir ' + (min === 1 ? '1' : 'al menos ' + min);
+				}
+			});
+			return falta;
+		}
+		/** 05-12-2026: categoría de «elige 1» por regla del producto: al tocar otra opción se cambia (como un radio) */
+		function unoPorCategoriaAg(p, cat) { var r = reglaCatAg(p, cat); return !!(r && Number(r.max) === 1); }
+		/** 05-12-2026 (disponibilidad por opción): producto «venta según stock» sin stock para 1 unidad (solo aviso) */
+		function sinStock(idProducto) { return !!(catalogo && catalogo.sin_stock && $.inArray(Number(idProducto), catalogo.sin_stock) >= 0); }
 		/** v1.35.2: el producto cobra solo los extras (su casilla "Extras con cobro" + la opción encendida + un máximo) */
 		function modoExtrasAg(p) { return !!(p && p.extras && cfgAg().agregados_extra && (Number(p.max_agregados) || 0) > 0); }
 		/** v1.43.0: máximo del producto: -1 = sin límite, 0 = ninguno (0 es 0), N = hasta N (Carta > Agregados) */
@@ -307,8 +343,8 @@
 		/** v1.43.0: un solo agregado (sin "Permite varios agregados" o máximo 1): al tocar otro se cambia, no se bloquea */
 		function unoSoloAg(p) { return maxAg(p) === 1 && !modoExtrasAg(p); }
 		/** Grupos [{id, nombre, color, agregados}] en el orden de las categorías (los sin categoría al final); null = sin cuadros */
-		function gruposAgregados(ags) {
-			if (!conCategoriasAg()) return null;
+		function gruposAgregados(ags, p) {
+			if (!usaCategoriasAg(p || productoOpciones())) return null;
 			var cats = (catalogo && catalogo.categorias_agregados) || [], grupos = [], sinCat = [];
 			$.each(cats, function (i, c) {
 				var de = $.grep(ags, function (a) { return Number(a.id_categoria) === c.id; });
@@ -328,7 +364,7 @@
 			$.each(orden, function (i, id) {
 				var a = agregado(id);
 				if (!a) return;
-				var c = categoriaAg(a);
+				var c = categoriaAg(a, p);
 				r.porCat[c] = (r.porCat[c] || 0) + 1;
 				if (max >= 0 && r.gratis >= max) { r.extra[id] = true; r.extras++; }
 				else r.gratis++;
@@ -338,13 +374,13 @@
 		/** Si este agregado (sin marcar) entraría como extra con lo ya marcado */
 		function seriaExtra(p, cl, a) { var max = maxAg(p); return max >= 0 && cl.gratis >= max; }
 		/** Si la categoría de este agregado ya llegó a su máximo */
-		function categoriaLlena(p, cl, a) { var c = categoriaAg(a), lc = limiteCategoriaAg(p, c); return lc > 0 && (cl.porCat[c] || 0) >= lc; }
+		function categoriaLlena(p, cl, a) { var c = categoriaAg(a, p), lc = limiteCategoriaAg(p, c); return lc > 0 && (cl.porCat[c] || 0) >= lc; }
 		function puedeSumarExtra(p, cl) { var mx = Number(cfgAg().max_extras_agregados) || 0; return modoExtrasAg(p) && (mx === 0 || cl.extras < mx); }
 		/** Lo que cobra un agregado marcado: con extras con cobro, solo los extra (su valor); si no, su valor */
 		function valorAgregadoOpciones(p, cl, a) { return !modoExtrasAg(p) ? a.valor : (cl.extra[a.id_agregado] ? a.valor : 0); }
 		function motivoBloqueoAgregado(id) {
 			var p = producto(opcionEdicion.id_producto), a = agregado(id), cl = clasificarAgregados(p, agOrden);
-			var max = maxAg(p), c = categoriaAg(a), lc = limiteCategoriaAg(p, c);
+			var max = maxAg(p), c = categoriaAg(a, p), lc = limiteCategoriaAg(p, c);
 			if (max === 0) return 'Este producto no lleva agregados';   // v1.43.0: 0 es 0
 			if (categoriaLlena(p, cl, a)) {
 				var g0 = $.grep((catalogo.categorias_agregados || []), function (x) { return x.id === c; })[0];
@@ -364,7 +400,8 @@
 			$('#listaAgregados .chk-agregado').each(function () {
 				var a = agregado(Number(this.value)), $it = $(this).closest('.ag-item');
 				var esExtra = this.checked ? !!cl.extra[a.id_agregado] : seriaExtra(p, cl, a);
-				var catLlena = !this.checked && categoriaLlena(p, cl, a);
+				// 05-12-2026: en una categoría de «elige 1» del producto no se bloquea: se cambia la elección
+				var catLlena = !this.checked && categoriaLlena(p, cl, a) && !unoPorCategoriaAg(p, categoriaAg(a, p));
 				if (catLlena) esExtra = false;   // la categoría llena es un tope: no se ofrece como extra
 				var bloquear = catLlena || (!this.checked && esExtra && !extraOk && !uno);   // v1.43.0: con uno solo se cambia, no se bloquea
 				$(this).prop('disabled', bloquear);
@@ -387,8 +424,14 @@
 			$('#listaAgregados .ag-cat').each(function () {
 				var c = Number($(this).data('cat')), lc = limiteCategoriaAg(p, c), n = cl.porCat[c] || 0;
 				var nEx = $(this).find('.ag-item.es-extra').length;
-				$(this).toggleClass('completa', lc > 0 && n >= lc).find('.ag-cat-regla')
-					.text((lc > 0 ? 'Elige hasta ' + lc + ' · ' + n + '/' + lc : (n ? n + ' elegido' + (n === 1 ? '' : 's') : 'Opcional')) + (nEx ? ' · ' + plural(nEx, 'extra') : ''));
+				// 05-12-2026: con mínimo propio del producto (obligatorio)
+				var mn = minimoCategoriaAg(p, c), txt;
+				if (mn > 0 && lc === mn) txt = 'Elige ' + mn + ' (obligatorio) · ' + n + '/' + mn;
+				else if (mn > 0 && lc > mn) txt = 'Elige de ' + mn + ' a ' + lc + ' · ' + n + '/' + lc;
+				else if (mn > 0) txt = 'Elige al menos ' + mn + ' · ' + n;
+				else txt = lc > 0 ? 'Elige hasta ' + lc + ' · ' + n + '/' + lc : (n ? n + ' elegido' + (n === 1 ? '' : 's') : 'Opcional');
+				$(this).toggleClass('completa', lc > 0 && n >= lc).toggleClass('falta', mn > 0 && n < mn).find('.ag-cat-regla')
+					.text(txt + (nEx ? ' · ' + plural(nEx, 'extra') : ''));
 			});
 		}
 		$('#listaAgregados').on('change', '.chk-agregado', function () {
@@ -403,6 +446,20 @@
 						$(this).closest('.ag-item').removeClass('marcado').find('.ag-nota').hide();
 					});
 					agOrden = [];
+				}
+				// 05-12-2026: categoría de «elige 1» del producto: el nuevo reemplaza al de esa categoría
+				var catNueva = categoriaAg(agregado(id), p);
+				if (catNueva && unoPorCategoriaAg(p, catNueva)) {
+					var esteCat = this;
+					$('#listaAgregados .chk-agregado:checked').each(function () {
+						if (this === esteCat) return;
+						var otro = agregado(Number(this.value));
+						if (!otro || categoriaAg(otro, p) !== catNueva) return;
+						this.checked = false;
+						$(this).closest('.ag-item').removeClass('marcado').find('.ag-nota').hide();
+						var idOtro = Number(this.value);
+						agOrden = $.grep(agOrden, function (x) { return x !== idOtro; });
+					});
 				}
 				var cl = clasificarAgregados(p, agOrden);
 				if (categoriaLlena(p, cl, agregado(id)) || (seriaExtra(p, cl, agregado(id)) && !puedeSumarExtra(p, cl))) {
@@ -422,6 +479,9 @@
 			var menuSel = eleccionMenuOpciones();   // v1.24.0
 			if (menuSel === null) return;
 			var ags = $('#listaAgregados .chk-agregado:checked').map(function () { return Number(this.value); }).get();
+			// 05-12-2026: mínimos por categoría del producto (ej. acompañamiento obligatorio)
+			var faltaMin = faltaMinimoAg(producto(id), ags);
+			if (faltaMin) { toastr.warning(faltaMin); return; }
 			// v1.30.3 / v1.35.0: lo que pasa del máximo (total o de su categoría) va como extra, si está activado
 			agOrden = $.grep(agOrden, function (x) { return $.inArray(x, ags) >= 0; }).concat($.grep(ags, function (x) { return $.inArray(x, agOrden) < 0; }));
 			var clAg = clasificarAgregados(producto(id), agOrden), extras = $.grep(ags, function (x) { return !!clAg.extra[x]; });

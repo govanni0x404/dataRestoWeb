@@ -446,31 +446,23 @@
 			propina = this.checked ? (propinaSugerida() || propina) : 0;
 			$('#txtPropina').val(propina).prop('disabled', !this.checked);
 			if (this.checked) $('#txtPropina').focus().select();
-			ajustarPagoUnico();
+			renderPagos();
 		});
 		$('#txtPropina').on('input', function () {
 			// 05-12-2026: sin tope: se puede dejar una propina mayor al máximo configurado (el máximo solo limita la sugerida)
 			propina = Math.max(0, Math.round(Number($(this).val()) || 0));
-			ajustarPagoUnico();
+			renderPagos();
 		});
 
-		// Con un solo pago cargado automáticamente, se ajusta al nuevo total con propina
-		function ajustarPagoUnico() {
-			if (pagos.length === 1 && !pagos[0].tocado && !fpago(pagos[0].id_fpago).cortesia) pagos[0].monto = totalAPagar();
-			renderPagos();
-			if (!montoTocado && fpagoSel && !fpago(fpagoSel).cortesia) $('#montoPago').val(faltaPagar());
-		}
-
 		// ---- Forma de pago elegida (columna izquierda) y monto a cargar (columna derecha) ----
-		var fpagoSel = null, montoTocado = false;
+		var fpagoSel = null;
 		function faltaPagar() { return Math.max(0, totalAPagar() - sumaPagos(null)); }
 		function elegirFpago(id) {
 			fpagoSel = id;
 			var f = fpago(id);
 			$('#botonesFpago .btn').each(function () { $(this).toggleClass('activa', $(this).data('id') === id); });
 			$('#nombreFpagoSel').text(f.nombre.toLowerCase());
-			montoTocado = false;
-			$('#montoPago').val(f.cortesia ? totales().total : faltaPagar()).prop('readonly', !!f.cortesia);
+			$('#montoPago').val('').prop('readonly', !!f.cortesia);
 			var billetes = '';
 			if (f.efectivo) {
 				$.each([1000, 2000, 5000, 10000, 20000], function (j, v) {
@@ -483,12 +475,9 @@
 			elegirFpago($(this).data('id'));
 			$('#montoPago').focus().select();
 		});
-		$('#montoPago').on('input', function () { montoTocado = true; })
-			.on('keydown', function (e) { if (e.which === 13) { e.preventDefault(); $('#btnAgregarPago').click(); } });
+		$('#montoPago').on('keydown', function (e) { if (e.which === 13) { e.preventDefault(); $('#btnAgregarPago').click(); } });
 		$('#billetesPago').on('click', 'button', function () {
-			// El primer billete reemplaza el saldo sugerido; los siguientes se suman
-			var actual = montoTocado ? (Math.round(Number($('#montoPago').val())) || 0) : 0;
-			montoTocado = true;
+			var actual = Math.round(Number($('#montoPago').val())) || 0;
 			$('#montoPago').val(actual + Number($(this).data('v'))).focus();
 		});
 
@@ -500,20 +489,22 @@
 			// Una forma normal reemplaza la cortesía y descarta filas en 0
 			pagos = $.grep(pagos, function (p) { return !fpago(p.id_fpago).cortesia && p.monto > 0; });
 			var existente = $.grep(pagos, function (p) { return p.id_fpago === id; })[0];
-			if (existente) { existente.monto += monto; existente.tocado = true; }
-			else pagos.push({ id_fpago: id, monto: monto, tocado: monto !== faltaPagar() });
+			if (existente) existente.monto += monto;
+			else pagos.push({ id_fpago: id, monto: monto });
 		}
-		// 17-11-2026: formas que ya tienen un pago (no se repiten: el segundo pago va con otra forma)
+
+		// Para sugerir otra forma, las que ya tienen un pago siguen disponibles para elegirlas otra vez.
 		function fpagoUsada(id) {
 			return $.grep(pagos, function (p) { return p.id_fpago === id && p.monto > 0 && !fpago(id).cortesia; }).length > 0;
 		}
 		$('#btnAgregarPago').on('click', function () {
-			if (fpagoUsada(fpagoSel)) { toastr.warning('Esa forma de pago ya está agregada: elige otra o corrige el monto en la lista'); return; }
-			agregarPago(fpagoSel, Math.max(0, Math.round(Number($('#montoPago').val())) || 0));
+			var campo = $('#montoPago')[0];
+			var cortesia = fpago(fpagoSel).cortesia;
+			if (!cortesia && !campo.reportValidity()) return;
+			agregarPago(fpagoSel, cortesia ? 0 : campo.valueAsNumber);
+			campo.value = '';
 			renderPagos();
-			// 17-11-2026: si falta, queda elegida la siguiente forma libre (efectivo primero) con el saldo; antes quedaba la
-			// misma y "Pago exacto" o Enter sumaban el resto a esa forma (débito + efectivo terminaba todo en débito)
-			if (!fpago(fpagoSel).cortesia && faltaPagar() > 0) {
+			if (!cortesia && faltaPagar() > 0) {
 				var libre = null;
 				$('#botonesFpago .btn').each(function () {
 					var id = $(this).data('id');
@@ -521,7 +512,6 @@
 				});
 				if (libre) elegirFpago(libre);
 			}
-			if (!fpago(fpagoSel).cortesia) { montoTocado = false; $('#montoPago').val(faltaPagar()); }
 			if (!$('#btnConfirmarPago').prop('disabled')) $('#btnConfirmarPago').focus();
 			else $('#montoPago').focus().select();
 		});
@@ -566,11 +556,6 @@
 					+ '<input type="number" min="0" step="1" class="form-control monto" value="' + p.monto + '"' + (f.cortesia ? ' readonly' : '') + '>'
 					+ '<button type="button" class="btn btn-default quitar" title="Quitar pago"><i class="fa fa-times"></i></button></div>');
 			});
-			// 17-11-2026: las formas ya agregadas quedan bloqueadas (quitando su fila se liberan)
-			$('#botonesFpago .btn').each(function () {
-				var usada = fpagoUsada($(this).data('id'));
-				$(this).prop('disabled', usada).toggleClass('usada', usada).attr('title', usada ? 'Ya está agregada' : null);
-			});
 			// La cortesía no lleva propina
 			var cortesia = esCortesia();
 			$('#chkPropina, #txtPropina').prop('disabled', cortesia);
@@ -612,12 +597,10 @@
 		$('#filasPago').on('input', '.monto', function () {
 			var p = pagos[$(this).closest('[data-i]').data('i')];
 			p.monto = Math.max(0, Math.round(Number($(this).val()) || 0));
-			p.tocado = true;
 			actualizarResumenPago();
 		}).on('click', '.quitar', function () {
 			pagos.splice($(this).closest('[data-i]').data('i'), 1);
 			renderPagos();
-			if (!montoTocado && fpagoSel && !fpago(fpagoSel).cortesia) $('#montoPago').val(faltaPagar());
 		});
 
 		// 14-11-2026: token del cobro. Se repite si se reintenta (doble clic, red lenta) y el servidor no registra dos
@@ -656,7 +639,8 @@
 				factura: documentoActual().es_factura && cliente && datosFactura && datosFactura.id_cliente === cliente.id_cliente ? datosFactura : null,
 				detalle: $.map(carro, function (l) { return { id_producto: l.id_producto, cantidad: l.cantidad, agregados: l.agregados, extras: l.extras || [], nota: l.nota, notas_agregados: l.notas_agregados || {}, menu: l.menu || [], sushi: l.sushi || null }; }),
 				pagos: $.map(pagos, function (p) { return p.monto > 0 ? { id_fpago: p.id_fpago, monto: p.monto } : null; }),
-				token: tokenCobro
+				token: tokenCobro,
+				totem_uuid: !idMesa && totemCarga ? totemCarga.uuid : ''   // 05-12-2026: se enlaza la venta al pedido del tótem
 			};
 			var ctx = { t: t, idMesa: idMesa, dcEnCobro: dcEnCobro };
 			// v1.39.4 (demora al imprimir): solo se vuelve a preguntar por la máquina si la venta lleva algún pago que no es

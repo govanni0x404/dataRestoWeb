@@ -435,7 +435,15 @@
 			var enVenta = {};
 			$.each(carro, function (i, l) { enVenta[l.id_producto] = (enVenta[l.id_producto] || 0) + l.cantidad; });
 			var html = '';
+			var gruposVistos = {};   // 05-12-2026: un producto con tamaños va en una sola tarjeta (la del grupo)
 			$.each(lista, function (i, p) {
+				var gv = grupoVariante(p);
+				if (gv) {
+					if (gruposVistos[gv.id]) return;
+					gruposVistos[gv.id] = true;
+					html += tarjetaGrupoVariante(gv, enVenta);
+					return;
+				}
 				var n = enVenta[p.id_producto] || 0;
 				// Con imagen (cargada en la Carta) la tarjeta la muestra arriba; sin imagen, una inicial de color
 				var foto = p.imagen
@@ -491,10 +499,66 @@
 			.on('hidden.bs.modal', function () {
 				// Producto con opciones elegido en la grilla: su modal se abre cuando este ya cerró
 				if (opcionPendiente) { var id = opcionPendiente; opcionPendiente = null; abrirOpciones(id, null); }
+				else if (variantePendiente) { var g = variantePendiente; variantePendiente = null; abrirVariantes(g); }   // 05-12-2026
 				else if (window.matchMedia('(pointer: coarse)').matches) $('#btnCatalogo').focus();
 				else $('#buscarProducto').focus();
 			});
 		var opcionPendiente = null;
+
+		// ---------------- 05-12-2026 (combos y tamaños): productos con tamaños (Carta > Tamaños) ----------------
+		// Cada tamaño es un producto propio (precio, receta, stock, comanda); en la grilla van juntos en una tarjeta y al
+		// tocarla se elige el tamaño. El buscador y Favoritos siguen mostrando cada tamaño por su nombre.
+		var variantePendiente = null, varianteElegida = null;
+		function grupoVariante(p) {
+			if (!p || !p.id_variante_grupo || !catalogo || !catalogo.variantes) return null;
+			return $.grep(catalogo.variantes, function (g) { return g.id === p.id_variante_grupo; })[0] || null;
+		}
+		function variantesDe(idGrupo) {
+			return $.grep(catalogo.productos, function (p) { return p.id_variante_grupo === idGrupo; }).sort(function (a, b) {
+				return (a.orden_variante - b.orden_variante) || (a.precio - b.precio) || String(a.nombre).localeCompare(String(b.nombre));
+			});
+		}
+		function tarjetaGrupoVariante(g, enVenta) {
+			var vs = variantesDe(g.id), n = 0, desde = null, foto = null;
+			$.each(vs, function (i, v) {
+				n += enVenta[v.id_producto] || 0;
+				if (desde === null || v.precio < desde) desde = v.precio;
+				if (!foto && v.imagen) foto = v.imagen;
+			});
+			var htmlFoto = foto ? '<span class="foto"><img src="' + esc(foto) + '" alt="" loading="lazy"></span>'
+				: '<span class="foto sin-foto">' + esc((g.nombre || '?').charAt(0)) + '</span>';
+			return '<button type="button" class="caja-producto con-foto' + (n ? ' agregado' : '') + '" data-grupo="' + g.id + '">'
+				+ (n ? '<span class="en-venta">' + n + '</span>' : '')
+				+ htmlFoto
+				+ '<span class="nombre">' + esc(g.nombre) + '</span>'
+				+ '<span class="opciones">' + vs.length + ' ' + esc(String(g.titulo || 'Tamaño').toLowerCase()) + (vs.length === 1 ? '' : 's') + '</span>'
+				+ '<span class="precio">' + (vs.length > 1 ? 'Desde ' : '') + fmt(desde || 0) + '</span></button>';
+		}
+		function abrirVariantes(idGrupo) {
+			var g = $.grep(catalogo.variantes || [], function (x) { return x.id === idGrupo; })[0], vs = variantesDe(idGrupo);
+			if (!g || !vs.length) return;
+			if (vs.length === 1) { elegir(vs[0].id_producto); return; }
+			var base = vs[0].precio;
+			$('#variantesTitulo').text(g.nombre);
+			$('#variantesSub').text('Elige el ' + String(g.titulo || 'Tamaño').toLowerCase());
+			$('#listaVariantes').html($.map(vs, function (v, i) {
+				var dif = v.precio - base;
+				return '<button type="button" class="var-op" data-id="' + v.id_producto + '"><span>' + esc(v.variante || v.nombre)
+					+ (v.variante ? '<small>' + esc(v.nombre) + '</small>' : '') + '</span>'
+					+ '<span><span class="var-precio">' + fmt(v.precio) + '</span>' + (i > 0 && dif > 0 ? '<span class="var-mas">+' + fmt(dif) + '</span>' : '') + '</span></button>';
+			}).join(''));
+			$('#modalVariantes').modal('show');
+		}
+		$('#listaVariantes').on('click', '.var-op', function () {
+			varianteElegida = Number($(this).data('id'));
+			$('#modalVariantes').modal('hide');
+		});
+		$('#modalVariantes').on('shown.bs.modal', function () { $('#listaVariantes .var-op').first().focus(); })
+			.on('hidden.bs.modal', function () {
+				// El tamaño elegido sigue como cualquier producto (opciones, menú, a granel), con este modal ya cerrado
+				if (varianteElegida) { var id = varianteElegida; varianteElegida = null; elegir(id); renderProductos(); }
+				else $('#buscarProducto').focus();
+			});
 
 		// Interruptor "Cerrar al seleccionar" del modal de productos: por computador; apagado por defecto (se eligen varios)
 		var CLAVE_CERRAR_AL_ELEGIR = 'cajaWeb.cerrarProductosAlElegir';
@@ -504,6 +568,12 @@
 		});
 
 		$('#productos').on('click', '.caja-producto', function () {
+			// 05-12-2026: tarjeta de un grupo de tamaños: primero se elige el tamaño (con la grilla ya cerrada)
+			if ($(this).data('grupo')) {
+				variantePendiente = Number($(this).data('grupo'));
+				$('#modalProductos').modal('hide');
+				return;
+			}
 			var id = Number($(this).data('id'));
 			if (tieneOpciones(id)) {
 				opcionPendiente = id;

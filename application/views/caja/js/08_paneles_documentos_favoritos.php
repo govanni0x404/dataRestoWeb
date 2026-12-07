@@ -271,6 +271,7 @@
 
 		function limpiarVenta() {
 			var eraMesa = !!mesa;
+			totemSoltar();   // 05-12-2026: si vuelve la venta directa guardada, vuelve con su pedido del tótem (restaurarVentaDirecta)
 			// 19-11-2026 (auditoría): venta nueva = token de cobro nuevo (antes quedaba el de un cobro que sí se registró pero
 			// cuya respuesta no llegó, y todas las ventas siguientes daban "Este cobro ya se registró" hasta recargar)
 			tokenCobro = null;
@@ -303,6 +304,8 @@
 			if (mesa) { $('#btnSalirMesa').click(); return; }
 			// 18-11-2026: cobrando un delivery guardado no se vacía (es lo pedido): se vuelve a la lista
 			if (modoDelivery && modoDelivery.id) { $('#btnSalirDelivery').click(); return; }
+			// 05-12-2026: un pedido del tótem no se vacía sin más: se anula con justificación (js/18_totem.php)
+			if (totemCarga) { totemPedirAnular(); return; }
 			if (!carro.length) return;
 			swal({ title: '¿Vaciar la venta?', type: 'warning', showCancelButton: true, confirmButtonText: 'Sí, vaciar', cancelButtonText: 'No' },
 				function (ok) {

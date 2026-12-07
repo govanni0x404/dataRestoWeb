@@ -16,7 +16,40 @@
 	.k-barra select, .k-barra .btn { height: 40px; font-size: 14px; }
 	.k-barra select.form-control { width: auto; min-width: 190px; border-radius: 8px; }
 	.k-aviso { padding: 10px 14px; border-radius: 10px; background: var(--k-rojo-fondo); color: var(--k-rojo); margin-bottom: 12px; display: none; }
-	.k-grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; align-items: start; }
+	.k-grilla {
+		--k-alto-tablero: max(280px, 66vh);
+		position: relative;
+		isolation: isolate;
+		min-height: var(--k-alto-tablero);
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+		gap: 14px;
+		align-content: start;
+		align-items: start;
+	}
+	@supports (mask-image: linear-gradient(black, black)) {
+		.k-grilla::before {
+			content: "";
+			position: absolute;
+			z-index: -1;
+			inset: 0 0 auto;
+			height: var(--k-alto-tablero);
+			pointer-events: none;
+			opacity: .15;
+			background-color: var(--t-texto, #315c43);
+			background-color: light-dark(#315c43, #a0c4ac);
+			mask-image: url('<?php echo base_url('assets/img/cocina-marca-agua.webp'); ?>');
+			mask-image: image-set(
+				url('<?php echo base_url('assets/img/cocina-marca-agua.webp'); ?>') 1x,
+				url('<?php echo base_url('assets/img/cocina-marca-agua-2x.webp'); ?>') 2x
+			);
+			mask-repeat: no-repeat;
+			mask-position: center;
+			mask-size: min(86%, 480px) auto;
+		}
+		body.k-oscuro .k-grilla::before { background-color: #a0c4ac; }
+	}
+	@media (forced-colors: active) { .k-grilla::before { display: none; } }
 	.k-vacio { grid-column: 1 / -1; text-align: center; padding: 60px 16px; color: var(--k-suave); font-size: 18px; }
 	.k-vacio i { display: block; font-size: 44px; margin-bottom: 10px; opacity: .5; }
 	.k-com { background: var(--k-tarjeta); border: 1px solid var(--k-borde); border-top: 6px solid var(--k-verde); border-radius: 12px;

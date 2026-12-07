@@ -71,6 +71,15 @@
 .agx-switch input { position: absolute; opacity: 0; width: 0; height: 0; }
 /* v1.43.0: sin "Permite varios agregados", el máximo y los extras no aplican (uno solo): no se muestran */
 #bloqueMaxAgregados.sin-varios #reglaMaxAg, #bloqueMaxAgregados.sin-varios #bloqueExtrasProducto, #bloqueMaxAgregados.sin-varios #lblNotaExtras { display: none !important; }
+/* 05-12-2026 (combos y tamaños): mínimo y máximo por categoría en este producto */
+#bloqueReglasCat { margin-top: 10px; }
+#bloqueReglasCat .agx-rc-lista { display: grid; gap: 6px; margin-top: 6px; }
+#bloqueReglasCat .agx-rc { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#bloqueReglasCat .agx-rc-nombre { flex: 1 1 120px; min-width: 0; font-weight: 700; font-size: 12.5px; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#bloqueReglasCat .agx-rc label { display: inline-flex; align-items: center; gap: 4px; margin: 0; font-size: 12px; font-weight: 600; color: var(--t-texto-suave, #6B7280); }
+#bloqueReglasCat .agx-rc input { width: 56px; height: 30px; padding: 2px 6px; text-align: center; }
+#bloqueReglasCat .agx-rc-txt { flex: 1 0 100%; font-size: 11.5px; color: var(--t-texto-suave, #6B7280); }
+#bloqueReglasCat .agx-rc.guardando { opacity: .6; }
 .agx-nota { margin-top: -8px !important; color: var(--t-texto-tenue, #6B7280) !important; }
 .agx-nota i { margin-right: 3px; }
 .agx-resumen { flex: 1 1 100%; margin-top: -4px; font-size: 12px; color: var(--t-texto-suave, #4B5563); }
@@ -589,6 +598,14 @@
                                                 class="btn btn-success"><i class="fa fa-usd"></i> Precio Venta</button>
                                         </div>
                                     </div>
+                                    <!-- 05-12-2026 (combos y tamaños): el grupo de tamaños de este producto (ej. Mediana / Familiar), también en
+                                         Carta > Tamaños. Abre la misma ventana con el grupo del producto o uno nuevo con él. -->
+                                    <div class="col-md-4" style="margin-top:12px">
+                                        <div class="btn-group" role="group" aria-label="...">
+                                            <button id="BtnTamanosProducto" onclick="abrirTamanosProducto()" type="button"
+                                                class="btn btn-success" title="Junta este producto con sus otros tamaños (ej. Mediana y Familiar): en la Caja y el tótem se elige el tamaño"><i class="fa fa-expand"></i> Tamaños (agrandar)</button>
+                                        </div>
+                                    </div>
 
                                 </fieldset>
                                 <br>
@@ -605,20 +622,21 @@
                          <div class="col-md-12 prod-seccion" data-seccion="imagen">
                             <div class="tab-pane fade active in" id="tabImagenProducto">
                                 <!-- Imagen del producto (se ve en la Caja). La maneja productos/jsImagen.php -->
-                                <div class="t-card-titulo"><i class="fa fa-picture-o"></i> Imagen del producto <small>(se ve en la Caja)</small></div>
+                                <div class="t-card-titulo"><i class="fa fa-picture-o"></i> Imágenes del producto <small>(la favorita <i class="fa fa-star" aria-hidden="true"></i> se ve en la Caja)</small></div>
                                 <div class="prod-imagen prod-imagen-grande" id="prodImagen">
                                     <div class="prod-imagen-vista" id="prodImagenVista">
                                         <img id="prodImagenImg" alt="" style="display:none">
                                         <span class="prod-imagen-vacia" id="prodImagenVacia"><i class="fa fa-picture-o"></i>Sin imagen</span>
                                     </div>
                                     <div class="prod-imagen-acciones">
-                                        <input type="file" id="prodImagenArchivo" accept="image/jpeg,image/png,image/webp,image/gif" style="display:none">
-                                        <button type="button" class="btn btn-default btn-sm" id="btnProdImagenSubir"><i class="fa fa-upload"></i> Subir imagen</button>
+                                        <input type="file" id="prodImagenArchivo" accept="image/jpeg,image/png,image/webp,image/gif" multiple style="display:none">
+                                        <button type="button" class="btn btn-default btn-sm" id="btnProdImagenSubir"><i class="fa fa-upload"></i> Subir imágenes</button>
                                         <button type="button" class="btn btn-default btn-sm" id="btnProdImagenBuscar"><i class="fa fa-search"></i> Buscar en línea</button>
-                                        <button type="button" class="btn btn-default btn-sm" id="btnProdImagenQuitar" style="display:none"><i class="fa fa-trash"></i> Quitar</button>
                                         <small class="prod-imagen-ayuda" id="prodImagenAyuda">JPG, PNG o WEBP de hasta 6 MB. Se guarda al elegirla.</small>
                                     </div>
                             </div>
+                                <!-- 05-12-2026: todas las imágenes del producto: ★ deja la favorita, la papelera la quita (productos/jsImagen.php) -->
+                                <div class="prod-galeria" id="prodGaleria" aria-live="polite"></div>
                          </div>
                         </div>
                     </div>
@@ -1036,6 +1054,13 @@
                             <small class="agx-resumen" id="lblMaxAgregados"></small>
                             <small class="agx-resumen agx-nota" id="lblNotaExtras" style="display:none"><i class="fa fa-info-circle"></i>
                                 Cuántos extras se pueden sumar se define en <b>Configuraciones &rsaquo; Agregados en la Caja</b>. Cada extra cobra el <b>Valor $</b> de su agregado (columna de la lista).</small>
+                        </div>
+
+                        <!-- 05-12-2026 (combos y tamaños): por categoría, cuántos hay que elegir (mínimo) y hasta cuántos (máximo) en ESTE
+                             producto. Ej.: Pizza base: Proteínas hasta 2, Bebida 1; Salmón: Acompañamiento 1 obligatorio. Se guarda al cambiar. -->
+                        <div class="agx-reglas agx-reglas-cat" id="bloqueReglasCat" style="display:none">
+                            <span class="agx-etq">Por categoría <i class="fa fa-info-circle" title="Solo para este producto, en la Caja y en el tótem:&#10;Mín. = cuántos hay que elegir de esa categoría (0 = opcional).&#10;Máx. = hasta cuántos (vacío = el máximo general de Configuraciones).&#10;Con Máx. 1 se elige uno solo: al tocar otro, se cambia."></i></span>
+                            <div class="agx-rc-lista" id="listaReglasCat"></div>
                         </div>
 
                         <!-- 2. Agregar -->

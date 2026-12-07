@@ -34,6 +34,11 @@
     /* Tótem: venta y carta (04-12-2026, fase 4) */
     .ig-sw, .ig-campo label.ig-sw { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--t-texto-fuerte); margin: 0; cursor: pointer; text-transform: none; letter-spacing: 0; font-size: 14px; }
     .ig-sw input { width: 18px; height: 18px; margin: 0; }
+    .ig-form .ig-fila { flex: 1 0 100%; max-width: none; margin: 0; padding: 0; }
+    .ig-form .ig-form-titulo { margin-top: 6px; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .3px; color: var(--t-texto-suave); }
+    .ig-checks { display: flex; flex-direction: column; gap: 8px; justify-content: flex-end; max-width: 420px; }
+    .ig-checks .ig-sw { font-size: 13px; }
+    .ig-sw.ig-apagado { opacity: .55; cursor: not-allowed; }
     .ig-sub-titulo { margin: 14px 18px 0; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .3px; color: var(--t-texto-suave); }
     .ig-carta { padding: 8px 18px 18px; }
     .ig-fam { border: 1px solid var(--t-borde); border-radius: 10px; margin-bottom: 8px; background: var(--t-superficie, #fff); }
@@ -165,13 +170,28 @@
                             <label for="cboDocTotem">Documento</label>
                             <select id="cboDocTotem" class="form-control"></select>
                         </div>
+                        <!-- 05-12-2026: formas de pago del tótem (libraries/Totem_resto.php, pagosTotem) -->
+                        <div class="ig-fila ig-form-titulo">Formas de pago en el tótem</div>
+                        <p class="ig-fila ig-ayuda"><i class="fa fa-info-circle"></i>
+                            Débito, crédito y QR: con qué forma de pago queda la venta; «No se ofrece» lo quita del tótem. Se cobran en la máquina de pago de cada tótem
+                            (tabla de abajo) o, si no tiene, en la máquina configurada en TotemOne. Pago en caja: el pedido queda en Ventas en espera y se paga en cualquier caja
+                            (efectivo u otro medio).
+                        </p>
                         <div class="ig-campo">
-                            <label for="cboFpagoTarjeta">Pagado con tarjeta queda en</label>
-                            <select id="cboFpagoTarjeta" class="form-control"></select>
+                            <label for="cboFpagoDebito">Débito queda en</label>
+                            <select id="cboFpagoDebito" class="form-control"></select>
                         </div>
                         <div class="ig-campo">
-                            <label for="cboFpagoQr">Pagado con QR queda en</label>
+                            <label for="cboFpagoCredito">Crédito queda en</label>
+                            <select id="cboFpagoCredito" class="form-control"></select>
+                        </div>
+                        <div class="ig-campo">
+                            <label for="cboFpagoQr">QR queda en (opcional)</label>
                             <select id="cboFpagoQr" class="form-control"></select>
+                        </div>
+                        <div class="ig-campo ig-checks">
+                            <label class="ig-sw"><input type="checkbox" id="chkPagoCaja"> Pago en caja (efectivo u otro medio)</label>
+                            <label class="ig-sw" id="lblPreparacion"><input type="checkbox" id="chkPreparacion"> Pedidos pagados pasan directo a «En preparación»</label>
                         </div>
                         <div class="ig-campo" style="flex:0 0 auto">
                             <button type="submit" class="btn btn-primary" id="btnGuardarTotem"><i class="fa fa-save"></i> Guardar</button>
@@ -185,11 +205,15 @@
                     <div class="table-responsive ig-tabla">
                         <table class="table table-hover">
                             <thead>
-                                <tr><th>Tótem</th><th>Usuario</th><th>Caja (Control de cajas)</th><th>Caja abierta</th><th class="text-right">Pedidos 24 h</th></tr>
+                                <tr><th>Tótem</th><th>Usuario</th><th>Caja (Control de cajas)</th><th>Máquina de pago</th><th>Caja abierta</th><th class="text-right">Pedidos 24 h</th></tr>
                             </thead>
                             <tbody id="cuerpoTotems"></tbody>
                         </table>
                     </div>
+                    <p class="ig-ayuda" id="ayudaMaquinas" style="display:none"><i class="fa fa-info-circle"></i>
+                        Máquina de pago: con una máquina de DataRestoWeb, el tótem cobra débito, crédito y QR en ella (Mercado Pago o TUU con «Enviar directo a la máquina»,
+                        en Mantención &gt; Pago electrónico). «La de TotemOne»: cobra con la máquina configurada en TotemOne, como antes.
+                    </p>
 
                     <div class="ig-sub-titulo">Qué se ve en el tótem</div>
                     <p class="ig-ayuda"><i class="fa fa-info-circle"></i>

@@ -408,8 +408,11 @@
 		function guardarVentaDirecta() {
 			ventaDirectaGuardada = {
 				carro: carro, cliente: cliente, txtCliente: $('#txtCliente').val(), descuento: $('#txtDescuento').val(), tipoDesc: tipoDesc,
-				observacion: $('#txtObservacion').val(), documento: $('#cboDocumento').val(), lista: listaActual
+				observacion: $('#txtObservacion').val(), documento: $('#cboDocumento').val(), lista: listaActual,
+				totem: totemCarga   // 05-12-2026: el pedido del tótem cargado vuelve con la venta
 			};
+			totemCarga = null;
+			totemPintarCarga();
 			carro = [];
 			cliente = null;
 			cobroParcial = null;
@@ -424,6 +427,8 @@
 			if (!v) return false;
 			carro = v.carro;
 			cliente = v.cliente;
+			totemCarga = v.totem || null;   // 05-12-2026
+			totemPintarCarga();
 			ponerTxtCliente(v.txtCliente);
 			$('#txtDescuento').val(v.descuento);
 			tipoDesc = v.tipoDesc;

@@ -7,18 +7,44 @@ defined('BASEPATH') or exit('No direct script access allowed');
  * redimensionada a un máximo de 600 px. WEBP pesa bastante menos que JPG con la misma calidad.
  * Acciones (JSON): subir (archivo), buscar (imágenes libres en Openverse), desdeUrl (guarda una de la búsqueda),
  * eliminar e info.
+ *
+ * 05-12-2026 (pedido de Carlos): varias imágenes por producto (hasta MAX_IMAGENES), una sola favorita y se pueden quitar.
+ *   - La favorita sigue siendo uploads/<empresa>/productos/<id>.webp: la Caja (Mcaja, imagenesDe) la lee igual que antes.
+ *   - Las demás van en uploads/<empresa>/productos/<id>/<clave>.webp (clave de 12 hexadecimales).
+ *   - La primera que se sube queda de favorita; las siguientes, en la galería. favorita cambia cuál es; al quitar la favorita
+ *     pasa a serlo la más antigua de las otras (siempre hay una favorita si el producto tiene imágenes).
+ *   - Todas se convierten a WEBP (máx. 600 px), vengan de JPG, PNG, GIF o WEBP.
  */
 class ImagenProducto extends CI_Controller
 {
 	const MAX_BYTES = 6291456;   // 6 MB
 	const MAX_LADO = 600;
+	const MAX_IMAGENES = 10;     // 05-12-2026: por producto, contando la favorita
+	const PRINCIPAL = 'principal';
 
 	public function info()
 	{
 		$this->responder(function () {
-			$id = $this->idProducto($this->input->get('id_producto'));
-			return array('url' => self::urlImagen($this->carpetaEmpresa(), $id));
+			return $this->estado($this->idProducto($this->input->get('id_producto')));
 		});
+	}
+
+	/** 05-12-2026: deja como favorita (la que se ve en la Caja) una de las otras imágenes del producto. */
+	public function favorita()
+	{
+		$this->responder(function () {
+			$id = $this->idProducto($this->input->post('id_producto'));
+			$clave = $this->clave($this->input->post('clave'));
+			if ($clave !== self::PRINCIPAL) {
+				$carpeta = $this->carpetaEmpresa();
+				$this->conBloqueoImagen($carpeta, $id, function () use ($carpeta, $id, $clave) {
+					$ruta = self::rutaGaleria($carpeta, $id) . $clave . '.webp';
+					if (!is_file($ruta)) throw new Exception('Esa imagen ya no existe: vuelve a abrir el producto', 404);
+					$this->promover($carpeta, $id, $ruta);
+				});
+			}
+			return $this->estado($id);
+		}, true);
 	}
 
 	public function subir()
@@ -30,7 +56,8 @@ class ImagenProducto extends CI_Controller
 			}
 			if ($_FILES['imagen']['size'] > self::MAX_BYTES) throw new Exception('La imagen supera los 6 MB', 400);
 			$datos = file_get_contents($_FILES['imagen']['tmp_name']);
-			return array('url' => $this->guardar($id, $datos));
+			$this->guardar($id, $datos);
+			return $this->estado($id);
 		}, true);
 	}
 
@@ -119,18 +146,32 @@ class ImagenProducto extends CI_Controller
 		$this->responder(function () {
 			$id = $this->idProducto($this->input->post('id_producto'));
 			$url = trim((string)$this->input->post('url'));
+			$this->revisarCupo($id);   // antes de descargar
 			$datos = $this->descargar($url, 'image/', self::MAX_BYTES);
-			return array('url' => $this->guardar($id, $datos));
+			$this->guardar($id, $datos);
+			return $this->estado($id);
 		}, true);
 	}
 
+	/** Quita una imagen (clave; sin clave, la favorita). Si era la favorita, pasa a serlo la más antigua de las otras. */
 	public function eliminar()
 	{
 		$this->responder(function () {
 			$id = $this->idProducto($this->input->post('id_producto'));
-			$ruta = self::rutaImagen($this->carpetaEmpresa(), $id);
-			if (is_file($ruta)) @unlink($ruta);
-			return array('url' => null);
+			$clave = $this->clave($this->input->post('clave'));
+			$carpeta = $this->carpetaEmpresa();
+			$this->conBloqueoImagen($carpeta, $id, function () use ($carpeta, $id, $clave) {
+				if ($clave === self::PRINCIPAL) {
+					$otras = self::galeria($carpeta, $id);
+					if ($otras) {
+						$this->promover($carpeta, $id, $otras[0]['ruta'], false);
+						return;
+					}
+				}
+				$ruta = $clave === self::PRINCIPAL ? self::rutaImagen($carpeta, $id) : self::rutaGaleria($carpeta, $id) . $clave . '.webp';
+				if (is_file($ruta) && !@unlink($ruta)) throw new Exception('No se pudo quitar la imagen en el servidor', 500);
+			});
+			return $this->estado($id);
 		}, true);
 	}
 
@@ -168,7 +209,43 @@ class ImagenProducto extends CI_Controller
 	{
 		$ruta = self::rutaImagen($carpeta, $idProducto);
 		if (!is_file($ruta)) return null;
-		return base_url() . self::CARPETA . $carpeta . '/productos/' . (int)$idProducto . '.webp?v=' . filemtime($ruta);
+		return base_url() . self::CARPETA . $carpeta . '/productos/' . (int)$idProducto . '.webp?v=' . self::version($ruta);
+	}
+
+	/** 05-12-2026: marca para la dirección (fecha y tamaño): al cambiar la favorita en el mismo segundo, la dirección igual cambia. */
+	private static function version($ruta)
+	{
+		return filemtime($ruta) . '-' . filesize($ruta);
+	}
+
+	/** 05-12-2026: carpeta de las imágenes que no son la favorita (con / al final). */
+	public static function rutaGaleria($carpeta, $idProducto)
+	{
+		return FCPATH . self::CARPETA . $carpeta . '/productos/' . (int)$idProducto . '/';
+	}
+
+	/** 05-12-2026: las otras imágenes del producto, de la más antigua a la más nueva: [{clave, ruta, url}]. */
+	public static function galeria($carpeta, $idProducto)
+	{
+		$res = array();
+		foreach ((array)glob(self::rutaGaleria($carpeta, $idProducto) . '*.webp') as $f) {
+			$clave = basename($f, '.webp');
+			if (!preg_match('/^[a-f0-9]{12}$/', $clave) || !is_file($f)) continue;
+			$res[] = array('clave' => $clave, 'ruta' => $f, 'mtime' => filemtime($f),
+				'url' => base_url() . self::CARPETA . $carpeta . '/productos/' . (int)$idProducto . '/' . $clave . '.webp?v=' . self::version($f));
+		}
+		usort($res, function ($a, $b) { return ($a['mtime'] <=> $b['mtime']) ?: strcmp($a['clave'], $b['clave']); });
+		return $res;
+	}
+
+	/** 05-12-2026: todas las imágenes del producto, la favorita primero: [{clave, url, favorita}]. */
+	public static function listar($carpeta, $idProducto)
+	{
+		$res = array();
+		$fav = self::urlImagen($carpeta, $idProducto);
+		if ($fav) $res[] = array('clave' => self::PRINCIPAL, 'url' => $fav, 'favorita' => true);
+		foreach (self::galeria($carpeta, $idProducto) as $g) $res[] = array('clave' => $g['clave'], 'url' => $g['url'], 'favorita' => false);
+		return $res;
 	}
 
 	/** id_producto => url de todas las imágenes de la empresa (para el catálogo de la Caja). */
@@ -176,7 +253,7 @@ class ImagenProducto extends CI_Controller
 	{
 		$res = array();
 		foreach ((array)glob(FCPATH . self::CARPETA . $carpeta . '/productos/*.webp') as $f) {
-			$res[(int)basename($f, '.webp')] = base_url() . self::CARPETA . $carpeta . '/productos/' . basename($f) . '?v=' . filemtime($f);
+			$res[(int)basename($f, '.webp')] = base_url() . self::CARPETA . $carpeta . '/productos/' . basename($f) . '?v=' . self::version($f);
 		}
 		return $res;
 	}
@@ -186,6 +263,68 @@ class ImagenProducto extends CI_Controller
 		return self::carpetaSesion($this->session);
 	}
 
+	/** Lo que vuelve a la pantalla después de cada acción: la favorita (url, como antes) y todas las imágenes. */
+	private function estado($id)
+	{
+		$carpeta = $this->carpetaEmpresa();
+		return array('url' => self::urlImagen($carpeta, $id), 'imagenes' => self::listar($carpeta, $id), 'maximo' => self::MAX_IMAGENES);
+	}
+
+	private function clave($valor)
+	{
+		$clave = strtolower(trim((string)$valor));
+		if ($clave === '' || $clave === self::PRINCIPAL) return self::PRINCIPAL;
+		if (!preg_match('/^[a-f0-9]{12}$/', $clave)) throw new Exception('Imagen no válida', 400);
+		return $clave;
+	}
+
+	private function revisarCupo($id)
+	{
+		$carpeta = $this->carpetaEmpresa();
+		$n = (is_file(self::rutaImagen($carpeta, $id)) ? 1 : 0) + count(self::galeria($carpeta, $id));
+		if ($n >= self::MAX_IMAGENES) throw new Exception('Este producto ya tiene ' . self::MAX_IMAGENES . ' imágenes. Quita alguna para agregar otra.', 400);
+	}
+
+	/** Serializa los cambios de un producto entre cajas y sesiones. */
+	private function conBloqueoImagen($carpeta, $id, $cambio)
+	{
+		$dir = dirname(self::rutaImagen($carpeta, $id));
+		if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
+			throw new Exception('No se pudo crear la carpeta de imágenes en el servidor', 500);
+		}
+		$archivo = @fopen($dir . '/.imagen-' . (int)$id . '.lock', 'c');
+		if (!$archivo) throw new Exception('No se pudo actualizar la imagen en el servidor', 500);
+		try {
+			if (!flock($archivo, LOCK_EX)) throw new Exception('No se pudo actualizar la imagen en el servidor', 500);
+			clearstatcache();
+			return $cambio();
+		} finally {
+			fclose($archivo);
+		}
+	}
+
+	/**
+	 * Deja $rutaNueva (una imagen de la galería) como favorita; la favorita actual, si hay, pasa a la galería.
+	 * Se toca la fecha del archivo para que la Caja no muestre la favorita anterior guardada en el navegador.
+	 */
+	private function promover($carpeta, $id, $rutaNueva, $conservarAnterior = true)
+	{
+		$fav = self::rutaImagen($carpeta, $id);
+		$guardada = null;
+		if ($conservarAnterior && is_file($fav)) {
+			$dir = self::rutaGaleria($carpeta, $id);
+			if (!is_dir($dir) && !@mkdir($dir, 0775, true)) throw new Exception('No se pudo crear la carpeta de imágenes en el servidor', 500);
+			$guardada = $dir . bin2hex(random_bytes(6)) . '.webp';
+			if (!@copy($fav, $guardada)) throw new Exception('No se pudo cambiar la imagen favorita', 500);
+		}
+		if (!@rename($rutaNueva, $fav)) {
+			if ($guardada) @unlink($guardada);
+			throw new Exception('No se pudo cambiar la imagen favorita', 500);
+		}
+		@touch($fav);
+		clearstatcache();
+	}
+
 	private function idProducto($valor)
 	{
 		$id = (int)$valor;
@@ -193,9 +332,13 @@ class ImagenProducto extends CI_Controller
 		return $id;
 	}
 
-	/** Valida que sea una imagen real, la redimensiona y la guarda como WEBP. */
+	/**
+	 * Valida que sea una imagen real, la redimensiona y la guarda como WEBP. 05-12-2026: si el producto no tiene favorita
+	 * queda de favorita; si ya tiene, se agrega a la galería (hasta MAX_IMAGENES).
+	 */
 	private function guardar($idProducto, $datos)
 	{
+		$this->revisarCupo($idProducto);
 		if (!function_exists('imagecreatefromstring')) throw new Exception('El servidor no tiene la extensión GD para procesar imágenes', 500);
 		$info = @getimagesizefromstring($datos);
 		if (!$info || !in_array($info[2], array(IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_GIF, IMAGETYPE_WEBP), true)) {
@@ -215,18 +358,26 @@ class ImagenProducto extends CI_Controller
 		imagecopyresampled($destino, $img, 0, 0, 0, 0, $nw, $nh, $w, $h);
 
 		$carpeta = $this->carpetaEmpresa();
-		$ruta = self::rutaImagen($carpeta, $idProducto);
-		$dir = dirname($ruta);
-		if (!is_dir($dir) && !@mkdir($dir, 0775, true)) throw new Exception('No se pudo crear la carpeta de imágenes en el servidor', 500);
-		// Se escribe a un temporal y se renombra: la Caja nunca ve una imagen a medio escribir
-		$tmp = $ruta . '.' . bin2hex(random_bytes(4)) . '.tmp';
-		if (!@imagewebp($destino, $tmp, 80) || !@rename($tmp, $ruta)) {
-			@unlink($tmp);
-			throw new Exception('No se pudo guardar la imagen en el servidor', 500);
+		try {
+			return $this->conBloqueoImagen($carpeta, $idProducto, function () use ($carpeta, $idProducto, $destino) {
+				$this->revisarCupo($idProducto);
+				$ruta = self::rutaImagen($carpeta, $idProducto);
+				if (is_file($ruta)) $ruta = self::rutaGaleria($carpeta, $idProducto) . bin2hex(random_bytes(6)) . '.webp';
+				$dir = dirname($ruta);
+				if (!is_dir($dir) && !@mkdir($dir, 0775, true)) throw new Exception('No se pudo crear la carpeta de imágenes en el servidor', 500);
+				// Se escribe a un temporal y se renombra: la Caja nunca ve una imagen a medio escribir
+				$tmp = $ruta . '.' . bin2hex(random_bytes(4)) . '.tmp';
+				if (!@imagewebp($destino, $tmp, 80) || !@rename($tmp, $ruta)) {
+					@unlink($tmp);
+					throw new Exception('No se pudo guardar la imagen en el servidor', 500);
+				}
+				clearstatcache();
+				return $ruta;
+			});
+		} finally {
+			imagedestroy($img);
+			imagedestroy($destino);
 		}
-		imagedestroy($img);
-		imagedestroy($destino);
-		return self::urlImagen($carpeta, $idProducto);
 	}
 
 	/**

@@ -50,6 +50,7 @@ if ($copia) {
 	if (getenv('PRUEBA_PSQL') && getenv('PRUEBA_CORREO')) $pruebas['correo_test.php'] = array($base, 'COPIA');
 	// v1.55.0: envío directo a Mercado Pago / TUU, con el simulador (ver el comentario de pago_directo_test.php)
 	if (getenv('PRUEBA_SIMULADOR') && getenv('PRUEBA_PSQL')) $pruebas['pago_directo_test.php'] = array($base, 'COPIA');
+	if (getenv('PRUEBA_COMBOS')) $pruebas['combos_tamanos_test.php'] = array($base, 'COPIA');   // necesita la carta de la pizzería de prueba
 	if (is_file(__DIR__ . '/cocina_reservas_test.php')) $pruebas['cocina_reservas_test.php'] = array($base, 'COPIA');   // pantalla de cocina y reservas (rama de prueba)
 }
 

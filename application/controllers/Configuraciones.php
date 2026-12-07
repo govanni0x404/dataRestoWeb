@@ -414,6 +414,10 @@ class Configuraciones extends CI_Controller {
             if ($existe('dimpresion', 'kds_activo_web') && (int)$db->query('SELECT count(*) AS n FROM dimpresion WHERE kds_activo_web')->row()->n > 0) {
                 return 'Hay destinos de impresión que salen en el monitor: déjalos en Papel en la pestaña Comandas a cocina para apagar el monitor.';
             }
+            if ($existe('dimpresion_sucursal_web', 'sale_en')
+                && $db->query("SELECT 1 FROM dimpresion_sucursal_web WHERE sale_en IN ('monitor', 'ambos') LIMIT 1")->row()) {
+                return 'Hay impresoras por sucursal que envían comandas al monitor. Cámbialas a Papel en Sucursales antes de apagarlo.';
+            }
             if ($existe('kds_config_web', 'activo') && (int)$db->query('SELECT count(*) AS n FROM kds_config_web WHERE activo')->row()->n > 0) {
                 return 'El monitor de cocina está vinculado: desvincúlalo primero en Herramientas > Monitor de cocina para apagarlo.';
             }
@@ -658,8 +662,13 @@ class Configuraciones extends CI_Controller {
         $this->responderJson(function () {
             $this->load->model('Msucursales');
             $p = $this->input->post();
+            $saleEn = (string)($p['sale_en'] ?? '');
+            $this->load->helper('permisos_web');
+            if (in_array($saleEn, array('monitor', 'ambos'), true) && ($apagado = modulo_apagado($this, 'MonitorCocina')) !== null) {
+                throw new Exception($apagado, 409);
+            }
             return $this->Msucursales->guardarImpresora((int)($p['id_dimpresion'] ?? 0), (int)($p['id_sucursal'] ?? 0), (string)($p['ruta'] ?? ''),
-                (string)($p['ip'] ?? ''), (int)($p['puerto'] ?? 0), (string)($p['sale_en'] ?? ''));
+                (string)($p['ip'] ?? ''), (int)($p['puerto'] ?? 0), $saleEn);
         }, true);
     }
 

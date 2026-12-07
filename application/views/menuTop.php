@@ -1009,6 +1009,7 @@
                         $__showResumenAnulaciones = menu_visible('ResumenAnulaciones');
                         $__showAuditoriaCaja = menu_visible('AuditoriaCaja');
                         $__showAnulacionVentas = menu_visible('AnulacionVentas');
+                        $__showAuditoriaTotem = menu_visible('AuditoriaTotem') && modulo_apagado(get_instance(), 'AuditoriaTotem') === null;
                         $__showListadoDeClientes = menu_visible('ListadoDeClientes');
                         $__showVentasMensualesTotalizadas = menu_visible('VentasMensualesTotalizadas');
                         $__showResumenVentasProductosMes = menu_visible('ResumenVentasProductosMes');
@@ -1016,7 +1017,7 @@
                         $__showResumenSalidaBodega = menu_visible('ResumenSalidaBodega');
                         $__showMovimientosBodega = $__showResumenEntradaBodega || $__showResumenSalidaBodega;
 
-                        $__showConsultas = $__showInsumosPorBodega || $__showDetalleOperaciones || $__showCierresDeCaja || $__showResumenDeCompras || $__showConsolidadoVentas || $__showVentasPorProducto || $__showPropinasPorGarzon || $__showResumenAnulaciones || $__showAuditoriaCaja || $__showAnulacionVentas || $__showListadoDeClientes || $__showVentasMensualesTotalizadas || $__showResumenVentasProductosMes || $__showMovimientosBodega;
+                        $__showConsultas = $__showInsumosPorBodega || $__showDetalleOperaciones || $__showCierresDeCaja || $__showResumenDeCompras || $__showConsolidadoVentas || $__showVentasPorProducto || $__showPropinasPorGarzon || $__showResumenAnulaciones || $__showAuditoriaCaja || $__showAnulacionVentas || $__showAuditoriaTotem || $__showListadoDeClientes || $__showVentasMensualesTotalizadas || $__showResumenVentasProductosMes || $__showMovimientosBodega;
 
                         $__isAdmin = ((int)$this->session->userdata('id_rol') === 1);
                         $__showPrivilegiosUsuario = $__isAdmin;   // solo gerencia administra los permisos
@@ -1380,6 +1381,9 @@
                                         <?php endif; ?>
                                         <?php if ($__showAuditoriaCaja) : ?>
                                             <li><a href="<?php echo base_url() ?>index.php/AuditoriaCaja"><i class="fa fa-search"></i>Auditoría de Caja</a></li>
+                                        <?php endif; ?>
+                                        <?php if ($__showAuditoriaTotem) : ?>
+                                            <li><a href="<?php echo base_url() ?>index.php/AuditoriaTotem"><i class="fa fa-tablet"></i>Auditoría del Tótem</a></li>
                                         <?php endif; ?>
                                         <?php if ($__showListadoDeClientes) : ?>
                                             <li><a href="<?php echo base_url() ?>index.php/ListadoDeClientes"><i class="fa fa-address-book-o"></i>Listado De Clientes</a></li>

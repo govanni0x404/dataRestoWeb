@@ -24,5 +24,6 @@ include __DIR__ . '/js/00_inicio.php'; ?>
 <?php include __DIR__ . '/js/15_espera_salida.php'; ?>
 <?php include __DIR__ . '/js/16_stock_bajo.php'; ?>
 <?php include __DIR__ . '/js/17_monitor_cocina.php'; ?>
+<?php include __DIR__ . '/js/18_totem.php'; ?>
 	})();
 </script>

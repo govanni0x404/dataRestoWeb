@@ -479,9 +479,45 @@ if (strlen((string)$this->session->userdata("nombre_usuario")) == 0) { return ar
 		foreach ($db->query('SELECT id_producto, id_categoria_agregado_web AS c FROM producto WHERE id_categoria_agregado_web > 0')->result() as $r) {
 			$deProd[(string)(int)$r->id_producto] = (int)$r->c;
 		}
+		// 05-12-2026 (combos y tamaños): topes y mínimos de este producto por categoría (migración 20261205220000)
+		$reglasDisp = $this->hayColumna($db, 'producto_categoria_agregado_web', 'minimo');
+		$reglas = array();
+		if ($reglasDisp) {
+			foreach ($db->query('SELECT id_categoria_agregado AS c, COALESCE(minimo, 0) AS mn, COALESCE(maximo, 0) AS mx FROM producto_categoria_agregado_web
+				WHERE id_producto = ? AND (COALESCE(minimo, 0) > 0 OR COALESCE(maximo, 0) > 0)', array((int)$idProducto))->result() as $r) {
+				$reglas[(string)(int)$r->c] = array('min' => (int)$r->mn, 'max' => (int)$r->mx);
+			}
+		}
 		return array('ok' => true, 'disponible' => true, 'extras' => $c ? $on($c->e) : false, 'categorias' => $c ? $on($c->k) : false,
 			'max_extras' => $c ? max(0, (int)$c->mx) : 1, 'max_categoria' => $c ? max(0, (int)$c->mc) : 0,
-			'extras_producto' => $p ? $on($p->x) : false, 'lista_categorias' => $cats, 'categoria_productos' => (object)$deProd);
+			'extras_producto' => $p ? $on($p->x) : false, 'lista_categorias' => $cats, 'categoria_productos' => (object)$deProd,
+			'reglas_disponibles' => $reglasDisp, 'reglas' => (object)$reglas);
+	}
+
+	/**
+	 * 05-12-2026 (combos y tamaños): en este producto, cuántos agregados de una categoría hay que elegir (mínimo; 0 = opcional)
+	 * y hasta cuántos (máximo; 0 = el general de Configuraciones). Con los dos en 0 la regla se borra.
+	 */
+	public function grabarReglaCategoria($idProducto, $idCategoria, $minimo, $maximo)
+	{
+		$this->load->helper('tenant'); $db = get_tenant_db($this);
+		if (!$this->hayColumna($db, 'producto_categoria_agregado_web', 'minimo')) return array('error' => 'Falta actualizar la base: cierra sesión y vuelve a entrar.');
+		$idProducto = (int)$idProducto; $idCategoria = (int)$idCategoria;
+		$min = max(0, min(20, (int)$minimo));
+		$max = max(0, min(20, (int)$maximo));
+		if ($max > 0 && $min > $max) return array('error' => 'El mínimo no puede ser mayor que el máximo');
+		if (!$db->query('SELECT 1 FROM producto WHERE id_producto = ?', array($idProducto))->row()) return array('error' => 'El producto ya no existe. Recarga la página.');
+		if (!$db->query('SELECT 1 FROM categoria_agregado_web WHERE id_categoria_agregado = ? AND eliminado IS NOT TRUE', array($idCategoria))->row()) {
+			return array('error' => 'La categoría ya no existe. Recarga la página.');
+		}
+		if ($min === 0 && $max === 0) {
+			$db->query('DELETE FROM producto_categoria_agregado_web WHERE id_producto = ? AND id_categoria_agregado = ?', array($idProducto, $idCategoria));
+		} else {
+			$db->query('INSERT INTO producto_categoria_agregado_web (id_producto, id_categoria_agregado, maximo, minimo) VALUES (?, ?, ?, ?)
+				ON CONFLICT (id_producto, id_categoria_agregado) DO UPDATE SET maximo = EXCLUDED.maximo, minimo = EXCLUDED.minimo',
+				array($idProducto, $idCategoria, $max, $min));
+		}
+		return array('ok' => true, 'id_categoria' => $idCategoria, 'min' => $min, 'max' => $max);
 	}
 
 	/** v1.35.1: casilla "Extras con cobro" del producto. */

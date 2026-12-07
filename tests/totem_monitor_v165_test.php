@@ -34,6 +34,7 @@ revisar('la migración creó las dos columnas', sql("SELECT count(*) FROM inform
 	AND column_name IN ('usar_integraciones_web', 'usar_monitor_cocina_web')") === '2');
 // Punto de partida: nada en uso y las dos apagadas
 sql('UPDATE dimpresion SET kds_activo_web = false');
+sql("UPDATE dimpresion_sucursal_web SET sale_en = 'papel' WHERE sale_en IN ('monitor', 'ambos')");
 sql('UPDATE kds_config_web SET activo = false');
 sql('UPDATE integracion_web SET activo = false, revocado = now() WHERE revocado IS NULL');
 sql('UPDATE configuracion SET usar_totem_web = false');
@@ -45,6 +46,19 @@ revisar('la pantalla muestra "Usar tótem de autoatención" y "Usar monitor de c
 revisar('apagado el monitor, no está la pestaña "Comandas a cocina"', strpos($html, "openTab(event, 'comandas')") === false);
 revisar('apagadas, el menú no trae Integraciones ni Monitor de cocina',
 	strpos($html, '</i>Integraciones</a>') === false && strpos($html, '</i>Monitor de cocina</a>') === false);
+revisar('apagado el tótem, el menú tampoco trae su auditoría', strpos($html, 'index.php/AuditoriaTotem"') === false);
+foreach (array('/AuditoriaTotem' => null, '/AuditoriaTotem/pedidos' => array()) as $ruta => $datos) {
+	list($c, ) = pedir(BASE . $ruta, $datos);
+	revisar("$ruta responde 409 con el tótem apagado", $c === 409, "código $c");
+}
+list($c, $b) = pedir(BASE . '/Caja/totemPedidos');
+revisar('la Caja recibe la pestaña Tótem apagada', $c === 200 && (json($b)['activo'] ?? null) === false);
+list($c, $b) = pedir(BASE . '/Caja/kdsPedidos');
+$kds = json($b);
+revisar('la Caja recibe desactivado el seguimiento de venta directa y mesas', $c === 200
+	&& ($kds['directa']['activo'] ?? null) === false && ($kds['mesas']['activo'] ?? null) === false);
+list($c, ) = pedir(BASE . '/Caja/kdsReintentar', array('id' => 0));
+revisar('apagado el monitor, los reintentos en Caja responden 409', $c === 409, "código $c");
 list($c, $b) = pedir(BASE . '/Integraciones', null, false);
 revisar('Integraciones apagada responde 409 con el aviso (aunque sea gerencia)', $c === 409 && strpos($b, 'Configuraciones') !== false, "código $c");
 list($c, ) = pedir(BASE . '/MonitorCocina', null, false);
@@ -52,13 +66,17 @@ revisar('Monitor de cocina apagado responde 409', $c === 409, "código $c");
 $dest = (int)sql('SELECT min(id_dimpresion) FROM dimpresion');
 list($c, ) = pedir(BASE . '/Configuraciones/guardarComandas', array('id' => $dest, 'sale_en' => 'monitor'));
 revisar('con el monitor apagado no se puede mandar un destino a "Monitor"', $c === 409, "código $c");
+list($c, $b) = pedir(BASE . '/Configuraciones/impresoraSucursal', array('id_dimpresion' => $dest, 'id_sucursal' => 890, 'sale_en' => 'ambos'));
+revisar('con el monitor apagado tampoco se puede seleccionarlo por sucursal', $c === 409 && strpos($b, 'desactivado') !== false, $b);
 
 list($c, $b) = pedir(BASE . '/Configuraciones/guardar', array('usar_integraciones_web' => '1', 'usar_monitor_cocina_web' => '1'));
 revisar('se encienden las dos', $c === 200 && (json($b)['status'] ?? '') === 'success', "código $c $b");
 list($c, $html) = pedir(BASE . '/Configuraciones', null, false);
 revisar('encendidas, el menú trae Integraciones y Monitor de cocina y vuelve la pestaña',
 	strpos($html, '</i>Integraciones</a>') !== false && strpos($html, '</i>Monitor de cocina</a>') !== false
-	&& strpos($html, "openTab(event, 'comandas')") !== false);
+	&& strpos($html, "openTab(event, 'comandas')") !== false && strpos($html, 'index.php/AuditoriaTotem"') !== false);
+list($c, ) = pedir(BASE . '/AuditoriaTotem', null, false);
+revisar('Auditoría del Tótem vuelve a abrir (200)', $c === 200, "código $c");
 list($c, ) = pedir(BASE . '/Integraciones', null, false);
 revisar('Integraciones encendida abre (200)', $c === 200, "código $c");
 list($c, ) = pedir(BASE . '/MonitorCocina', null, false);
@@ -69,6 +87,16 @@ list($c, $b) = pedir(BASE . '/Configuraciones/guardar', array('_casillas' => 'us
 revisar('no deja apagar el monitor con un destino en "Monitor"', (json($b)['status'] ?? '') === 'error'
 	&& strpos(json($b)['mensaje'] ?? '', 'Papel') !== false && sql('SELECT usar_monitor_cocina_web FROM configuracion LIMIT 1') === 't', $b);
 sql("UPDATE dimpresion SET kds_activo_web = false WHERE id_dimpresion = $dest");
+sql("INSERT INTO dimpresion_sucursal_web (id_dimpresion, id_sucursal_intranet, sale_en) VALUES ($dest, 890, 'ambos')
+	ON CONFLICT (id_dimpresion, id_sucursal_intranet) DO UPDATE SET sale_en = 'ambos'");
+list($c, $b) = pedir(BASE . '/Configuraciones/guardar', array('_casillas' => 'usar_monitor_cocina_web'));
+revisar('no deja apagar el monitor si una impresora de sucursal aún lo usa', (json($b)['status'] ?? '') === 'error'
+	&& strpos(json($b)['mensaje'] ?? '', 'por sucursal') !== false, $b);
+sql("UPDATE dimpresion_sucursal_web SET sale_en = 'papel' WHERE id_dimpresion = $dest AND id_sucursal_intranet = 890");
+list($c, $b) = pedir(BASE . '/Configuraciones/guardar', array('_casillas' => 'usar_monitor_cocina_web'));
+list(, $html) = pedir(BASE . '/Configuraciones', null, false);
+revisar('apagar solo el monitor mantiene visible Auditoría del Tótem', (json($b)['status'] ?? '') === 'success'
+	&& strpos($html, 'index.php/AuditoriaTotem"') !== false && strpos($html, '</i>Monitor de cocina</a>') === false);
 
 // v1.65.3: "Tótem: venta y carta" (usar_totem_web, de Integraciones) es otra cosa: apagarla no esconde Integraciones
 sql('UPDATE configuracion SET usar_totem_web = false');

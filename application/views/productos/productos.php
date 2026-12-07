@@ -50,6 +50,10 @@ $fechaActual = date('Y-m-d');
 					<button onclick="abrirPromos()" type="button" class="btn btn-success">
 						<i class="fa fa-tags"></i> Promos
 					</button>
+					<!-- 05-12-2026 (combos y tamaños): grupos de tamaños, ej. Pizza Pepperoni: Mediana / Familiar (productos/tamanos.php) -->
+					<button onclick="abrirTamanos()" type="button" class="btn btn-success">
+						<i class="fa fa-expand"></i> Tamaños
+					</button>
 					<?php if (!isset($promosSushi) || $promosSushi) : ?>
 					<!-- v1.25.0: promos de sushi armables (productos/promoSushi.php); v1.36.0: solo si están activadas en Configuraciones -->
 					<button onclick="abrirPromosSushi()" type="button" class="btn btn-success">

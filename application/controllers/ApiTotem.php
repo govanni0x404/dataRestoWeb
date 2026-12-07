@@ -21,7 +21,15 @@ defined('BASEPATH') or exit('No direct script access allowed');
  *                                                venta en espera. Idempotente por uuid.
  *   GET  index.php/ApiTotem/pedido/<uuid>       estado de un pedido
  *   GET  index.php/ApiTotem/estados?desde=      estados de los pedidos de los últimos 2 días (los que cambiaron desde)
+ * 05-12-2026 (formas de pago del tótem; contexto y catalogo traen «pagos»: medios, maquina, en_preparacion):
+ *   POST index.php/ApiTotem/cobro                {uuid, medio: debito|credito|qr, ...lo mismo de pedido} → manda el cobro a la
+ *                                                máquina del tótem (Pago electrónico de DataRestoWeb). Idempotente por uuid.
+ *   GET  index.php/ApiTotem/cobro/<uuid>         cobro {estado: pendiente|aprobado|rechazado|cancelado, mensaje}; aprobado →
+ *                                                registra la venta y responde «pedido» (lo mismo que ApiTotem/pedido)
+ *   POST index.php/ApiTotem/cancelarCobro/<uuid> Mercado Pago cancela la orden si el cliente no pagó
  * detalle: [{id_producto, cantidad, agregados: [id_agregado], nota}]. Montos en pesos, enteros, sin separador de miles.
+ * 05-12-2026 (combos y tamaños): catalogo?capacidades=opciones trae también menús, promos y tamaños (grupos con opciones
+ * «m<id>» y «v<id>»); cada línea del detalle puede traer opciones: ["v12", "m34"] (Totem_resto::normalizarDetalle).
  */
 class ApiTotem extends CI_Controller
 {
@@ -87,7 +95,8 @@ class ApiTotem extends CI_Controller
 			$this->load->library('Totem_resto');
 			if ($this->totem_resto->disponible($db)) {
 				$cfg = $this->totem_resto->config($db);
-				$totem = array('activo' => $cfg['activo'], 'usuario' => !empty($i->id_usuario_web), 'caja' => !empty($i->id_control_caja));
+				$totem = array('activo' => $cfg['activo'], 'usuario' => !empty($i->id_usuario_web), 'caja' => !empty($i->id_control_caja),
+					'pagos' => $this->totem_resto->pagosTotem($db, $i));
 			}
 			return array(
 				'api' => self::VERSION_API,
@@ -108,8 +117,11 @@ class ApiTotem extends CI_Controller
 		$this->ejecutar(function () {
 			$ctx = $this->conSesion('catalogo');
 			$i = $ctx['integracion'];
-			$r = $this->totem_resto->catalogo($ctx['db'], (int)$i->id_usuario_web, 0, (string)$this->input->get('version'));
+			// 05-12-2026: lo que entiende TotemOne (capacidades=opciones: grupos por categoría, menús, promos y tamaños)
+			$cap = array_filter(array_map('trim', explode(',', (string)$this->input->get('capacidades'))));
+			$r = $this->totem_resto->catalogo($ctx['db'], (int)$i->id_usuario_web, 0, (string)$this->input->get('version'), $cap);
 			$r['activo'] = $this->totem_resto->config($ctx['db'])['activo'];
+			$r['pagos'] = $this->totem_resto->pagosTotem($ctx['db'], $i);   // 05-12-2026: también con sin_cambios
 			return $r;
 		});
 	}
@@ -120,7 +132,9 @@ class ApiTotem extends CI_Controller
 		$body = $this->leerBody();
 		$this->ejecutar(function () use ($body) {
 			$ctx = $this->conSesion('pedidos');
-			$r = $this->totem_resto->cotizar($ctx['db'], $ctx['integracion'], isset($body['detalle']) ? $body['detalle'] : null);
+			// 05-12-2026: pago = caja | pagado (por omisión pagado): cada uno revisa lo que necesita para registrarse después
+			$r = $this->totem_resto->cotizar($ctx['db'], $ctx['integracion'], isset($body['detalle']) ? $body['detalle'] : null,
+				isset($body['pago']) && in_array($body['pago'], array('caja', 'pagado'), true) ? $body['pago'] : '');
 			// El tótem manda el total que muestra: si no coincide, 409 con el total correcto (no debe cobrar)
 			if (isset($body['total']) && is_numeric($body['total']) && (int)$body['total'] !== (int)$r['total']) {
 				$this->responder(array('ok' => false, 'error' => 'El total cambió: ahora es $' . number_format($r['total'], 0, ',', '.') . '. Revisa el pedido antes de cobrar.',
@@ -146,6 +160,41 @@ class ApiTotem extends CI_Controller
 			$ctx = $this->conSesion('pedidos');
 			$r = $this->totem_resto->pedido($ctx, $body);
 			$this->kdsAhora($ctx['db']);
+			return $r;
+		});
+	}
+
+	/**
+	 * 05-12-2026: cobro en la máquina de DataRestoWeb. POST: lo inicia. GET cobro/<uuid>: cómo va; al aprobarse se registra
+	 * la venta (y sale a la cocina) y responde también «pedido».
+	 */
+	public function cobro($uuid = '')
+	{
+		if ($this->input->method() === 'get') {
+			return $this->ejecutar(function () use ($uuid) {
+				$ctx = $this->conSesion('pedidos');
+				$r = $this->totem_resto->cobroEstado($ctx, rawurldecode((string)$uuid));
+				if (!empty($r['registrado_ahora'])) $this->kdsAhora($ctx['db']);
+				unset($r['registrado_ahora']);
+				return $r;
+			});
+		}
+		if ($this->input->method() !== 'post') return $this->error(405, 'Método no permitido');
+		$body = $this->leerBody();
+		$this->ejecutar(function () use ($body) {
+			$ctx = $this->conSesion('pedidos');
+			return $this->totem_resto->cobroIniciar($ctx, $body);
+		});
+	}
+
+	public function cancelarCobro($uuid = '')
+	{
+		if ($this->input->method() !== 'post') return $this->error(405, 'Método no permitido');
+		$this->ejecutar(function () use ($uuid) {
+			$ctx = $this->conSesion('pedidos');
+			$r = $this->totem_resto->cobroCancelar($ctx, rawurldecode((string)$uuid));
+			if (!empty($r['registrado_ahora'])) $this->kdsAhora($ctx['db']);
+			unset($r['registrado_ahora']);
 			return $r;
 		});
 	}
@@ -181,6 +230,9 @@ class ApiTotem extends CI_Controller
 			'rut_cliente' => $rut, 'id_sucursal' => (int)$i->id_sucursal_intranet,
 		));
 		$this->{'tenant_' . md5($ctx['srv'] . '|' . $ctx['bd'])} = $db;   // la misma conexión para Mcaja (tenant_helper)
+		// 05-12-2026 (combos y tamaños): el tótem conoce los mínimos de agregados por categoría: se exigen
+		$this->load->model('Mcaja');
+		$this->Mcaja->exigirMinimos = true;
 		return $ctx;
 	}
 

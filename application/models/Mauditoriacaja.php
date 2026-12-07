@@ -20,7 +20,8 @@ class Mauditoriacaja extends CI_Model
 	const NC_INTERNA = 'NOTA DE CREDITO INTERNA';
 	const COD_SII_NC = 61;
 	const ORIGENES = array('manual' => 'Manual', 'menu' => 'Al salir de la caja por el menú', 'recarga' => 'Al recargar o cerrar la página',
-		'salir_mesa' => 'Al salir de la mesa sin enviar', 'cambio_mesa' => 'Al cambiar de mesa sin enviar');
+		'salir_mesa' => 'Al salir de la mesa sin enviar', 'cambio_mesa' => 'Al cambiar de mesa sin enviar',
+		'totem' => 'Pedido del tótem (paga en caja)');   // 05-12-2026
 
 	private $db2 = null;
 	private $cols = array();
@@ -420,6 +421,23 @@ class Mauditoriacaja extends CI_Model
 					$titulo = 'Venta vaciada sin cobrar';
 					$texto = $lineas;
 					$nivel = 'alerta';
+					break;
+				// 05-12-2026: pedidos del tótem cargados en la venta (detalle en Consultas > Auditoría del tótem)
+				case 'totem_linea_quitada':
+					$titulo = 'Quitado del pedido del tótem' . (!empty($d['totem']['numero']) ? ' N° ' . $d['totem']['numero'] : '');
+					$texto = $this->cant((float)($d['quitado'] ?? 0)) . ' × ' . ($d['nombre'] ?? 'producto') . ' · Justificación: ' . $f['motivo'];
+					$nivel = 'alerta';
+					break;
+				case 'totem_en_espera':
+					$titulo = 'Pedido del tótem' . (!empty($d['totem']['numero']) ? ' N° ' . $d['totem']['numero'] : '') . ' vuelve a quedar en espera';
+					$texto = $nombre;
+					break;
+				case 'totem_cobrado':
+					$pedido = (int)($d['pedido'] ?? 0);
+					$cobrado = (int)($d['cobrado'] ?? $f['monto']);
+					$titulo = 'Pedido del tótem' . (!empty($d['totem']['numero']) ? ' N° ' . $d['totem']['numero'] : '') . ' cobrado';
+					$texto = 'Pedido ' . $this->pesos($pedido) . ', cobrado ' . $this->pesos($cobrado) . (!empty($d['folio']) ? ' · documento N° ' . (int)$d['folio'] : '');
+					if ($cobrado < $pedido) $nivel = 'alerta';
 					break;
 				case 'gaveta_abierta':
 					$titulo = 'Gaveta abierta sin venta';

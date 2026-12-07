@@ -114,19 +114,24 @@ class Mpagodirecto extends CI_Model
 		if ($m->tipo === 'HAULMER' && ($monto < self::TUU_MONTO_MIN || $monto > self::TUU_MONTO_MAX)) {
 			throw new Exception('TUU cobra montos desde $' . self::TUU_MONTO_MIN . '. No se envió nada a la máquina.', 400);
 		}
-		// Una máquina con un cobro sin terminar no recibe otro: los dos podrían cobrarse
-		$otro = $this->q("SELECT t.tx_id, t.descripcion, t.monto FROM pago_electronico_web_tx t
-			WHERE t.id_pago_electronico_web = ? AND t.tx_id <> ? AND t.directo IS TRUE AND t.estado IN ('enviando', 'pendiente')
-			ORDER BY t.id_pago_electronico_web_tx DESC LIMIT 1", array((int)$m->id_pago_electronico_web, $tx->tx_id))->row();
-		if ($otro) {
-			throw new Exception('La máquina tiene otro cobro sin terminar ($' . number_format((int)$otro->monto, 0, ',', '.') . ', '
-				. $otro->descripcion . '). Resuélvelo arriba, en los cobros sin terminar, antes de cobrar otra venta.', 409);
+		// Caja y Tótem pueden pedir la misma máquina al mismo tiempo. El bloqueo cubre la consulta y la marca, no la llamada al proveedor.
+		$maquina = (int)$m->id_pago_electronico_web;
+		$this->q("SELECT pg_advisory_lock(hashtext('pago_directo'), ?)", array($maquina));
+		try {
+			$otro = $this->q("SELECT t.tx_id, t.descripcion, t.monto FROM pago_electronico_web_tx t
+				WHERE t.id_pago_electronico_web = ? AND t.tx_id <> ? AND t.directo IS TRUE AND t.estado IN ('enviando', 'pendiente')
+				ORDER BY t.id_pago_electronico_web_tx DESC LIMIT 1", array($maquina, $tx->tx_id))->row();
+			if ($otro) {
+				throw new Exception('La máquina tiene otro cobro sin terminar ($' . number_format((int)$otro->monto, 0, ',', '.') . ', '
+					. $otro->descripcion . '). Resuélvelo arriba, en los cobros sin terminar, antes de cobrar otra venta.', 409);
+			}
+			$idExterno = $m->tipo === 'HAULMER' ? self::claveTuu($tx->tx_id) : null;
+			$marcado = $this->q("UPDATE pago_electronico_web_tx SET directo = TRUE, id_externo = ?, fecha_actualizacion = now()
+				WHERE tx_id = ? AND estado = 'enviando' AND directo IS NOT TRUE RETURNING tx_id", array($idExterno, $tx->tx_id))->row();
+			if (!$marcado) throw new Exception('Este cobro ya se envió a la máquina. Usa "Consultar estado" en los cobros sin terminar.', 409);
+		} finally {
+			$this->q("SELECT pg_advisory_unlock(hashtext('pago_directo'), ?)", array($maquina));
 		}
-		// Se marca ANTES de llamar al proveedor (y una sola vez): si algo se corta, la barra de pendientes sabe que salió
-		$idExterno = $m->tipo === 'HAULMER' ? self::claveTuu($tx->tx_id) : null;
-		$marcado = $this->q("UPDATE pago_electronico_web_tx SET directo = TRUE, id_externo = ?, fecha_actualizacion = now()
-			WHERE tx_id = ? AND estado = 'enviando' AND directo IS NOT TRUE RETURNING tx_id", array($idExterno, $tx->tx_id))->row();
-		if (!$marcado) throw new Exception('Este cobro ya se envió a la máquina. Usa "Consultar estado" en los cobros sin terminar.', 409);
 		@set_time_limit(120);
 		return $m->tipo === 'MERCADOPAGO' ? $this->crearMp($tx, $m) : $this->crearTuu($tx, $m, $credito);
 	}

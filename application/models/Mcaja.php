@@ -31,6 +31,13 @@ class Mcaja extends CI_Model
 
 	private $cols = array();
 
+	/**
+	 * 05-12-2026 (combos y tamaños): exigir el mínimo de agregados de cada categoría del producto
+	 * (producto_categoria_agregado_web.minimo). Lo encienden la Caja web y el tótem, que conocen esos mínimos; la app
+	 * móvil y el POS de escritorio no los conocen y venden como antes (el máximo sí se revisa siempre).
+	 */
+	public $exigirMinimos = false;
+
 	function __construct()
 	{
 		parent::__construct();
@@ -92,10 +99,15 @@ class Mcaja extends CI_Model
 		// v1.35.1: "Extras con cobro" del producto (migración 20261124150000)
 		$colMaxEx = isset($tiene['producto']['extras_web']) ? '(p.extras_web IS TRUE)' : 'false';
 		$usaUm = isset($tiene['producto']['id_umedida']) && isset($tieneUm['umedida']['nombre_umedida']);
+		// 05-12-2026: tamaños (migración 20261205220000): grupo, etiqueta y orden; sin las columnas, ningún producto es tamaño
+		$conVar = isset($tiene['producto']['id_variante_grupo_web'], $tiene['producto']['variante_web'], $tiene['producto']['orden_variante_web']);
+		$colVar = $conVar ? "COALESCE(p.id_variante_grupo_web, 0) AS id_variante_grupo, COALESCE(p.variante_web, '') AS variante, COALESCE(p.orden_variante_web, 0) AS orden_variante"
+			: "0 AS id_variante_grupo, '' AS variante, 0 AS orden_variante";
 		$q = "SELECT p.id_producto, p.nombre_producto, COALESCE(p.cbarra, '') AS cbarra,
 				COALESCE(p.id_familia, 0) AS id_familia, " . ($conSub ? 'COALESCE(p.id_subfamilia, 0)' : '0') . " AS id_subfamilia,
 				COALESCE(NULLIF(dl.total, 0), p.precio_bruto, 0) AS precio, " . $this->sqlExento($db, 'p') . " AS exento, " . $this->sqlIla($db, 'p') . " AS ila,
-				$colFraccion AS fraccion, $colPedir AS pedir_cantidad, $colFavorito AS favorito, $colMaxAg AS max_agregados, $colMaxEx AS extras, " . ($usaUm ? "COALESCE(um.nombre_umedida, '')" : "''") . " AS umedida
+				$colFraccion AS fraccion, $colPedir AS pedir_cantidad, $colFavorito AS favorito, $colMaxAg AS max_agregados, $colMaxEx AS extras, " . ($usaUm ? "COALESCE(um.nombre_umedida, '')" : "''") . " AS umedida,
+				$colVar
 			FROM producto p
 			LEFT JOIN detalle_lprecio dl ON dl.id_producto = p.id_producto AND dl.id_lprecio = ?
 			" . ($usaUm ? "LEFT JOIN umedida um ON um.id_umedida = p.id_umedida" : "") . "
@@ -126,8 +138,24 @@ class Mcaja extends CI_Model
 				'extras' => $p->extras === 't' || $p->extras === true,   // v1.35.1: Extras con cobro
 				'umedida' => $this->abreviaturaUmedida($p->umedida),
 				'imagen' => isset($imagenes[(int)$p->id_producto]) ? $imagenes[(int)$p->id_producto] : null,
+				// 05-12-2026: tamaño de un grupo (0 = no es tamaño de nada)
+				'id_variante_grupo' => (int)$p->id_variante_grupo,
+				'variante' => (string)$p->variante,
+				'orden_variante' => (int)$p->orden_variante,
 			);
 		}
+		// 05-12-2026: grupos de tamaños con al menos 2 productos en este catálogo; con uno solo, ese producto va como siempre
+		$variantes = array();
+		$gruposVar = $conVar ? $this->variantesGrupos($db) : array();
+		$cuantos = array();
+		foreach ($productos as $pv) if ($pv['id_variante_grupo'] > 0) $cuantos[$pv['id_variante_grupo']] = (isset($cuantos[$pv['id_variante_grupo']]) ? $cuantos[$pv['id_variante_grupo']] : 0) + 1;
+		foreach ($productos as $k => $pv) {
+			$g = $pv['id_variante_grupo'];
+			if ($g <= 0) continue;
+			if (!isset($gruposVar[$g]) || $cuantos[$g] < 2) { $productos[$k]['id_variante_grupo'] = 0; continue; }
+			$variantes[$g] = $gruposVar[$g];
+		}
+		$variantes = array_values($variantes);
 
 		$q = "SELECT id_fpago, nombre_fpago, (escortesia IS TRUE) AS cortesia FROM fpago";
 		if (isset($tiene['fpago']['vigente'])) $q .= " WHERE vigente IS NOT FALSE";
@@ -157,9 +185,17 @@ class Mcaja extends CI_Model
 				'nombre' => $a->nombre_producto,
 				'valor' => (int)$a->valor,
 				'id_categoria' => (int)$a->id_categoria,   // v1.35.1: la del producto agregado
+				'id_producto' => (int)$a->id_producto,     // 05-12-2026: el producto agregado (tamaños y stock en el tótem)
 			);
 		}
 		$categoriasAg = array_values($this->categoriasAgregados($db));   // v1.35.0
+		// 05-12-2026: topes y mínimos por producto y categoría ({id_producto: {id_categoria: {min, max}}})
+		$reglasAg = array();
+		foreach ($this->reglasAgregados($db) as $idP => $porCat) {
+			$reglasAg[(string)$idP] = array();
+			foreach ($porCat as $idC => $r) $reglasAg[(string)$idP][(string)$idC] = $r;
+			$reglasAg[(string)$idP] = (object)$reglasAg[(string)$idP];
+		}
 
 		$mensajes = array();
 		$tieneMsg = $this->columnas($db, array('mensaje_producto'));
@@ -229,6 +265,9 @@ class Mcaja extends CI_Model
 			'listas_precio' => $listas,
 			'agregados' => $agregados,
 			'categorias_agregados' => $categoriasAg,   // v1.35.0
+			'reglas_agregados' => (object)$reglasAg,   // 05-12-2026: topes y mínimos por producto y categoría
+			'variantes' => $variantes,   // 05-12-2026: grupos de tamaños [{id, nombre, titulo}]
+			'sin_stock' => array_keys($this->productosSinStock($db)),   // 05-12-2026: "venta según stock" sin insumos para 1 unidad
 			'menus' => $menusCaja,   // v1.24.0
 			'sushis' => $sushisCaja,   // v1.25.0
 			'mensajes' => $mensajes,
@@ -641,6 +680,64 @@ class Mcaja extends CI_Model
 	}
 
 	/**
+	 * 05-12-2026 (combos y tamaños): topes y mínimos de agregados por producto y categoría (Carta > Agregados del producto).
+	 * [id_producto => [id_categoria => ['min' => N, 'max' => N]]]; max 0 = el máximo general por categoría (Configuraciones),
+	 * min 0 = opcional. Solo categorías vigentes. Sin la tabla o sin «minimo» (migración 20261205220000), ninguna regla.
+	 */
+	private $reglasAgCache = null;
+	public function reglasAgregados($db)
+	{
+		if ($this->reglasAgCache !== null) return $this->reglasAgCache;
+		$this->reglasAgCache = array();
+		$t = $this->columnas($db, array('producto_categoria_agregado_web', 'categoria_agregado_web'));
+		if (!isset($t['producto_categoria_agregado_web']['minimo'], $t['categoria_agregado_web'])) return array();
+		foreach ($this->q($db, "SELECT r.id_producto, r.id_categoria_agregado, GREATEST(COALESCE(r.minimo, 0), 0) AS minimo, GREATEST(COALESCE(r.maximo, 0), 0) AS maximo
+			FROM producto_categoria_agregado_web r
+			JOIN categoria_agregado_web c ON c.id_categoria_agregado = r.id_categoria_agregado AND c.vigente IS TRUE AND c.eliminado IS NOT TRUE
+			WHERE COALESCE(r.minimo, 0) > 0 OR COALESCE(r.maximo, 0) > 0")->result() as $r) {
+			$this->reglasAgCache[(int)$r->id_producto][(int)$r->id_categoria_agregado] = array('min' => (int)$r->minimo, 'max' => (int)$r->maximo);
+		}
+		return $this->reglasAgCache;
+	}
+
+	/** 05-12-2026: grupos de tamaños vigentes [id => {id, nombre, titulo}] (Carta > Tamaños). Sin la tabla, ninguno. */
+	public function variantesGrupos($db)
+	{
+		$t = $this->columnas($db, array('variante_grupo_web'));
+		if (!isset($t['variante_grupo_web'])) return array();
+		$res = array();
+		foreach ($this->q($db, "SELECT id_variante_grupo, nombre, COALESCE(NULLIF(trim(titulo), ''), 'Tamaño') AS titulo FROM variante_grupo_web
+			WHERE vigente IS TRUE AND eliminado IS NOT TRUE ORDER BY nombre")->result() as $g) {
+			$res[(int)$g->id_variante_grupo] = array('id' => (int)$g->id_variante_grupo, 'nombre' => (string)$g->nombre, 'titulo' => (string)$g->titulo);
+		}
+		return $res;
+	}
+
+	/**
+	 * 05-12-2026 (disponibilidad por opción): productos vigentes marcados «venta según stock» a los que no les alcanza algún
+	 * insumo de su receta para 1 unidad (sumando todas las bodegas). [id_producto => true]. La venta sigue revisando el
+	 * stock de verdad al cobrar (validarStock); esto solo avisa en la Caja y esconde la opción en el tótem.
+	 */
+	private $sinStockCache = null;
+	public function productosSinStock($db)
+	{
+		if ($this->sinStockCache !== null) return $this->sinStockCache;
+		$this->sinStockCache = array();
+		$t = $this->columnas($db, array('producto', 'receta', 'detalle_receta', 'insumo', 'stock_insumo'));
+		if (!isset($t['producto']['venta_segun_stock'], $t['receta'], $t['detalle_receta'], $t['insumo'], $t['stock_insumo'])) return array();
+		$r = $this->q($db, "SELECT DISTINCT p.id_producto
+			FROM producto p
+			JOIN receta r ON r.id_receta = p.id_receta
+			JOIN detalle_receta d ON d.id_receta = r.id_receta AND d.vigente = true
+			JOIN insumo i ON i.id_insumo = d.id_insumo
+			LEFT JOIN (SELECT id_insumo, sum(saldo) AS saldo FROM stock_insumo GROUP BY id_insumo) s ON s.id_insumo = i.id_insumo
+			WHERE p.vigente IS TRUE AND p.venta_segun_stock IS TRUE AND COALESCE(p.id_receta, 0) > 0
+			  AND COALESCE(s.saldo, 0) < COALESCE(((i.umedida_inventario / NULLIF(i.umedida_receta, 0)) * d.cantidad) / NULLIF(r.rendimiento, 0), 0)");
+		if ($r) foreach ($r->result() as $f) $this->sinStockCache[(int)$f->id_producto] = true;
+		return $this->sinStockCache;
+	}
+
+	/**
 	 * v1.35.0 / v1.35.2 (pedido del usuario): revisa los agregados elegidos de un producto contra sus límites y devuelve
 	 * cuáles van como extra. $elegidos son filas de agregados() (con id_categoria = la del producto agregado).
 	 * - Máximo del producto ($maxTotal): cuántos sin costo en total, de todas las categorías.
@@ -664,7 +761,14 @@ class Mcaja extends CI_Model
 		return 'CASE WHEN p.varios_agregados_web IS TRUE THEN COALESCE(p.max_agregados_web, -1) ELSE 1 END';
 	}
 
-	public static function revisarAgregadosElegidos($nombre, $elegidos, $idsExtra, $maxTotal, $maxCat, $maxExtras, $modoExtras)
+	/**
+	 * 05-12-2026 (combos y tamaños): $reglas = [id_categoria => {min, max}] de ESTE producto (reglasAgregados()): el max de
+	 * una categoría manda sobre el general ($maxCat) y cuenta también los extras; el min se exige solo con $exigirMin
+	 * (Caja web y tótem) y solo si el producto tiene agregados de esa categoría para elegir ($disponibles: id_categoria =>
+	 * cuántos). $nombresCat: id_categoria => nombre, para el mensaje.
+	 */
+	public static function revisarAgregadosElegidos($nombre, $elegidos, $idsExtra, $maxTotal, $maxCat, $maxExtras, $modoExtras,
+		$reglas = array(), $exigirMin = false, $disponibles = array(), $nombresCat = array())
 	{
 		$idsExtra = array_values(array_unique(array_map('intval', is_array($idsExtra) ? $idsExtra : array())));
 		$porId = array();
@@ -676,14 +780,30 @@ class Mcaja extends CI_Model
 		$maxTotal = max(-1, (int)$maxTotal);   // v1.43.0: -1 = sin límite, 0 = ninguno
 		$maxCat = max(0, (int)$maxCat);
 		$maxExtras = max(0, (int)$maxExtras);
+		$reglas = is_array($reglas) ? $reglas : array();
 		$s = function ($n) { return $n === 1 ? '' : 's'; };
+		$nomCat = function ($cat) use ($nombresCat) { return isset($nombresCat[$cat]) && $nombresCat[$cat] !== '' ? $nombresCat[$cat] : 'esa categoría'; };
 		$porCat = array();
 		foreach ($elegidos as $a) {
 			$cat = (int)$a->id_categoria;
 			if ($cat <= 0) continue;
 			$porCat[$cat] = (isset($porCat[$cat]) ? $porCat[$cat] : 0) + 1;
-			if ($maxCat > 0 && $porCat[$cat] > $maxCat) {
-				throw new Exception($nombre . ' permite elegir hasta ' . $maxCat . ' agregado' . $s($maxCat) . ' de cada categoría', 400);
+			$tope = isset($reglas[$cat]) && (int)$reglas[$cat]['max'] > 0 ? (int)$reglas[$cat]['max'] : $maxCat;
+			if ($tope > 0 && $porCat[$cat] > $tope) {
+				throw new Exception(isset($reglas[$cat]) && (int)$reglas[$cat]['max'] > 0
+					? $nombre . ': en ' . $nomCat($cat) . ' se pueden elegir hasta ' . $tope
+					: $nombre . ' permite elegir hasta ' . $maxCat . ' agregado' . $s($maxCat) . ' de cada categoría', 400);
+			}
+		}
+		if ($exigirMin) {
+			foreach ($reglas as $cat => $r) {
+				$min = (int)$r['min'];
+				// Sin agregados de esa categoría para elegir (todos inactivos) no se puede exigir
+				$hay = isset($disponibles[$cat]) ? (int)$disponibles[$cat] : 0;
+				if ($min <= 0 || $hay <= 0) continue;
+				$min = min($min, $hay);
+				$n = isset($porCat[$cat]) ? $porCat[$cat] : 0;
+				if ($n < $min) throw new Exception($nombre . ': en ' . $nomCat($cat) . ' hay que elegir ' . ($min === 1 ? '1' : 'al menos ' . $min), 400);
 			}
 		}
 		$gratis = count($elegidos) - count($idsExtra);
@@ -2950,6 +3070,10 @@ class Mcaja extends CI_Model
 		}
 		// v1.35.1: extras con cobro (por producto) y máximo por categoría, cada uno con su casilla en Configuraciones
 		$maxCat = !empty($config['agregados_categorias']) ? (int)$config['max_categoria_agregados'] : 0;
+		// 05-12-2026: topes y mínimos por producto y categoría (producto_categoria_agregado_web)
+		$reglasAg = $this->reglasAgregados($db);
+		$nombresCatAg = array();
+		foreach ($this->categoriasAgregados($db) as $kc => $vc) $nombresCatAg[$kc] = $vc['nombre'];
 
 		$lineas = array();
 		$notas = array();
@@ -3131,8 +3255,15 @@ class Mcaja extends CI_Model
 			// v1.35.1 (pedido del usuario): con "Extras con cobro" en el producto, los que caben en el máximo (total o de su
 			// categoría) van sin costo y los que pasan van como extra cobrando el valor de su agregado
 			$modoEx = self::modoExtras($config, $prod->extras === 't' || $prod->extras === true, (int)$prod->max_agregados);
+			// 05-12-2026: cuántos agregados de cada categoría ofrece este producto (para no exigir un mínimo imposible)
+			$dispCat = array();
+			foreach ((isset($agregadosPorMaestro[$id]) ? $agregadosPorMaestro[$id] : array()) as $aDisp) {
+				$cD = (int)$aDisp->id_categoria;
+				if ($cD > 0) $dispCat[$cD] = (isset($dispCat[$cD]) ? $dispCat[$cD] : 0) + 1;
+			}
 			$idsExtra = self::revisarAgregadosElegidos($prod->nombre_producto, $elegidos, isset($it['extras']) ? $it['extras'] : array(),
-				(int)$prod->max_agregados, $maxCat, (int)$config['max_extras_agregados'], $modoEx);
+				(int)$prod->max_agregados, $maxCat, (int)$config['max_extras_agregados'], $modoEx,
+				isset($reglasAg[$id]) ? $reglasAg[$id] : array(), $this->exigirMinimos && (int)$prod->max_agregados !== 0, $dispCat, $nombresCatAg);
 			$valorDe = function ($a) use ($idsExtra, $modoEx) {
 				if (!$modoEx) return (int)$a->valor;
 				return in_array((int)$a->id_agregado, $idsExtra, true) ? (int)$a->valor : 0;

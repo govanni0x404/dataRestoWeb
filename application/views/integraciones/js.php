@@ -5,6 +5,9 @@
 		var datos = { integraciones: [], codigos: [], empresas: [], configurado: true, actualizada: true, url: '' };
 		var idEmpresa = 0, idSucursal = 0;
 		var reloj = null, hasta = {};   // código => instante (ms) en que vence
+		// 05-12-2026: mientras haya un código pendiente se vuelve a pedir la lista cada 5 s (un solo timer), para que el
+		// canje que hace TotemOne se vea al tiro y no recién cuando vence el código.
+		var sondeo = null, cargando = false, cargado = false;
 		if (window.toastr) toastr.options.escapeHtml = true;
 
 		function esc(s) {
@@ -87,6 +90,12 @@
 			contar();
 			if (reloj) clearInterval(reloj);
 			reloj = (datos.codigos || []).length ? setInterval(contar, 1000) : null;
+			if ((datos.codigos || []).length) {
+				if (!sondeo) sondeo = setInterval(function () { if (!cargando) cargar(); }, 5000);
+			} else if (sondeo) {
+				clearInterval(sondeo);
+				sondeo = null;
+			}
 		}
 		function contar() {
 			var vencido = false;
@@ -120,17 +129,29 @@
 			$('#cuerpoIntegraciones').html(h);
 		}
 
+		function activas(lista) {
+			var ids = {};
+			$.each(lista || [], function (i, x) { if (x.activo) ids[x.id] = true; });
+			return ids;
+		}
 		function cargar() {
+			cargando = true;
 			$.ajax({ url: base + 'datos', dataType: 'json', cache: false }).done(function (r) {
+				var antes = activas(datos.integraciones), nuevas = [];
+				if (cargado) $.each(r.integraciones || [], function (i, x) { if (x.activo && !antes[x.id]) nuevas.push(x); });
+				cargado = true;
 				datos = r;
 				pintarAviso();
 				pintarFiltros();
 				pintarCodigos();
 				pintarTabla();
+				$.each(nuevas, function (i, x) { toastr.success('Equipo vinculado: ' + x.nombre); });
+				if (nuevas.length) cargarTotem();
 			}).fail(function (xhr) {
+				if (sondeo) { clearInterval(sondeo); sondeo = null; }
 				$('#cuerpoIntegraciones').html('<tr><td colspan="7" class="ig-vacio"><i class="fa fa-exclamation-circle"></i>No se pudo cargar la lista.</td></tr>');
 				error(xhr, 'No se pudieron cargar las integraciones');
-			});
+			}).always(function () { cargando = false; });
 		}
 
 		$('#cboEmpresaIG').on('change', function () { idEmpresa = +$(this).val(); idSucursal = 0; pintarFiltros(); });
@@ -188,11 +209,17 @@
 			opciones($('#cboListaTotem'), tot.listas, c.id_lprecio, 'La pública' + (nLista ? ' (' + nLista.nombre + ')' : ''));
 			opciones($('#cboDocTotem'), tot.documentos, c.id_tdocumento, 'Por defecto' + (nDoc ? ' (' + nDoc.nombre + ')' : ''));
 			var sinEfectivo = $.grep(tot.formas_pago, function (f) { return !f.efectivo; });
-			opciones($('#cboFpagoTarjeta'), sinEfectivo, c.formas_pago.tarjeta, 'Elige…');
-			opciones($('#cboFpagoQr'), sinEfectivo, c.formas_pago.qr, 'La misma de tarjeta');
+			// 05-12-2026: débito, crédito y QR con su forma de pago (0 = no se ofrece), pago en caja y pagados a preparación
+			var pg = c.pagos || { debito: c.formas_pago.tarjeta, credito: c.formas_pago.tarjeta, qr: c.formas_pago.qr, caja: true };
+			opciones($('#cboFpagoDebito'), sinEfectivo, pg.debito, 'No se ofrece');
+			opciones($('#cboFpagoCredito'), sinEfectivo, pg.credito, 'No se ofrece');
+			opciones($('#cboFpagoQr'), sinEfectivo, pg.qr, 'No se ofrece');
+			$('#chkPagoCaja').prop('checked', !!pg.caja);
+			$('#chkPreparacion').prop('checked', !!c.preparacion).prop('disabled', !tot.con_pagos);
+			$('#lblPreparacion').toggleClass('ig-apagado', !tot.con_pagos).attr('title', tot.con_pagos ? '' : 'Falta actualizar la base de la empresa (recarga en un momento)');
 			// tótems
 			var h = '';
-			if (!tot.integraciones.length) h = '<tr><td colspan="5" class="ig-vacio"><i class="fa fa-tablet"></i>Vincula un tótem arriba para elegir su usuario y su caja.</td></tr>';
+			if (!tot.integraciones.length) h = '<tr><td colspan="6" class="ig-vacio"><i class="fa fa-tablet"></i>Vincula un tótem arriba para elegir su usuario y su caja.</td></tr>';
 			$.each(tot.integraciones, function (i, x) {
 				var us = '<select class="form-control input-sm ig-us" data-id="' + x.id + '"><option value="0">Elige el usuario…</option>';
 				$.each(tot.usuarios, function (j, u) { us += '<option value="' + u.id + '"' + (u.id === x.id_usuario ? ' selected' : '') + '>' + esc(u.nombre) + '</option>'; });
@@ -200,11 +227,22 @@
 				var cj = '<select class="form-control input-sm ig-cj" data-id="' + x.id + '"><option value="0">' + (tot.cajas.length ? 'Elige la caja…' : 'Sin cajas: la caja web') + '</option>';
 				$.each(tot.cajas, function (j, k) { cj += '<option value="' + k.id + '"' + (k.id === x.id_control_caja ? ' selected' : '') + '>' + esc(k.nombre) + '</option>'; });
 				cj += '</select>';
-				h += '<tr><td><span class="ig-nombre">' + esc(x.nombre) + '</span></td><td>' + us + '</td><td>' + cj + '</td>'
+				// 05-12-2026: máquina de Pago electrónico con que cobra el tótem (0 = la de TotemOne)
+				var mq = '<span class="ig-sub">Falta actualizar la base</span>';
+				if (tot.con_pagos) {
+					mq = '<select class="form-control input-sm ig-mq" data-id="' + x.id + '"><option value="0">La de TotemOne</option>';
+					$.each(tot.maquinas || [], function (j, m) {
+						mq += '<option value="' + m.id + '"' + (m.id === x.id_maquina ? ' selected' : '') + (m.ok || m.id === x.id_maquina ? '' : ' disabled') + '>'
+							+ esc(m.nombre) + (m.ok ? '' : ' — ' + esc(m.motivo)) + '</option>';
+					});
+					mq += '</select>';
+				}
+				h += '<tr><td><span class="ig-nombre">' + esc(x.nombre) + '</span></td><td>' + us + '</td><td>' + cj + '</td><td>' + mq + '</td>'
 					+ '<td>' + (x.caja_abierta ? 'Desde ' + esc(x.caja_abierta) : '<span class="ig-sub">Se abre con el primer pedido</span>') + '</td>'
 					+ '<td class="text-right">' + x.pedidos_dia + '</td></tr>';
 			});
 			$('#cuerpoTotems').html(h);
+			$('#ayudaMaquinas').toggle(!!tot.con_pagos && tot.integraciones.length > 0);
 			// carta
 			var hc = '';
 			$.each(tot.familias, function (i, f) {
@@ -249,13 +287,18 @@
 		$('#formTotem').on('submit', function (ev) {
 			ev.preventDefault();
 			var $b = $('#btnGuardarTotem').prop('disabled', true);
-			post('guardarTotem', { activo: $('#chkUsarTotem').is(':checked') ? 1 : 0, id_lprecio: $('#cboListaTotem').val(), id_tdocumento: $('#cboDocTotem').val(),
-				fpago_tarjeta: $('#cboFpagoTarjeta').val(), fpago_qr: $('#cboFpagoQr').val() }, function () { toastr.success('Configuración del tótem guardada'); cargarTotem(); })
+			var d = { activo: $('#chkUsarTotem').is(':checked') ? 1 : 0, id_lprecio: $('#cboListaTotem').val(), id_tdocumento: $('#cboDocTotem').val(),
+				fpago_debito: $('#cboFpagoDebito').val(), fpago_credito: $('#cboFpagoCredito').val(), fpago_qr: $('#cboFpagoQr').val(),
+				pago_caja: $('#chkPagoCaja').is(':checked') ? 1 : 0 };
+			if (tot && tot.con_pagos) d.preparacion = $('#chkPreparacion').is(':checked') ? 1 : 0;
+			post('guardarTotem', d, function () { toastr.success('Configuración del tótem guardada'); cargarTotem(); })
 				.always(function () { $b.prop('disabled', false); });
 		});
-		$('#cuerpoTotems').on('change', '.ig-us, .ig-cj', function () {
+		$('#cuerpoTotems').on('change', '.ig-us, .ig-cj, .ig-mq', function () {
 			var id = $(this).data('id'), $tr = $(this).closest('tr');
-			post('cajaTotem', { id: id, id_usuario: $tr.find('.ig-us').val(), id_control_caja: $tr.find('.ig-cj').val() }, function () { toastr.success('Guardado'); cargarTotem(); });
+			var d = { id: id, id_usuario: $tr.find('.ig-us').val(), id_control_caja: $tr.find('.ig-cj').val() };
+			if ($tr.find('.ig-mq').length) d.id_pago_electronico_web = $tr.find('.ig-mq').val();
+			post('cajaTotem', d, function () { toastr.success('Guardado'); cargarTotem(); });
 		});
 		$('#cartaTotem').on('click', '.ig-fam-ver', function () { $(this).closest('.ig-fam').toggleClass('abierta'); });
 		$('#cartaTotem').on('change', '.ig-fam-chk', function () {

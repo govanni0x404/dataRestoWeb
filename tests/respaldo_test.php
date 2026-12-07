@@ -8,7 +8,7 @@
  * - Cuáles respaldos se guardan y cuáles se borran (7 días, 4 semanas, 3 meses), con archivos de mentira.
  * - Configuraciones > Respaldos: "Respaldar ahora" hace un respaldo de verdad (pg_dump), aparece en la lista y se descarga.
  * - Un nombre con ../ no descarga nada, y la carpeta backups/ no se ve por la web.
- * - Las fotos de productos están en uploads/<RUT>/productos/<id>.webp y son WEBP de verdad.
+ * - La favorita y las fotos de galería de cada producto están en su carpeta y son WebP de verdad.
  */
 require __DIR__ . '/lib_pruebas.php';
 $raiz = dirname(__DIR__);
@@ -70,16 +70,18 @@ if (empty($antes['pg_dump'])) {
 }
 
 echo "Fotos de productos:\n";
-$fotos = glob($raiz . '/uploads/*/productos/*');
+$fotos = array_filter(array_merge((array)glob($raiz . '/uploads/*/productos/*'),
+	(array)glob($raiz . '/uploads/*/productos/*/*')), function ($ruta) {
+	return is_file($ruta) && substr($ruta, -4) !== '.tmp';
+});
 $malas = array();
 foreach ($fotos as $f) {
 	$rel = substr($f, strlen($raiz) + 1);
-	if (substr($f, -4) === '.tmp') continue;
 	$cab = (string)file_get_contents($f, false, null, 0, 12);
-	if (!preg_match('#^uploads/(\d+-[0-9k]|sin-rut-[A-Za-z0-9_]+-[A-Za-z0-9_]+)/productos/\d+\.webp$#', $rel)) $malas[] = "$rel (nombre o carpeta)";
+	if (!preg_match('#^uploads/(\d+-[0-9k]|sin-rut-[A-Za-z0-9_]+-[A-Za-z0-9_]+)/productos/\d+(?:/[a-f0-9]{12})?\.webp$#', $rel)) $malas[] = "$rel (nombre o carpeta)";
 	elseif (substr($cab, 0, 4) !== 'RIFF' || substr($cab, 8, 4) !== 'WEBP') $malas[] = "$rel (no es WEBP por dentro)";
 }
-revisar(count($fotos) . ' foto(s): todas en uploads/<RUT>/productos/<id>.webp y en WEBP', !$malas, implode(', ', $malas));
+revisar(count($fotos) . ' foto(s): favoritas y galería en su ruta y en WebP', !$malas, implode(', ', $malas));
 if (!class_exists('CI_Controller', false)) { eval('class CI_Controller {}'); }
 require_once $raiz . '/application/controllers/ImagenProducto.php';
 revisar('RUT con puntos y 0 adelante va a la misma carpeta', ImagenProducto::carpetaDe('09.209.734-K') === '9209734-k' && ImagenProducto::carpetaDe('9209734-k') === '9209734-k');

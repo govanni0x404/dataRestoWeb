@@ -36,6 +36,7 @@ class Productos extends CI_Controller
 				$this->load->view('productos/jsImagen.php');
 				$this->load->view('productos/promoSushi.php');   // v1.25.0
 				$this->load->view('productos/promos.php');   // v1.36.0: promos normales
+				$this->load->view('productos/tamanos.php');   // 05-12-2026: grupos de tamaños (agrandar)
 				$this->load->view('recetas/jsNewFamiliaReceta.php');
 				$this->load->view('recetas/jsNewSeccion.php');
 	}
@@ -489,6 +490,8 @@ class Productos extends CI_Controller
 			case 'extras': $r = $this->Mproductos->grabarExtrasProducto($id, (string)$this->input->post('valor') === '1'); break;
 			case 'varios': $r = $this->Mproductos->grabarVariosAgregados($id, (string)$this->input->post('valor') === '1'); break;   // v1.43.0
 			case 'campo': $r = $this->Mproductos->campoAgregado((int)$this->input->post('id_agregado'), $id, (string)$this->input->post('campo'), $this->input->post('valor')); break;
+			// 05-12-2026 (combos y tamaños): mínimo y máximo de una categoría en este producto
+			case 'regla_cat': $r = $this->Mproductos->grabarReglaCategoria($id, (int)$this->input->post('id_categoria'), $this->input->post('minimo'), $this->input->post('maximo')); break;
 			default: $r = $this->Mproductos->opcionesAgregados($id);
 		}
 		if (isset($r['error'])) set_status_header(400);
@@ -1035,6 +1038,34 @@ class Productos extends CI_Controller
 		$this->load->model('Mpromos');
 		$id = (int)$this->input->get_post('id');
 		$r = $id > 0 ? $this->Mpromos->promo($id) : $this->Mpromos->datos();
+		if (isset($r['error'])) set_status_header(400);
+		echo json_encode($r);
+	}
+
+	/** 05-12-2026 (combos y tamaños): Carta > Tamaños. Los grupos, los productos y los grupos sugeridos por el nombre. */
+	public function tamanos()
+	{
+		if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) { set_status_header(401); echo json_encode(array('error' => 'Sesión expirada')); return; }
+		$this->load->model('Mvariantes');
+		echo json_encode($this->Mvariantes->datos());
+	}
+
+	/** 05-12-2026: crea o edita un grupo de tamaños {id, nombre, titulo, vigente, items: [{id_producto, variante}]}. */
+	public function grabarTamano()
+	{
+		if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) { set_status_header(401); echo json_encode(array('error' => 'Sesión expirada')); return; }
+		$this->load->model('Mvariantes');
+		$r = $this->Mvariantes->grabar($this->input->post());
+		if (isset($r['error'])) set_status_header(400);
+		echo json_encode($r);
+	}
+
+	/** 05-12-2026: borra un grupo de tamaños (sus productos quedan sueltos, como antes). */
+	public function eliminarTamano()
+	{
+		if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) { set_status_header(401); echo json_encode(array('error' => 'Sesión expirada')); return; }
+		$this->load->model('Mvariantes');
+		$r = $this->Mvariantes->eliminar((int)$this->input->post('id'));
 		if (isset($r['error'])) set_status_header(400);
 		echo json_encode($r);
 	}

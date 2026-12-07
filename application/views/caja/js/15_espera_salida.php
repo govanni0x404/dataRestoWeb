@@ -50,14 +50,16 @@
 				if (!carro.length) return null;
 				return { lineas: lineasParaGuardar(carro), cliente: cliente, txt_cliente: $('#txtCliente').val(), descuento: $('#txtDescuento').val(),
 					tipo_desc: tipoDesc, observacion: $('#txtObservacion').val(), id_tdocumento: Number($('#cboDocumento').val()) || 0,
-					id_lprecio: listaActual || 0, total: totales().total };
+					id_lprecio: listaActual || 0, total: totales().total,
+					totem: totemCarga ? { uuid: totemCarga.uuid } : null };   // 05-12-2026: sigue siendo el mismo pedido del tótem
 			}
 			var v = ventaDirectaGuardada;
 			if (!v || !v.carro || !v.carro.length) return null;
 			var sub = montoLineas(v.carro), valor = Math.max(0, Number(v.descuento) || 0);
 			var desc = Math.min(sub, v.tipoDesc === 'porc' ? Math.round(sub * Math.min(valor, 100) / 100) : Math.round(valor));
 			return { lineas: lineasParaGuardar(v.carro), cliente: v.cliente, txt_cliente: v.txtCliente, descuento: v.descuento, tipo_desc: v.tipoDesc,
-				observacion: v.observacion, id_tdocumento: Number(v.documento) || 0, id_lprecio: v.lista || 0, total: sub - desc };
+				observacion: v.observacion, id_tdocumento: Number(v.documento) || 0, id_lprecio: v.lista || 0, total: sub - desc,
+				totem: v.totem ? { uuid: v.totem.uuid } : null };
 		}
 		// Productos agregados a la mesa abierta que todavía no se enviaron
 		function omitidosMesa() {
@@ -243,6 +245,7 @@
 			postJson('recuperarEspera', { id: id }).done(function (r) {
 				$('#modalEsperas').modal('hide');
 				aplicarVentaEspera(r.datos || {});
+				totemTomar(r.totem || null);   // 05-12-2026: pedido del tótem: quitar o anular pide justificación (js/18_totem.php)
 				// Si se cargó desde el Cierre (Hay ventas en espera > Ver ventas en espera), se vuelve a la venta para cobrarla
 				if (!$('#tabVenta').hasClass('active')) $('#panelCaja a[href="#tabVenta"]').tab('show');
 				toastr.success('Venta cargada: ' + r.nombre);

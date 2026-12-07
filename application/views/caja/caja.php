@@ -559,6 +559,21 @@
 	#listaAgregados .ag-cat-titulo span { font-weight: 700; font-size: 14px; text-transform: uppercase; letter-spacing: .3px; color: var(--t-enlace, var(--t-primario, #15803D)); }
 	#listaAgregados .ag-cat-titulo small { color: var(--t-texto-suave, #6B7280); font-size: 12px; white-space: nowrap; }
 	#listaAgregados .ag-cat.completa .ag-cat-titulo small { color: var(--t-enlace, var(--t-primario, #15803D)); font-weight: 600; }
+	/* 05-12-2026 (combos y tamaños): categoría con mínimo del producto sin cumplir, y opción sin stock (solo aviso) */
+	#listaAgregados .ag-cat.falta .ag-cat-titulo small { color: var(--t-oscuro-peligro, #B91C1C); font-weight: 600; }
+	.op-sin-stock { display: inline-block; padding: 0 6px; border-radius: 6px; font-size: 11px; font-weight: 700; line-height: 17px;
+		color: var(--t-oscuro-peligro, #B91C1C); background: var(--t-peligro-suave, #FEE2E2); text-transform: none; }
+	/* 05-12-2026: elegir el tamaño (Carta > Tamaños) */
+	#modalVariantes .modal-dialog { max-width: 420px; }
+	#modalVariantes .var-sub { margin-bottom: 10px; color: var(--t-texto-suave, #6B7280); font-size: 13px; }
+	#modalVariantes .var-lista { display: grid; gap: 10px; }
+	#modalVariantes .var-op { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 56px; padding: 10px 16px;
+		border: 2px solid var(--t-borde, #EADFD2); border-radius: 12px; background: var(--t-superficie, #fff); font-size: 16px; font-weight: 700; text-align: left;
+		color: var(--t-texto, #3A2A22); cursor: pointer; }
+	#modalVariantes .var-op:hover, #modalVariantes .var-op:focus { border-color: var(--t-primario, #B4432E); background: var(--t-primario-suave, #FBEEE8); outline: none; }
+	#modalVariantes .var-op small { display: block; font-size: 11.5px; font-weight: 400; color: var(--t-texto-suave, #6B7280); text-transform: uppercase; }
+	#modalVariantes .var-op .var-precio { white-space: nowrap; color: var(--t-enlace, var(--t-primario, #B4432E)); }
+	#modalVariantes .var-op .var-mas { display: block; font-size: 11.5px; font-weight: 600; color: var(--t-texto-suave, #6B7280); text-align: right; }
 	/* v1.35.1: cada categoría en un cuadro de color, con su nombre */
 	#listaAgregados .ag-cat { border-width: 2px; }
 	#listaAgregados .ag-cat-titulo span { display: inline-block; padding: 2px 10px; border-radius: 8px; color: #fff !important; background: var(--ag-c); }
@@ -1336,6 +1351,48 @@
 	.del-pedido .del-pago.pendiente { background: var(--t-peligro-fondo, #fee2e2); color: var(--t-oscuro-peligro, #991b1b); }
 	.del-pedido .del-acciones { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 	.del-pedido .del-acciones .btn { flex: 1 1 auto; }
+	/* 05-12-2026: pestaña Tótem (mismas tarjetas que Delivery; el color va con el estado del pedido) */
+	.caja-delivery-lista .tot-resumen { font-weight: 700; color: var(--t-texto, #3A2A22); }
+	.del-pedido.tot-pago_pendiente, .del-pedido.tot-error { border-left-color: #dc2626; }
+	.del-pedido.tot-en_preparacion { border-left-color: #d97706; }
+	.del-pedido.tot-listo { border-left-color: #16a34a; }
+	.del-pedido.tot-en_caja, .del-pedido.tot-cobrando { border-left-color: #2563eb; }
+	.del-pedido.tot-no_pagado { border-left-color: #dc2626; opacity: .6; }
+	.del-pedido.tot-no_pagado .del-estado { background: var(--t-peligro-fondo, #fee2e2); color: var(--t-oscuro-peligro, #991b1b); }
+	.del-pedido.tot-cobrando .del-estado { background: var(--t-info-fondo, #dbeafe); color: #1e40af; }
+	.del-pedido.tot-entregado { border-left-color: #16a34a; opacity: .85; }
+	.del-pedido.tot-anulado { border-left-color: #dc2626; opacity: .6; }
+	.del-pedido.tot-pago_pendiente .del-estado, .del-pedido.tot-error .del-estado, .del-pedido.tot-anulado .del-estado { background: var(--t-peligro-fondo, #fee2e2); color: var(--t-oscuro-peligro, #991b1b); }
+	.del-pedido.tot-en_preparacion .del-estado { background: var(--t-aviso-fondo, #fef3c7); color: var(--t-oscuro-aviso, #92400e); }
+	.del-pedido.tot-listo .del-estado, .del-pedido.tot-entregado .del-estado { background: var(--t-oscuro-primario-suave, #dcfce7); color: var(--t-enlace, #166534); }
+	.del-pedido.tot-en_caja .del-estado { background: var(--t-info-fondo, #dbeafe); color: #1e40af; }
+	.del-pedido .del-estado .fa { margin-right: 2px; }
+	.del-pedido .tot-error-txt { color: var(--t-oscuro-peligro, #991b1b); }
+	.del-pedido .del-acciones [data-totem="imprimir"] { flex: 0 0 auto; }
+	#totemPendientes.tot-badge-cobrar { background: #dc2626; color: #fff !important; }   /* .active .badge del tema pone otro color con !important */
+	#listaTotem .del-num { white-space: nowrap; }
+	/* 05-12-2026: pedido del tótem cargado en la venta y su justificación */
+	.caja-banner-totem { background: var(--t-info-fondo, #E8EEFB); border-color: #c9d6f2; color: #1e3a8a; }
+	.caja-banner-totem .nombre small { display: block; font-weight: 400; color: var(--t-texto-suave, #7A6A5E); font-size: 12px; }
+	.totem-motivo-detalle { margin-bottom: 12px; padding: 10px 12px; border-radius: 10px; background: var(--t-fondo-alt, #FBF8F3); font-size: 13px; }
+	.totem-motivo-detalle small { display: block; color: var(--t-texto-suave, #7A6A5E); }
+	.del-pedido .tot-quien { font-size: 12px; color: var(--t-texto-suave, #7A6A5E); }
+	/* 05-12-2026: para servir aquí o para llevar (tótem): etiqueta en cada pedido y filtro (pestañas Tótem y Cocina) */
+	.entrega-tag { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; border: 1px solid transparent;
+		font-size: 11.5px; font-weight: 700; line-height: 16px; white-space: nowrap; }
+	.entrega-tag.entrega-servir { background: #EDE9FE; border-color: #DDD6FE; color: #5B21B6; }
+	.entrega-tag.entrega-llevar { background: #CCFBF1; border-color: #99F6E4; color: #115E59; }
+	.del-pedido .tot-origen { display: flex; align-items: center; gap: 8px; }
+	.del-pedido .tot-origen .entrega-tag { margin-left: auto; }
+	.entrega-filtro .entrega-n { font-weight: 700; opacity: .75; }
+	.entrega-filtro .entrega-n:empty { display: none; }
+	.caja-delivery-lista .entrega-filtro { margin-left: auto; }
+	.caja-delivery-lista .entrega-filtro + .del-filtro { margin-left: 0; }
+	/* En el celular, los tres botones del filtro en una fila (custom.css pone cada botón a lo ancho) */
+	@media (max-width: 480px) {
+		.btn-group.entrega-filtro { display: flex; }
+		.btn-group.entrega-filtro > .btn { width: auto; flex: 1 1 0; min-width: 0; padding-left: 6px; padding-right: 6px; }
+	}
 
 	/* El carro puede quedar angosto incluso en escritorio al redimensionar la mesa. */
 	.caja-carro { container: carro / inline-size; }
@@ -1488,12 +1545,17 @@
 		line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.mesa-card .prox-reserva .fa { margin-right: 3px; }
 	.mesas-leyenda i.prox-reserva { --mesa-fondo: #fff; border: 2px solid var(--mesa-reservada, #6d28d9); border-top-width: 5px; }
-	/* 05-12-2026: monitor de cocina (KDS) en la Caja: pestaña Cocina (venta directa), lista de Mesas y estado en cada mesa */
-	.caja-panel-selector .caja-espera-badge.cocina-badge, .kds-badge-listos { background: var(--t-ok, #15803D); color: #fff; }
-	.mesa-drawer .caja-panel-selector [data-panel="cocina"] { display: none !important; }
-	/* Pestaña Cocina: solo el ícono y la cantidad de listos (como la ★) */
-	.caja-panel-selector .sel-cocina { flex: 0 0 auto; min-width: 52px; gap: 0; padding: 0 12px; font-size: 17px; }
-	.caja-panel-selector:has(#btnPanelCocina:not([style*="none"])) button[data-panel]:not(.sel-cocina) { min-width: 0; overflow: hidden; white-space: nowrap; }
+	/* 05-12-2026: monitor de cocina (KDS) en la Caja: pestaña Cocina en la barra de arriba (venta directa y tótem), lista de Mesas y estado en cada mesa */
+	.kds-badge-listos { background: var(--t-ok, #15803D); color: #fff; }
+	/* Pestaña Cocina: con la cantidad de listos para entregar */
+	#cocinaBadgeSel { background: var(--t-ok, #15803D); color: #fff !important; }   /* .active .badge del tema pone otro color con !important */
+	.caja-cocina { padding: 14px; }
+	.caja-cocina .kds-cab { align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+	.caja-cocina .kds-acciones { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+	.caja-cocina .kds-acciones .kds-recargar { height: 34px; }
+	.caja-cocina .caja-tarjeta-titulo { margin-bottom: 2px; }
+	#kdsListaDirecta { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 12px; align-items: start; }
+	#kdsListaDirecta .kds-vacio { grid-column: 1 / -1; }
 	.kds-cab { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 	.kds-resumen { font-size: 12.5px; color: var(--t-texto-suave, #7A6A5E); }
 	.kds-recargar { flex: 0 0 auto; width: 34px; height: 34px; padding: 0; border: 1px solid var(--t-borde, #EADFD2); border-radius: 10px;
@@ -1526,6 +1588,27 @@
 	.kds-estado.kds-recibido, .kds-estado.kds-programado, .kds-mesa.kds-recibido, .kds-mesa.kds-programado { background: var(--t-info-fondo, #E8EEFB); color: var(--t-oscuro-info, #2F5BB7); }
 	.kds-estado.kds-enviando, .kds-mesa.kds-enviando { background: var(--t-fondo-alt, #FBF8F3); color: var(--t-texto-suave, #7A6A5E); }
 	.kds-estado.kds-error, .kds-mesa.kds-error { background: var(--t-peligro-fondo, #FDE2E0); color: var(--t-oscuro-peligro, #9B2C22); }
+	/* Al actualizar: el ícono da vueltas completas mientras carga; un pedido nuevo entra deslizándose y uno que cambió de estado
+	   destella con el color de su estado; la cantidad de listos de la pestaña salta cuando sube */
+	.kds-recargar.kds-cargando { color: var(--t-primario, #B4432E); border-color: var(--t-primario, #B4432E); }
+	.kds-recargar .fa.kds-gira { animation: kdsGira .7s linear infinite; }
+	.kds-ped { --kds-destello: var(--t-fondo-alt, #FBF8F3); }
+	.kds-ped.kds-listo { --kds-destello: var(--t-ok-fondo, #DCFCE7); }
+	.kds-ped.kds-preparando { --kds-destello: var(--t-aviso-fondo, #FFF4DF); }
+	.kds-ped.kds-recibido, .kds-ped.kds-programado { --kds-destello: var(--t-info-fondo, #E8EEFB); }
+	.kds-ped.kds-error { --kds-destello: var(--t-peligro-fondo, #FDE2E0); }
+	.kds-ped.kds-nuevo { animation: kdsEntra .45s ease-out, kdsDestello 1.8s ease-out; }
+	.kds-ped.kds-cambio { animation: kdsDestello 1.8s ease-out; }
+	.kds-ped.kds-nuevo .kds-estado, .kds-ped.kds-cambio .kds-estado { animation: kdsSalto .55s ease-out .1s; }
+	#cocinaBadgeSel.kds-salto { animation: kdsSalto .55s ease-out; }
+	@keyframes kdsGira { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+	@keyframes kdsEntra { from { opacity: 0; transform: translateY(-10px) scale(.97); } to { opacity: 1; transform: none; } }
+	@keyframes kdsDestello { 0%, 30% { background: var(--kds-destello); box-shadow: 0 0 0 3px var(--kds-destello); } 100% { background: var(--t-superficie, #fff); box-shadow: 0 0 0 0 transparent; } }
+	@keyframes kdsSalto { 0% { transform: scale(1); } 40% { transform: scale(1.22); } 100% { transform: scale(1); } }
+	@media (prefers-reduced-motion: reduce) {
+		.kds-ped.kds-nuevo, .kds-ped.kds-cambio, .kds-ped.kds-nuevo .kds-estado, .kds-ped.kds-cambio .kds-estado, #cocinaBadgeSel.kds-salto { animation: none; }
+		.kds-recargar .fa.kds-gira { animation-duration: 2.4s; }
+	}
 	/* Estado en la mesa del plano: etiqueta abajo de la mesa (la de reserva va arriba) */
 	.mesa-card .kds-mesa { position: absolute; left: 50%; bottom: -10px; transform: translateX(-50%); max-width: calc(100% - 12px); padding: 1px 8px;
 		border-radius: 10px; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); font-size: 11px; font-weight: 700; line-height: 16px; white-space: nowrap;
@@ -1590,6 +1673,11 @@
 					<li id="navMesas" style="display:none"><a href="#tabMesas" data-toggle="tab" id="lnkMesas"><i class="fa fa-th"></i> <span id="lnkMesasTexto">Mesas y recintos</span> <span class="badge" id="mesasOcupadas" style="display:none">0</span></a></li>
 					<!-- 18-11-2026: Delivery (Configuraciones > Delivery; js.php, sección delivery) -->
 					<li id="navDelivery" style="display:none"><a href="#tabDelivery" data-toggle="tab" id="lnkDelivery"><i class="fa fa-motorcycle"></i> Delivery <span class="badge" id="deliveryAbiertos" style="display:none">0</span></a></li>
+					<!-- 05-12-2026: Tótem (solo con el tótem en uso y vinculado a la sucursal; js/18_totem.php) -->
+					<li id="navTotem" style="display:none"><a href="#tabTotem" data-toggle="tab" id="lnkTotem"><i class="fa fa-tablet"></i> Tótem <span class="badge" id="totemPendientes" style="display:none">0</span></a></li>
+					<!-- 05-12-2026: Cocina: pedidos de venta directa y tótem en el monitor de cocina (KDS); solo si la sucursal de la caja lo tiene vinculado.
+					     Con la cantidad de listos para entregar (js/17_monitor_cocina.php). Antes era una pestaña del panel lateral de la venta -->
+					<li id="navCocina" style="display:none"><a href="#tabCocina" data-toggle="tab" id="lnkCocina" title="Pedidos en cocina"><i class="fa fa-fire" aria-hidden="true"></i> Cocina <span class="badge" id="cocinaBadgeSel" title="Pedidos listos para entregar" style="display:none">0</span></a></li>
 					<li class="caja-tab-opcion"><a href="#tabVentas" data-toggle="tab" id="lnkVentas"><i class="pe-7s-note2"></i> Ventas</a></li>
 					<li class="caja-tab-opcion"><a href="#tabMovimientos" data-toggle="tab" id="lnkMovimientos"><i class="pe-7s-cash"></i> Ingresos / Retiros</a></li>
 					<li class="caja-tab-opcion"><a href="#tabCreditos" data-toggle="tab" id="lnkCreditos"><i class="pe-7s-credit"></i> Créditos</a></li>
@@ -1636,6 +1724,11 @@
 									<span class="nombre"><i class="fa fa-motorcycle"></i> <b id="bannerDeliveryTexto">Nuevo delivery</b></span>
 									<button type="button" class="btn btn-default btn-sm" id="btnSalirDelivery"><i class="fa fa-arrow-left"></i> Volver a delivery</button>
 								</div>
+								<!-- 05-12-2026: pedido del tótem cargado en la venta (js/18_totem.php): quitar productos o anularlo pide justificación -->
+								<div class="caja-banner-mesa caja-banner-totem" id="totemCargaAviso" style="display:none">
+									<span class="nombre"><i class="fa fa-tablet"></i> <b id="totemCargaTexto">Pedido del tótem</b> <small id="totemCargaSub"></small></span>
+									<button type="button" class="btn btn-default btn-sm" id="btnTotemAnularCarga" title="El cliente se arrepintió: anula el pedido con justificación"><i class="fa fa-ban"></i> Anular pedido</button>
+								</div>
 								<div class="caja-linea-cab">
 									<span class="info">Producto <span class="badge" id="cantItems">0</span></span>
 									<span class="precio">Precio</span>
@@ -1659,8 +1752,6 @@
 								<button type="button" class="sel-fav" id="btnFavoritos" title="Favoritos" aria-label="Favoritos" aria-pressed="false" aria-controls="panelFavoritos"><i class="fa fa-star"></i></button>
 								<button type="button" class="active" data-panel="pago" role="tab" aria-selected="true" aria-controls="panelPago"><i class="fa fa-money"></i> Pagar</button>
 								<button type="button" data-panel="opciones" role="tab" aria-selected="false" aria-controls="panelOpciones"><i class="fa fa-sliders"></i> Opciones<span class="caja-espera-badge" id="esperasBadgeSel" title="Ventas en espera" hidden></span><span class="caja-espera-badge dte-badge" id="dteBadgeSel" title="Documentos pendientes de envío al SII" hidden></span></button>
-								<!-- 05-12-2026: pedidos de la venta directa en el monitor de cocina (KDS); solo si la sucursal de la caja lo tiene vinculado (js/17_monitor_cocina.php) -->
-								<button type="button" class="sel-cocina" data-panel="cocina" role="tab" aria-selected="false" aria-controls="panelCocina" id="btnPanelCocina" title="Pedidos en cocina" aria-label="Pedidos en cocina" style="display:none"><i class="fa fa-fire" aria-hidden="true"></i><span class="caja-espera-badge cocina-badge" id="cocinaBadgeSel" title="Pedidos listos para entregar" hidden></span></button>
 							</div>
 
 							<!-- Panel Pagar: el cobro de siempre (cliente, descuento, observación, totales y Cobrar) -->
@@ -1777,20 +1868,6 @@
 								</div>
 							</div>
 
-							<!-- 05-12-2026: panel Cocina: pedidos de venta directa (y tótem) enviados al monitor de cocina y su estado (js/17_monitor_cocina.php) -->
-							<div class="caja-panel" id="panelCocina" data-panel="cocina" role="tabpanel">
-								<div class="caja-tarjeta caja-cocina">
-									<div class="kds-cab">
-										<div>
-											<div class="caja-tarjeta-titulo">Pedidos en cocina</div>
-											<div class="kds-resumen" id="kdsResumenDirecta" aria-live="polite"></div>
-										</div>
-										<button type="button" class="kds-recargar" id="btnKdsRecargarDirecta" title="Actualizar" aria-label="Actualizar pedidos en cocina"><i class="fa fa-refresh" aria-hidden="true"></i></button>
-									</div>
-									<div class="kds-lista" id="kdsListaDirecta"></div>
-								</div>
-							</div>
-
 							<!-- Panel Favoritos: se abre con el botón ★ del selector (a la izquierda de Pagar) y sale desde la derecha.
 							     Los productos marcados «Favorito En Caja» en la Carta, con el precio de la lista elegida. Un clic agrega
 							     igual que el buscador; sin «Fijar» vuelve a Pagar. Lógica en js.php (panel Favoritos). -->
@@ -1883,6 +1960,50 @@
 							<button type="button" class="btn btn-default" id="btnRecargarDelivery" title="Actualizar"><i class="fa fa-refresh"></i></button>
 						</div>
 						<div id="listaDelivery" class="del-lista" aria-live="polite"></div>
+					</div>
+				</div>
+
+				<!-- ===================== TÓTEM (05-12-2026) ===================== -->
+				<div class="tab-pane fade" id="tabTotem">
+					<div class="caja-tarjeta caja-delivery-lista">
+						<div class="del-barra">
+							<span class="tot-resumen" id="totemResumen" aria-live="polite"></span>
+							<!-- 05-12-2026: para servir aquí o para llevar (lo elige el cliente en el tótem) -->
+							<div class="btn-group entrega-filtro" role="group" aria-label="Para servir o para llevar">
+								<button type="button" class="btn btn-default active" data-totem-entrega="todos" aria-pressed="true">Todos <span class="entrega-n" data-n="todos"></span></button>
+								<button type="button" class="btn btn-default" data-totem-entrega="servir" aria-pressed="false"><i class="fa fa-cutlery" aria-hidden="true"></i> Servir <span class="entrega-n" data-n="servir"></span></button>
+								<button type="button" class="btn btn-default" data-totem-entrega="llevar" aria-pressed="false"><i class="fa fa-shopping-bag" aria-hidden="true"></i> Llevar <span class="entrega-n" data-n="llevar"></span></button>
+							</div>
+							<div class="btn-group del-filtro" role="group" aria-label="Qué pedidos del tótem ver">
+								<button type="button" class="btn btn-default active" data-totem-filtro="pendientes" aria-pressed="true">Pendientes</button>
+								<button type="button" class="btn btn-default" data-totem-filtro="hoy" aria-pressed="false">Todos de hoy</button>
+							</div>
+							<button type="button" class="btn btn-default" id="btnRecargarTotem" title="Actualizar" aria-label="Actualizar"><i class="fa fa-refresh"></i></button>
+						</div>
+						<div id="listaTotem" class="del-lista"></div>
+					</div>
+				</div>
+
+				<!-- ===================== COCINA (05-12-2026) ===================== -->
+				<!-- Pedidos de venta directa (y tótem) enviados al monitor de cocina y su estado (js/17_monitor_cocina.php) -->
+				<div class="tab-pane fade" id="tabCocina">
+					<div class="caja-tarjeta caja-cocina">
+						<div class="kds-cab">
+							<div>
+								<div class="caja-tarjeta-titulo">Pedidos en cocina</div>
+								<div class="kds-resumen" id="kdsResumenDirecta" aria-live="polite"></div>
+							</div>
+							<div class="kds-acciones">
+								<!-- 05-12-2026: para servir aquí o para llevar (pedidos del tótem) -->
+								<div class="btn-group entrega-filtro" role="group" aria-label="Para servir o para llevar">
+									<button type="button" class="btn btn-default active" data-kds-entrega="todos" aria-pressed="true">Todos <span class="entrega-n" data-n="todos"></span></button>
+									<button type="button" class="btn btn-default" data-kds-entrega="servir" aria-pressed="false"><i class="fa fa-cutlery" aria-hidden="true"></i> Servir <span class="entrega-n" data-n="servir"></span></button>
+									<button type="button" class="btn btn-default" data-kds-entrega="llevar" aria-pressed="false"><i class="fa fa-shopping-bag" aria-hidden="true"></i> Llevar <span class="entrega-n" data-n="llevar"></span></button>
+								</div>
+								<button type="button" class="kds-recargar" id="btnKdsRecargarDirecta" title="Actualizar" aria-label="Actualizar pedidos en cocina"><i class="fa fa-refresh" aria-hidden="true"></i></button>
+							</div>
+						</div>
+						<div class="kds-lista" id="kdsListaDirecta"></div>
 					</div>
 				</div>
 
@@ -2291,6 +2412,32 @@
 	</div>
 </div>
 
+<!-- 05-12-2026: justificación para quitar productos de un pedido del tótem o anularlo (js/18_totem.php) -->
+<div class="modal fade" id="modalTotemMotivo" tabindex="-1" role="dialog" aria-labelledby="totemMotivoTitulo">
+	<div class="modal-dialog" role="document">
+		<div class="modal-content">
+			<form id="frmTotemMotivo" autocomplete="off">
+				<div class="modal-header btn-danger">
+					<button type="button" class="close" data-dismiss="modal" aria-label="Cerrar">&times;</button>
+					<h4 class="modal-title" id="totemMotivoTitulo"><i class="fa fa-tablet"></i> Pedido del tótem</h4>
+				</div>
+				<div class="modal-body">
+					<div class="totem-motivo-detalle" id="totemMotivoDetalle"></div>
+					<div class="form-group">
+						<label for="totemMotivoTexto">Justificación</label>
+						<textarea id="totemMotivoTexto" class="form-control" rows="3" maxlength="250" placeholder="Ej: el cliente se arrepintió, producto agotado, pidió cambiarlo"></textarea>
+						<p class="help-block">Obligatoria (al menos 5 caracteres). Queda con tu usuario en Consultas &gt; Auditoría del tótem.</p>
+					</div>
+				</div>
+				<div class="modal-footer">
+					<button type="button" class="btn btn-default" data-dismiss="modal">Volver</button>
+					<button type="submit" class="btn btn-danger" id="btnTotemMotivo"><i class="fa fa-ban"></i> Confirmar</button>
+				</div>
+			</form>
+		</div>
+	</div>
+</div>
+
 <!-- Opciones > Ventas en espera: lista para cargar (con la venta vacía) o anular con justificación -->
 <!-- 05-12-2026: pedidos de mesa en el monitor de cocina (KDS) y su estado (js/17_monitor_cocina.php) -->
 <div class="modal fade" id="modalKdsMesas" tabindex="-1" role="dialog" aria-labelledby="kdsMesasTitulo">
@@ -2411,7 +2558,7 @@
 						<label for="montoPago">Monto en <span id="nombreFpagoSel"></span></label>
 						<div class="input-group">
 							<span class="input-group-addon">$</span>
-							<input type="number" min="0" step="1" class="form-control" id="montoPago" value="0">
+							<input type="number" min="1" step="1" inputmode="numeric" autocomplete="off" required class="form-control" id="montoPago">
 						</div>
 						<div class="pago-billetes" id="billetesPago"></div>
 						<button type="button" class="btn btn-default" id="btnAgregarPago"><i class="fa fa-plus"></i> Agregar pago <small class="text-muted">(Enter)</small></button>
@@ -2632,6 +2779,21 @@
 	</div>
 </div>
 
+<!-- 05-12-2026 (combos y tamaños): producto con tamaños (Carta > Tamaños): se elige el tamaño y sigue como siempre -->
+<div class="modal fade" id="modalVariantes" tabindex="-1" role="dialog">
+	<div class="modal-dialog" role="document">
+		<div class="modal-content">
+			<div class="modal-header btn-success">
+				<button type="button" class="close" data-dismiss="modal">&times;</button>
+				<h4 class="modal-title" id="variantesTitulo"></h4>
+			</div>
+			<div class="modal-body">
+				<div class="var-sub" id="variantesSub"></div>
+				<div class="var-lista" id="listaVariantes"></div>
+			</div>
+		</div>
+	</div>
+</div>
 <div class="modal fade" id="modalOpciones" tabindex="-1" role="dialog">
 	<div class="modal-dialog" role="document">
 		<div class="modal-content">

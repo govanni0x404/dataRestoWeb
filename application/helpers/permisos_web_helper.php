@@ -90,6 +90,7 @@ function permisos_web_catalogo()
 			'ResumenAnulaciones' => 'Resumen de anulaciones',
 			'AnulacionVentas' => 'Anulación de ventas',
 			'AuditoriaCaja' => 'Auditoría de caja',
+			'AuditoriaTotem' => 'Auditoría del tótem',   // 05-12-2026
 			'ListadoDeClientes' => 'Listado de clientes',
 			'VentasMensualesTotalizadas' => 'Resumen de ventas mensuales',
 			'ResumenVentasProductosMes' => 'Venta de productos mensual',
@@ -284,6 +285,7 @@ function modulos_con_casilla()
 {
 	return array(
 		'integraciones' => array('usar_integraciones_web', 'El tótem'),   // no usar_totem_web: esa es "Tótem: venta y carta" de Integraciones
+		'auditoriatotem' => array('usar_integraciones_web', 'El tótem'),
 		'monitorcocina' => array('usar_monitor_cocina_web', 'El monitor de cocina'),
 	);
 }

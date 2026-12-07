@@ -22,6 +22,19 @@
     .prod-busqueda-item span { display: block; padding: 5px 8px; font-size: 10px; color: var(--t-texto-tenue, #A89A8C); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .prod-busqueda-estado { grid-column: 1 / -1; text-align: center; padding: 30px 10px; color: var(--t-texto-tenue, #A89A8C); }
     @media (max-width: 767px) { .prod-imagen { flex-direction: column; align-items: flex-start; } }
+    /* 05-12-2026: galería de imágenes del producto (★ favorita, quitar) */
+    .prod-galeria { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; margin: 4px 0 14px; }
+    .prod-galeria:empty { display: none; }
+    .prod-gal-item { position: relative; border: 2px solid var(--t-borde, #EADFD2); border-radius: 12px; overflow: hidden; background: var(--t-fondo-alt, #FBF8F3); }
+    .prod-gal-item.favorita { border-color: #E3A008; box-shadow: 0 0 0 2px rgba(227, 160, 8, .25); }
+    .prod-gal-item img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+    .prod-gal-barra { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 4px 6px; background: var(--t-superficie, #fff); }
+    .prod-gal-barra small { font-size: 11px; font-weight: 700; color: #9A6B12; }
+    .prod-gal-barra .btn { width: 32px; height: 32px; padding: 0; border-radius: 8px; }
+    .prod-gal-fav .fa { color: #A89A8C; }
+    .prod-gal-item.favorita .prod-gal-fav .fa { color: #E3A008; }
+    .prod-gal-quitar:hover { color: var(--t-peligro, #C9372C); border-color: var(--t-peligro, #C9372C); }
+    .prod-galeria.ocupada .btn { pointer-events: none; opacity: .55; }
 </style>
 <script>
     // Imagen del producto: se sube o se elige en línea y se guarda al instante en el servidor (ImagenProducto).
@@ -30,10 +43,32 @@
         var urlBase = base_url + 'index.php/ImagenProducto/';
 
         function idActual() { return Number($('#txtID').val()) || 0; }
+        var maximo = 10, total = 0;
+        var AYUDA = 'JPG, PNG, GIF o WEBP de hasta 6 MB cada una (se convierten a WEBP). Puedes elegir varias a la vez; la favorita ★ es la que se ve en la Caja.';
         function mostrar(url) {
             var $img = $('#prodImagenImg');
-            if (url) { $img.attr('src', url).show(); $('#prodImagenVacia').hide(); $('#btnProdImagenQuitar').show(); }
-            else { $img.removeAttr('src').hide(); $('#prodImagenVacia').show(); $('#btnProdImagenQuitar').hide(); }
+            if (url) { $img.attr('src', url).show(); $('#prodImagenVacia').hide(); }
+            else { $img.removeAttr('src').hide(); $('#prodImagenVacia').show(); }
+        }
+        // 05-12-2026: varias imágenes, una favorita (r = respuesta de ImagenProducto: url de la favorita e imagenes)
+        function pintar(r) {
+            var imgs = (r && r.imagenes) || [];
+            if (r && r.maximo) maximo = r.maximo;
+            total = imgs.length;
+            mostrar(r ? r.url : null);
+            $('#prodGaleria').html($.map(imgs, function (im, i) {
+                var e = function (t) { return $('<div>').text(t == null ? '' : String(t)).html(); };
+                return '<div class="prod-gal-item' + (im.favorita ? ' favorita' : '') + '" data-clave="' + e(im.clave) + '">'
+                    + '<img src="' + e(im.url) + '" alt="' + (im.favorita ? 'Imagen favorita' : 'Imagen ' + (i + 1)) + '" loading="lazy">'
+                    + '<div class="prod-gal-barra">'
+                    + '<button type="button" class="btn btn-default btn-xs prod-gal-fav" title="' + (im.favorita ? 'Es la favorita: se ve en la Caja' : 'Dejar como favorita') + '"'
+                    + ' aria-label="' + (im.favorita ? 'Imagen favorita' : 'Dejar como favorita') + '" aria-pressed="' + (im.favorita ? 'true' : 'false') + '"' + (im.favorita ? ' disabled' : '') + '>'
+                    + '<i class="fa ' + (im.favorita ? 'fa-star' : 'fa-star-o') + '" aria-hidden="true"></i></button>'
+                    + (im.favorita ? '<small>Favorita</small>' : '<small></small>')
+                    + '<button type="button" class="btn btn-default btn-xs prod-gal-quitar" title="Quitar esta imagen" aria-label="Quitar esta imagen"><i class="fa fa-trash" aria-hidden="true"></i></button>'
+                    + '</div></div>';
+            }).join(''));
+            if (idActual()) $('#prodImagenAyuda').text(AYUDA + ' (' + total + ' de ' + maximo + ')');
         }
         function cargando(si) { $('#prodImagenVista').toggleClass('cargando', !!si); }
         function error(xhr, texto) {
@@ -43,39 +78,62 @@
         }
         function refrescar() {
             var id = idActual();
-            mostrar(null);
+            pintar(null);
             $('#prodImagen').toggleClass('deshabilitada', !id);
-            $('#prodImagenAyuda').text(id ? 'JPG, PNG o WEBP de hasta 6 MB. Se guarda al elegirla.' : 'Guarda el producto primero para poder agregarle una imagen.');
+            $('#prodImagenAyuda').text(id ? AYUDA : 'Guarda el producto primero para poder agregarle imágenes.');
             if (!id) return;
-            $.getJSON(urlBase + 'info', { id_producto: id }).done(function (r) { if (idActual() === id) mostrar(r.url); });
+            $.getJSON(urlBase + 'info', { id_producto: id }).done(function (r) { if (idActual() === id) pintar(r); });
         }
 
         // El modal de la Carta se abre después de cargar el ID (editar) o de limpiarlo (nuevo)
         $('#modalNuevoProducto').on('shown.bs.modal', refrescar);
 
         $('#btnProdImagenSubir').on('click', function () { if (idActual()) $('#prodImagenArchivo').val('').click(); });
+        // Varias a la vez: se suben de a una (cada una se convierte a WEBP en el servidor); si una falla se avisa y se sigue
         $('#prodImagenArchivo').on('change', function () {
-            var archivo = this.files && this.files[0];
-            if (!archivo) return;
-            var fd = new FormData();
-            fd.append('id_producto', idActual());
-            fd.append('imagen', archivo);
+            var archivos = $.makeArray(this.files || []), id = idActual();
+            if (!archivos.length || !id) return;
+            if (total + archivos.length > maximo) {
+                error(null, 'Puedes tener hasta ' + maximo + ' imágenes por producto (' + total + ' ya guardadas): se subirán solo las primeras ' + Math.max(0, maximo - total) + '.');
+                archivos = archivos.slice(0, Math.max(0, maximo - total));
+            }
+            var subidas = 0;
             cargando(true);
-            $.ajax({ url: urlBase + 'subir', type: 'POST', data: fd, processData: false, contentType: false, dataType: 'json' })
-                .done(function (r) { mostrar(r.url); })
-                .fail(function (x) { error(x); })
-                .always(function () { cargando(false); });
+            $('#prodGaleria').addClass('ocupada');
+            (function siguiente(i) {
+                if (i >= archivos.length || idActual() !== id) {
+                    cargando(false);
+                    $('#prodGaleria').removeClass('ocupada');
+                    if (subidas > 1 && window.showAppAlert) showAppAlert('success', subidas + ' imágenes guardadas', { position: 'top-right', duration: 2500 });
+                    return;
+                }
+                var fd = new FormData();
+                fd.append('id_producto', id);
+                fd.append('imagen', archivos[i]);
+                $.ajax({ url: urlBase + 'subir', type: 'POST', data: fd, processData: false, contentType: false, dataType: 'json' })
+                    .done(function (r) { subidas++; if (idActual() === id) pintar(r); })
+                    .fail(function (x) { error(x, 'No se pudo guardar ' + archivos[i].name); })
+                    .always(function () { siguiente(i + 1); });
+            })(0);
         });
 
-        $('#btnProdImagenQuitar').on('click', function () {
-            if (!idActual()) return;
-            confirmarSistema('¿Quitar la imagen de este producto?', 'El producto se verá sin foto en la Caja.', 'Sí, quitar', function () {
-                cargando(true);
-                $.post(urlBase + 'eliminar', { id_producto: idActual() }, null, 'json')
-                    .done(function () { mostrar(null); })
-                    .fail(function (x) { error(x); })
-                    .always(function () { cargando(false); });
-            }, true);
+        // ★ deja la favorita (la que ve la Caja); la papelera quita esa imagen (si era la favorita, pasa a serlo otra)
+        function accionImagen(accion, clave) {
+            var id = idActual();
+            if (!id) return;
+            cargando(true);
+            $('#prodGaleria').addClass('ocupada');
+            $.post(urlBase + accion, { id_producto: id, clave: clave }, null, 'json')
+                .done(function (r) { if (idActual() === id) pintar(r); })
+                .fail(function (x) { error(x); })
+                .always(function () { cargando(false); $('#prodGaleria').removeClass('ocupada'); });
+        }
+        $('#prodGaleria').on('click', '.prod-gal-fav', function () {
+            accionImagen('favorita', $(this).closest('.prod-gal-item').data('clave'));
+        }).on('click', '.prod-gal-quitar', function () {
+            var $it = $(this).closest('.prod-gal-item'), clave = $it.data('clave'), fav = $it.hasClass('favorita');
+            confirmarSistema('¿Quitar esta imagen?', fav ? (total > 1 ? 'Es la favorita: otra de las imágenes pasará a ser la favorita.' : 'El producto se verá sin foto en la Caja.') : 'Se borra del producto.',
+                'Sí, quitar', function () { accionImagen('eliminar', clave); }, true);
         });
 
         // ---------- búsqueda en línea ----------
@@ -100,6 +158,7 @@
         }
         $('#btnProdImagenBuscar').on('click', function () {
             if (!idActual()) return;
+            if (total >= maximo) { error(null, 'Este producto ya tiene ' + maximo + ' imágenes. Quita alguna para agregar otra.'); return; }
             $('#txtBuscarImagen').val($.trim($('#txtNombre').val()).toLowerCase());
             $('#modalBuscarImagen').modal('show');
             buscar();
@@ -116,7 +175,7 @@
             var $b = $(this).prop('disabled', true).css('opacity', .6);
             cargando(true);
             $.post(urlBase + 'desdeUrl', { id_producto: idActual(), url: im.url }, null, 'json')
-                .done(function (r) { mostrar(r.url); $('#modalBuscarImagen').modal('hide'); })
+                .done(function (r) { pintar(r); $('#modalBuscarImagen').modal('hide'); })
                 .fail(function (x) { error(x); $b.prop('disabled', false).css('opacity', 1); })
                 .always(function () { cargando(false); });
         });

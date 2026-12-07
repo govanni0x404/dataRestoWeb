@@ -23,6 +23,8 @@ class Mventasespera extends CI_Model
 	/** Eventos que puede informar la pantalla (los demás los registra el servidor). */
 	const EVENTOS_PANTALLA = array('venta_vaciada', 'productos_omitidos');
 	const ORIGENES_OMITIDOS = array('menu', 'recarga', 'salir_mesa', 'cambio_mesa');
+	/** 05-12-2026: lo que el cajero hace con un pedido del tótem cargado en la venta (los registra el servidor: Caja). */
+	const EVENTOS_TOTEM = array('totem_linea_quitada', 'totem_cobrado', 'totem_en_espera');
 
 	private $db2 = null;
 	private $hay = null;
@@ -286,6 +288,50 @@ class Mventasespera extends CI_Model
 			'detalle' => array('lineas' => $v['lineas'], 'cliente' => $this->texto(isset($p['cliente']) ? $p['cliente'] : '', 120)),
 		));
 		return array('ok' => true, 'registrados' => 1);
+	}
+
+	/**
+	 * 05-12-2026 (pedido de Carlos): bitácora de un pedido del tótem cargado en la venta (Consultas > Auditoría del tótem y
+	 * Auditoría de caja). $e: id_venta_espera, monto, unidades, motivo y detalle (con totem = {uuid, numero}).
+	 */
+	public function eventoTotem($caja, $idUsuario, $evento, $e)
+	{
+		$this->exigir();
+		if (!in_array($evento, self::EVENTOS_TOTEM, true)) throw new Exception('Evento no válido', 400);
+		$this->insertarEvento($caja, $idUsuario, $evento, $e);
+	}
+
+	/**
+	 * 05-12-2026: anula, con su justificación, el pedido del tótem que esta caja cargó en la venta (su venta en espera
+	 * quedó «recuperada»). Queda «anulada» como cualquier venta en espera anulada (Consultas > Anulación de ventas, con su
+	 * evento espera_anulada) y el tótem lo ve anulado.
+	 */
+	public function anularRecuperada($caja, $idUsuario, $id, $motivo, $totem)
+	{
+		$this->exigir();
+		$motivo = trim(preg_replace('/\s+/u', ' ', (string)$motivo));
+		if (mb_strlen($motivo) < 5) throw new Exception('Escribe la justificación de la anulación (al menos 5 caracteres).', 400);
+		$motivo = mb_substr($motivo, 0, 250);
+		$db = $this->db();
+		$db->trans_begin();
+		try {
+			$f = $this->q("UPDATE caja_venta_espera SET estado = 'anulada', id_caja_cierre = ?, id_usuario_cierre = ?, fecha_cierre = ?, motivo_anulacion = ?
+				WHERE id_venta_espera = ? AND estado = 'recuperada' AND id_caja_cierre = ?
+				RETURNING id_venta_espera, nombre, total, unidades, datos",
+				array((int)$caja->id_caja, (int)$idUsuario, date('Y-m-d H:i:s'), $motivo, (int)$id, (int)$caja->id_caja))->row();
+			if (!$f) throw new Exception('Este pedido del tótem ya no está cargado en esta caja: se cobró o se anuló.', 409);
+			$datos = json_decode((string)$f->datos, true);
+			$this->insertarEvento($caja, $idUsuario, 'espera_anulada', array(
+				'id_venta_espera' => (int)$f->id_venta_espera, 'monto' => (int)$f->total, 'unidades' => (float)$f->unidades,
+				'motivo' => $motivo,
+				'detalle' => array('nombre' => (string)$f->nombre, 'lineas' => isset($datos['lineas']) ? $datos['lineas'] : array(), 'totem' => $totem, 'cargada' => true),
+			));
+			$db->trans_commit();
+		} catch (Exception $e) {
+			$db->trans_rollback();
+			throw $e;
+		}
+		return array('ok' => true);
 	}
 
 	/** Gaveta abierta desde la Caja (sin venta). Nunca interrumpe la apertura: si falla, solo queda en el log. */

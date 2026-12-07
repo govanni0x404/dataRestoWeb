@@ -28,6 +28,7 @@ class Kds_resto
 	const MAX_HORAS_REINTENTO = 24;
 	const PAUSA_TRAS_ERROR = 60;   // s: el envío inmediato de la caja no insiste si el KDS falló hace menos de esto
 	const LIMITE_DESPACHO = 40;
+	const ESPERA_ENTREGA = 60;   // s: una venta del tótem espera su pedido enlazado (servir o llevar) antes de ir a la cocina
 	const SALE_EN = array('papel', 'monitor', 'ambos', 'ninguno');
 
 	/** @var CI_Controller */
@@ -250,8 +251,12 @@ class Kds_resto
 		foreach ($canales as $tipo => $lista) $res[$tipo]['activo'] = !empty($lista);
 		if (!$todos) return $res;
 
+		// 05-12-2026: para servir o para llevar (pedido del tótem enlazado a la venta); la venta directa de la caja no lo tiene
+		$tp = $this->columnas($db, array('totem_pedido_web'));
+		$entrega = isset($tp['totem_pedido_web']['cuerpo'], $tp['totem_pedido_web']['id_venta'])
+			? "(SELECT COALESCE(tp.cuerpo->>'entrega', '') FROM totem_pedido_web tp WHERE k.origen = 'v' AND tp.id_venta = k.grupo ORDER BY tp.creado DESC LIMIT 1)" : "''";
 		$filas = $db->query("SELECT k.id_kds_comanda, k.origen, k.grupo, k.canal, k.estado, k.enviada, COALESCE(k.kds_estado, '') AS kds_estado,
-				COALESCE(k.ultimo_error, '') AS error, k.cuerpo::text AS cuerpo, COALESCE(c.id_mesa, 0) AS id_mesa,
+				COALESCE(k.ultimo_error, '') AS error, k.cuerpo::text AS cuerpo, COALESCE(c.id_mesa, 0) AS id_mesa, COALESCE($entrega, '') AS entrega,
 				to_char(k.creado AT TIME ZONE '" . self::TZ . "', 'HH24:MI') AS hora, GREATEST(0, EXTRACT(EPOCH FROM (now() - k.creado)))::bigint AS segundos
 			FROM kds_comanda_web k
 			LEFT JOIN cotizacion c ON k.origen = 'c' AND c.id_cotizacion = k.grupo
@@ -315,7 +320,8 @@ class Kds_resto
 			}
 			$res[$tipo]['pedidos'][] = array('id' => (int)$f->id_kds_comanda, 'numero' => (string)($cuerpo['display_number'] ?? ''),
 				'id_mesa' => (int)$f->id_mesa, 'canal' => (string)$f->canal, 'hora' => (string)$f->hora, 'segundos' => (int)$f->segundos,
-				'estado' => $estado, 'error' => $estado === 'error' ? mb_substr((string)$f->error, 0, 200) : '', 'items' => $items);
+				'estado' => $estado, 'error' => $estado === 'error' ? mb_substr((string)$f->error, 0, 200) : '', 'items' => $items,
+				'entrega' => in_array((string)$f->entrega, array('servir', 'llevar'), true) ? (string)$f->entrega : '');
 		}
 		// Primero lo que hay que entregar (listos), después los con error y el resto por orden de llegada
 		foreach ($res as $tipo => $r) {
@@ -391,15 +397,48 @@ class Kds_resto
 
 		// 1) Lo que la cocina debe ver ahora, agrupado en comandas
 		$actuales = array();
-		foreach ($this->lineas($db, $desde) as $l) {
+		$todas = $this->lineas($db, $desde);
+		// 05-12-2026 (combos y tamaños): los agregados (VARIOS) de un producto que salen en el mismo destino que el producto
+		// van como modificadores del producto («Proteínas: Pollo»), no como platos aparte. Con destino propio siguen aparte,
+		// con «Para: <producto>».
+		$porFila = array();
+		foreach ($todas as $l) $porFila[$l->origen . ':' . (int)$l->id] = $l;
+		$hijos = array();    // fila del producto => [modificadores]
+		$plegados = array(); // filas que van dentro de su producto
+		foreach ($todas as $l) {
+			$padre = isset($l->padre_ag) ? (int)$l->padre_ag : 0;
+			$kp = $l->origen . ':' . $padre;
+			if ($padre <= 0 || !isset($porFila[$kp])) continue;
+			$p = $porFila[$kp];
+			if ((int)$l->grupo === (int)$p->grupo && (int)$l->envio === (int)$p->envio
+				&& (int)$l->id_sucursal === (int)$p->id_sucursal && (int)$l->destino === (int)$p->destino
+				&& (int)$l->destino2 === (int)$p->destino2) {
+				$nom = trim((string)$l->nombre);
+				$nota = trim((string)$l->nota);
+				$hijos[$kp][] = array('name' => mb_substr((trim((string)$l->cat_ag) !== '' ? trim((string)$l->cat_ag) . ': ' : '') . $nom
+					. ($nota !== '' ? ' (' . $nota . ')' : ''), 0, 120), 'kind' => 'add');
+				$plegados[$l->origen . ':' . (int)$l->id] = true;
+			} else {
+				$l->para = trim((string)$p->nombre);
+			}
+		}
+		foreach ($todas as $l) {
 			$cfg = isset($configs[(int)$l->id_sucursal]) ? $configs[(int)$l->id_sucursal] : (isset($configs[0]) ? $configs[0] : null);
 			if (!$cfg && (int)$l->id_sucursal === 0 && $unica > 0 && isset($configs[$unica])) $cfg = $configs[$unica];
 			if (!$cfg) continue;
 			$canal = $this->canal($l);
 			if (!$cfg['canales'][$this->canalConfig($canal)]) continue;
-			$items = $this->itemsDeLinea($l, $destinos, $porSucursal);
-			if (!$items) continue;
+			// 05-12-2026: venta del tótem recién grabada y todavía sin su pedido enlazado (se enlaza apenas termina de registrarse):
+			// se espera hasta un minuto para mandarle a la cocina si es para servir o para llevar. Después va igual, como antes.
+			if ($canal === 'totem' && $l->entrega === null && (int)$l->envio > time() - self::ESPERA_ENTREGA) continue;
+			$fila = $l->origen . ':' . (int)$l->id;
+			$items = isset($plegados[$fila]) ? array() : $this->itemsDeLinea($l, $destinos, $porSucursal, isset($hijos[$fila]) ? $hijos[$fila] : array());
 			$clave = $l->origen === 'c' ? 'c:' . (int)$l->grupo . ':' . (int)$l->envio : 'v:' . (int)$l->grupo;
+			if (!$items) {
+				// El agregado plegado igual queda anotado en la comanda de su producto (estados y anulaciones)
+				if (isset($plegados[$fila]) && isset($actuales[$clave])) $actuales[$clave]['lineas'][] = array($l->origen, (int)$l->id);
+				continue;
+			}
 			if (!isset($actuales[$clave])) {
 				$actuales[$clave] = array('clave' => $clave, 'origen' => $l->origen, 'grupo' => (int)$l->grupo, 'canal' => $canal,
 					'id_sucursal' => (int)$cfg['id_sucursal'], 'primera' => $l, 'items' => array(), 'lineas' => array());
@@ -418,7 +457,9 @@ class Kds_resto
 		$cambios = 0;
 		foreach ($actuales as $clave => $a) {
 			$cuerpo = $this->cuerpo($a);
-			$huella = sha1(json_encode(array($cuerpo['display_number'], $cuerpo['items'], $cuerpo['notes'] ?? '', $cuerpo['customer_name'] ?? ''), JSON_UNESCAPED_UNICODE));
+			$datosHuella = array($cuerpo['display_number'], $cuerpo['items'], $cuerpo['notes'] ?? '', $cuerpo['customer_name'] ?? '');
+			if ($a['canal'] === 'totem' && $cuerpo['fulfillment'] === 'dine_in') $datosHuella[] = $cuerpo['fulfillment'];
+			$huella = sha1(json_encode($datosHuella, JSON_UNESCAPED_UNICODE));
 			$k = isset($abiertas[$clave]) ? $abiertas[$clave] : null;
 			if (!$k) {
 				$existe = $db->query('SELECT id_kds_comanda, estado FROM kds_comanda_web WHERE clave = ?', array($clave))->row();
@@ -684,7 +725,8 @@ class Kds_resto
 	/** Las líneas que la cocina debe ver (mismos filtros que Mcocina::pendientes), con lo necesario para el KDS. */
 	private function lineas($db, $desde)
 	{
-		$c = $this->columnas($db, array('producto', 'cotizacion', 'detalle_cotizacion', 'detalle_venta', 'venta', 'recinto', 'caja', 'control_caja', 'mesa', 'mesa_plano', 'tipo_mesa_web'));
+		$c = $this->columnas($db, array('producto', 'cotizacion', 'detalle_cotizacion', 'detalle_venta', 'venta', 'recinto', 'caja', 'control_caja', 'mesa', 'mesa_plano', 'tipo_mesa_web',
+			'totem_pedido_web', 'detalle_agregado_web', 'detalle_promo_web', 'categoria_agregado_web'));
 		$db->query('SET TIME ZONE ' . $db->escape(self::TZ));
 		$desdeTxt = date('Y-m-d H:i:s', $desde);
 		$dest2 = isset($c['producto']['id_dimpresion2_web']) ? 'COALESCE(p.id_dimpresion2_web, 0)' : '0';
@@ -720,17 +762,48 @@ class Kds_resto
 		$retira = isset($c['venta']['nombre_retira']) ? "COALESCE(v.nombre_retira, '')" : "''";
 		$numero = isset($c['venta']['numero_atencion_web']) ? "COALESCE(v.numero_atencion_web, '')" : "''";
 		$origenV = isset($c['venta']['origen_web']) ? "COALESCE(v.origen_web, '')" : "''";
+		// 05-12-2026: para servir o para llevar, del pedido del tótem enlazado a la venta (totem_pedido_web.id_venta).
+		// NULL: ninguno enlazado (venta de la caja, o del tótem recién grabada: el enlace se graba justo después)
+		$entregaV = isset($c['totem_pedido_web']['cuerpo'], $c['totem_pedido_web']['id_venta'])
+			? "(SELECT COALESCE(tp.cuerpo->>'entrega', '') FROM totem_pedido_web tp WHERE tp.id_venta = v.id_venta ORDER BY tp.creado DESC LIMIT 1)" : "''";
 		$agregado = "COALESCE((SELECT pa.nombre_producto FROM producto pa WHERE pa.id_producto = %s.id_agregado AND %s.id_agregado > 0), '')";
+		// 05-12-2026 (combos y tamaños): para la cocina, los agregados (VARIOS) de un producto van como modificadores de ese
+		// producto con el nombre de su categoría («Proteínas: Pollo»), y lo de una promo o menú dice de qué promo es.
+		//  - padre_ag: la fila del producto del que esta fila es agregado (detalle_agregado_web); 0 = no es agregado de nadie
+		//  - cat_ag / cat_ag1: la categoría de esta fila (si es agregado) / del agregado en la misma fila (id_agregado)
+		//  - de_promo: el nombre de la promo o menú del que esta fila es parte
+		$conCat = isset($c['categoria_agregado_web'], $c['producto']['id_categoria_agregado_web']);
+		$catDe = function ($col) use ($conCat) {
+			return $conCat ? "COALESCE((SELECT ca.nombre FROM producto pc JOIN categoria_agregado_web ca ON ca.id_categoria_agregado = pc.id_categoria_agregado_web
+				AND ca.eliminado IS NOT TRUE WHERE pc.id_producto = $col), '')" : "''";
+		};
+		$conUnion = isset($c['detalle_agregado_web']['id_detalle_cotizacion_agregado'], $c['detalle_agregado_web']['id_detalle_venta_agregado']);
+		$padreC = $conUnion ? "COALESCE((SELECT x.id_detalle_cotizacion FROM detalle_agregado_web x WHERE x.id_detalle_cotizacion_agregado = d.id_detalle_cotizacion LIMIT 1), 0)" : '0';
+		$padreV = $conUnion ? "COALESCE((SELECT x.id_detalle_venta FROM detalle_agregado_web x WHERE x.id_detalle_venta_agregado = dv.id_detalle_venta LIMIT 1), 0)" : '0';
+		$conPromo = isset($c['detalle_promo_web']['id_detalle_cotizacion_producto'], $c['detalle_promo_web']['id_detalle_venta_producto']);
+		$menuC = isset($c['detalle_cotizacion']['id_menu'], $c['detalle_cotizacion']['es_detalle_menu'])
+			? "(SELECT pm.nombre_producto FROM detalle_cotizacion h JOIN producto pm ON pm.id_producto = h.id_producto
+				WHERE d.es_detalle_menu IS TRUE AND h.id_detalle_cotizacion = d.id_menu
+				AND h.id_cotizacion = d.id_cotizacion AND h.es_menu IS TRUE)" : 'NULL';
+		$promoC = $conPromo ? "COALESCE((SELECT pp.nombre_producto FROM detalle_promo_web x JOIN producto pp ON pp.id_producto = x.id_producto_promo
+			WHERE x.id_detalle_cotizacion_producto = d.id_detalle_cotizacion LIMIT 1), $menuC, '')" : "COALESCE($menuC, '')";
+		// Venta directa: el menú es la fila «es_menu» anterior más cercana de la misma venta (se graban en orden: el menú y sus productos)
+		$menuV = isset($c['detalle_venta']['es_detalle_menu'], $c['detalle_venta']['es_menu'])
+			? "(SELECT pm.nombre_producto FROM detalle_venta mv JOIN producto pm ON pm.id_producto = mv.id_producto WHERE dv.es_detalle_menu IS TRUE
+				AND mv.id_venta = dv.id_venta AND mv.es_menu IS TRUE AND mv.id_detalle_venta < dv.id_detalle_venta ORDER BY mv.id_detalle_venta DESC LIMIT 1)" : 'NULL';
+		$promoV = $conPromo ? "COALESCE((SELECT pp.nombre_producto FROM detalle_promo_web x JOIN producto pp ON pp.id_producto = x.id_producto_promo
+			WHERE x.id_detalle_venta_producto = dv.id_detalle_venta LIMIT 1), $menuV, '')" : "COALESCE($menuV, '')";
 		$envioC = $this->epochSql($db, 'detalle_cotizacion', 'fecha_hora_impresion', 'd');
 		$envioV = $this->epochSql($db, 'venta', 'fecha_transaccion', 'v');
 
 		$mesas = $db->query("SELECT 'c' AS origen, d.id_detalle_cotizacion AS id, d.id_cotizacion AS grupo,
 				$envioC AS envio, d.cantidad, d.id_producto, p.nombre_producto AS nombre,
 				COALESCE(fa.nombre_familia, '') AS familia, COALESCE(d.mensaje, '') AS nota, " . sprintf($agregado, 'd', 'd') . " AS agregado,
+				$padreC AS padre_ag, " . $catDe('d.id_producto') . " AS cat_ag, " . $catDe('d.id_agregado') . " AS cat_ag1, $promoC AS de_promo,
 				COALESCE(NULLIF(d.id_dimpresion, 0), NULLIF(p.id_dimpresion, 0), NULLIF(fa.id_dimpresion, 0), 0) AS destino, $dest2 AS destino2,
 				COALESCE(c.id_mesa, 0) AS id_mesa, COALESCE(c.esdelivery, false) AS delivery, COALESCE(r.nombre_recinto, '') AS recinto,
 				COALESCE($sucRecinto, NULLIF($sucCaja, 0), $sucPedido, 0) AS id_sucursal, COALESCE($nombreMesa, '') AS nombre_mesa, COALESCE(u.nombre_usuario, '') AS garzon,
-				COALESCE(c.observaciones_generales, '') AS mensaje, '' AS retira, 0 AS folio, '' AS numero, '' AS origen_venta
+				COALESCE(c.observaciones_generales, '') AS mensaje, '' AS retira, 0 AS folio, '' AS numero, '' AS origen_venta, '' AS entrega
 			FROM detalle_cotizacion d
 			JOIN cotizacion c ON c.id_cotizacion = d.id_cotizacion
 			JOIN producto p ON p.id_producto = d.id_producto
@@ -746,9 +819,11 @@ class Kds_resto
 		$directas = $db->query("SELECT 'v' AS origen, dv.id_detalle_venta AS id, v.id_venta AS grupo,
 				$envioV AS envio, dv.cantidad, dv.id_producto, p.nombre_producto AS nombre,
 				COALESCE(fa.nombre_familia, '') AS familia, '' AS nota, " . sprintf($agregado, 'dv', 'dv') . " AS agregado,
+				$padreV AS padre_ag, " . $catDe('dv.id_producto') . " AS cat_ag, " . $catDe('dv.id_agregado') . " AS cat_ag1, $promoV AS de_promo,
 				COALESCE(NULLIF(p.id_dimpresion, 0), NULLIF(fa.id_dimpresion, 0), 0) AS destino, $dest2 AS destino2,
 				0 AS id_mesa, false AS delivery, '' AS recinto, $sucCaja AS id_sucursal, '' AS nombre_mesa, '' AS garzon,
-				COALESCE(v.mensaje_pedido, '') AS mensaje, $retira AS retira, COALESCE(v.folio, 0) AS folio, $numero AS numero, $origenV AS origen_venta
+				COALESCE(v.mensaje_pedido, '') AS mensaje, $retira AS retira, COALESCE(v.folio, 0) AS folio, $numero AS numero, $origenV AS origen_venta,
+				$entregaV AS entrega
 			FROM detalle_venta dv
 			JOIN venta v ON v.id_venta = dv.id_venta
 			JOIN producto p ON p.id_producto = dv.id_producto
@@ -810,7 +885,7 @@ class Kds_resto
 	}
 
 	/** Ítems del KDS de una línea: uno por cada destino con monitor (el principal y el segundo, si es otro). */
-	private function itemsDeLinea($l, $destinos, $porSucursal = array())
+	private function itemsDeLinea($l, $destinos, $porSucursal = array(), $extraMods = array())
 	{
 		$items = array();
 		$vistos = array();
@@ -826,8 +901,20 @@ class Kds_resto
 			if ($it['quantity'] <= 0) continue;
 			if ((string)$l->familia !== '') $it['category'] = mb_substr((string)$l->familia, 0, 80);
 			if ($destinos[$d]['estacion'] !== '') $it['station'] = mb_substr($destinos[$d]['estacion'], 0, 10);
-			if (trim((string)$l->agregado) !== '') $it['modifiers'] = array(array('name' => mb_substr(trim((string)$l->agregado), 0, 120), 'kind' => 'add'));
-			if (trim((string)$l->nota) !== '') $it['notes'] = mb_substr(trim((string)$l->nota), 0, 300);
+			// 05-12-2026: con el nombre de su categoría si tiene («Bebida: Coca-Cola»), y los agregados VARIOS de esta fila
+			$mods = array();
+			if (trim((string)$l->agregado) !== '') {
+				$cat1 = isset($l->cat_ag1) ? trim((string)$l->cat_ag1) : '';
+				$mods[] = array('name' => mb_substr(($cat1 !== '' ? $cat1 . ': ' : '') . trim((string)$l->agregado), 0, 120), 'kind' => 'add');
+			}
+			foreach ($extraMods as $m) $mods[] = $m;
+			if ($mods) $it['modifiers'] = $mods;
+			// 05-12-2026: de qué promo o menú es (combos), o para qué producto es el agregado que sale en otro destino
+			$notas = array();
+			if (isset($l->de_promo) && trim((string)$l->de_promo) !== '') $notas[] = 'Promo: ' . trim((string)$l->de_promo);
+			if (!empty($l->para)) $notas[] = 'Para: ' . $l->para;
+			if (trim((string)$l->nota) !== '') $notas[] = trim((string)$l->nota);
+			if ($notas) $it['notes'] = mb_substr(implode(' · ', $notas), 0, 300);
 			$items[] = $it;
 		}
 		return $items;
@@ -852,7 +939,9 @@ class Kds_resto
 			'external_id' => $ext,
 			'display_number' => mb_substr($numero, 0, 20),
 			'channel' => $a['canal'],
-			'fulfillment' => $a['canal'] === 'table' ? 'dine_in' : ($a['canal'] === 'delivery' ? 'delivery' : 'takeaway'),
+			// 05-12-2026: el pedido del tótem «para servir» va como servir aquí; lo demás, como antes
+			'fulfillment' => $a['canal'] === 'table' || ($a['origen'] === 'v' && (string)$l->entrega === 'servir') ? 'dine_in'
+				: ($a['canal'] === 'delivery' ? 'delivery' : 'takeaway'),
 			'placed_at' => date('c', (int)$l->envio),
 			'payment_status' => $a['canal'] === 'table' ? 'not_applicable' : 'paid',
 			'items' => array_values($a['items']),

@@ -99,8 +99,10 @@ class Integraciones extends CI_Controller
 	{
 		$this->ejecutar(function () {
 			$this->load->library('Totem_resto');
+			// 05-12-2026: id_pago_electronico_web = la máquina con que cobra el tótem (sin el campo no se cambia)
+			$maq = $this->input->post('id_pago_electronico_web');
 			return $this->totem_resto->guardarCajaTotem(get_tenant_db($this), (int)$this->input->post('id'), (int)$this->input->post('id_usuario'),
-				(int)$this->input->post('id_control_caja'));
+				(int)$this->input->post('id_control_caja'), $maq === null || $maq === '' ? null : (int)$maq);
 		}, true);
 	}
 

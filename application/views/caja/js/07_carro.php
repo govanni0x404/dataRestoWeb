@@ -325,6 +325,13 @@
 				return;
 			}
 			var c = ajustarCantidad(carro[i].id_producto, $(this).val());
+			// 05-12-2026: bajar un producto de un pedido del tótem pide justificación (js/18_totem.php)
+			if (c > 0 && c < carro[i].cantidad && totemBaja(carro[i].id_producto, totemCantidad(carro[i].id_producto) - (carro[i].cantidad - c))) {
+				var lc = carro[i];
+				renderCarro();   // queda como estaba hasta justificar
+				totemJustificarQuitar(lc, totemCantidad(lc.id_producto) - (lc.cantidad - c), function () { lc.cantidad = c; renderCarro(); });
+				return;
+			}
 			if (c > 0) carro[i].cantidad = c;
 			renderCarro();
 			if (!(c > 0)) preguntarQuitar(i);   // v1.30.3: un 0 escrito también pregunta (si dice que no, queda como estaba)
@@ -338,6 +345,12 @@
 			var paso = esFraccion(carro[i].id_producto) ? 0.1 : 1;
 			var nueva = ajustarCantidad(carro[i].id_producto, carro[i].cantidad + ($(this).hasClass('mas') ? paso : -paso));
 			if (nueva <= 0) { preguntarQuitar(i); return; }   // v1.30.3: el "-" en la última unidad también pregunta
+			// 05-12-2026: bajar un producto de un pedido del tótem pide justificación (js/18_totem.php)
+			if (nueva < carro[i].cantidad && totemBaja(carro[i].id_producto, totemCantidad(carro[i].id_producto) - (carro[i].cantidad - nueva))) {
+				var lm = carro[i];
+				totemJustificarQuitar(lm, totemCantidad(lm.id_producto) - (lm.cantidad - nueva), function () { lm.cantidad = nueva; renderCarro(); });
+				return;
+			}
 			carro[i].cantidad = nueva;
 			renderCarro();
 		}).on('click', '.subir, .bajar', function () {
@@ -358,6 +371,17 @@
 		function preguntarQuitar(i) {
 			var l = carro[i];
 			if (!l) return;
+			// 05-12-2026: pedido del tótem: quitar lo pedido pide justificación; quitar lo último es anular el pedido (js/18_totem.php)
+			if (totemCarga && !mesa && carro.length === 1) { totemPedirAnular(); return; }
+			if (totemBaja(l.id_producto, totemCantidad(l.id_producto) - l.cantidad)) {
+				totemJustificarQuitar(l, totemCantidad(l.id_producto) - l.cantidad, function () {
+					var j = carro.indexOf(l);
+					if (j >= 0) carro.splice(j, 1);
+					renderCarro();
+					$('#buscarProducto').focus();
+				});
+				return;
+			}
 			confirmarSistema('¿Quitar ' + l.nombre + '?', 'Se quita de la venta' + (l.cantidad !== 1 ? ' (' + fmtCant(l.cantidad) + ')' : '') + '.', 'Sí, quitar', function () {
 				var j = carro.indexOf(l);   // la venta pudo cambiar mientras estaba la pregunta abierta
 				if (j < 0) return;

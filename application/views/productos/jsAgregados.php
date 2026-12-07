@@ -63,6 +63,7 @@ function ObtenerAgregadosDelProducto(idProducto) {
 // v1.35.0: la tabla se pinta aparte, para volver a pintarla cuando llegan las opciones (extras / categorías)
 var agFilas = [];
 function pintarTablaAgregados() {
+    pintarReglasCat();   // 05-12-2026: mínimo y máximo por categoría de este producto
     var obj = agFilas, conCat = agOpc.categorias, cols = 5;
     var activos = $.grep(obj, function (v) { return v.vigente == 't' || v.vigente === true; }).length;
     $('#lblCuantosAg').text(obj.length ? activos + ' activo' + (activos === 1 ? '' : 's') + (obj.length > activos ? ' de ' + obj.length : '') : '');
@@ -120,6 +121,56 @@ $(document).on('change', '.ck-activo-agregado', function () {
             $c.prop('checked', !on).prop('disabled', false);
             showAppAlert('error', 'No se pudo cambiar el agregado');
         });
+});
+
+// ---- 05-12-2026 (combos y tamaños): por categoría, cuántos hay que elegir y hasta cuántos en ESTE producto ----
+// Salen las categorías de los agregados del producto (y las que ya tienen regla). Mín. 0 = opcional; Máx. vacío = el general.
+function pintarReglasCat() {
+    var $b = $('#bloqueReglasCat');
+    if (!agOpc.reglas_disponibles) { $b.hide(); return; }
+    var reglas = agOpc.reglas || {}, ids = {}, orden = {};
+    $.each(agOpc.lista_categorias || [], function (i, c) { orden[c.id] = i; });
+    $.each(agFilas, function (i, f) { var c = Number(f.id_categoria) || 0; if (c > 0 && orden[c] !== undefined) ids[c] = true; });
+    $.each(reglas, function (c) { if (orden[Number(c)] !== undefined) ids[Number(c)] = true; });
+    var lista = $.map(ids, function (v, c) { return Number(c); }).sort(function (a, b) { return orden[a] - orden[b]; });
+    if (!lista.length) {
+        // Sin categorías en sus agregados: se explica cómo tenerlas (antes el bloque no aparecía y no se sabía que existía)
+        $('#listaReglasCat').html('<div class="agx-rc-txt">Para pedir un mínimo y un máximo por grupo (ej. <b>Proteínas hasta 2</b>, <b>Bebida 1</b>, '
+            + '<b>Acompañamiento obligatorio</b>), asigna una categoría a esos agregados en <b>Mantención &rsaquo; Categorías de agregados</b>. Después aparecen aquí.</div>');
+        $b.show();
+        return;
+    }
+    $('#listaReglasCat').html($.map(lista, function (c) {
+        var cat = $.grep(agOpc.lista_categorias, function (x) { return x.id === c; })[0], r = reglas[c] || { min: 0, max: 0 };
+        return '<div class="agx-rc" data-cat="' + c + '"><span class="agx-rc-nombre" title="' + escaparHtml(cat ? cat.nombre : '') + '">' + escaparHtml(cat ? cat.nombre : 'Categoría') + '</span>'
+            + '<label>Mín. <input type="number" min="0" max="20" class="form-control rc-min" value="' + (Number(r.min) || 0) + '" aria-label="Mínimo de ' + escaparHtml(cat ? cat.nombre : '') + '"></label>'
+            + '<label>Máx. <input type="number" min="0" max="20" class="form-control rc-max" value="' + (Number(r.max) > 0 ? Number(r.max) : '') + '" placeholder="—" aria-label="Máximo de ' + escaparHtml(cat ? cat.nombre : '') + '"></label>'
+            + '<span class="agx-rc-txt">' + textoReglaCat(r) + '</span></div>';
+    }).join(''));
+    $b.show();
+}
+function textoReglaCat(r) {
+    var mn = Number(r.min) || 0, mx = Number(r.max) || 0, gen = Number(agOpc.max_categoria) || 0;
+    if (mn > 0 && mx === mn) return mn === 1 ? 'Elige 1, obligatorio (al tocar otro se cambia)' : 'Elige ' + mn + ', obligatorio';
+    if (mn > 0 && mx > mn) return 'Elige de ' + mn + ' a ' + mx;
+    if (mn > 0) return 'Elige al menos ' + mn;
+    if (mx === 1) return 'Opcional, uno solo (al tocar otro se cambia)';
+    if (mx > 0) return 'Opcional, hasta ' + mx;
+    return agOpc.categorias && gen > 0 ? 'Opcional, hasta ' + gen + ' (general)' : 'Opcional';
+}
+$(document).on('change', '#listaReglasCat .rc-min, #listaReglasCat .rc-max', function () {
+    var $f = $(this).closest('.agx-rc'), c = Number($f.data('cat'));
+    var mn = Math.max(0, Math.min(20, parseInt($f.find('.rc-min').val(), 10) || 0)), mx = Math.max(0, Math.min(20, parseInt($f.find('.rc-max').val(), 10) || 0));
+    if (mx > 0 && mn > mx) { showAppAlert('error', 'El mínimo no puede ser mayor que el máximo'); pintarReglasCat(); return; }
+    $f.addClass('guardando').find('input').prop('disabled', true);
+    $.post(base_url + 'index.php/Productos/opcionesAgregados', { id_producto: $('#txtID').val(), accion: 'regla_cat', id_categoria: c, minimo: mn, maximo: mx }, null, 'json')
+        .done(function (r) {
+            agOpc.reglas = agOpc.reglas || {};
+            if (r.min || r.max) agOpc.reglas[c] = { min: r.min, max: r.max }; else delete agOpc.reglas[c];
+            toastr.success('Guardado', '', { timeOut: 1000 });
+        })
+        .fail(function (x) { showAppAlert('error', (x.responseJSON && x.responseJSON.error) || 'No se pudo guardar'); })
+        .always(function () { pintarReglasCat(); });
 });
 
 // ---- v1.35.1 (pedido del usuario): "Extras con cobro" del producto y categorías de agregados (cada uno solo si está

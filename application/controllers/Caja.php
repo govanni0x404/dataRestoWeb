@@ -11,6 +11,8 @@ class Caja extends CI_Controller
 	{
 		parent::__construct();
 		$this->load->model('Mcaja');
+		// 05-12-2026: la Caja web conoce los mínimos de agregados por categoría del producto: se exigen al vender
+		$this->Mcaja->exigirMinimos = true;
 	}
 
 	public function index()
@@ -148,7 +150,10 @@ class Caja extends CI_Controller
 				$cajas = $idSucursal ? $this->Mcontrolcaja->paraAbrir($this->idUsuario(), $idSucursal) : array();
 			}
 			// Solo las que no están en uso (sin turno abierto de otro usuario)
+			// 05-12-2026: ni las de un tótem (Herramientas > Integraciones > Tótem): esas las abre el tótem solo
+			$deTotem = $this->cajasDeTotem();
 			foreach ($cajas as $c) {
+				if (isset($deTotem[(int)$c['id']])) continue;
 				if ($c['ocupada_por'] !== '') $res['cajas_en_uso']++;
 				else $res['cajas_control'][] = $c;
 			}
@@ -177,9 +182,37 @@ class Caja extends CI_Controller
 			}
 			if (strlen($limpio) > 10) throw new Exception('El fondo de apertura es demasiado alto', 400);
 			$fondo = $limpio === '' ? 0 : (int)$limpio;
-			$this->Mcaja->abrirCaja($this->idUsuario(), $fondo, (int)$this->input->post('id_control_caja'));
+			// 05-12-2026: la caja de un tótem no se abre a mano (la abre el tótem con su usuario: Totem_resto::cajaTotem)
+			$idControl = (int)$this->input->post('id_control_caja');
+			$deTotem = $this->cajasDeTotem();
+			if ($idControl > 0 && isset($deTotem[$idControl])) {
+				throw new Exception('Esa caja es del tótem "' . $deTotem[$idControl] . '": la abre el tótem solo. Elige otra caja.', 409);
+			}
+			$this->Mcaja->abrirCaja($this->idUsuario(), $fondo, $idControl);
 			return array('ok' => true);
 		}, true);
+	}
+
+	/**
+	 * 05-12-2026: cajas de Control de cajas asignadas a un tótem vigente (Herramientas > Integraciones > Tótem):
+	 * id_control_caja => nombre del tótem. No se ofrecen ni se abren en la Caja. Sin la tabla de integraciones, ninguna.
+	 */
+	private function cajasDeTotem()
+	{
+		$res = array();
+		try {
+			$this->load->helper('tenant');
+			$db = get_tenant_db($this);
+			$hay = $db->query("SELECT to_regclass('public.integracion_web') IS NOT NULL AS hay");
+			$hay = $hay ? $hay->row() : null;
+			if (!$hay || ($hay->hay !== 't' && $hay->hay !== true)) return $res;
+			$q = $db->query("SELECT id_control_caja, nombre FROM integracion_web WHERE tipo = 'totem' AND activo IS TRUE AND revocado IS NULL
+				AND COALESCE(id_control_caja, 0) > 0");
+			foreach ($q ? $q->result() : array() as $r) $res[(int)$r->id_control_caja] = (string)$r->nombre;
+		} catch (Throwable $e) {
+			log_message('error', 'Caja: cajas de los tótems: ' . $e->getMessage());
+		}
+		return $res;
 	}
 
 	public function clientes()
@@ -230,6 +263,9 @@ class Caja extends CI_Controller
 			$body = json_decode($this->input->raw_input_stream, true);
 			if (!is_array($body)) throw new Exception('Datos de venta inválidos', 400);
 			unset($body['numero_atencion_externo'], $body['origen_web']);   // 04-12-2026: solo los pone la API del tótem
+			// 05-12-2026: pedido del tótem que se cobra (se enlaza la venta y queda en su auditoría)
+			$totemUuid = isset($body['totem_uuid']) && is_string($body['totem_uuid']) ? $body['totem_uuid'] : '';
+			unset($body['totem_uuid']);
 			$caja = $this->cajaRequerida();
 			// 19-11-2026: venta cobrada en la máquina POS: solo con el cobro aprobado, y una sola vez
 			$txPago = isset($body['pago_electronico_tx']) ? (string)$body['pago_electronico_tx'] : '';
@@ -247,6 +283,7 @@ class Caja extends CI_Controller
 				throw new Exception('La venta tiene un pago electrónico pendiente de aprobación en la máquina.', 409);
 			}
 			$r = $this->Mcaja->registrarVenta($caja, $this->idUsuario(), $this->idRol(), $body);
+			if ($totemUuid !== '' && empty($body['id_mesa'])) $this->totemCobrado($caja, $totemUuid, $r, $body);
 			if ($txPago !== '') {
 				try {
 					$this->Mpagoelectronico->marcarRegistrada($caja, $txPago, (int)$r['id_venta']);
@@ -397,6 +434,38 @@ class Caja extends CI_Controller
 		});
 	}
 
+	/**
+	 * 05-12-2026: pedidos del tótem (pestaña «Tótem» de la Caja; Totem_resto::pedidosCaja). todos=1: todos los de hoy; si no,
+	 * los pendientes. Solo los tótems de la sucursal de esta caja (o sin sucursal). activo = false: la pestaña no se muestra.
+	 */
+	public function totemPedidos()
+	{
+		$this->ejecutar(function () {
+			$this->load->helper('permisos_web');
+			if (modulo_apagado($this, 'Integraciones') !== null) {
+				return array('activo' => false, 'pedidos' => array(), 'pendientes' => 0, 'por_cobrar' => 0);
+			}
+			$caja = $this->cajaRequerida();
+			$suc = $this->Mcaja->sucursalCaja($caja);
+			$this->soltarSesion();
+			try {
+				$this->load->helper('tenant');
+				$this->load->library('Totem_resto');
+				$db = get_tenant_db($this);
+				$debug = $db->db_debug;
+				$db->db_debug = FALSE;
+				try {
+					return $this->totem_resto->pedidosCaja($db, (bool)$this->input->get('todos'), $suc);
+				} finally {
+					$db->db_debug = $debug;
+				}
+			} catch (Throwable $e) {
+				log_message('error', 'Caja: pedidos del tótem: ' . $e->getMessage());
+				return array('activo' => false, 'pedidos' => array(), 'pendientes' => 0, 'por_cobrar' => 0);
+			}
+		});
+	}
+
 	/** Lo guardado de un delivery pendiente, para cargarlo en la venta y cobrarlo. */
 	public function deliveryCobrar()
 	{
@@ -439,11 +508,13 @@ class Caja extends CI_Controller
 	public function kdsPedidos()
 	{
 		$this->ejecutar(function () {
+			$inactivo = array('directa' => array('activo' => false, 'pedidos' => array(), 'listos' => 0),
+				'mesas' => array('activo' => false, 'pedidos' => array(), 'listos' => 0));
+			$this->load->helper('permisos_web');
+			if (modulo_apagado($this, 'MonitorCocina') !== null) return $inactivo;
 			$caja = $this->cajaRequerida();
 			$suc = $this->Mcaja->sucursalCaja($caja);
 			$this->soltarSesion();
-			$inactivo = array('directa' => array('activo' => false, 'pedidos' => array(), 'listos' => 0),
-				'mesas' => array('activo' => false, 'pedidos' => array(), 'listos' => 0));
 			try {
 				$this->load->helper('tenant');
 				$this->load->library('Kds_resto');
@@ -466,6 +537,9 @@ class Caja extends CI_Controller
 	public function kdsReintentar()
 	{
 		$this->ejecutar(function () {
+			$this->load->helper('permisos_web');
+			$apagado = modulo_apagado($this, 'MonitorCocina');
+			if ($apagado !== null) throw new Exception($apagado, 409);
 			$this->cajaRequerida();
 			$this->load->helper('tenant');
 			$this->load->library('Kds_resto');
@@ -834,7 +908,11 @@ class Caja extends CI_Controller
 	{
 		$this->ejecutar(function () {
 			$this->load->model('Mventasespera');
-			return $this->Mventasespera->crear($this->cajaRequerida(), $this->idUsuario(), $this->cuerpoJson(), 'manual');
+			$caja = $this->cajaRequerida();
+			$b = $this->cuerpoJson();
+			$r = $this->Mventasespera->crear($caja, $this->idUsuario(), $b, 'manual');
+			$this->totemEnEspera($caja, $b, $r);   // 05-12-2026: un pedido del tótem sigue siendo el mismo pedido
+			return $r;
 		}, true);
 	}
 
@@ -844,7 +922,15 @@ class Caja extends CI_Controller
 		$this->ejecutar(function () {
 			$b = $this->cuerpoJson();
 			$this->load->model('Mventasespera');
-			return $this->Mventasespera->recuperar($this->cajaRequerida(), $this->idUsuario(), (int)($b['id'] ?? 0));
+			$r = $this->Mventasespera->recuperar($this->cajaRequerida(), $this->idUsuario(), (int)($b['id'] ?? 0));
+			// 05-12-2026: pedido del tótem (pago en caja): la pantalla pide justificación para quitar productos o anularlo
+			try {
+				$t = $this->totem_resto_db() ? $this->totem_resto->pedidoDeEspera($this->totemDb, (int)$r['id']) : null;
+				if ($t) $r['totem'] = $t;
+			} catch (Throwable $e) {
+				log_message('error', 'Caja::recuperarEspera: pedido del tótem de la espera ' . (int)$r['id'] . ': ' . $e->getMessage());
+			}
+			return $r;
 		}, true);
 	}
 
@@ -892,8 +978,123 @@ class Caja extends CI_Controller
 				throw new Exception('La venta pendiente es de otra empresa', 409);
 			}
 			$this->load->model('Mventasespera');
-			return $this->Mventasespera->salida($this->cajaRequerida(), $this->idUsuario(), $b);
+			$caja = $this->cajaRequerida();
+			$r = $this->Mventasespera->salida($caja, $this->idUsuario(), $b);
+			if (!empty($b['espera']) && is_array($b['espera']) && !empty($r['espera'])) $this->totemEnEspera($caja, $b['espera'], $r['espera']);
+			return $r;
 		}, true);
+	}
+
+	// ---------------- Pedido del tótem cargado en la venta: auditoría (05-12-2026, pedido de Carlos) ----------------
+	// Quitar o bajar productos del pedido pide justificación (totemQuitar) y vaciar la venta lo anula con justificación
+	// (totemAnular, con la clave de administrador si Configuraciones la pide para anular ventas en espera). Si vuelve a
+	// quedar en espera o se cobra, se enlaza (totemEnEspera, totemCobrado). Consultas > Auditoría del tótem.
+
+	private $totemDb = null;
+
+	/** Carga Totem_resto y la base de la empresa; false si la base no tiene el tótem. */
+	private function totem_resto_db()
+	{
+		$this->load->helper('tenant');
+		$this->load->library('Totem_resto');
+		if ($this->totemDb === null) $this->totemDb = get_tenant_db($this);
+		return $this->totem_resto->disponible($this->totemDb);
+	}
+
+	/** El pedido del tótem cargado en la venta de esta caja (su espera «recuperada» por esta caja y sin cobrar). */
+	private function pedidoTotemCargado($caja, $uuid)
+	{
+		$p = $this->totem_resto_db() ? $this->totem_resto->pedidoCargado($this->totemDb, $uuid) : null;
+		if (!$p) throw new Exception('Pedido del tótem no encontrado', 404);
+		if ($p['id_venta'] || $p['espera'] !== 'recuperada' || $p['id_caja_cierre'] !== (int)$caja->id_caja) {
+			throw new Exception('Este pedido del tótem ya no está cargado en esta caja: se cobró, se anuló o lo tiene otra caja.', 409);
+		}
+		return $p;
+	}
+
+	private function motivoTotem($m)
+	{
+		$m = trim(preg_replace('/\s+/u', ' ', (string)$m));
+		if (mb_strlen($m) < 5) throw new Exception('Escribe la justificación (al menos 5 caracteres).', 400);
+		return mb_substr($m, 0, 250);
+	}
+
+	/** Quitar o bajar un producto del pedido del tótem: queda con su justificación en la auditoría. */
+	public function totemQuitar()
+	{
+		$this->ejecutar(function () {
+			$b = $this->cuerpoJson();
+			$caja = $this->cajaRequerida();
+			$p = $this->pedidoTotemCargado($caja, $b['uuid'] ?? '');
+			$motivo = $this->motivoTotem($b['motivo'] ?? '');
+			$quitado = round((float)($b['quitado'] ?? 0), 3);
+			if ($quitado <= 0) throw new Exception('Nada que quitar', 400);
+			$this->load->model('Mventasespera');
+			$this->Mventasespera->eventoTotem($caja, $this->idUsuario(), 'totem_linea_quitada', array(
+				'id_venta_espera' => $p['id_venta_espera'], 'monto' => max(0, (int)round((float)($b['monto'] ?? 0))), 'unidades' => $quitado, 'motivo' => $motivo,
+				'detalle' => array('totem' => array('uuid' => $p['uuid'], 'numero' => $p['numero']), 'id_producto' => (int)($b['id_producto'] ?? 0),
+					'nombre' => mb_substr(trim((string)($b['nombre'] ?? '')), 0, 120), 'quitado' => $quitado,
+					'quedan' => max(0, round((float)($b['quedan'] ?? 0), 3))),
+			));
+			return array('ok' => true);
+		}, true);
+	}
+
+	/** Anular el pedido del tótem cargado en la venta (el cliente se arrepintió en la caja), con su justificación. */
+	public function totemAnular()
+	{
+		$this->ejecutar(function () {
+			$b = $this->cuerpoJson();
+			$caja = $this->cajaRequerida();
+			$p = $this->pedidoTotemCargado($caja, $b['uuid'] ?? '');
+			$motivo = $this->motivoTotem($b['motivo'] ?? '');
+			$this->Mcaja->autorizarAnulacionEspera($this->idUsuario(), $this->idRol(), $b['autorizacion'] ?? null);
+			$this->load->model('Mventasespera');
+			return $this->Mventasespera->anularRecuperada($caja, $this->idUsuario(), $p['id_venta_espera'], $motivo,
+				array('uuid' => $p['uuid'], 'numero' => $p['numero'], 'totem' => $p['totem']));
+		}, true);
+	}
+
+	/** El pedido del tótem cargado en la venta volvió a quedar en espera: la nueva espera es la del mismo pedido. Nunca falla. */
+	private function totemEnEspera($caja, $p, $nueva)
+	{
+		$uuid = isset($p['totem']['uuid']) && is_string($p['totem']['uuid']) ? $p['totem']['uuid'] : '';
+		if ($uuid === '' || empty($nueva['id'])) return;
+		try {
+			if (!$this->totem_resto_db()) return;
+			$t = $this->totem_resto->pedidoCargado($this->totemDb, $uuid);
+			if (!$t || $t['id_venta'] || $t['espera'] !== 'recuperada' || $t['id_venta_espera'] === (int)$nueva['id']) return;
+			$this->totem_resto->enlazarEspera($this->totemDb, $uuid, (int)$nueva['id']);
+			$this->load->model('Mventasespera');
+			$this->Mventasespera->eventoTotem($caja, $this->idUsuario(), 'totem_en_espera', array('id_venta_espera' => (int)$nueva['id'],
+				'detalle' => array('totem' => array('uuid' => $uuid, 'numero' => $t['numero']), 'anterior' => $t['id_venta_espera'],
+					'nombre' => (string)($nueva['nombre'] ?? ''))));
+		} catch (Throwable $e) {
+			log_message('error', 'Caja: pedido del tótem ' . $uuid . ' vuelto a la espera ' . (int)$nueva['id'] . ': ' . $e->getMessage());
+		}
+	}
+
+	/** Se cobró el pedido del tótem: se enlaza la venta y queda lo pedido contra lo cobrado. Nunca falla (la venta ya está). */
+	private function totemCobrado($caja, $uuid, $r, $body)
+	{
+		try {
+			if (!$this->totem_resto_db()) return;
+			$p = $this->totem_resto->pedidoCargado($this->totemDb, $uuid);
+			if (!$p || $p['id_venta'] || $p['espera'] !== 'recuperada') return;
+			$this->totem_resto->marcarCobrado($this->totemDb, $uuid, (int)$r['id_venta']);
+			$cant = array();
+			foreach ((array)($body['detalle'] ?? array()) as $l) {
+				$id = (int)($l['id_producto'] ?? 0);
+				if ($id > 0) $cant[(string)$id] = ($cant[(string)$id] ?? 0) + (float)($l['cantidad'] ?? 0);
+			}
+			$this->load->model('Mventasespera');
+			$this->Mventasespera->eventoTotem($caja, $this->idUsuario(), 'totem_cobrado', array('id_venta_espera' => $p['id_venta_espera'],
+				'monto' => (int)$r['total'], 'detalle' => array('totem' => array('uuid' => $uuid, 'numero' => $p['numero']), 'id_venta' => (int)$r['id_venta'],
+					'folio' => (int)($r['folio'] ?? 0), 'pedido' => (int)$p['total'], 'cobrado' => (int)$r['total'], 'cantidades' => $cant,
+					'descuento' => (float)($body['descuento'] ?? 0))));
+		} catch (Throwable $e) {
+			log_message('error', 'Caja::vender: venta ' . (int)($r['id_venta'] ?? 0) . ' del pedido del tótem ' . $uuid . ' sin enlazar: ' . $e->getMessage());
+		}
 	}
 
 	/** Eventos de auditoría que informa la pantalla: venta vaciada y productos de mesa no enviados que se descartan. */
