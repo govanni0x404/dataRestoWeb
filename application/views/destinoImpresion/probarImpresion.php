@@ -15,7 +15,7 @@ $__flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON
 </script>
 <script src="<?php echo base_url() ?>assets/js/impresion-local/LocalPrintClient.js?v=2"></script>
 <script src="<?php echo base_url() ?>assets/js/impresion-local/printerJob.js?v=1"></script>
-<script src="<?php echo base_url() ?>assets/js/impresion-local/impresionLocal.js?v=3"></script>
+<script src="<?php echo base_url() ?>assets/js/impresion-local/impresionLocal.js?v=4"></script>
 <script>
 	(function () {
 		var USUARIO = <?php echo json_encode($usuario, $__flags); ?>, EMPRESA = <?php echo json_encode($empresa, $__flags); ?>;
@@ -99,7 +99,7 @@ $__flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON
 		function leerDestino() {
 			return {
 				nombre: $.trim($('#nombreDestinoDeImpresion').val()) || 'SIN NOMBRE',
-				ruta_windows: $.trim($('#RutaWindowsImpresora').val()), ip: $.trim($('#rutaImpresora').val()), puerto: parseInt($('#PuertoImpresora').val(), 10) || 0
+				ruta_windows: $.trim($('#RutaWindowsImpresora').val()), ip: $.trim($('#rutaImpresora').val()), puerto: $.trim($('#PuertoImpresora').val())
 			};
 		}
 		window.probarImagenLocal = async function () {
@@ -117,16 +117,21 @@ $__flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON
 					['DATA URL', dataUrl],
 					['BASE64', dataUrl.slice(dataUrl.indexOf(',') + 1)]
 				];
-				var res = [];
+				var res = [], enviadas = 0;
 				for (var i = 0; i < formas.length; i++) {
 					try {
 						await ImpresionLocal.imprimir(destino, hojaImagen(i + 1, formas[i][0], formas[i][1]));
+						enviadas++;
 						res.push('Imagen ' + (i + 1) + ' (' + formas[i][0] + '): enviada');
 					} catch (e) {
 						res.push('Imagen ' + (i + 1) + ' (' + formas[i][0] + '): ' + ImpresionLocal.mensaje(e));
 					}
 				}
-				aviso('success', res.join('<br>') + '<br>Mira en el papel cuál imagen salió completa.', 'Prueba de imagen');
+				if (enviadas) {
+					aviso(enviadas === formas.length ? 'success' : 'warning', res.join('<br>') + '<br>Mira en el papel cuál imagen salió completa.', 'Prueba de imagen');
+				} else {
+					aviso('error', res.join('<br>'), 'No se pudo imprimir la imagen de prueba');
+				}
 			} catch (e) {
 				aviso('error', esc(e && e.message ? e.message : e), 'No se pudo probar la imagen');
 			} finally {
@@ -138,10 +143,7 @@ $__flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON
 		window.probarImpresionLocal = async function () {
 			if (probando) return;
 			if (!window.ImpresionLocal || !window.PrinterJob) { aviso('error', 'No se cargó el cliente de impresión local. Recarga la página.'); return; }
-			var destino = {
-				nombre: $.trim($('#nombreDestinoDeImpresion').val()) || 'SIN NOMBRE',
-				ruta_windows: $.trim($('#RutaWindowsImpresora').val()), ip: $.trim($('#rutaImpresora').val()), puerto: parseInt($('#PuertoImpresora').val(), 10) || 0
-			};
+			var destino = leerDestino();
 			if (!destino.ruta_windows && !(ImpresionLocal.esIp(destino.ip) && destino.puerto > 0)) { aviso('error', 'Indica la ruta para Windows o la IP y el puerto de la impresora.'); return; }
 			var $b = $('#btnProbarImpresion'), html = $b.html();
 			probando = true;

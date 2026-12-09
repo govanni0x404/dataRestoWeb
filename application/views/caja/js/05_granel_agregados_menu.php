@@ -372,7 +372,7 @@
 			return r;
 		}
 		/** Si este agregado (sin marcar) entraría como extra con lo ya marcado */
-		function seriaExtra(p, cl, a) { var max = maxAg(p); return max >= 0 && cl.gratis >= max; }
+		function seriaExtra(p, cl) { var max = maxAg(p); return max >= 0 && cl.gratis >= max; }
 		/** Si la categoría de este agregado ya llegó a su máximo */
 		function categoriaLlena(p, cl, a) { var c = categoriaAg(a, p), lc = limiteCategoriaAg(p, c); return lc > 0 && (cl.porCat[c] || 0) >= lc; }
 		function puedeSumarExtra(p, cl) { var mx = Number(cfgAg().max_extras_agregados) || 0; return modoExtrasAg(p) && (mx === 0 || cl.extras < mx); }
@@ -387,10 +387,6 @@
 				return 'En ' + (g0 ? g0.nombre : 'esta categoría') + ' se pueden elegir hasta ' + lc + ': quita uno para elegir otro';
 			}
 			if (modoExtrasAg(p)) return 'Ya se sumaron ' + plural(Number(cfgAg().max_extras_agregados) || 0, 'agregado') + ' extra, el máximo: quita uno para elegir otro';
-			if (lc > 0 && (cl.porCat[c] || 0) >= lc) {
-				var g = $.grep((catalogo.categorias_agregados || []), function (x) { return x.id === c; })[0];
-				return 'En ' + (g ? g.nombre : 'esta categoría') + ' se pueden elegir hasta ' + lc + ': quita uno para elegir otro';
-			}
 			return 'Este producto permite elegir hasta ' + plural(max, 'agregado') + ': quita uno para elegir otro';
 		}
 		function limitarAgregados() {
@@ -399,7 +395,7 @@
 			var cl = clasificarAgregados(p, agOrden), extraOk = puedeSumarExtra(p, cl), modo = modoExtrasAg(p), max = maxAg(p), uno = unoSoloAg(p);
 			$('#listaAgregados .chk-agregado').each(function () {
 				var a = agregado(Number(this.value)), $it = $(this).closest('.ag-item');
-				var esExtra = this.checked ? !!cl.extra[a.id_agregado] : seriaExtra(p, cl, a);
+				var esExtra = this.checked ? !!cl.extra[a.id_agregado] : seriaExtra(p, cl);
 				// 05-12-2026: en una categoría de «elige 1» del producto no se bloquea: se cambia la elección
 				var catLlena = !this.checked && categoriaLlena(p, cl, a) && !unoPorCategoriaAg(p, categoriaAg(a, p));
 				if (catLlena) esExtra = false;   // la categoría llena es un tope: no se ofrece como extra
@@ -462,7 +458,7 @@
 					});
 				}
 				var cl = clasificarAgregados(p, agOrden);
-				if (categoriaLlena(p, cl, agregado(id)) || (seriaExtra(p, cl, agregado(id)) && !puedeSumarExtra(p, cl))) {
+				if (categoriaLlena(p, cl, agregado(id)) || (seriaExtra(p, cl) && !puedeSumarExtra(p, cl))) {
 					this.checked = false;
 					toastr.warning(motivoBloqueoAgregado(id));
 					return;

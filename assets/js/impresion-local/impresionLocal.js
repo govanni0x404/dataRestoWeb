@@ -31,6 +31,11 @@
 		t = String(t || '').trim();
 		return /^(\d{1,3}\.){3}\d{1,3}$/.test(t) && t.split('.').every(function (n) { return Number(n) <= 255; });
 	}
+	function puertoTcp(valor) {
+		var texto = String(valor == null ? '' : valor).trim();
+		var puerto = Number(texto);
+		return /^\d+$/.test(texto) && puerto >= 1 && puerto <= 65535 ? puerto : 0;
+	}
 	/** Ancho del papel por el nombre de la impresora (como mipdv_web: 58 si el nombre lo dice, si no 80) */
 	function anchoMm(nombre) {
 		var s = String(nombre || '').toLowerCase();
@@ -108,7 +113,7 @@
 
 	/** Conexión de PrinterJob para el destino: impresora de Windows de este equipo o IP y puerto */
 	function conexion(destino) {
-		var ruta = String(destino.ruta_windows || '').trim(), ip = String(destino.ip || '').trim(), puerto = parseInt(destino.puerto, 10) || 0;
+		var ruta = String(destino.ruta_windows || '').trim(), ip = String(destino.ip || '').trim(), puerto = puertoTcp(destino.puerto);
 		var buscado = nombreImpresora(ruta).toLowerCase(), completa = ruta.replace(/\//g, '\\').toLowerCase();
 		var buscar = function (lista) {
 			return (lista || []).filter(function (i) {
@@ -124,8 +129,22 @@
 			if (lista && buscado) {
 				var hallada = buscar(lista);
 				if (hallada) {
-					return { job: { tipo_conexion: hallada.tipo_conexion || 'usb', dispositivo: hallada.nombre, ip: hallada.ip, puerto: hallada.puerto },
-						impresora: hallada.nombre, nombre: hallada.nombre };
+					var tipo = hallada.tipo_conexion || 'usb';
+					var job = { tipo_conexion: tipo, dispositivo: hallada.nombre, ip: hallada.ip, puerto: hallada.puerto };
+					if (tipo === 'red' || tipo === 'ethernet') {
+						// «puerto» identifica el puerto de Windows. Para TCP el agente devuelve «puerto_tcp».
+						var ipDetectada = String(hallada.ip || '').trim();
+						var ipRed = ipDetectada || (esIp(ip) ? ip : '');
+						if (ipRed) {
+							job.tipo_conexion = 'ethernet';
+							job.ip = ipRed;
+							job.puerto = (ip === ipRed && puerto) || puertoTcp(hallada.puerto_tcp) || puertoTcp(hallada.puerto) || 9100;
+						} else {
+							// Windows puede imprimir por nombre en una impresora WSD que no expone la IP.
+							job = { tipo_conexion: 'usb', dispositivo: hallada.nombre };
+						}
+					}
+					return { job: job, impresora: hallada.nombre, nombre: hallada.nombre };
 				}
 			}
 			if (esIp(ip) && puerto > 0) return { job: { tipo_conexion: 'ethernet', ip: ip, puerto: puerto }, impresora: ip + ':' + puerto, nombre: ruta };

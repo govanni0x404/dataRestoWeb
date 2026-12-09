@@ -88,7 +88,7 @@ $copias = !empty($cedible) ? array('', 'CEDIBLE') : array('');
 
 		<div>Fecha: <?php echo $h($v->fecha_texto); ?></div>
 		<div>Cajero: <?php echo $h($v->nombre_usuario); ?></div>
-		<?php if (!empty($v->numero_atencion_web)) : ?><div style="font-size: 1.4em; font-weight: 700; text-align: center">Atención <?php echo $h($v->numero_atencion_web); ?></div><?php endif; ?>
+		<?php if (!empty($v->imprimir_numero_atencion_web) && !empty($v->numero_atencion_web)) : ?><div style="font-size: 1.4em; font-weight: 700; text-align: center">Atención <?php echo $h($v->numero_atencion_web); ?></div><?php endif; ?>
 		<?php if (!empty($v->nombre_retira)) : ?><div style="font-size: 1.25em; font-weight: 700">Retira: <?php echo $h($v->nombre_retira); ?></div><?php endif; ?>
 		<?php if ($v->rut) : ?>
 			<div>Cliente: <?php echo $h($v->nombre_cliente); ?></div>

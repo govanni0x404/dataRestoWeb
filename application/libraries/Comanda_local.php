@@ -64,7 +64,7 @@ class Comanda_local
 			$this->grande('N. ' . $venta->folio, $W2);
 		}
 		// 04-12-2026: número de atención del día (venta directa y tótem)
-		if ($venta && !empty($venta->numero_atencion_web)) $this->grande('ATENCION ' . $venta->numero_atencion_web, $W2);
+		if ($venta && !empty($venta->imprimir_numero_atencion_web) && !empty($venta->numero_atencion_web)) $this->grande('ATENCION ' . $venta->numero_atencion_web, $W2);
 		// Quien retira el pedido (venta directa)
 		if ($venta && !empty($venta->nombre_retira)) $this->grande('RETIRA: ' . mb_strtoupper($venta->nombre_retira), $W2);
 		// 18-11-2026: delivery: dirección, referencia y teléfono (para el repartidor)
@@ -167,7 +167,7 @@ class Comanda_local
 			$this->dibujo(mb_strtoupper((string)$venta->nombre_tdocumento), $T['doc']);
 			$this->dibujo('N° ' . $venta->folio, $T['doc']);
 		}
-		if ($venta && !empty($venta->numero_atencion_web)) $this->dibujo('ATENCIÓN ' . $venta->numero_atencion_web, $T['mesa']);   // 04-12-2026
+		if ($venta && !empty($venta->imprimir_numero_atencion_web) && !empty($venta->numero_atencion_web)) $this->dibujo('ATENCIÓN ' . $venta->numero_atencion_web, $T['mesa']);   // 04-12-2026
 		if ($venta && !empty($venta->nombre_retira)) $this->dibujo('RETIRA: ' . mb_strtoupper($venta->nombre_retira), $T['retira']);
 		// Delivery: dirección, referencia y teléfono (para el repartidor)
 		foreach ((array)$entrega as $t) $this->dibujo($t, $T['entrega'], 'left');

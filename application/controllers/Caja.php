@@ -1486,28 +1486,29 @@ class Caja extends CI_Controller
 			$principal = isset($destinos[$pid]) ? ($caja ? $caja : $destinos[$pid]) : null;
 			$segundo = isset($rutas['segundo'][$pid]) ? $rutas['segundo'][$pid] : null;
 			if ($segundo && $principal && $segundo['id'] === $principal['id']) $segundo = null;
-			// Agregados con su propio destino: salen aparte; en la comanda del producto quedan con dónde salen
+			// Cada destino recibe las indicaciones de los agregados que prepara.
+			// Los agregados preparados en otro lado se omiten de la hoja del producto.
 			$propios = array();
-			$agregadosLinea = array();
+			$rutasAgregados = array();
 			foreach ($l['agregados'] as $a) {
 				$k = Mcaja::nombreAgregadoComanda($a);
 				$r = isset($rutas['agregados'][$pid][$k]) ? $rutas['agregados'][$pid][$k] : null;
-				$enOtro = $r && (!$principal || $r['destino']['id'] !== $principal['id']);
-				if ($enOtro) $propios[] = array($a, $r);
-				$agregadosLinea[] = $enOtro ? $a . ' (sale en ' . $r['destino']['nombre'] . ')' : $a;
+				$rutasAgregados[] = array('texto' => $a, 'ruta' => $r);
+				if ($r && (!$principal || $r['destino']['id'] !== $principal['id'])
+					&& (!$segundo || $r['destino']['id'] !== $segundo['id'])) $propios[] = array($a, $r);
 			}
-			$base = $l;
-			$base['agregados'] = $agregadosLinea;
-			$tambien = function ($d) use ($base, $texto) {
-				$x = $base;
-				$x['nota'] = $texto(trim($base['nota'] . ' (también sale en ' . $d['nombre'] . ')'), 200);
-				return $x;
-			};
-			if ($principal) $agregar($principal, $segundo ? $tambien($segundo) : $base);
-			if ($segundo) $agregar($segundo, $principal ? $tambien($principal) : $base);
+			foreach (array_filter(array($principal, $segundo)) as $d) {
+				$base = $l;
+				$base['agregados'] = array();
+				foreach ($rutasAgregados as $a) {
+					$r = $a['ruta'];
+					if (!$r || $r['destino']['id'] === $d['id']) $base['agregados'][] = $a['texto'];
+				}
+				$agregar($d, $base);
+			}
 			foreach ($propios as $p) {
 				$agregar($p[1]['destino'], array('id_producto' => $p[1]['id_producto'], 'nombre' => $p[0], 'cantidad' => $l['cantidad'],
-					'agregados' => array(), 'nota' => $texto('Para: ' . $l['nombre'], 200)));
+					'agregados' => array(), 'nota' => ''));
 			}
 		}
 		$idVenta = isset($datos['id_venta']) ? (int)$datos['id_venta'] : 0;

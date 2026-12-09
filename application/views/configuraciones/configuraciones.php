@@ -264,6 +264,10 @@ En la Caja las salsas y los extras siempre son opcionales."); ?></div>
                                                 </div>
                                                 <!-- 18-11-2026: se quitaron "Imprimir documentos en el equipo de la caja" y "con el diseño de la página":
                                                      todos los locales imprimen por el agente (impresionWeb.exe) y como imagen, siempre encendidas -->
+                                                <?php if (array_key_exists('imprimir_numero_atencion_web', $config)) : ?>
+                                                <div class="cfg-fila"><label><input type="checkbox" name="imprimir_numero_atencion_web" value="1" <?php echo in_array($config['imprimir_numero_atencion_web'] ?? null, array(true, 't', 1, '1'), true) ? 'checked' : ''; ?>> Imprimir número de atención</label><?php cfg_info("Muestra Atención 1, Atención 2, etc. en boletas, comprobantes y comandas de venta directa y del tótem.
+Desmarcada, el número queda oculto en las impresiones. También se aplica al volver a imprimir ventas anteriores."); ?></div>
+                                                <?php endif; ?>
                                                 <?php if (array_key_exists('impresion_texto_web', $config)) : ?>
                                                 <!-- v1.40.0 (pedido del usuario): para el local que reclame que imprime lento -->
                                                 <div class="cfg-fila"><label><input type="checkbox" name="impresion_texto_web" value="1" <?php echo in_array($config['impresion_texto_web'] ?? null, array(true, 't', 1, '1'), true) ? 'checked' : ''; ?>> Imprimir en modo texto (más rápido)</label><?php cfg_info("Sin marcar (lo normal): boletas, precuentas y comandas salen como imagen, con el diseño de la página (letra grande, recuadros).\nMarcada: salen en texto, directo al agente de impresión. Es más rápido, pero con letra normal o alta (sin letra grande ni recuadros).\nÚsala solo si el local reclama que imprime lento."); ?></div>

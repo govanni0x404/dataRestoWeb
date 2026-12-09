@@ -53,7 +53,7 @@ class Comanda_impresion
 			$b .= $centro . $this->t((string)$venta->nombre_tdocumento) . "\n";
 		}
 		// 04-12-2026: número de atención del día (venta directa y tótem)
-		if ($venta && !empty($venta->numero_atencion_web)) $b .= $centro . $doble . $this->t('ATENCION ' . $venta->numero_atencion_web) . $normal . "\n";
+		if ($venta && !empty($venta->imprimir_numero_atencion_web) && !empty($venta->numero_atencion_web)) $b .= $centro . $doble . $this->t('ATENCION ' . $venta->numero_atencion_web) . $normal . "\n";
 		// Quien retira el pedido (venta directa, 12-11-2026)
 		if ($venta && !empty($venta->nombre_retira)) $b .= $centro . $doble . $this->envolver('RETIRA: ' . mb_strtoupper($venta->nombre_retira), $W / 2) . $normal;
 		// 18-11-2026: delivery: dirección, referencia y teléfono (para el repartidor)

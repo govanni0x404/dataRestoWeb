@@ -144,15 +144,34 @@ $nPrin = mb_strtoupper($productos[$idPrin]['nombre_producto']);
 $nSalsa = mb_strtoupper($productos[$idSalsa]['nombre_producto']);
 $nNormal = mb_strtoupper($productos[$idNormal]['nombre_producto']);
 revisar('salen tres hojas: COCINA, PARRILLA y BARRA', isset($h['COCINA'], $h['PARRILLA'], $h['BARRA']) && count($h) === 3, implode(', ', array_keys($h)));
-revisar('COCINA: el producto con su nota y "también sale en PARRILLA"', strpos($h['COCINA'] ?? '', $nPrin) !== false
-	&& mb_stripos($h['COCINA'] ?? '', 'BIEN COCIDO') !== false && mb_stripos($h['COCINA'] ?? '', 'también sale en PARRILLA') !== false, $h['COCINA'] ?? '');
-revisar('COCINA: el agregado anotado "sale en BARRA"', mb_stripos($h['COCINA'] ?? '', 'sale en BARRA') !== false);
+revisar('COCINA: el producto conserva su nota sin avisos de otros destinos', strpos($h['COCINA'] ?? '', $nPrin) !== false
+	&& mb_stripos($h['COCINA'] ?? '', 'BIEN COCIDO') !== false && mb_stripos($h['COCINA'] ?? '', 'sale en') === false, $h['COCINA'] ?? '');
+revisar('COCINA: se omite el agregado preparado en BARRA', strpos($h['COCINA'] ?? '', $nSalsa) === false
+	&& mb_stripos($h['COCINA'] ?? '', 'picante') === false);
 revisar('COCINA: el producto sin nada marcado sale solo ahí', strpos($h['COCINA'] ?? '', $nNormal) !== false
 	&& strpos($h['PARRILLA'] ?? '', $nNormal) === false && strpos($h['BARRA'] ?? '', $nNormal) === false);
-revisar('PARRILLA: el mismo producto, 2 unidades, con "también sale en COCINA"', strpos($h['PARRILLA'] ?? '', '2 x ' . $nPrin) !== false
-	&& mb_stripos($h['PARRILLA'] ?? '', 'también sale en COCINA') !== false, $h['PARRILLA'] ?? '');
-revisar('BARRA: la SALSA, 2 unidades, con su mensaje y para qué producto es', strpos($h['BARRA'] ?? '', '2 x ' . $nSalsa) !== false
-	&& mb_stripos($h['BARRA'] ?? '', 'picante') !== false && mb_stripos($h['BARRA'] ?? '', 'Para: ' . $nPrin) !== false, $h['BARRA'] ?? '');
+revisar('PARRILLA: el mismo producto sin el agregado preparado en BARRA', strpos($h['PARRILLA'] ?? '', '2 x ' . $nPrin) !== false
+	&& strpos($h['PARRILLA'] ?? '', $nSalsa) === false && mb_stripos($h['PARRILLA'] ?? '', 'picante') === false
+	&& mb_stripos($h['PARRILLA'] ?? '', 'sale en') === false, $h['PARRILLA'] ?? '');
+revisar('BARRA: la SALSA, 2 unidades, con su mensaje y sin referencia al producto', strpos($h['BARRA'] ?? '', '2 x ' . $nSalsa) !== false
+	&& mb_stripos($h['BARRA'] ?? '', 'picante') !== false && mb_stripos($h['BARRA'] ?? '', $nPrin) === false && mb_stripos($h['BARRA'] ?? '', 'Para:') === false, $h['BARRA'] ?? '');
+
+// El envío al agente local debe conservar la misma separación que la comanda HTML.
+foreach (array(0, 1) as $dibujada) {
+    pedir(BASE . '/Configuraciones/guardar', array('comanda_dibujada_web' => (string)$dibujada));
+    list($c, $b) = pedir(BASE . '/Caja/comandaLocal', array('comanda_id' => $comandaId));
+    $local = array();
+    foreach (json($b)['comandas'] ?? array() as $g) {
+        $local[$g['destino']['nombre']] = json_encode($g['operaciones'], JSON_UNESCAPED_UNICODE);
+    }
+    revisar('agente local: agregado solo en BARRA, letra dibujada ' . $dibujada,
+        $c === 200 && isset($local['COCINA'], $local['PARRILLA'], $local['BARRA'])
+        && mb_stripos($local['COCINA'], 'picante') === false && mb_stripos($local['PARRILLA'], 'picante') === false
+        && mb_stripos($local['COCINA'], $nSalsa) === false && mb_stripos($local['PARRILLA'], $nSalsa) === false
+        && mb_stripos($b, 'sale en') === false, substr($b, 0, 200));
+    revisar('agente local: BARRA recibe el mensaje sin referencia al producto, letra dibujada ' . $dibujada,
+        mb_stripos($local['BARRA'] ?? '', 'picante') !== false && mb_stripos($local['BARRA'] ?? '', $nPrin) === false && mb_stripos($local['BARRA'] ?? '', 'Para:') === false);
+}
 
 echo "Pantalla de cocina:\n";
 list(, $b) = pedir(BASE . '/Configuraciones/guardar', array('usar_cocina_web' => '1'));

@@ -1957,6 +1957,7 @@ class Mcaja extends CI_Model
 
 		// Venta sin cliente elegido (cliente público / 66.666.666-6): no se imprimen sus datos
 		$config = $this->configuracion($db);
+		$v->imprimir_numero_atencion_web = !empty($config['imprimir_numero_atencion']);
 		// Copia cedible: factura electrónica emitida y vendida con crédito de confianza
 		$conCredito = false;
 		foreach ($pagos as $pg) {
@@ -6608,6 +6609,7 @@ class Mcaja extends CI_Model
 			'cierre_sin_mesas_abiertas_web' => 'cierre_sin_mesas',
 			// v1.60.0: comandas en texto con letra dibujada (migración 20261202120000; sin la columna = la comanda de texto de siempre)
 			'comanda_dibujada_web' => 'comanda_dibujada',
+			'imprimir_numero_atencion_web' => 'imprimir_numero_atencion',
 			// v1.61.0: no cerrar la caja con documentos pendientes de envío al SII (migración 20261202150000; sin la columna = se cierra igual)
 			'cierre_sin_dte_pendiente_web' => 'cierre_sin_dte',
 		);

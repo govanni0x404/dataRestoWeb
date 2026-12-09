@@ -456,7 +456,7 @@
 
 		// ---- Forma de pago elegida (columna izquierda) y monto a cargar (columna derecha) ----
 		var fpagoSel = null;
-		function faltaPagar() { return Math.max(0, totalAPagar() - sumaPagos(null)); }
+		function faltaPagar() { return Math.max(0, totalAPagar() - sumaPagos()); }
 		function elegirFpago(id) {
 			fpagoSel = id;
 			var f = fpago(id);
@@ -493,10 +493,6 @@
 			else pagos.push({ id_fpago: id, monto: monto });
 		}
 
-		// Para sugerir otra forma, las que ya tienen un pago siguen disponibles para elegirlas otra vez.
-		function fpagoUsada(id) {
-			return $.grep(pagos, function (p) { return p.id_fpago === id && p.monto > 0 && !fpago(id).cortesia; }).length > 0;
-		}
 		$('#btnAgregarPago').on('click', function () {
 			var campo = $('#montoPago')[0];
 			var cortesia = fpago(fpagoSel).cortesia;
@@ -504,22 +500,13 @@
 			agregarPago(fpagoSel, cortesia ? 0 : campo.valueAsNumber);
 			campo.value = '';
 			renderPagos();
-			if (!cortesia && faltaPagar() > 0) {
-				var libre = null;
-				$('#botonesFpago .btn').each(function () {
-					var id = $(this).data('id');
-					if (!libre && !fpago(id).cortesia && !fpagoUsada(id)) libre = id;
-				});
-				if (libre) elegirFpago(libre);
-			}
 			if (!$('#btnConfirmarPago').prop('disabled')) $('#btnConfirmarPago').focus();
 			else $('#montoPago').focus().select();
 		});
 
-		// Suma de los pagos, sin contar la fila "excepto"
-		function sumaPagos(excepto) {
+		function sumaPagos() {
 			var suma = 0;
-			$.each(pagos, function (i, p) { if (p !== excepto) suma += p.monto; });
+			$.each(pagos, function (i, p) { suma += p.monto; });
 			return suma;
 		}
 
@@ -531,7 +518,7 @@
 				pagos = [{ id_fpago: f.id_fpago, monto: totales().total }];
 			} else {
 				pagos = $.grep(pagos, function (p) { return !fpago(p.id_fpago).cortesia && p.monto > 0; });
-				var sobra = sumaPagos(null) - totalAPagar();
+				var sobra = sumaPagos() - totalAPagar();
 				if (sobra > 0) {
 					// Lo cargado ya pasa del total: se rebaja hasta dejarlo exacto, empezando por el último pago
 					for (var i = pagos.length - 1; i >= 0 && sobra > 0; i--) {
@@ -569,11 +556,7 @@
 			var prop = esCortesia() ? 0 : propina;
 			$('#pagoTotal').text(fmt(total));
 			$('#pagoTotalDetalle').text(prop > 0 ? 'Venta ' + fmt(totales().total) + ' + propina ' + fmt(prop) : '');
-			var pagado = 0, efectivo = 0;
-			$.each(pagos, function (i, p) {
-				pagado += p.monto;
-				if (fpago(p.id_fpago).efectivo) efectivo += p.monto;
-			});
+			var pagado = sumaPagos();
 			var vuelto = Math.max(0, pagado - total);
 			var falta = Math.max(0, total - pagado);
 			$('#pagoTotalConPropina').text(fmt(total));
