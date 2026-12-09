@@ -206,7 +206,7 @@
 					if (o) detalle.push('<span class="del-menu">+ ' + (e.cantidad > 1 ? e.cantidad + ' ' : '') + esc(o.nombre) + (o.adicional ? ' <b>+' + fmt(o.adicional * e.cantidad) + '</b>' : '')
 						+ (e.nota ? ' <i>» ' + esc(e.nota) + '</i>' : '') + '</span>');   // v1.39.7: su comentario
 				});
-				if (menuDe(l.id_producto) && !(l.menu && l.menu.length)) detalle.push('<span class="text-danger">Falta elegir los productos del menú</span>');
+				if (menuDe(l.id_producto) && !(l.menu && l.menu.length)) detalle.push('<span class="text-danger">Falta elegir los productos ' + (menuDe(l.id_producto).promo ? 'de la promo' : 'del menú') + '</span>');   // v1.69.2
 				// v1.25.0: lo armado de la promo de sushi
 				var suD = sushiDe(l.id_producto);
 				if (suD && l.sushi) {
@@ -222,7 +222,7 @@
 						});
 					});
 				} else if (suD) detalle.push('<span class="text-danger">Falta armar ' + (suEsRol(suD) ? 'los rolls' : 'las piezas') + ' de la promo</span>');
-				var nombre = tieneOpciones(l.id_producto) ? '<a href="#" class="editar" title="' + (sushiDe(l.id_producto) ? (suEsRol(sushiDe(l.id_producto)) ? 'Cambiar los rolls de la promo' : 'Cambiar las piezas de la promo') : menuDe(l.id_producto) ? 'Cambiar lo elegido del menú' : 'Cambiar agregados / indicaciones') + '">' + esc(l.nombre) + '</a>' : esc(l.nombre);
+				var nombre = tieneOpciones(l.id_producto) ? '<a href="#" class="editar" title="' + (sushiDe(l.id_producto) ? (suEsRol(sushiDe(l.id_producto)) ? 'Cambiar los rolls de la promo' : 'Cambiar las piezas de la promo') : menuDe(l.id_producto) ? (menuDe(l.id_producto).promo ? 'Cambiar lo elegido de la promo' : 'Cambiar lo elegido del menú') : 'Cambiar agregados / indicaciones') + '">' + esc(l.nombre) + '</a>' : esc(l.nombre);
 				// Mensaje para la comanda: disponible en cualquier producto, tenga o no mensajes predefinidos
 				nombre += ' <a href="#" class="editar caja-btn-mensaje' + (l.nota ? ' con-mensaje' : '') + '" title="' + (l.nota ? 'Editar mensaje para la comanda' : 'Agregar mensaje para la comanda') + '"><i class="fa fa-commenting-o"></i></a>';
 				var prod = producto(l.id_producto);

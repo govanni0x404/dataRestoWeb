@@ -77,8 +77,23 @@
 		}
 		// Cierre / informe X a la impresora del cierre (Configuraciones > Impresora para cierre de caja); si no se puede, en pantalla
 		function imprimirCierre(idCaja) {
+			// v1.69.1 (foto del usuario: el cierre salía en letra de texto, desordenado, y la boleta con su diseño): con
+			// "Boletas, precuentas y comandas con el diseño de la página", el cierre sale igual que la boleta, como imagen de
+			// la página del cierre (cierreTicket). Se empieza a dibujar mientras se pide la impresora. Si la imagen no se
+			// puede hacer, sale en texto como antes.
+			var url = base + 'cierreTicket/' + idCaja;
+			var prep = conImagen() ? prepararImagen(url) : null;
 			$.ajax({ url: base + 'imprimirCierre', type: 'POST', dataType: 'json', data: { id_caja: idCaja, local: comprobanteLocal() } })
 				.done(function (r) {
+					if (prep && r && r.local && r.destino) {
+						imprimirComoImagen(url, r.destino, 1, function () { return ImpresionLocal.imprimir(r.destino, r.operaciones || []); }, prep)
+							.then(function (res) {
+								toastr.success('Cierre enviado a la impresora' + (res && res.impresora ? ' (' + res.impresora + ')' : ''), '', { timeOut: 2500 });
+							}, function (e) {
+								toastr.error(textoPlano(ImpresionLocal.mensaje(e)), 'Cierre sin imprimir', { timeOut: 12000, closeButton: true });
+							});
+						return;
+					}
 					if (imprimirComprobanteLocal(r, 'Cierre')) return;
 					if (r.ok) toastr.success('Cierre enviado a la impresora', '', { timeOut: 2500 });
 					else {

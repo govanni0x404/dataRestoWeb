@@ -126,6 +126,12 @@ list($c, $r, $b) = postJson(BASE . '/Caja/enviarMesa', array('id_mesa' => $mesa,
 	array('id_producto' => $idFija, 'cantidad' => 1, 'agregados' => array(), 'nota' => '', 'menu' => $selFija, 'sushi' => null),
 	array('id_producto' => $idElige, 'cantidad' => 1, 'agregados' => array(), 'nota' => '', 'menu' => $selElige, 'sushi' => null))));
 revisar('enviar a la mesa: producto con 2 agregados, otro con 1, promo fija y promo elige', $c === 200, "código $c: " . substr($b, 0, 300));
+// v1.69.2 (pedido del usuario): en la comanda sale el nombre de la promo y sus productos debajo, sin la palabra "Menú"
+list(, $cmd) = pedir(BASE . '/Caja/comanda?comanda_id=' . urlencode((string)($r['comanda_id'] ?? '')), null, false);
+$cmdT = mb_strtoupper(html_entity_decode(strip_tags((string)$cmd)));
+revisar('comanda de la mesa: dice el nombre de la promo, sus productos van debajo con "+" y no dice "Menú"',
+	mb_strpos($cmdT, 'UNION ELIGE ' . $suf) !== false && mb_strpos($cmdT, '+ ' . mb_strtoupper($op[1]['nombre'])) !== false && mb_strpos($cmdT, 'MENÚ') === false,
+	mb_substr(preg_replace('/\s+/u', ' ', $cmdT), 0, 400));
 $cot = (int)uno("SELECT id_cotizacion FROM mesa WHERE id_mesa = $mesa");
 $filas = function () use ($cot) {
 	$r = array();

@@ -131,7 +131,7 @@ class Ticket_impresion
 	 * Cierre de caja / informe X (mismo contenido que caja/cierre_ticket.php), para la impresora del cierre.
 	 * $d = Mcaja::datosCierre(); las secciones siguen Configuraciones > Imprimir cierre de caja.
 	 */
-	public function cierre($d, $papel = 80)
+	public function cierre($d, $papel = 80, $ancho = null)
 	{
 		// v1.66.12 (pedido del usuario: "no tiene mucho orden como las boletas"): mismo orden visual que la boleta.
 		// Encabezado de la empresa, recuadro con el título y el N° de caja entre líneas, datos "Etiqueta: valor",
@@ -139,6 +139,8 @@ class Ticket_impresion
 		// la boleta). Sin barras negras. Lo que no es venta (descuentos, propinas, retiros...) va en OTROS TOTALES.
 		// Mismos datos y mismas opciones de Configuraciones > Imprimir cierre de caja que antes.
 		$W = $papel == 58 ? 32 : 42;
+		// v1.69.1: por el agente del equipo (Escpos_operaciones) son 40 / 28 columnas: se arma a ese ancho para que nada se corte
+		if ($ancho) $W = (int)$ancho;
 		$c = $d['caja'];
 		$r = $d['resumen'];
 		$e = $d['empresa'];
@@ -167,11 +169,6 @@ class Ticket_impresion
 			if (mb_strlen($a) >= $cw || mb_strlen($b) >= $cw || mb_strlen($c3) >= $cw) return null;
 			return $this->t(str_repeat(' ', $W - 3 * $cw) . str_pad($a, $cw, ' ', STR_PAD_LEFT) . str_pad($b, $cw, ' ', STR_PAD_LEFT)
 				. str_pad($c3, $cw, ' ', STR_PAD_LEFT)) . "\n";
-		};
-		// Los tres montos en columnas o, si no caben, uno por línea
-		$tres = function ($a, $b, $c3, $n1, $n2) use ($cols, $dato) {
-			$f = $cols($a, $b, $c3);
-			return $f !== null ? $f : $dato('  ' . $n1, $a) . $dato('  ' . $n2, $b) . $dato('  Diferencia', $c3);
 		};
 
 		$b = "\x1b@\x1bt\x13" . $normal;
@@ -204,14 +201,17 @@ class Ticket_impresion
 		$b .= $seccion('FORMAS DE PAGO');
 		$tS = 0; $tR = 0;
 		if ($cerrada) {
-			$cab = $cols('Sistema', 'Rendido', 'Dif.');
-			if ($cab !== null) $b .= $neg . $cab . $normal;
+			// v1.69.1 (foto del usuario: con montos grandes las 3 columnas se pasaban del ancho y se desordenaban): cada forma
+			// de pago en su bloque, su nombre en negrita y un monto por línea (Sistema, Rendido y Diferencia)
+			$bloque = function ($nombre, $s, $rd) use ($dato, $neg, $normal, $m, $signo, $W) {
+				return $neg . $this->lineas($nombre, $W) . $normal . $dato('  Sistema', $m($s)) . $dato('  Rendido', $m($rd))
+					. $dato('  Diferencia', $signo($rd - $s));
+			};
 			foreach ($d['formas'] as $f) {
 				$tS += (int)$f['esperado']; $tR += (int)$f['rendido'];
-				$b .= $this->lineas($f['nombre'] . ($f['efectivo'] ? ' (con fondo)' : ''), $W);
-				$b .= $tres($m($f['esperado']), $m($f['rendido']), $signo((int)$f['rendido'] - (int)$f['esperado']), 'Sistema', 'Rendido');
+				$b .= $bloque($f['nombre'] . ($f['efectivo'] ? ' (con fondo)' : ''), (int)$f['esperado'], (int)$f['rendido']);
 			}
-			$b .= $linea . $neg . $this->t('TOTAL') . "\n" . $tres($m($tS), $m($tR), $signo($tR - $tS), 'Sistema', 'Rendido') . $normal;
+			$b .= $linea . $bloque('TOTAL', $tS, $tR);
 		} else {
 			foreach ($d['formas'] as $f) {
 				$tS += (int)$f['esperado'];
@@ -227,7 +227,7 @@ class Ticket_impresion
 			$dif = (int)$c->diferencia;
 			$b .= $dato('Efectivo esperado', $m($r['efectivo_esperado']));
 			$b .= $dato('Efectivo entregado', $m($c->efectivo_entregado));
-			$b .= $total('DIFERENCIA', $signo($dif), true);
+			$b .= $total('DIFERENCIA', $signo($dif));   // v1.69.1: sin letra alta (con montos grandes no cabía)
 			$b .= $centro . $neg . $alto . $this->t($dif > 0 ? 'SOBRA ' . $m($dif) : ($dif < 0 ? 'FALTA ' . $m(-$dif) : 'CAJA CUADRADA')) . $normal . "\n" . $izq;
 			// v1.66.16: el cierre ya no pide el fondo del próximo turno (queda en $0): la línea sale solo en cierres antiguos que lo tienen
 			if ((int)$c->fondo_fijo > 0) $b .= $linea . $dato('Fondo próximo turno', $m($c->fondo_fijo));
@@ -295,12 +295,7 @@ class Ticket_impresion
 			$b .= $linea . $this->t(count($d['inventario']) . ' insumo(s) - ' . ($conDif ? $conDif . ' con diferencia' : 'sin diferencias')) . "\n";
 		}
 
-		// ---- Pie: firmas (o aviso del informe parcial) y fecha de impresión ----
-		if ($cerrada) {
-			$ancho = intdiv($W - 2, 2);
-			$b .= "\n\n\n\n" . $izq . $this->t(str_repeat('_', $ancho) . '  ' . str_repeat('_', $ancho)) . "\n";
-			$b .= $this->t(str_pad('Cajero', $ancho, ' ', STR_PAD_BOTH) . '  ' . str_pad('Supervisor', $ancho, ' ', STR_PAD_BOTH)) . "\n";
-		}
+		// ---- Pie: aviso del informe parcial y fecha de impresión (v1.69.3, pedido del usuario: sin firmas de cajero y supervisor) ----
 		$b .= "\n" . $izq . $linea;
 		if (!$cerrada) $b .= $centro . $neg . $this->t('Informe parcial: no cierra la caja.') . $normal . "\n";
 		$b .= $centro . $this->t('Impreso el ' . date('d/m/Y H:i')) . "\n";

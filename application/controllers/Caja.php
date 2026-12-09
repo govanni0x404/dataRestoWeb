@@ -1261,7 +1261,9 @@ class Caja extends CI_Controller
 			$datos = $this->Mcaja->datosCierre((int)$this->input->post('id_caja'));
 			if (!$datos) throw new Exception('La caja no existe', 404);
 			$this->load->library('Ticket_impresion');
-			return $this->enviarAImpresora($this->Mcaja->destinoCierre(), $this->ticket_impresion->cierre($datos, $this->papelTicket()));
+			// v1.69.1: por el agente del equipo (local=1) el texto va a 40 columnas (28 en 58 mm), como lo convierte Escpos_operaciones
+			$ancho = $this->input->post('local') ? ($this->papelTicket() == 58 ? 28 : 40) : null;
+			return $this->enviarAImpresora($this->Mcaja->destinoCierre(), $this->ticket_impresion->cierre($datos, $this->papelTicket(), $ancho));
 		}, true);
 	}
 
@@ -1470,13 +1472,21 @@ class Caja extends CI_Controller
 				$a = $texto($a, 80);
 				if ($a !== '') $agregados[] = $a;
 			}
-			$lineas[] = array(
+			$linea = array(
 				'id_producto' => (int)$l['id_producto'],
 				'nombre' => $texto(isset($l['nombre']) ? $l['nombre'] : '', 120),
 				'cantidad' => max(0, (float)(isset($l['cantidad']) ? $l['cantidad'] : 0)),
 				'agregados' => $agregados,
 				'nota' => $texto(isset($l['nota']) ? $l['nota'] : '', 200),
 			);
+			// v1.69.2: producto de una promo normal (se junta bajo el nombre de la promo, ver juntarPromos)
+			if (!empty($l['promo']) && !empty($l['promo_grupo'])) {
+				$linea['promo'] = $texto($l['promo'], 120);
+				$linea['promo_grupo'] = $texto($l['promo_grupo'], 40);
+				$linea['promo_cantidad'] = max(0, (float)(isset($l['promo_cantidad']) ? $l['promo_cantidad'] : 0));
+				$linea['promo_nota'] = $texto(isset($l['promo_nota']) ? $l['promo_nota'] : '', 200);
+			}
+			$lineas[] = $linea;
 		}
 		// Agrupa por destino de impresión; los productos sin destino (o "sin impresión") no salen en ninguna comanda
 		$destinos = $this->Mcaja->destinosComanda(array_column($lineas, 'id_producto'));
@@ -1529,6 +1539,7 @@ class Caja extends CI_Controller
 					'agregados' => array(), 'nota' => ''));
 			}
 		}
+		foreach ($grupos as $k => $g) $grupos[$k]['lineas'] = self::juntarPromos($g['lineas']);
 		$idVenta = isset($datos['id_venta']) ? (int)$datos['id_venta'] : 0;
 		$doc = $idVenta ? $this->Mcaja->documento($idVenta) : null;
 		// Quien retira (venta directa): de la venta; si la base aún no tiene la columna, el de la comanda guardada
@@ -1545,6 +1556,32 @@ class Caja extends CI_Controller
 			'atiende' => $texto(isset($datos['atiende']) ? $datos['atiende'] : '', 60),
 			'info' => $this->infoComanda($datos, $doc, $texto),
 		);
+	}
+
+	/**
+	 * v1.69.2 (pedido del usuario: "en la comanda debe salir el nombre de la promo y el de los productos que la conforman,
+	 * no debe decir eso de menú"): en la hoja de cada impresora, los productos de una misma promo normal se juntan en una
+	 * línea con el nombre y la cantidad de la promo, y sus productos van debajo como agregados ("+ 2 COMPLETO"), con su
+	 * indicación ("» SIN CEBOLLA") y sus propios agregados. La nota de la promo va como la nota del producto.
+	 */
+	public static function juntarPromos($lineas)
+	{
+		$res = array();
+		$pos = array();
+		$num = function ($n) { return rtrim(rtrim(number_format((float)$n, 3, ',', '.'), '0'), ','); };
+		foreach ($lineas as $l) {
+			if (empty($l['promo_grupo'])) { $res[] = $l; continue; }
+			$k = $l['promo_grupo'];
+			if (!isset($pos[$k])) {
+				$pos[$k] = count($res);
+				$res[] = array('id_producto' => $l['id_producto'], 'nombre' => $l['promo'], 'cantidad' => $l['promo_cantidad'] > 0 ? $l['promo_cantidad'] : 1,
+					'agregados' => array(), 'nota' => isset($l['promo_nota']) ? (string)$l['promo_nota'] : '');
+			}
+			$q = (float)$l['cantidad'];
+			$res[$pos[$k]]['agregados'][] = ($q != 1 ? $num($q) . ' ' : '') . $l['nombre'] . ($l['nota'] !== '' ? ' » ' . $l['nota'] : '');
+			foreach ($l['agregados'] as $a) $res[$pos[$k]]['agregados'][] = '  ' . $a;
+		}
+		return $res;
 	}
 
 	/**

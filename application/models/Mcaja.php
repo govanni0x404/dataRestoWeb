@@ -413,7 +413,7 @@ class Mcaja extends CI_Model
 				throw new Exception($nombreMenu . ': en ' . $c['nombre'] . ' hay que elegir ' . ($c['min'] === 1 ? '1 producto' : 'al menos ' . $c['min']), 400);
 			}
 		}
-		if ($pedidas) throw new Exception('Un producto elegido de ' . $nombreMenu . ' ya no está disponible en el menú', 400);
+		if ($pedidas) throw new Exception('Un producto elegido de ' . $nombreMenu . ' ya no está disponible' . (empty($menu['promo']) ? ' en el menú' : ''), 400);   // v1.69.2
 		return $res;
 	}
 
@@ -3319,7 +3319,7 @@ class Mcaja extends CI_Model
 			}
 
 			if (isset($menus[$id]) && array_key_exists('menu', $it)) {
-				if (!empty($it['agregados'])) throw new Exception($prod->nombre_producto . ' es un menú: no lleva agregados', 400);
+				if (!empty($it['agregados'])) throw new Exception($prod->nombre_producto . (empty($menus[$id]['promo']) ? ' es un menú' : ' es una promo') . ': no lleva agregados', 400);
 				$elegidosMenu = $this->eleccionMenu($menus[$id], isset($it['menu']) ? $it['menu'] : array(), $prod->nombre_producto);
 				$nota = mb_substr(trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', isset($it['nota']) ? (string)$it['nota'] : '')), 0, 150);
 				$bodega = $this->bodegaLinea($config, (int)$prod->id_bodega);   // 05-12-2026: caja, producto o sucursal
@@ -3353,7 +3353,13 @@ class Mcaja extends CI_Model
 						'promo' => !empty($menus[$id]['promo']), 'id_producto_promo' => $id,   // v1.41.0
 					);
 					$nombresMenu[] = ($q > 1 ? $q . ' ' : '') . $o['nombre'] . ($notaComp !== '' ? ' (' . $notaComp . ')' : '');
-					if ($o['imprimir']) {
+					if ($o['imprimir'] && !empty($menus[$id]['promo'])) {
+						// v1.69.2 (pedido del usuario: "no debe decir eso de menú"): el producto de una promo normal va con su
+						// promo; en cada impresora sale "2 x PROMO" y sus productos debajo, como agregados (Caja::datosComanda)
+						$comanda[] = array('id_producto' => $o['id_producto'], 'nombre' => $o['nombre'], 'cantidad' => $cantComp,
+							'nota' => $notaComp, 'agregados' => array(),
+							'promo' => $prod->nombre_producto, 'promo_grupo' => 'v' . $idxMenu, 'promo_cantidad' => $cantidad, 'promo_nota' => $nota);
+					} elseif ($o['imprimir']) {
 						$comanda[] = array('id_producto' => $o['id_producto'], 'nombre' => $o['nombre'], 'cantidad' => $cantComp,
 							'nota' => ($notaComp !== '' ? $notaComp . ' · ' : '') . $etiqueta, 'agregados' => array());
 					}
@@ -6162,7 +6168,7 @@ class Mcaja extends CI_Model
 		foreach ($sel as $l) {
 			if (!empty($l['menu_de'])) {
 				if (!isset($elegidos[$l['menu_de']])) {
-					throw new Exception($l['nombre'] . (empty($l['es_detalle_menu']) ? ' es un agregado: elige el producto al que va' : ' es parte de un menú: elige el menú completo'), 400);
+					throw new Exception($l['nombre'] . (empty($l['es_detalle_menu']) ? ' es un agregado: elige el producto al que va' : (!empty($l['promo']) ? ' es parte de una promo: elige la promo completa' : ' es parte de un menú: elige el menú completo')), 400);   // v1.69.2
 				}
 				continue;   // va junto a su menú, más abajo
 			}
@@ -6599,8 +6605,10 @@ class Mcaja extends CI_Model
 		$nombres = array();
 		$conHijos = array();
 		$sushi = array();   // v1.25.1: promo de sushi (menú sin id_menu) => su producto
+		$promos = array();  // v1.69.2: promo normal => su línea (nombre, cantidad y nota)
 		foreach ($lineas as $l) {
 			if (!empty($l['es_menu'])) $nombres[$l['id_detalle']] = $l['nombre'];
+			if (!empty($l['es_menu']) && !empty($l['promo'])) $promos[$l['id_detalle']] = $l;
 			if (!empty($l['es_menu']) && empty($l['id_menu']) && empty($l['promo'])) $sushi[$l['id_detalle']] = (int)$l['id_producto'];   // v1.41.0: una promo normal no es de sushi
 			if (!empty($l['menu_de'])) $conHijos[$l['menu_de']] = true;
 		}
@@ -6617,6 +6625,15 @@ class Mcaja extends CI_Model
 			if (!empty($l['menu_de']) && isset($l['imprimir']) && !$l['imprimir']) continue;   // producto del menú que no se imprime
 			$nota = $l['nota'];
 			$idProd = $l['id_producto'];
+			if (!empty($l['menu_de']) && isset($promos[$l['menu_de']])) {
+				// v1.69.2: producto de una promo normal: sale bajo el nombre de la promo, como agregado (Caja::datosComanda)
+				$pr = $promos[$l['menu_de']];
+				$res[] = array('id_producto' => $l['id_producto'], 'nombre' => $l['nombre'], 'cantidad' => $l['cantidad'], 'nota' => (string)$l['nota'],
+					'agregados' => $l['agregado'] !== '' ? array($agTexto($l['agregado'], isset($l['nota_agregado']) ? $l['nota_agregado'] : '')) : array(),
+					'promo' => $pr['nombre'], 'promo_grupo' => 'd' . $l['menu_de'], 'promo_cantidad' => $pr['cantidad'], 'promo_nota' => (string)$pr['nota']);
+				$pos[$l['id_detalle']] = count($res) - 1;
+				continue;
+			}
 			if (!empty($l['menu_de']) && isset($sushi[$l['menu_de']])) {
 				// v1.25.1: un grupo de una promo de sushi sale igual que en la comanda al enviarla: su nota ya dice la promo
 				// ("Relleno - Base X (PROMO)") y va a la impresora de la promo

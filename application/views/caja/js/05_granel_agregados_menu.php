@@ -279,7 +279,7 @@
 				});
 			});
 			if (error) { toastr.warning(error); return null; }
-			if (!res.length) { toastr.warning('Elige los productos del menú'); return null; }
+			if (!res.length) { toastr.warning(opcionesMenu.promo ? 'Elige los productos de la promo' : 'Elige los productos del menú'); return null; }   // v1.69.2
 			return res;
 		}
 

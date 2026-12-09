@@ -35,8 +35,6 @@ $papel = isset($papel) ? (int)$papel : 80;
 		th:first-child { text-align: left; }
 		.total td { font-size: 14px; font-weight: bold; }
 		.nota { font-size: 11px; margin-top: 6px; }
-		.firmas { display: flex; gap: 10px; margin-top: 40px; }
-		.firma { flex: 1; border-top: 1px solid #000; padding-top: 2px; text-align: center; font-size: 11px; }
 		/* v1.66.12: mismo orden que la boleta (ticket.php): recuadro del documento, secciones con título y línea, totales en negrita */
 		.emp { font-size: 15px; font-weight: bold; }
 		.doc .t1 { font-size: 18px; font-weight: bold; }
@@ -44,6 +42,9 @@ $papel = isset($papel) ? (int)$papel : 80;
 		.sum td { border-top: 1px dashed #000; padding-top: 3px; }
 		.sub { font-size: 11px; padding-left: 8px; }
 		.estado { text-align: center; font-weight: bold; font-size: 14px; padding: 2px 0 4px; }
+		/* v1.69.1: formas de pago en bloques (nombre en negrita y Sistema / Rendido / Diferencia debajo) */
+		.fp-nom td { font-weight: bold; padding-top: 5px; }
+		.fp td:first-child { padding-left: 10px; }
 		.acciones { text-align: center; margin: 10px; }
 		.acciones button { font-size: 14px; padding: 6px 14px; margin: 0 4px; cursor: pointer; }
 		@media print {
@@ -95,14 +96,21 @@ $papel = isset($papel) ? (int)$papel : 80;
 
 		<div class="sec">FORMAS DE PAGO</div>
 		<table>
-			<?php if ($cerrada) : $tS = 0; $tR = 0; ?>
-				<tr><th>Forma</th><th>Sistema</th><th>Rendido</th><th>Dif.</th></tr>
-				<?php foreach ($formas as $f) : $dif = (int)$f['rendido'] - (int)$f['esperado']; $tS += (int)$f['esperado']; $tR += (int)$f['rendido']; ?>
-					<tr><td><?php echo $h($f['nombre']); ?><?php if ($f['efectivo']) : ?><br><small>(con fondo)</small><?php endif; ?></td>
-						<td class="r"><?php echo $m($f['esperado']); ?></td><td class="r"><?php echo $m($f['rendido']); ?></td>
-						<td class="r"><?php echo $dif ? ($dif > 0 ? '+' : '') . $m($dif) : '$0'; ?></td></tr>
-				<?php endforeach; $tD = $tR - $tS; ?>
-				<tr class="b sum"><td>TOTAL</td><td class="r"><?php echo $m($tS); ?></td><td class="r"><?php echo $m($tR); ?></td><td class="r"><?php echo $tD ? ($tD > 0 ? '+' : '') . $m($tD) : '$0'; ?></td></tr>
+			<?php if ($cerrada) : $tS = 0; $tR = 0;
+				// v1.69.1 (foto del usuario: con montos grandes las 4 columnas se pegaban): cada forma de pago en su bloque,
+				// el nombre en negrita y un monto por línea, como el TOTAL de la boleta
+				$sig = function ($n) use ($m) { return $n ? ($n > 0 ? '+' : '') . $m($n) : '$0'; };
+				$bloque = function ($nombre, $sub, $s, $rd, $total = false) use ($h, $m, $sig) {
+					$o = '<tr class="fp-nom' . ($total ? ' sum' : '') . '"><td colspan="2">' . $h($nombre) . ($sub !== '' ? ' <small>' . $h($sub) . '</small>' : '') . '</td></tr>';
+					$o .= '<tr class="fp"><td>Sistema</td><td class="r">' . $m($s) . '</td></tr>';
+					$o .= '<tr class="fp"><td>Rendido</td><td class="r">' . $m($rd) . '</td></tr>';
+					$o .= '<tr class="fp' . ($rd - $s ? ' b' : '') . '"><td>Diferencia</td><td class="r">' . $sig($rd - $s) . '</td></tr>';
+					return $o;
+				};
+				foreach ($formas as $f) { $tS += (int)$f['esperado']; $tR += (int)$f['rendido'];
+					echo $bloque($f['nombre'], $f['efectivo'] ? '(con fondo)' : '', (int)$f['esperado'], (int)$f['rendido']); }
+				echo $bloque('TOTAL', '', $tS, $tR, true);
+			?>
 			<?php else : ?>
 				<?php $tS = 0; foreach ($formas as $f) : $tS += (int)$f['esperado']; ?>
 					<tr><td><?php echo $h($f['nombre']); ?><?php if ($f['efectivo']) : ?> <small>(con fondo)</small><?php endif; ?></td><td class="r"><?php echo $m($f['esperado']); ?></td></tr>
@@ -197,9 +205,7 @@ $papel = isset($papel) ? (int)$papel : 80;
 			</table>
 			<div class="nota c"><?php echo count($inventario); ?> insumo(s) · <?php echo $conDif ? $conDif . ' con diferencia' : 'sin diferencias'; ?></div>
 		<?php endif; ?>
-		<?php if ($cerrada) : ?>
-			<div class="firmas"><div class="firma">Cajero</div><div class="firma">Supervisor</div></div>
-		<?php else : ?>
+		<?php /* v1.69.3 (pedido del usuario): sin las firmas de cajero y supervisor al pie */ if (!$cerrada) : ?>
 			<div class="nota c b">Informe parcial: no cierra la caja.</div>
 		<?php endif; ?>
 		<hr>
