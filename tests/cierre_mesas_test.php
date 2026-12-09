@@ -75,8 +75,8 @@ entrar();
 pedir(BASE . '/Login/postLoginWarmup', array());
 
 echo "Base y Configuraciones:\n";
-// Simula una instalación que tenía desactivado el bloqueo.
-sql('UPDATE configuracion SET cierre_sin_mesas_abiertas_web = false');
+// v1.68.1: la columna de la casilla antigua ya no existe (migración 20261209170000)
+revisar('configuracion ya no tiene cierre_sin_mesas_abiertas_web', (int)uno("SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'configuracion' AND column_name = 'cierre_sin_mesas_abiertas_web'") === 0);
 list(, $html) = pedir(BASE . '/Configuraciones', null, false);
 revisar('Configuraciones ya no ofrece la casilla', strpos($html, 'name="cierre_sin_mesas_abiertas_web"') === false);
 
