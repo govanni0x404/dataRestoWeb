@@ -292,11 +292,22 @@
 					+ '<button class="btn btn-success btn-lg btn-block" id="btnPagarCredito" disabled' + (r.listo ? '' : ' title="Falta correr sql/credito_clientes.sql"') + '><i class="fa fa-check"></i> Registrar pago</button></div>';
 			}
 			if (r.pagos && r.pagos.length) {
+				// v1.67.0: un pago anulado sale tachado con su motivo; uno vigente de una caja abierta se puede anular
 				h += '<h5 style="margin-top:22px"><b>Últimos pagos</b></h5><table class="table table-condensed"><thead><tr><th>Fecha</th><th>Ventas</th><th>Forma de pago</th><th>Cajero</th><th class="caja-num">Monto</th><th></th></tr></thead><tbody>'
 					+ $.map(r.pagos, function (pg) {
-						return '<tr><td>' + esc(pg.fecha) + '</td><td><small>' + esc(pg.ventas) + '</small></td><td>' + esc(pg.fpago) + '</td><td>' + esc(pg.usuario) + '</td>'
-							+ '<td class="caja-num">' + fmt(pg.monto) + '</td><td><button class="btn btn-default btn-xs cred-reimprimir" data-id="' + pg.id + '" title="Reimprimir comprobante"><i class="fa fa-print"></i></button></td></tr>';
-					}).join('') + '</tbody></table>';
+						var tachar = pg.anulado ? ' style="text-decoration:line-through;color:#999"' : '';
+						return '<tr><td>' + esc(pg.fecha) + '</td><td><small>' + esc(pg.ventas) + '</small>'
+							+ (pg.anulado ? '<br><span class="label label-danger">ANULADO</span> <small class="text-muted">' + esc(pg.fecha_anulacion)
+								+ (pg.usuario_anula ? ' por ' + esc(pg.usuario_anula) : '') + (pg.motivo_anulacion ? ': ' + esc(pg.motivo_anulacion) : '') + '</small>' : '')
+							+ '</td><td>' + esc(pg.fpago) + '</td><td>' + esc(pg.usuario) + '</td>'
+							+ '<td class="caja-num"' + tachar + '>' + fmt(pg.monto) + '</td><td style="white-space:nowrap">'
+							+ '<button class="btn btn-default btn-xs cred-reimprimir" data-id="' + pg.id + '" title="Reimprimir comprobante"><i class="fa fa-print"></i></button>'
+							+ (pg.anulable ? ' <button class="btn btn-danger btn-xs cred-anular-pago" data-id="' + pg.id + '" data-monto="' + pg.monto + '" data-efectivo="' + (pg.efectivo ? 1 : 0) + '" data-fpago="' + esc(pg.fpago)
+								+ '" title="Anular este pago: sus ventas vuelven a quedar como deuda"><i class="fa fa-ban"></i> Anular</button>' : '')
+							+ '</td></tr>';
+					}).join('') + '</tbody></table>'
+					+ '<p class="text-muted" style="font-size:12px"><i class="fa fa-info-circle"></i> Anular un pago devuelve sus ventas a la deuda del cliente'
+					+ ' y, si fue en efectivo, saca ese dinero de la caja. Solo se puede mientras la caja del pago siga abierta.</p>';
 			}
 			$('#credDetalle').html(h);
 			$('#credDetalle').data('listo', !!r.listo);
@@ -331,6 +342,31 @@
 					if (imprimirComprobanteLocal(r, 'Comprobante')) return;
 					if (r.ok) toastr.success('Comprobante enviado a la impresora', '', { timeOut: 2500 });
 					else toastr.error('Comprobante: ' + r.detalle, '', { timeOut: 9000 });
+				});
+			})
+			.on('click', '.cred-anular-pago', function () {
+				var id = $(this).data('id'), monto = Number($(this).data('monto')), fpago = String($(this).data('fpago')), efectivo = $(this).data('efectivo') === 1;
+				swal({
+					title: 'Anular pago N° ' + id,
+					text: 'Las ventas de este pago (' + fmt(monto) + ' en ' + fpago + ') vuelven a quedar como deuda del cliente'
+						+ (efectivo ? ' y ese efectivo sale de la caja' : '') + '. Indica el motivo:',
+					type: 'input', showCancelButton: true, closeOnConfirm: false,
+					confirmButtonText: 'Anular pago', cancelButtonText: 'Cancelar', inputPlaceholder: 'Motivo'
+				}, function (motivo) {
+					if (motivo === false) return false;
+					if ($.trim(motivo) === '') { swal.showInputError('Debes indicar el motivo'); return false; }
+					swal.close();
+					enviarConAutorizacion(function (aut) {
+						return $.ajax({ url: base + 'anularPagoCredito', type: 'POST', dataType: 'json', data: { id_pago: id, motivo: motivo, autorizacion: aut, local: comprobanteLocal() } });
+					}, function (r) {
+						toastr.success('Pago N° ' + id + ' anulado. El cliente vuelve a deber ' + fmt(monto), '', { timeOut: 5000 });
+						if (r && r.impresion && !imprimirComprobanteLocal(r.impresion, 'Comprobante de anulación') && !r.impresion.ok) {
+							toastr.error('Comprobante de anulación: ' + r.impresion.detalle, '', { timeOut: 9000 });
+						}
+						cargarClientesCredito();
+						if (cred.cliente) cargarCreditosCliente(cred.cliente.id_cliente);
+						cargarEstado();
+					});
 				});
 			})
 			.on('click', '#btnPagarCredito', function () {

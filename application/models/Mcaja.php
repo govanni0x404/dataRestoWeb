@@ -2279,7 +2279,12 @@ class Mcaja extends CI_Model
 		$deuda = 0;
 		$hay = $this->q($db, "SELECT to_regclass('public.ctacte_cliente') IS NOT NULL AS hay")->row();
 		if ($hay && ($hay->hay === 't' || $hay->hay === true)) {
-			$deuda = (int)$this->q($db, 'SELECT COALESCE(sum(COALESCE(monto, 0) - COALESCE(pagado, 0)), 0) AS deuda FROM ctacte_cliente WHERE id_cliente = ?',
+			// v1.66.17: igual que la pestaña Créditos y el pago (clientesConDeuda, creditosCliente): una venta ANULADA no es deuda.
+			// La web borra su línea al anular, pero el POS de escritorio puede dejarla: el cliente veía "no debe nada" y el
+			// tope lo rechazaba igual.
+			$deuda = (int)$this->q($db, "SELECT COALESCE(sum(COALESCE(cc.monto, 0) - COALESCE(cc.pagado, 0)), 0) AS deuda
+				FROM ctacte_cliente cc JOIN venta v ON v.id_venta = cc.id_venta
+				WHERE cc.id_cliente = ? AND COALESCE(v.mensaje_pedido, '') NOT LIKE 'ANULADA%'",
 				array((int)$idCliente))->row()->deuda;
 		}
 		$disponible = max(0, $cupo - $deuda);
@@ -2297,6 +2302,23 @@ class Mcaja extends CI_Model
 	{
 		$c = $this->columnas($db, array('pago_credito_cliente', 'detalle_pago_credito', 'ctacte_cliente'));
 		return isset($c['pago_credito_cliente'], $c['detalle_pago_credito'], $c['ctacte_cliente']);
+	}
+
+	/**
+	 * v1.67.0: condición SQL "el pago de crédito no está anulado" para el alias dado ('' si la base aún no tiene la
+	 * columna pago_credito_cliente.anulado: ahí ningún pago está anulado).
+	 */
+	private function pagoVigente($db, $alias = 'pc')
+	{
+		$c = $this->columnas($db, array('pago_credito_cliente'));
+		return isset($c['pago_credito_cliente']['anulado']) ? ' AND ' . ($alias !== '' ? $alias . '.' : '') . 'anulado IS NOT TRUE' : '';
+	}
+
+	/** Condición SQL: la venta no tiene pagos de crédito vigentes (los anulados no cuentan). */
+	private function sinPagosCreditoVigentes($db)
+	{
+		return 'NOT EXISTS (SELECT 1 FROM detalle_pago_credito d JOIN pago_credito_cliente pc ON pc.id_pago_credito = d.id_pago_credito
+			WHERE d.id_venta = ?' . $this->pagoVigente($db) . ')';
 	}
 
 	private function exigirPagosCredito($db)
@@ -2399,7 +2421,15 @@ class Mcaja extends CI_Model
 		}
 		$pagos = array();
 		if ($this->hayPagosCredito($db)) {
-			foreach ($this->q($db, "SELECT pc.id_pago_credito, to_char(pc.fecha, 'DD/MM/YYYY HH24:MI') AS fecha, pc.monto,
+			$cfgPagos = $this->configuracion($db);
+			$conAnulado = $this->pagoVigente($db) !== '';
+			$selAnulado = $conAnulado
+				? "(pc.anulado IS TRUE) AS anulado, COALESCE(pc.motivo_anulacion, '') AS motivo_anulacion,
+					COALESCE(to_char(pc.fecha_anulacion, 'DD/MM/YYYY HH24:MI'), '') AS fecha_anulacion, COALESCE(ua.nombre_usuario, '') AS usuario_anula,"
+				: "false AS anulado, '' AS motivo_anulacion, '' AS fecha_anulacion, '' AS usuario_anula,";
+			$joinAnula = $conAnulado ? ' LEFT JOIN usuario ua ON ua.id_usuario = pc.id_usuario_anula' : '';
+			foreach ($this->q($db, "SELECT pc.id_pago_credito, to_char(pc.fecha, 'DD/MM/YYYY HH24:MI') AS fecha, pc.monto, $selAnulado
+					pc.id_caja, pc.id_fpago, (ca.cerrada IS TRUE) AS caja_cerrada,
 					COALESCE(f.nombre_fpago, '') AS fpago, COALESCE(u.nombre_usuario, '') AS usuario,
 					(SELECT string_agg(COALESCE(td.nombre_tdocumento, 'Venta') || ' N° ' || v.folio, ', ' ORDER BY v.id_venta)
 						FROM detalle_pago_credito d JOIN venta v ON v.id_venta = d.id_venta
@@ -2407,9 +2437,17 @@ class Mcaja extends CI_Model
 				FROM pago_credito_cliente pc
 				LEFT JOIN fpago f ON f.id_fpago = pc.id_fpago
 				LEFT JOIN usuario u ON u.id_usuario = pc.id_usuario
+				LEFT JOIN caja ca ON ca.id_caja = pc.id_caja$joinAnula
 				WHERE pc.id_cliente = ? ORDER BY pc.id_pago_credito DESC LIMIT 20", array($idCliente))->result() as $pg) {
+				$anulado = $pg->anulado === 't' || $pg->anulado === true;
+				$cerrada = $pg->caja_cerrada === 't' || $pg->caja_cerrada === true;
 				$pagos[] = array('id' => (int)$pg->id_pago_credito, 'fecha' => $pg->fecha, 'monto' => (int)$pg->monto,
-					'fpago' => $pg->fpago, 'usuario' => $pg->usuario, 'ventas' => (string)$pg->ventas);
+					'fpago' => $pg->fpago, 'usuario' => $pg->usuario, 'ventas' => (string)$pg->ventas,
+					'id_caja' => (int)$pg->id_caja, 'anulado' => $anulado, 'efectivo' => $this->esEfectivo($cfgPagos, $pg->id_fpago, $pg->fpago),
+					// v1.67.0: solo se anula un pago vigente de una caja que sigue abierta (el cierre ya cuadró ese dinero)
+					'anulable' => $conAnulado && !$anulado && !$cerrada,
+					'motivo_anulacion' => (string)$pg->motivo_anulacion, 'fecha_anulacion' => (string)$pg->fecha_anulacion,
+					'usuario_anula' => (string)$pg->usuario_anula);
 			}
 		}
 		$deuda = 0;
@@ -2531,8 +2569,84 @@ class Mcaja extends CI_Model
 			'fpago' => $pg->fpago, 'usuario' => $pg->usuario, 'monto' => (int)$pg->monto, 'paga_con' => (int)$pg->paga_con,
 			'vuelto' => (int)$pg->vuelto, 'id_caja' => (int)$pg->id_caja, 'observacion' => (string)$pg->observacion,
 			'detalle' => $det, 'deuda_restante' => $deuda,
+			'anulado' => isset($pg->anulado) && ($pg->anulado === 't' || $pg->anulado === true),
+			'motivo_anulacion' => isset($pg->motivo_anulacion) ? (string)$pg->motivo_anulacion : '',
 			'empresa' => $this->q($db, 'SELECT * FROM empresa ORDER BY id_empresa LIMIT 1')->row(),
 		);
+	}
+
+	/**
+	 * v1.67.0: anula un pago de crédito (pestaña Créditos > Últimos pagos). No se borra: queda marcado como anulado con quién,
+	 * cuándo y el motivo. Cada venta del pago vuelve a deber exactamente lo que ese pago le había pagado (ni más ni menos:
+	 * así, con ventas, anulaciones, devoluciones y pagos en el mes, pagar después todo lo pendiente cuadra al peso).
+	 * En efectivo, el ingreso del pago sale de la caja (queda en $0 con "ANULADO"), como si no hubiera entrado; con otra
+	 * forma de pago deja de sumar en el cierre. Solo mientras la caja del pago esté abierta: el cierre ya cuadró ese dinero.
+	 * Pide la misma clave que anular una venta (Configuraciones).
+	 */
+	public function anularPagoCredito($idUsuario, $idRol, $idPago, $motivo, $autorizacion)
+	{
+		$db = $this->conexion();
+		$this->exigirPagosCredito($db);
+		if ($this->pagoVigente($db) === '') {
+			throw new Exception('Falta actualizar la base para anular pagos de crédito: sal y vuelve a entrar al sistema para que se aplique.', 409);
+		}
+		$motivo = mb_substr(trim((string)$motivo), 0, 200);
+		if ($motivo === '') throw new Exception('Indica el motivo de la anulación', 400);
+		$this->claveAnulacion($db, 'admin_anular_venta', 'anular pago de crédito', $idUsuario, $idRol, $autorizacion);
+		$cols = $this->columnas($db, array('detalle_caja'));
+
+		$db->trans_begin();
+		try {
+			$pg = $this->q($db, 'SELECT id_pago_credito, id_caja, monto, anulado, COALESCE(id_detalle_caja, 0) AS id_detalle_caja
+				FROM pago_credito_cliente WHERE id_pago_credito = ? FOR UPDATE', array((int)$idPago))->row();
+			if (!$pg) throw new Exception('El pago no existe', 404);
+			if ($pg->anulado === 't' || $pg->anulado === true) throw new Exception('El pago ya estaba anulado. Vuelve a cargar los créditos.', 409);
+			$caja = $this->q($db, 'SELECT * FROM caja WHERE id_caja = ? FOR UPDATE', array((int)$pg->id_caja))->row();
+			if (!$caja || $caja->cerrada === 't' || $caja->cerrada === true) {
+				throw new Exception('El pago es de la caja N° ' . (int)$pg->id_caja . ', que ya está cerrada: no se puede anular (su cierre ya cuadró ese dinero).', 409);
+			}
+			// Las deudas del pago quedan bloqueadas mientras se devuelven
+			$det = $this->q($db, 'SELECT d.id_ctacte_cliente, d.monto, COALESCE(cc.pagado, 0) AS pagado
+				FROM detalle_pago_credito d JOIN ctacte_cliente cc ON cc.id_ctacte_cliente = d.id_ctacte_cliente
+				WHERE d.id_pago_credito = ? ORDER BY d.id_ctacte_cliente FOR UPDATE OF cc', array((int)$idPago))->result();
+			$nDet = (int)$this->q($db, 'SELECT count(*) AS n FROM detalle_pago_credito WHERE id_pago_credito = ?', array((int)$idPago))->row()->n;
+			if (count($det) !== $nDet) {
+				throw new Exception('Una venta de este pago ya no tiene su deuda registrada (¿se anuló en el POS?): no se puede anular el pago.', 409);
+			}
+
+			// En efectivo: el dinero del pago sale de la caja. No se saca más efectivo del que hay.
+			$idDc = (int)$pg->id_detalle_caja;
+			if ($idDc > 0) {
+				$dc = $this->q($db, 'SELECT COALESCE(ingreso, 0) AS ingreso FROM detalle_caja WHERE id_detalle_caja = ? AND id_caja = ? FOR UPDATE',
+					array($idDc, (int)$pg->id_caja))->row();
+				$ingreso = $dc ? (int)$dc->ingreso : 0;
+				if ($ingreso > 0) {
+					$disponible = (int)$this->resumenCaja($caja)['efectivo_esperado'];
+					if ($disponible < $ingreso) {
+						throw new Exception('En la caja quedan ' . '$' . number_format(max(0, $disponible), 0, ',', '.') . ' en efectivo: no alcanza para devolver los '
+							. '$' . number_format($ingreso, 0, ',', '.') . ' de este pago. Ingresa el efectivo en Movimientos y vuelve a intentar.', 409);
+					}
+					$set = "ingreso = 0, observacion = left('ANULADO ' || COALESCE(observacion, ''), 100), descripcion_corta = left('ANULADO ' || COALESCE(descripcion_corta, ''), 50)";
+					if (isset($cols['detalle_caja']['vigente'])) $set .= ', vigente = false';
+					$this->q($db, "UPDATE detalle_caja SET $set WHERE id_detalle_caja = ?", array($idDc));
+					$this->q($db, 'UPDATE caja SET ingresos = (SELECT COALESCE(sum(ingreso), 0) FROM detalle_caja WHERE id_caja = ?) WHERE id_caja = ?',
+						array((int)$pg->id_caja, (int)$pg->id_caja));
+				}
+			}
+
+			// Cada venta vuelve a deber lo que este pago le pagó (no queda en negativo si el POS la tocó)
+			foreach ($det as $d) {
+				$this->q($db, 'UPDATE ctacte_cliente SET pagado = GREATEST(0, COALESCE(pagado, 0) - ?) WHERE id_ctacte_cliente = ?',
+					array((int)$d->monto, (int)$d->id_ctacte_cliente));
+			}
+			$this->q($db, 'UPDATE pago_credito_cliente SET anulado = true, fecha_anulacion = ?, id_usuario_anula = ?, motivo_anulacion = ?
+				WHERE id_pago_credito = ?', array(date('Y-m-d H:i:s'), (int)$idUsuario, $motivo, (int)$idPago));
+			$db->trans_commit();
+		} catch (Throwable $e) {
+			$db->trans_rollback();
+			throw $e;
+		}
+		return $this->comprobantePagoCredito($idPago) + array('config' => $this->configuracion($db));
 	}
 
 	/** Una opción numérica de configuracion (0 si la columna no existe). */
@@ -2549,7 +2663,7 @@ class Mcaja extends CI_Model
 		$res = array();
 		if (!$this->hayPagosCredito($db)) return $res;
 		foreach ($this->q($db, 'SELECT pc.id_fpago, f.nombre_fpago, sum(pc.monto) AS monto FROM pago_credito_cliente pc
-			JOIN fpago f ON f.id_fpago = pc.id_fpago WHERE pc.id_caja = ? GROUP BY 1, 2', array((int)$idCaja))->result() as $r) {
+			JOIN fpago f ON f.id_fpago = pc.id_fpago WHERE pc.id_caja = ?' . $this->pagoVigente($db) . ' GROUP BY 1, 2', array((int)$idCaja))->result() as $r) {
 			if ($this->esEfectivo($config, $r->id_fpago, $r->nombre_fpago)) continue;
 			$res[(int)$r->id_fpago] = array('nombre' => $r->nombre_fpago, 'monto' => (int)$r->monto);
 		}
@@ -2560,7 +2674,8 @@ class Mcaja extends CI_Model
 	private function totalPagosCredito($db, $idCaja)
 	{
 		if (!$this->hayPagosCredito($db)) return 0;
-		return (int)$this->q($db, 'SELECT COALESCE(sum(monto), 0) AS m FROM pago_credito_cliente WHERE id_caja = ?', array((int)$idCaja))->row()->m;
+		return (int)$this->q($db, 'SELECT COALESCE(sum(monto), 0) AS m FROM pago_credito_cliente WHERE id_caja = ?' . $this->pagoVigente($db, ''),
+			array((int)$idCaja))->row()->m;
 	}
 
 	public function registrarVenta($caja, $idUsuario, $idRol, $p)
@@ -3466,8 +3581,8 @@ class Mcaja extends CI_Model
 
 			// Un crédito que el cliente ya pagó (total o en parte) no se anula: el pago quedaría sin su deuda
 			if ($this->hayPagosCredito($db)) {
-				$pc = $this->q($db, 'SELECT count(*) AS n FROM detalle_pago_credito WHERE id_venta = ?', array((int)$idVenta))->row();
-				if ($pc && (int)$pc->n > 0) throw new Exception('Esta venta a crédito ya tiene pagos registrados del cliente: no se puede anular. Usa Devolver.', 409);
+				$pc = $this->q($db, 'SELECT ' . $this->sinPagosCreditoVigentes($db) . ' AS libre', array((int)$idVenta))->row();
+				if ($pc && $pc->libre !== 't' && $pc->libre !== true) throw new Exception('Esta venta a crédito ya tiene pagos registrados del cliente: no se puede anular. Usa Devolver.', 409);
 			}
 
 			kardex_contexto($db, 'anulacion_venta', $idUsuario, $idVenta);
@@ -3852,8 +3967,8 @@ class Mcaja extends CI_Model
 		if ((int)$v->total <= 0 || (int)$v->subtotal <= 0) throw new Exception('La venta no tiene monto que devolver', 409);
 		// Venta a crédito que el cliente ya pagó (total o en parte) en la pestaña Créditos: no se devuelve ni se anula
 		if ($this->hayPagosCredito($db)) {
-			$pc = $this->q($db, 'SELECT count(*) AS n FROM detalle_pago_credito WHERE id_venta = ?', array((int)$v->id_venta))->row();
-			if ($pc && (int)$pc->n > 0) {
+			$pc = $this->q($db, 'SELECT ' . $this->sinPagosCreditoVigentes($db) . ' AS libre', array((int)$v->id_venta))->row();
+			if ($pc && $pc->libre !== 't' && $pc->libre !== true) {
 				throw new Exception('Esta venta a crédito ya fue pagada por el cliente (pestaña Créditos): no se puede anular ni devolver.', 409);
 			}
 		}

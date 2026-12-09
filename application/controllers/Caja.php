@@ -1174,6 +1174,30 @@ class Caja extends CI_Controller
 		}, true);
 	}
 
+	/**
+	 * v1.67.0: anula un pago de crédito (la deuda vuelve al cliente y, si fue en efectivo, el dinero sale de la caja).
+	 * Pide motivo y la clave de administrador como anular una venta. Con "Imprimir comprobantes de anulación" sale el
+	 * comprobante del pago marcado ANULADO.
+	 */
+	public function anularPagoCredito()
+	{
+		$this->ejecutar(function () {
+			$this->cajaRequerida();
+			$c = $this->Mcaja->anularPagoCredito($this->idUsuario(), $this->idRol(), (int)$this->input->post('id_pago'),
+				$this->input->post('motivo'), $this->input->post('autorizacion'));
+			$cfg = $c['config'];
+			unset($c['config']);
+			$res = array('ok' => true);
+			if (!empty($cfg['imprimir_anulacion'])) {
+				$this->load->library('Ticket_impresion');
+				$res['impresion'] = $this->enviarAImpresora($this->Mcaja->destinoCaja(), $this->ticket_impresion->pagoCredito($c, $this->papelTicket()));
+			}
+			unset($c['empresa']);
+			$res['pago'] = $c;
+			return $res;
+		}, true);
+	}
+
 	/** Reimprime el comprobante de un pago de crédito. */
 	public function reimprimirPagoCredito()
 	{

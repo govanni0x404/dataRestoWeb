@@ -337,7 +337,10 @@ class Ticket_impresion
 		$b = "\x1b@\x1bt\x13" . $normal;
 		if ($e) $b .= $centro . $neg . $this->lineas($e->nombre_fantasia ?: $e->razon_social, $W) . $normal;
 		$b .= $centro . $linea . $neg . $alto . $this->t('PAGO DE CRÉDITO') . $normal . "\n";
-		$b .= $centro . $this->t('Comprobante N° ' . (int)$c['id_pago']) . "\n" . $linea . $izq;
+		$b .= $centro . $this->t('Comprobante N° ' . (int)$c['id_pago']) . "\n";
+		// v1.67.0: pago anulado (al anularlo, o si se reimprime después)
+		if (!empty($c['anulado'])) $b .= $neg . $alto . $this->t('*** PAGO ANULADO ***') . $normal . "\n";
+		$b .= $linea . $izq;
 		$b .= $this->t('Fecha: ' . $c['fecha']) . "\n";
 		$b .= $this->lineas('Cliente: ' . $c['cliente'], $W);
 		if ($c['rut'] !== '') $b .= $this->t('RUT: ' . $c['rut']) . "\n";
@@ -355,6 +358,7 @@ class Ticket_impresion
 		}
 		$b .= $this->fila('Deuda pendiente', $m($c['deuda_restante']), $W);
 		if ($c['observacion'] !== '') $b .= $linea . $this->lineas('Obs: ' . $c['observacion'], $W);
+		if (!empty($c['anulado'])) $b .= $linea . $this->lineas('Motivo anulación: ' . (isset($c['motivo_anulacion']) ? $c['motivo_anulacion'] : ''), $W);
 		$b .= "\n\n\n" . $centro . $this->t(str_repeat('_', 24)) . "\n" . $this->t('Firma') . "\n";
 		return $b . $izq . "\n\n\n\n\x1dVB\x00";
 	}
