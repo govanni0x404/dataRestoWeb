@@ -54,11 +54,8 @@ $bod = (int)uno('SELECT min(id_bodega) FROM bodega');
 $grupo = (int)uno('SELECT min(id_grupo_insumo) FROM grupo_insumo');
 revisar('hay bodega y grupo de insumos', $bod > 0 && $grupo > 0);
 sql('UPDATE configuracion SET inventario_cierre_caja = true');
-// v1.57.0: las mesas que haya dejado abiertas otra prueba no traban este cierre (eso lo prueba cierre_mesas_test.php)
+// La copia debe empezar sin mesas con pedido para poder cerrar el turno.
 sql("UPDATE caja_venta_espera SET estado = 'anulada' WHERE estado = 'espera'");
-if (uno("SELECT count(*) FROM information_schema.columns WHERE table_name = 'configuracion' AND column_name = 'cierre_sin_mesas_abiertas_web'") === '1') {
-	sql('UPDATE configuracion SET cierre_sin_mesas_abiertas_web = false');
-}
 sql('UPDATE insumo SET inventario_cierre_turno = false');
 $a = (int)uno("INSERT INTO insumo (nombre_insumo, id_grupo_insumo, inventario_cierre_turno, vigente, umedida_inventario, umedida_receta)
 	VALUES ('ZZ PRUEBA CIERRE A', $grupo, true, true, 1, 1) RETURNING id_insumo");
@@ -147,7 +144,4 @@ revisar('A sale una sola vez en Insumos', $veces === 1, "salió $veces veces");
 revisar('con lo último contado (7)', (float)$ultimo == 7, "vino $ultimo");
 revisar('Insumos no repite ningún insumo', count($lista) === count(array_unique(array_column($lista, 'id_insumo'))));
 
-if (uno("SELECT count(*) FROM information_schema.columns WHERE table_name = 'configuracion' AND column_name = 'cierre_sin_mesas_abiertas_web'") === '1') {
-	sql('UPDATE configuracion SET cierre_sin_mesas_abiertas_web = false');
-}
 terminar('inventario al cierre de turno');

@@ -1352,12 +1352,7 @@ class Caja extends CI_Controller
 	{
 		$this->ejecutar(function () {
 			$caja = $this->cajaRequerida();
-			// v1.57.0: con Configuraciones > Cierre de caja > "No cerrar la caja con mesas abiertas", tampoco con mesas con pedido
-			$mesas = $this->Mcaja->mesasQueImpidenCierre();
-			if ($mesas) {
-				throw new Exception('No se puede cerrar la caja con mesas abiertas (' . implode(', ', array_slice($mesas, 0, 8))
-					. (count($mesas) > 8 ? ' y ' . (count($mesas) - 8) . ' más' : '') . '). Cóbralas o anúlalas y vuelve a cerrar.', 409);
-			}
+			$this->Mcaja->exigirMesasCerradas();
 			// v1.61.0: con Configuraciones > Cierre de caja > "No cerrar con documentos pendientes de envío al SII"
 			$dte = $this->Mcaja->dteQueImpidenCierre($caja->id_caja);
 			if ($dte) {
@@ -1365,8 +1360,7 @@ class Caja extends CI_Controller
 				throw new Exception('No se puede cerrar la caja con documentos pendientes de envío al SII (' . implode(', ', array_slice($nombres, 0, 8))
 					. (count($nombres) > 8 ? ' y ' . (count($nombres) - 8) . ' más' : '') . '). Reenvíalos desde Ventas y vuelve a cerrar.', 409);
 			}
-			// No se cierra con ventas en espera pendientes. Las mesas con pedido, si la opción de arriba está apagada, sí:
-			// siguen abiertas para el próximo turno
+			// Las ventas en espera pendientes también deben resolverse antes del cierre.
 			$this->load->model('Mventasespera');
 			$pendientes = $this->Mventasespera->bloqueanCierre($caja->id_caja);
 			if ($pendientes) {
@@ -1382,7 +1376,7 @@ class Caja extends CI_Controller
 			// Inventario de insumos marcados "al cierre de turno": {"idInsumo:idBodega": cantidad contada}
 			$r = $this->Mcaja->cerrarCaja($caja, $this->idUsuario(),
 				(int)$this->input->post('efectivo_contado'),
-				$fondoSiguiente === null || $fondoSiguiente === '' ? null : (int)$fondoSiguiente, $declarado,
+				(int)$fondoSiguiente, $declarado,
 				(array)$this->input->post('inventario'));
 			// Configuraciones > Informes por correo > Enviar cierre de caja por correo
 			$cfg = $this->Mcaja->opciones();

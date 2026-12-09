@@ -468,7 +468,6 @@
 	.cierre-tabla tr.info td:last-child b { color: var(--t-enlace, var(--t-primario, #B4432E)); font-size: 18px; }
 	.cierre-tabla tr.info td:first-child { border-radius: 8px 0 0 8px; padding-left: 12px !important; }
 	.cierre-tabla tr.info td:last-child { border-radius: 0 8px 8px 0; padding-right: 12px !important; }
-	.caja-cierre-form #lblEntregar { font-size: 20px; color: var(--t-texto-fuerte, #2A1D17); }
 	.caja-cierre-form .form-control-static { padding-top: 4px; }
 	.caja-cierre-form #declaradoOtros { border-top: 1px dashed var(--t-borde, #EADFD2); padding-top: 12px; margin-bottom: 4px; }
 	.caja-cierre-form #declaradoOtros:empty { display: none; }
@@ -2138,19 +2137,6 @@
 											<input type="number" min="0" step="1" class="form-control input-lg" id="efectivoContado" placeholder="Cuenta el efectivo y escribe el total">
 										</div>
 										<p class="help-block">Cierre ciego: el sistema no muestra cuánto efectivo debería haber. La diferencia queda registrada al cerrar.</p>
-									</div>
-									<div class="row">
-										<div class="col-xs-6 form-group">
-											<label for="fondoSiguiente">Fondo para el próximo turno</label>
-											<div class="input-group">
-												<span class="input-group-addon">$</span>
-												<input type="number" min="0" step="1" class="form-control" id="fondoSiguiente">
-											</div>
-										</div>
-										<div class="col-xs-6 form-group">
-											<label>Efectivo a entregar</label>
-											<p class="form-control-static"><b id="lblEntregar">$0</b></p>
-										</div>
 									</div>
 									<div id="declaradoOtros"></div>
 									<div class="cierre-kpis cierre-ciego">

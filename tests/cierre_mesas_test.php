@@ -1,9 +1,8 @@
 <?php
 /**
- * Prueba de la v1.57.0 (pedido del usuario: "no se puede cerrar la caja con mesas abiertas", migración 20261130140000):
- *  Configuraciones > Cierre de caja > "No cerrar la caja con mesas abiertas" (apagada por defecto: como hasta ahora)
- *  - marcada: con una mesa con pedido la caja no se cierra (y el aviso dice cuál); al cobrarla, sí;
- *  - sin marcar: se cierra igual y la mesa sigue abierta para el turno siguiente (como antes).
+ * Cierre obligatorio sin mesas con pedido.
+ * Se rechaza incluso con la columna antigua apagada o con un intento de apagarla por Configuraciones.
+ * Al cobrar o anular todas las mesas se permite cerrar.
  *
  *   PRUEBA_PSQL="docker exec pg10prueba psql -U postgres -d DataRestoWeb" php tests/cierre_mesas_test.php http://localhost:8002/index.php COPIA
  * ¡ENVÍA PEDIDOS, COBRA Y CIERRA LA CAJA! Solo con una COPIA de la base.
@@ -63,7 +62,6 @@ function mesaLibre()
 	foreach ((json($b)['mesas'] ?? array()) as $m) if ($m['estado'] === 'libre' && empty($m['con_pedido']) && empty($m['reserva'])) return (int)$m['id_mesa'];
 	return 0;
 }
-function opcion($on) { pedir(BASE . '/Configuraciones/guardar', array('cierre_sin_mesas_abiertas_web' => $on ? '1' : '0')); }
 function cobrar($idMesa)
 {
 	$cot = (int)uno("SELECT id_cotizacion FROM cotizacion WHERE id_mesa = $idMesa AND pagado IS NOT TRUE ORDER BY id_cotizacion DESC LIMIT 1");
@@ -77,17 +75,16 @@ entrar();
 pedir(BASE . '/Login/postLoginWarmup', array());
 
 echo "Base y Configuraciones:\n";
-revisar('existe configuracion.cierre_sin_mesas_abiertas_web', uno("SELECT count(*) FROM information_schema.columns
-	WHERE table_name = 'configuracion' AND column_name = 'cierre_sin_mesas_abiertas_web'") === '1');
-revisar('viene apagada (sigue como hasta ahora)', uno('SELECT (cierre_sin_mesas_abiertas_web IS TRUE)::text FROM configuracion LIMIT 1') === 'false');
-opcion(true);   // se marca para probarla; al final se deja apagada
+// Simula una instalación que tenía desactivado el bloqueo.
+sql('UPDATE configuracion SET cierre_sin_mesas_abiertas_web = false');
 list(, $html) = pedir(BASE . '/Configuraciones', null, false);
-revisar('la casilla aparece en Configuraciones', strpos($html, 'name="cierre_sin_mesas_abiertas_web"') !== false);
+revisar('Configuraciones ya no ofrece la casilla', strpos($html, 'name="cierre_sin_mesas_abiertas_web"') === false);
 
 echo "Preparar (solo en la COPIA):\n";
 // Lo que pueda trabar el cierre por otro motivo: ventas en espera e inventario al cierre
 sql("UPDATE caja_venta_espera SET estado = 'anulada' WHERE estado = 'espera'");
 sql('UPDATE configuracion SET inventario_cierre_caja = false');
+sql('UPDATE insumo SET inventario_cierre_turno = false');
 abrirCaja();
 revisar('hay una caja abierta', is_array(caja()));
 // Mesas que ya tenía la copia con pedido: se cobran después; para la prueba se parte sin ninguna
@@ -102,7 +99,7 @@ foreach ($cat['productos'] ?? array() as $p) {
 	if ($p['precio'] > 0 && empty($p['fraccion']) && empty($p['pedir_cantidad']) && empty($p['segun_stock']) && !isset($esp[(int)$p['id_producto']])) { $prod = $p; break; }
 }
 revisar('hay efectivo, documento y un producto simple', $efectivo && $doc && $prod);
-revisar('la Caja recibe la opción', !empty($cat['config']['cierre_sin_mesas']));
+revisar('la Caja indica que el bloqueo es obligatorio', !empty($cat['config']['cierre_sin_mesas']));
 foreach (mesasConPedido() as $m) cobrar((int)$m['id_mesa']);
 revisar('se parte sin mesas con pedido', count(mesasConPedido()) === 0);
 
@@ -115,8 +112,7 @@ $conPedido = mesasConPedido();
 revisar('la mesa queda con pedido', count($conPedido) === 1);
 $nombre = $conPedido ? ($conPedido[0]['nombre'] ?: ($conPedido[0]['nombre_tipo'] ?: 'Mesa ' . $mesa)) : '';
 
-echo "Opción marcada:\n";
-opcion(true);
+echo "Columna antigua apagada:\n";
 list($c, $bb) = cerrar();
 revisar('no deja cerrar con la mesa abierta (409)', $c === 409, "código $c: " . substr($bb, 0, 200));
 revisar('el aviso dice qué mesa es', strpos(json($bb)['error'] ?? '', $nombre) !== false, json($bb)['error'] ?? $bb);
@@ -126,21 +122,24 @@ revisar('se cobra la mesa', $c === 200, "código $c: " . substr($bb, 0, 200));
 list($c, $bb) = cerrar();
 revisar('sin mesas abiertas sí se cierra', $c === 200 && !empty(json($bb)['id_caja']), "código $c: " . substr($bb, 0, 200));
 
-echo "Opción sin marcar (como antes):\n";
+echo "Intento de desactivar la regla desde Configuraciones:\n";
 abrirCaja();
 $mesa = mesaLibre();
 postJson(BASE . '/Caja/enviarMesa', array('id_mesa' => $mesa, 'id_lprecio' => 1, 'observacion' => '',
-	'detalle' => array(array('id_producto' => (int)$prod['id_producto'], 'cantidad' => 1, 'agregados' => array(), 'nota' => '', 'menu' => array(), 'sushi' => null))));
+    'detalle' => array(array('id_producto' => (int)$prod['id_producto'], 'cantidad' => 1, 'agregados' => array(), 'nota' => '', 'menu' => array(), 'sushi' => null))));
 revisar('otra mesa con pedido', count(mesasConPedido()) === 1);
-opcion(false);
+pedir(BASE . '/Configuraciones/guardar', array('cierre_sin_mesas_abiertas_web' => '0', '_casillas' => 'cierre_sin_mesas_abiertas_web'));
 list($c, $bb) = cerrar();
-revisar('se cierra igual', $c === 200 && !empty(json($bb)['id_caja']), "código $c: " . substr($bb, 0, 200));
-// Con la caja cerrada la Caja no lista mesas: se revisa en la base
-revisar('y la mesa sigue con su pedido para el próximo turno', (int)uno("SELECT count(*) FROM cotizacion WHERE id_mesa = $mesa
-	AND pagado IS NOT TRUE AND esanulado IS NOT TRUE AND eseliminado IS NOT TRUE AND vigente IS NOT FALSE") === 1);
-opcion(false);
-// Deja la copia ordenada para las otras pruebas: se cobra la mesa que quedó abierta
-abrirCaja();
-foreach (mesasConPedido() as $m) cobrar((int)$m['id_mesa']);
+revisar('el intento de apagar la regla no permite cerrar', $c === 409, "código $c: " . substr($bb, 0, 200));
+revisar('la caja continúa abierta', is_array(caja()));
+
+$clavePrueba = getenv('PRUEBA_CLAVE_ADMIN') ?: 'cierre-mesas-prueba';
+sql("UPDATE configuracion SET pass_admin = '" . str_replace("'", "''", $clavePrueba) . "'");
+list($c, , $bb) = postJson(BASE . '/Caja/anularPedidoMesa', array('id_mesa' => $mesa, 'motivo' => 'Prueba de cierre obligatorio',
+    'autorizacion' => array('id_usuario' => 0, 'clave' => $clavePrueba)));
+revisar('se anula el pedido de la mesa', $c === 200, "código $c: " . substr($bb, 0, 200));
+revisar('no quedan mesas con pedido', count(mesasConPedido()) === 0);
+list($c, $bb) = cerrar();
+revisar('después de anular también se permite cerrar', $c === 200 && !empty(json($bb)['id_caja']), "código $c: " . substr($bb, 0, 200));
 
 terminar('cierre con mesas abiertas');

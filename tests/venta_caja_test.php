@@ -146,12 +146,14 @@ $declarado = array();
 foreach ($cf['por_forma_pago'] ?? array() as $f) if (empty($f['efectivo'])) $declarado[(int)$f['id_fpago']] = (int)$f['monto'];
 // El cajero cuenta lo que hay; si el esperado es negativo (se pagaron propinas de tarjeta en efectivo) cuenta $0
 $contado = max(0, (int)$cf['efectivo_esperado']);
-list($c, $b) = pedir(BASE . '/Caja/cerrar', array('efectivo_contado' => $contado, 'declarado' => $declarado, 'fondo_siguiente' => ''));
+list($c, $b) = pedir(BASE . '/Caja/cerrar', array('efectivo_contado' => $contado, 'declarado' => $declarado));
 $rc = json($b);
 if ($c === 409) {
 	echo "  (no se puede cerrar: " . ($rc['error'] ?? $b) . ")\n";
 } else {
 	revisar('la caja se cierra', $c === 200 && !empty($rc['id_caja']), "código $c: " . substr($b, 0, 300));
+	revisar('todo el efectivo contado queda entregado', isset($rc['entregado']) && (int)$rc['entregado'] === $contado);
+	revisar('el cierre no reserva fondo para otro turno', isset($rc['fondo_siguiente']) && (int)$rc['fondo_siguiente'] === 0);
 	revisar('y queda cerrada', caja() === null);
 	list($c, $html) = pedir(BASE . '/Caja/cierreTicket/' . (int)($rc['id_caja'] ?? 0), null, false);
 	revisar('el ticket de cierre abre', $c === 200, "código $c");

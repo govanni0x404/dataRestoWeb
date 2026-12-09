@@ -148,7 +148,7 @@ class Cierre_pdf
 		$filas = array();
 		$filas[] = array('Ventas (' . (int)$r['cantidad_ventas'] . ')', self::plata($r['ventas'] + $r['devoluciones']));
 		if ($r['cantidad_devoluciones']) $filas[] = array('Devoluciones / notas de crédito (' . (int)$r['cantidad_devoluciones'] . ')', self::plata(-$r['devoluciones']));
-		$filas[] = array('VENTA NETA', self::plata($r['ventas']), 'B');
+		$filas[] = array('VENTA TOTAL', self::plata($r['ventas']), 'B');
 		if ($r['descuentos']) $filas[] = array('Descuentos otorgados', self::plata($r['descuentos']));
 		if ($this->ver('cierre_creditos') && !empty($r['creditos'])) $filas[] = array('Créditos a clientes (fiado)', self::plata($r['creditos']));
 		if ($this->ver('cierre_cortesias') && $r['cortesias']) $filas[] = array('Cortesías', self::plata($r['cortesias']));
@@ -227,16 +227,6 @@ class Cierre_pdf
 			$this->filaTabla($w, array('TOTAL PRODUCTOS', '', self::plata($g['venta_productos']), '', '', ''), $al, 'total');
 			$this->nota('Venta: precio con IVA, antes del descuento de la cuenta. Las ventas anuladas y las notas de crédito no se cuentan.');
 
-			// ---- Ganancia estimada ----
-			$this->seccion('GANANCIA ESTIMADA');
-			$margen = $g['neto_con_costo'] > 0 ? round($g['ganancia'] * 100 / $g['neto_con_costo'], 1) : null;
-			$this->pares(array(
-				array('Venta sin IVA (de los productos con costo)', self::plata($g['neto_con_costo'])),
-				array('- Costo (receta o precio de compra)', self::plata(-$g['costo'])),
-				array('= GANANCIA ESTIMADA' . ($margen !== null ? ' (' . number_format($margen, 1, ',', '.') . '% de la venta)' : ''), self::plata($g['ganancia']), 'B'),
-			));
-			$this->nota('Es una estimación: usa el costo de la receta del producto o, si no tiene, su costo o precio de compra en Productos.'
-				. ($g['productos_sin_costo'] ? ' ' . $g['productos_sin_costo'] . ' producto(s) sin costo no entran en esta cuenta.' : ''));
 		}
 
 		// ---- Ingresos y retiros ----
@@ -323,19 +313,6 @@ class Cierre_pdf
 			$this->nota('Lo contado reemplazó al stock del sistema.');
 		}
 
-		// ---- Firmas ----
-		if ($cerrada) {
-			if ($pdf->GetY() > $pdf->GetPageHeight() - 50) $pdf->AddPage();
-			$pdf->Ln(22);
-			$y = $pdf->GetY();
-			$x1 = 12 + 10; $x2 = 12 + $this->ancho / 2 + 10; $lw = $this->ancho / 2 - 20;
-			$pdf->SetDrawColor(0, 0, 0);
-			$pdf->Line($x1, $y, $x1 + $lw, $y);
-			$pdf->Line($x2, $y, $x2 + $lw, $y);
-			$pdf->SetFont('Arial', '', 9);
-			$pdf->SetXY($x1, $y + 1); $pdf->Cell($lw, 5, self::t('Firma cajero' . (!$varias && $c->nombre_usuario !== '' ? ' (' . $c->nombre_usuario . ')' : '')), 0, 0, 'C');
-			$pdf->SetXY($x2, $y + 1); $pdf->Cell($lw, 5, self::t('Firma supervisor'), 0, 0, 'C');
-		}
 		return $pdf->Output('S');
 	}
 

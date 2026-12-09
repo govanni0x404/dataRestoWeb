@@ -3540,9 +3540,7 @@ class Mcaja extends CI_Model
 	public function cerrarCaja($caja, $idUsuario, $efectivoContado, $fondoSiguiente, $declarado, $inventario = array())
 	{
 		$db = $this->conexion();
-		// Las mesas con pedido NO impiden el cierre: el pedido no es de ninguna caja hasta que se cobra (cotizacion.id_caja
-		// se graba al pagar), así que sigue abierto y se cobra en el turno siguiente. Lo que sí lo impide son las ventas
-		// en espera pendientes (Caja::cerrar, Mventasespera::bloqueanCierre).
+		$this->exigirMesasCerradas();
 		$cols = $this->columnas($db, array('caja', 'detalle_pagocaja'));
 		// Inventario de insumos al cierre: se exige todo lo marcado en el insumo y se valida antes de tocar nada
 		$filasInventario = $this->insumosInventarioCierre();
@@ -3587,6 +3585,7 @@ class Mcaja extends CI_Model
 			$c = $this->q($db, 'SELECT cerrada FROM caja WHERE id_caja = ? FOR UPDATE', array((int)$caja->id_caja))->row();
 			if (!$c) throw new Exception('La caja no existe', 404);
 			if ($c->cerrada === 't' || $c->cerrada === true) throw new Exception('La caja ya está cerrada', 409);
+			$this->exigirMesasCerradas();
 			// 19-11-2026 (auditoría): los totales se calcularon antes de bloquear la caja. Si justo entró una venta, un pago o
 			// un movimiento (otra pestaña o equipo), no se cierra con números viejos: se pide revisar y volver a cerrar.
 			$ahoraRes = $this->resumenCaja($caja);
@@ -5339,12 +5338,10 @@ class Mcaja extends CI_Model
 	}
 
 	/**
-	 * v1.57.0: Configuraciones > Cierre de caja > "No cerrar la caja con mesas abiertas". Marcada, devuelve los nombres
-	 * de las mesas con pedido (las mismas que la Caja muestra ocupadas); apagada o sin mesas, [].
+	 * Mesas con pedido pendiente de la sucursal de trabajo. Deben cobrarse o anularse antes del cierre.
 	 */
 	public function mesasQueImpidenCierre()
 	{
-		if (empty($this->configuracion($this->conexion())['cierre_sin_mesas'])) return array();
 		$r = $this->mesas();
 		$nombres = array();
 		foreach ($r['mesas'] ?? array() as $m) {
@@ -5352,6 +5349,16 @@ class Mcaja extends CI_Model
 			$nombres[] = $m['nombre'] !== '' ? $m['nombre'] : ($m['nombre_tipo'] !== '' ? $m['nombre_tipo'] : 'Mesa ' . $m['id_mesa']);
 		}
 		return $nombres;
+	}
+
+	/** La regla se exige también cuando el cierre se solicita directamente al modelo. */
+	public function exigirMesasCerradas()
+	{
+		$mesas = $this->mesasQueImpidenCierre();
+		if ($mesas) {
+			throw new Exception('No se puede cerrar la caja con mesas abiertas (' . implode(', ', array_slice($mesas, 0, 8))
+				. (count($mesas) > 8 ? ' y ' . (count($mesas) - 8) . ' más' : '') . '). Cóbralas o anúlalas y vuelve a cerrar.', 409);
+		}
 	}
 
 	/** Nombre visible de una mesa (ej: "Terraza 2"); sin nombre propio, el de su tipo ("Mesa D1") o "Mesa N". */
@@ -6605,8 +6612,6 @@ class Mcaja extends CI_Model
 			'agregados_categorias_web' => 'agregados_categorias',
 			// v1.52.0: insumos al enviar la comanda de la mesa (migración 20261130100000; sin la columna = al cobrar)
 			'stock_al_enviar_comanda_web' => 'stock_al_enviar_comanda',
-			// v1.57.0: no cerrar la caja con mesas abiertas (migración 20261130140000; sin la columna = se cierra igual, como antes)
-			'cierre_sin_mesas_abiertas_web' => 'cierre_sin_mesas',
 			// v1.60.0: comandas en texto con letra dibujada (migración 20261202120000; sin la columna = la comanda de texto de siempre)
 			'comanda_dibujada_web' => 'comanda_dibujada',
 			'imprimir_numero_atencion_web' => 'imprimir_numero_atencion',
@@ -6624,6 +6629,8 @@ class Mcaja extends CI_Model
 			'cierre_cortesias', 'cierre_anulaciones', 'retiro_fondo', 'imprimir_documento', 'usar_propina', 'propina_mesas', 'agrupar_productos');
 		$config = array_fill_keys(array_values($mapa), 0) + array_fill_keys(array_values($flags), false)
 			+ array_fill_keys(array_values($textos), '');
+		// Compatibilidad con pestañas de Caja anteriores: el bloqueo ahora siempre está activo.
+		$config['cierre_sin_mesas'] = true;
 		$config['por_iva'] = 19;
 		$existentes = array_keys(isset($cols['configuracion']) ? $cols['configuracion'] : array());
 		$sel = array_values(array_intersect(array_keys($mapa), $existentes));

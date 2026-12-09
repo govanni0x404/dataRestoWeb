@@ -43,7 +43,6 @@
 						+ '<input type="number" step="1" class="form-control declarado" data-id="' + f.id_fpago + '" value="' + (llenar ? (f.monto + f.propina) : '') + '" placeholder="Escribe el total de los comprobantes"></div>');
 				});
 				$('#efectivoContado').val('');   // lo escribe el cajero (cierre ciego)
-				$('#fondoSiguiente').val(r.fondo);
 				calcularDiferencia();
 				setTimeout(function () { $('#efectivoContado').focus(); }, 200);
 			});
@@ -55,8 +54,6 @@
 			var declarado = Number($('#efectivoContado').val()) || 0;
 			$('.declarado').each(function () { declarado += Number($(this).val()) || 0; });
 			$('#lblDeclarado').text(fmt(declarado));
-			var entregar = (Number($('#efectivoContado').val()) || 0) - (Number($('#fondoSiguiente').val()) || 0);
-			$('#lblEntregar').text(fmt(entregar)).css('color', entregar < 0 ? '#C9372C' : '');
 		}
 
 		$('#lnkCierre').on('shown.bs.tab', cargarCierre);
@@ -153,8 +150,7 @@
 
 		// Pide el inventario (si hay insumos marcados) y llama a continuar(inventario) con {clave: cantidad};
 		// sin insumos marcados continúa directo con {}. Cancelar el cuadro no cierra nada.
-		// No se cierra la caja con ventas en espera pendientes (el servidor también lo impide). Las mesas con pedido sí:
-		// siguen abiertas para cobrarlas en el próximo turno; continuar recibe sus nombres para avisarlo al confirmar.
+		// Mesas con pedido y ventas en espera deben resolverse antes del cierre. El servidor también lo exige.
 		function pedirInventarioCierre(continuar) {
 			cargarEsperas().done(function () {
 				var pendientes = esperasDisponible ? $.grep(esperas, function (e) { return e.bloquea_cierre; }) : [];
@@ -172,8 +168,8 @@
 				}
 				cargarMesas().always(function () {
 					var conPedido = $.map($.grep(mesasLista || [], function (m) { return m.con_pedido; }), function (m) { return nombreMesa(m.id_mesa); });
-					// v1.57.0: Configuraciones > Cierre de caja > "No cerrar la caja con mesas abiertas" (el servidor también lo impide)
-					if (conPedido.length && catalogo && catalogo.config.cierre_sin_mesas) {
+					// Todas las mesas con pedido deben cobrarse o anularse antes de cerrar.
+					if (conPedido.length) {
 						swal({
 							title: 'Hay mesas abiertas',
 							text: 'No se puede cerrar la caja con mesas con pedido: ' + conPedido.join(', ') + '. Cóbralas o anúlalas y vuelve a cerrar.',
@@ -201,7 +197,7 @@
 							}, function (ok) { if (ok) setTimeout(function () { $('#lnkVentas').tab('show'); }, 150); });
 							return;
 						}
-						pedirInventarioCierreTras(function (inventario) { continuar(inventario, conPedido, nombres); });
+						pedirInventarioCierreTras(function (inventario) { continuar(inventario, nombres); });
 					});
 				});
 			});
@@ -243,9 +239,6 @@
 		$('#btnCerrarCaja').on('click', function () {
 			var efectivo = $('#efectivoContado').val();
 			if (efectivo === '' || Number(efectivo) < 0) { swal('Atención', 'Ingresa el efectivo contado', 'warning'); return; }
-			var fondoSig = $('#fondoSiguiente').val();
-			if (fondoSig === '' || Number(fondoSig) < 0) { swal('Atención', 'Ingresa el fondo que queda para el próximo turno', 'warning'); return; }
-			if (Number(fondoSig) > Number(efectivo)) { swal('Atención', 'El fondo para el próximo turno no puede superar el efectivo contado', 'warning'); return; }
 			// Cierre ciego: cada forma de pago se declara (0 si no hubo); en blanco no se da por cero.
 			// 19-11-2026 (auditoría): se acepta un total negativo (ej. una devolución con tarjeta mayor que lo vendido con ella)
 			var $sinDeclarar = $('.declarado').filter(function () { return $.trim($(this).val()) === '' || isNaN(Number($(this).val())); }).first();
@@ -253,17 +246,15 @@
 				swal('Atención', 'Ingresa el total de ' + $.trim($sinDeclarar.closest('.form-group').find('label').text().replace(/\s*\(.*$/, '')) + ' (0 si no hubo)', 'warning');
 				return;
 			}
-			var datos = { efectivo_contado: Math.round(Number(efectivo)), fondo_siguiente: Math.round(Number(fondoSig)) };
+			var datos = { efectivo_contado: Math.round(Number(efectivo)) };
 			$('.declarado').each(function () { datos['declarado[' + $(this).data('id') + ']'] = Math.round(Number($(this).val()) || 0); });
-			pedirInventarioCierre(function (inventario, mesasConPedido, dtePendientes) {
+			pedirInventarioCierre(function (inventario, dtePendientes) {
 			$.each(inventario, function (clave, cant) { datos['inventario[' + clave + ']'] = cant; });
 			var conInventario = !$.isEmptyObject(inventario);
 			swal({
 				title: '¿Cerrar la caja?',
 				text: 'Después de cerrar no podrás registrar más ventas en esta caja.'
 					+ (conInventario ? ' El stock de los insumos contados quedará igual a lo que ingresaste.' : '')
-					+ (mesasConPedido.length ? (mesasConPedido.length === 1 ? ' Queda 1 mesa con pedido (' : ' Quedan ' + mesasConPedido.length + ' mesas con pedido (')
-						+ mesasConPedido.join(', ') + '): ' + (mesasConPedido.length === 1 ? 'sigue abierta' : 'siguen abiertas') + ' para cobrarla' + (mesasConPedido.length === 1 ? '' : 's') + ' en el próximo turno.' : '')
 					// v1.61.0: sin la opción de bloqueo, se avisa cuántos documentos quedan sin folio y dónde reenviarlos
 					+ (dtePendientes && dtePendientes.length ? (dtePendientes.length === 1 ? ' Queda 1 documento pendiente de envío al SII (' : ' Quedan ' + dtePendientes.length + ' documentos pendientes de envío al SII (')
 						+ dtePendientes.slice(0, 8).join(', ') + (dtePendientes.length > 8 ? '…' : '') + '): después se reenvían desde Opciones > Documentos > Pendientes de envío.' : ''),
@@ -288,8 +279,7 @@
 					}
 					var inv = r.inventario && r.inventario.insumos
 						? ' Inventario: ' + r.inventario.insumos + ' insumo(s) actualizado(s)' + (r.inventario.con_diferencia ? ', ' + r.inventario.con_diferencia + ' con diferencia.' : ', sin diferencias.') : '';
-					swal({ title: 'Caja cerrada', text: 'Entregar ' + fmt(r.entregado) + ' en efectivo. Quedan ' + fmt(r.fondo_siguiente)
-						+ ' de fondo para el próximo turno. Diferencia: ' + fmt(r.diferencia) + '.' + inv, type: 'success' }, function () {
+					swal({ title: 'Caja cerrada', text: 'Diferencia: ' + fmt(r.diferencia) + '.' + inv, type: 'success' }, function () {
 						// Informe de cierre con el reporte existente (si Configuraciones lo pide: cierre de caja detallado)
 						if (cierrePdf) $.redirect("<?php echo base_url(); ?>index.php/CierresDeCaja/cierreCajaPDF", { id_caja: idCaja }, 'POST', '_blank');
 						limpiarVenta();
