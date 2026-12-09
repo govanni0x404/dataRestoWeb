@@ -191,7 +191,8 @@ class Cierre_pdf
 			$entregado = $varias ? (int)$d['efectivo_entregado'] : (int)$c->efectivo_entregado;
 			$fondoProx = $varias ? (int)$d['fondo_fijo'] : (int)$c->fondo_fijo;
 			$filas[] = array('Efectivo entregado', self::plata($entregado));
-			$filas[] = array('Fondo que queda para el próximo turno', self::plata($fondoProx));
+			// v1.66.16: el cierre ya no pide el fondo del próximo turno (queda en $0): solo en cierres antiguos que lo tienen
+			if ($fondoProx > 0) $filas[] = array('Fondo que queda para el próximo turno', self::plata($fondoProx));
 			if ($efContado !== null) $filas[] = array('= EFECTIVO CONTADO', self::plata($efContado), 'B');
 		}
 		$this->pares($filas);

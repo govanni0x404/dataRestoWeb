@@ -119,7 +119,7 @@ $papel = isset($papel) ? (int)$papel : 80;
 				<tr><td>Efectivo entregado</td><td class="r"><?php echo $m($c->efectivo_entregado); ?></td></tr>
 				<tr class="total sum"><td>DIFERENCIA</td><td class="r"><?php echo $dif ? ($dif > 0 ? '+' : '') . $m($dif) : '$0'; ?></td></tr>
 				<tr><td colspan="2" class="estado"><?php echo $dif > 0 ? 'SOBRA ' . $m($dif) : ($dif < 0 ? 'FALTA ' . $m(-$dif) : 'CAJA CUADRADA'); ?></td></tr>
-				<tr class="sum"><td>Fondo próximo turno</td><td class="r"><?php echo $m($c->fondo_fijo); ?></td></tr>
+				<?php /* v1.66.16: solo en cierres antiguos con fondo (el cierre ya no lo pide) */ if ((int)$c->fondo_fijo > 0) : ?><tr class="sum"><td>Fondo próximo turno</td><td class="r"><?php echo $m($c->fondo_fijo); ?></td></tr><?php endif; ?>
 			<?php else : ?>
 				<tr class="total sum"><td>EFECTIVO EN CAJA</td><td class="r"><?php echo $m($r['efectivo_esperado']); ?></td></tr>
 			<?php endif; ?>

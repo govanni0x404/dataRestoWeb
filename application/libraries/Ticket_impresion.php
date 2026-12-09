@@ -229,7 +229,8 @@ class Ticket_impresion
 			$b .= $dato('Efectivo entregado', $m($c->efectivo_entregado));
 			$b .= $total('DIFERENCIA', $signo($dif), true);
 			$b .= $centro . $neg . $alto . $this->t($dif > 0 ? 'SOBRA ' . $m($dif) : ($dif < 0 ? 'FALTA ' . $m(-$dif) : 'CAJA CUADRADA')) . $normal . "\n" . $izq;
-			$b .= $linea . $dato('Fondo próximo turno', $m($c->fondo_fijo));
+			// v1.66.16: el cierre ya no pide el fondo del próximo turno (queda en $0): la línea sale solo en cierres antiguos que lo tienen
+			if ((int)$c->fondo_fijo > 0) $b .= $linea . $dato('Fondo próximo turno', $m($c->fondo_fijo));
 		} else {
 			$b .= $total('EFECTIVO EN CAJA', $m($r['efectivo_esperado']), true);
 		}
