@@ -49,6 +49,9 @@ echo "Base:\n";
 revisar('existen las tablas promo_producto_web, detalle_promo_web y detalle_agregado_web',
 	(int)uno("SELECT count(*) FROM information_schema.tables WHERE table_name IN ('promo_producto_web','detalle_promo_web','detalle_agregado_web')") === 3);
 revisar('ninguna promo sigue siendo menú', (int)uno("SELECT count(*) FROM producto WHERE id_producto IN (SELECT id_producto FROM promo_web) AND (es_menu IS TRUE OR COALESCE(id_menu,0) > 0)") === 0);
+// v1.68.0: las promos ya no tienen unión con los menús ni dejan menús sobrantes
+revisar('promo_web ya no tiene id_menu', (int)uno("SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'promo_web' AND column_name = 'id_menu'") === 0);
+revisar('ninguna promo aparece en la tabla menu', (int)uno("SELECT count(*) FROM menu m WHERE upper(trim(m.nombre_menu)) IN (SELECT upper(trim(p.nombre_producto)) FROM producto p WHERE p.id_producto IN (SELECT id_producto FROM promo_web UNION SELECT id_producto FROM promo_sushi_web))") === 0);
 
 echo "Preparar:\n";
 list(, $b) = pedir(BASE . '/Caja/catalogo?id_lprecio=1');

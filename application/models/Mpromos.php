@@ -42,7 +42,12 @@ class Mpromos extends CI_Model
 	/** v1.39.5: promo_web.elegir (migración 20261126100000): N > 0 = el cliente elige N productos de la lista. */
 	private function conElegir($db)
 	{
-		return (bool)$db->query("SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'promo_web' AND column_name = 'elegir'")->row();
+		return $this->conColumna($db, 'elegir');
+	}
+
+	private function conColumna($db, $columna)
+	{
+		return (bool)$db->query("SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'promo_web' AND column_name = ?", array($columna))->row();
 	}
 
 	/** Promos, productos que se pueden poner en una promo, familias y subfamilias. */
@@ -158,7 +163,10 @@ class Mpromos extends CI_Model
 			} else {
 				$id = $this->crearProducto($db, $nombre, $idFamilia, $precio, $vigente);
 				if ($idSub > 0) $this->ok($db->query('UPDATE producto SET id_subfamilia = ? WHERE id_producto = ?', array($idSub, $id)));
-				$this->ok($db->query('INSERT INTO promo_web (id_producto, id_menu) VALUES (?, 0)', array($id)));
+				// v1.68.0: la promo ya no tiene unión con los menús (promo_web.id_menu se quita en la migración 20261209160000)
+				$this->ok($this->conColumna($db, 'id_menu')
+					? $db->query('INSERT INTO promo_web (id_producto, id_menu) VALUES (?, 0)', array($id))
+					: $db->query('INSERT INTO promo_web (id_producto) VALUES (?)', array($id)));
 			}
 			if ($this->conElegir($db)) $this->ok($db->query('UPDATE promo_web SET elegir = ? WHERE id_producto = ?', array($elegir > 0 ? $elegir : null, $id)));
 			// Sus productos: se reusa la fila que ya tenía cada producto; las que sobran quedan no vigentes (no se borran)
