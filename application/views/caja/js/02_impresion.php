@@ -82,13 +82,23 @@
 		function imprimirComoImagen(urlPagina, destino, copias, porAgente, preparada) {
 			// v1.23.2: destino "sin impresión": no se espera la imagen ni se manda nada (tampoco es un error)
 			if (ImpresionLocal.sinImpresion && ImpresionLocal.sinImpresion(destino)) return ImpresionLocal.imprimir(destino, []);
+			var envioDesde = 0;
 			return (preparada || prepararImagen(urlPagina)).then(function (urls) {
+				envioDesde = Date.now();
 				return ImagenDocumento.enviar(urls, destino, copias || 1);
 			}).then(function (res) {
 				avisoTiempos(urlPagina, destino, res && res.tiempos);
 				return res;
 			}).catch(function (e) {
-				if (e && e.tipo === 'tiempo') throw e;
+				// v1.66.13 (pedido del usuario: con la impresora de cocina apagada, "Imprimiendo…" tardaba mucho): si falló la
+				// impresora y no la imagen, no se repite con el formato del agente: fallaría igual y la espera se doblaba.
+				// Sin agente, sin la impresora en este equipo o sin respuesta a tiempo: se avisa ya. Si el agente tardó más de
+				// 5 s en dar el error, fue la impresora (bajar la imagen o convertirla falla al tiro): tampoco se repite.
+				if (e && (e.tipo === 'tiempo' || e.tipo === 'conexion' || e.tipo === 'clave' || e.tipo === 'impresora')) throw e;
+				if (envioDesde && Date.now() - envioDesde > 5000) throw e;
+				// v1.66.14 (video del usuario: cocina por red apagada → "el agente respondió 503" a los ~3 s): 502/503/504 = el
+				// agente no llegó a la impresora; con el formato del agente fallaría igual y se esperaba otra vez
+				if (e && e.tipo === 'agente' && (e.status === 502 || e.status === 503 || e.status === 504)) throw e;
 				if (window.console) console.warn('Impresión como imagen:', e);
 				return porAgente();
 			});
@@ -245,6 +255,24 @@
 				}).fail(mal);
 			});
 		}
+		// v1.66.15 (pedido del usuario: "que siga el bloqueo pero que sea más rápida la verificación y liberación"): el agente
+		// tarda ~2 s en rendirse con una impresora de red apagada (responde 503) y eso no se puede acortar desde aquí. Se
+		// recuerda la impresora que no respondió: en las comandas siguientes se imprime primero lo demás y la pantalla
+		// "Imprimiendo…" se quita apenas sale eso; la de la impresora caída se sigue intentando por detrás (con su aviso).
+		// Se olvida al imprimir bien en ella o a los IMPRESORA_CAIDA_MS.
+		var IMPRESORA_CAIDA_MS = 3 * 60 * 1000, impresorasCaidas = {};
+		function claveImpresora(d) {
+			d = d || {};
+			return [String(d.ruta_windows || '').trim().toLowerCase(), String(d.ip || '').trim(), String(d.puerto || '').trim(), String(d.nombre || '').trim().toLowerCase()].join('|');
+		}
+		/** El agente no llegó a la impresora (no responde, apagada o fuera de la red) */
+		function errorDeImpresora(e) {
+			return !!e && (e.tipo === 'tiempo' || (e.tipo === 'agente' && (e.status === 502 || e.status === 503 || e.status === 504)));
+		}
+		function impresoraCaida(d) {
+			var t = impresorasCaidas[claveImpresora(d)];
+			return !!t && Date.now() - t < IMPRESORA_CAIDA_MS;
+		}
 		// preparada = promesa de prepararComandaLocal (opcional)
 		function imprimirComandaLocal(comandaId, que, preparada, listo) {
 			que = que || 'Comanda';
@@ -258,9 +286,21 @@
 				// barra...) recibe su comanda como imagen por el agente, directo (antes la de la caja salía por el navegador,
 				// con el cuadro de impresión). Si la imagen no se puede hacer, sale con el formato del agente.
 				var imagen = conImagen();
+				// v1.66.15: las impresoras que no respondieron hace poco van al final (sort estable: el resto, en su orden)
+				grupos = grupos.map(function (g, k) { return { g: g, k: k, caida: impresoraCaida(g.destino) }; })
+					.sort(function (a, b) { return (a.caida - b.caida) || (a.k - b.k); });
+				var caidas = $.map(grupos, function (x) { return x.caida ? x.g.nombre : null; });
+				grupos = $.map(grupos, function (x) { return x.g; });
+				var liberado = false;
 				(function siguiente() {
-					if (i >= grupos.length) {
+					// Solo quedan impresoras que no respondieron hace poco: se libera la Caja y siguen por detrás
+					if (!liberado && i < grupos.length && i >= grupos.length - caidas.length) {
+						liberado = true;
 						listo();
+						toastr.info('Se sigue intentando por detrás; la Caja ya se puede usar.', que + ' de ' + caidas.join(', ') + ': la impresora no respondía', { timeOut: 5000 });
+					}
+					if (i >= grupos.length) {
+						if (!liberado) listo();
 						if (!fallas) $.ajax({ url: base + 'comandaImpresa', type: 'POST', dataType: 'json', data: { comanda_id: comandaId }, global: false });
 						return;
 					}
@@ -268,10 +308,12 @@
 					var porAgente = function () { return ImpresionLocal.imprimir(g.destino, g.operaciones); };
 					var envio = imagen ? imprimirComoImagen(base + 'comanda?comanda_id=' + encodeURIComponent(comandaId) + '&solo=' + g.id, g.destino, 1, porAgente, p.imagenes[g.id]) : porAgente();
 					envio.then(function (res) {
+						delete impresorasCaidas[claveImpresora(g.destino)];   // volvió: la próxima vez se espera como siempre
 						toastr.success(que + ' enviada a ' + g.nombre + ' (' + res.impresora + ')', '', { timeOut: 2500 });
 						siguiente();
 					}, function (e) {
 						fallas++;
+						if (errorDeImpresora(e)) impresorasCaidas[claveImpresora(g.destino)] = Date.now();
 						toastr.error(textoPlano(ImpresionLocal.mensaje(e)), que + ' de ' + g.nombre + ' sin imprimir', { timeOut: 15000, closeButton: true });
 						siguiente();
 					});
@@ -302,18 +344,29 @@
 			clearTimeout(imprimiendoTope);
 			$bloqueo.removeClass('visible');
 		}
+		// v1.66.13 (pedido del usuario: con la impresora de cocina apagada, "Imprimiendo…" tapaba la Caja mucho rato): cada
+		// impresión bloquea a lo más BLOQUEO_MAX_MS. Si la impresora no ha respondido, la Caja se libera con un aviso y la
+		// impresión sigue: al terminar sale el aviso de siempre (enviada a... / sin imprimir).
+		var BLOQUEO_MAX_MS = 8000;
+		/** "Imprimiendo comanda…" => "Comanda" (título del aviso) */
+		function tituloAviso(texto) {
+			var t = String(texto || '').replace(/…$/, '').replace(/^Imprimiendo\s+/i, '').trim() || 'Impresión';
+			return t.charAt(0).toUpperCase() + t.slice(1);
+		}
 		/** Muestra la pantalla y devuelve listo(): llamarlo cuando esa impresión terminó (salió bien o falló). */
 		function bloquearImpresion(texto) {
 			imprimiendoN++;
-			$bloqueo.find('.bloqueo-texto').text(texto || 'Imprimiendo…');
+			texto = texto || 'Imprimiendo…';
+			$bloqueo.find('.bloqueo-texto').text(texto);
 			if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
 			$bloqueo.addClass('visible');
 			clearTimeout(imprimiendoTope);
-			imprimiendoTope = setTimeout(quitarBloqueo, 25000);
+			imprimiendoTope = setTimeout(quitarBloqueo, 25000);   // seguro: la Caja nunca queda bloqueada
 			var hecho = false;
-			return function () {
+			var listo = function () {
 				if (hecho) return;
 				hecho = true;
+				clearTimeout(tope);
 				imprimiendoN = Math.max(0, imprimiendoN - 1);
 				if (!imprimiendoN) {
 					quitarBloqueo();
@@ -321,6 +374,25 @@
 					if (!$('.modal.in:visible').length) $('#buscarProducto:visible').focus();
 				}
 			};
+			var tope = null;
+			var esperar = function () {
+				clearTimeout(tope);
+				tope = setTimeout(function () {
+					if (hecho) return;
+					listo();
+					toastr.warning('La Caja ya se puede usar. Te avisaremos cuando salga o si no se pudo imprimir; si no sale, revisa que la impresora esté encendida.',
+						tituloAviso(texto) + ': la impresora aún no responde', { timeOut: 10000, closeButton: true });
+				}, BLOQUEO_MAX_MS);
+			};
+			esperar();
+			/** La misma pantalla sigue con otra impresión (ej. la comanda después de la boleta): nuevo texto y nuevo tope. */
+			listo.seguir = function (nuevo) {
+				if (hecho) return;
+				texto = nuevo || texto;
+				$bloqueo.find('.bloqueo-texto').text(texto);
+				esperar();
+			};
+			return listo;
 		}
 		/** Imprime la comanda con la pantalla "Imprimiendo…" (solo si hay comanda: sin destinos no se muestra nada). */
 		function imprimirComandaBloqueando(comandaId, que) {

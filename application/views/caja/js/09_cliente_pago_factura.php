@@ -769,12 +769,13 @@
 			var listoVenta = (imprimeTicket() || comandaVenta)
 				? bloquearImpresion(imprimeTicket() ? 'Imprimiendo ' + (r.documento ? r.documento.toLowerCase() : 'documento') + '…' : 'Imprimiendo comanda…')
 				: function () {};
+			var bloqueoVenta = listoVenta;   // v1.66.13: para que la comanda tenga su propio tope de espera (bloqueoVenta.seguir)
 			// v1.23.0: con la ventana del vuelto abierta, ella misma avisa cuando terminó de imprimir
 			if (sinVentana && r.vuelto > 0) { var listoSinVuelto = listoVenta; listoVenta = function () { listoSinVuelto(); vueltoImpreso(); }; }
 			if (recargarPos) { var listoSinPos = listoVenta; listoVenta = function () { listoSinPos(); setTimeout(cargarPagoElectronico, 300); }; }
 			var conComanda = function () {
 				if (comandaVenta) {
-					if (imprimeTicket()) $bloqueo.find('.bloqueo-texto').text('Imprimiendo comanda…');
+					if (imprimeTicket() && bloqueoVenta.seguir) bloqueoVenta.seguir('Imprimiendo comanda…');
 					imprimirComanda(comandaVenta, 'Comanda', comandaLista, listoVenta);
 				} else listoVenta();
 			};
