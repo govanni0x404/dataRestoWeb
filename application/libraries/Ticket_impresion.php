@@ -133,9 +133,11 @@ class Ticket_impresion
 	 */
 	public function cierre($d, $papel = 80)
 	{
-		// v1.39.4 (pedido del usuario: "mejora el diseño del impreso"): encabezado con los datos de la empresa, títulos de
-		// sección en negativo, formas de pago en columnas (sistema / rendido / diferencia), cuadre del efectivo y la
-		// diferencia en grande con SOBRA / FALTA / CUADRADA. Mismos datos y mismas opciones de Configuraciones que antes.
+		// v1.66.12 (pedido del usuario: "no tiene mucho orden como las boletas"): mismo orden visual que la boleta.
+		// Encabezado de la empresa, recuadro con el título y el N° de caja entre líneas, datos "Etiqueta: valor",
+		// cada sección con su título en negrita sobre una línea y su total en negrita bajo otra línea (como el TOTAL de
+		// la boleta). Sin barras negras. Lo que no es venta (descuentos, propinas, retiros...) va en OTROS TOTALES.
+		// Mismos datos y mismas opciones de Configuraciones > Imprimir cierre de caja que antes.
 		$W = $papel == 58 ? 32 : 42;
 		$c = $d['caja'];
 		$r = $d['resumen'];
@@ -143,33 +145,37 @@ class Ticket_impresion
 		$cfg = isset($d['config']) ? $d['config'] : array();
 		$ver = function ($k) use ($cfg) { return !isset($cfg[$k]) || $cfg[$k]; };
 		$m = function ($n) { return ($n < 0 ? '-' : '') . '$' . number_format(abs((float)$n), 0, ',', '.'); };
+		$cn = function ($n) { return rtrim(rtrim(number_format((float)$n, 3, ',', '.'), '0'), ','); };
+		$signo = function ($n) use ($m) { return $n ? ($n > 0 ? '+' : '') . $m($n) : '$0'; };
 		$cerrada = !empty($d['cerrada']);
 		$centro = "\x1ba\x01"; $izq = "\x1ba\x00"; $normal = "\x1d!\x00\x1bE\x00"; $neg = "\x1bE\x01";
-		$alto = "\x1d!\x01"; $grande = "\x1d!\x11";
-		$doble = str_repeat('=', $W) . "\n";
+		$alto = "\x1d!\x01"; $doble = "\x1d!\x11";
 		$linea = str_repeat('-', $W) . "\n";
-		// Título de sección: en negativo (blanco sobre negro) a todo el ancho
-		$seccion = function ($t) use ($W, $izq, $neg, $normal) {
-			$t = ' ' . $t . ' ';
-			$l = mb_strlen($t);
-			$pad = max(0, $W - $l);
-			$txt = str_repeat(' ', intdiv($pad, 2)) . $t . str_repeat(' ', $pad - intdiv($pad, 2));
-			return $izq . $neg . "\x1dB\x01" . $this->t($txt) . "\x1dB\x00" . $normal . "\n";
+		// Título de sección: línea en blanco, título en negrita y una línea debajo
+		$seccion = function ($t) use ($izq, $neg, $normal, $linea) {
+			return "\n" . $izq . $neg . $this->t($t) . $normal . "\n" . $linea;
 		};
-		// Etiqueta a la izquierda y dato a la derecha
+		// Etiqueta a la izquierda y monto a la derecha
 		$dato = function ($k, $v) use ($W) { return $this->fila($k, (string)$v, $W); };
+		// Total de la sección: línea y fila en negrita (como el TOTAL de la boleta)
+		$total = function ($k, $v, $grande = false) use ($dato, $linea, $neg, $alto, $normal) {
+			return $linea . $neg . ($grande ? $alto : '') . $dato($k, $v) . $normal;
+		};
 		// Tres columnas a la derecha (sistema / rendido / diferencia), cada una de igual ancho
-		$cols = function ($a, $b, $c3, $sangria = 0) use ($W) {
-			$cw = intdiv($W - $sangria, 3);
-			$fit = mb_strlen($a) < $cw && mb_strlen($b) < $cw && mb_strlen($c3) < $cw;
-			if (!$fit) return null;
-			$izqPad = $W - 3 * $cw;
-			return $this->t(str_repeat(' ', $izqPad) . str_pad($a, $cw, ' ', STR_PAD_LEFT) . str_pad($b, $cw, ' ', STR_PAD_LEFT)
+		$cols = function ($a, $b, $c3) use ($W) {
+			$cw = intdiv($W, 3);
+			if (mb_strlen($a) >= $cw || mb_strlen($b) >= $cw || mb_strlen($c3) >= $cw) return null;
+			return $this->t(str_repeat(' ', $W - 3 * $cw) . str_pad($a, $cw, ' ', STR_PAD_LEFT) . str_pad($b, $cw, ' ', STR_PAD_LEFT)
 				. str_pad($c3, $cw, ' ', STR_PAD_LEFT)) . "\n";
+		};
+		// Los tres montos en columnas o, si no caben, uno por línea
+		$tres = function ($a, $b, $c3, $n1, $n2) use ($cols, $dato) {
+			$f = $cols($a, $b, $c3);
+			return $f !== null ? $f : $dato('  ' . $n1, $a) . $dato('  ' . $n2, $b) . $dato('  Diferencia', $c3);
 		};
 
 		$b = "\x1b@\x1bt\x13" . $normal;
-		// ---- Encabezado: la empresa ----
+		// ---- Encabezado: la empresa (igual que la boleta) ----
 		if ($e) {
 			$nombre = trim((string)($e->nombre_fantasia ?: $e->razon_social));
 			$b .= $centro . $neg . $alto . $this->lineas($nombre, $W) . $normal;
@@ -178,134 +184,125 @@ class Ticket_impresion
 			$dir = trim((string)(!empty($e->direccion_sucursal) ? $e->direccion_sucursal : $e->direccion_empresa));
 			if ($dir !== '') $b .= $centro . $this->lineas($dir, $W);
 		}
-		// ---- Título ----
-		$b .= $centro . $doble . $neg . $grande . $this->t($cerrada ? 'CIERRE DE CAJA' : 'INFORME X') . $normal . "\n";
-		$b .= $centro . $neg . $this->t('Caja N° ' . (int)$c->id_caja) . $normal . "\n";
-		if (!$cerrada) $b .= $centro . $this->t('Caja abierta - resumen parcial') . "\n";
-		$b .= $doble . $izq;
-		$b .= $dato('Cajero', $c->nombre_usuario);
-		if (!empty($c->nombre_turno)) $b .= $dato('Turno', $c->nombre_turno);
-		$b .= $dato('Apertura', $c->apertura);
-		$b .= $cerrada ? $dato('Cierre', $c->cierre_texto) : $dato('Emitido', date('d/m/Y H:i'));
-		$b .= "\n";
+		// ---- Recuadro del documento: título y N° de caja ----
+		$b .= $centro . $linea . $neg . $doble . $this->t($cerrada ? 'CIERRE DE CAJA' : 'INFORME X') . $normal . "\n";
+		$b .= $neg . $alto . $this->t('Caja N° ' . (int)$c->id_caja) . $normal . "\n";
+		if (!$cerrada) $b .= $this->t('Caja abierta - resumen parcial') . "\n";
+		$b .= $linea . $izq;
+		$b .= $this->lineas('Cajero: ' . $c->nombre_usuario, $W);
+		if (!empty($c->nombre_turno)) $b .= $this->lineas('Turno: ' . $c->nombre_turno, $W);
+		$b .= $this->t('Apertura: ' . $c->apertura) . "\n";
+		$b .= $this->t($cerrada ? 'Cierre: ' . $c->cierre_texto : 'Emitido: ' . date('d/m/Y H:i')) . "\n";
 
 		// ---- Ventas ----
 		$b .= $seccion('RESUMEN DE VENTAS');
 		$b .= $dato('Ventas (' . (int)$r['cantidad_ventas'] . ')', $m($r['ventas'] + $r['devoluciones']));
 		if ($r['cantidad_devoluciones']) $b .= $dato('Devoluciones (' . (int)$r['cantidad_devoluciones'] . ')', $m(-$r['devoluciones']));
-		$b .= $neg . $alto . $dato('VENTA NETA', $m($r['ventas'])) . $normal;
+		$b .= $total('VENTA TOTAL', $m($r['ventas']), true);
+
+		// ---- Formas de pago ----
+		$b .= $seccion('FORMAS DE PAGO');
+		$tS = 0; $tR = 0;
+		if ($cerrada) {
+			$cab = $cols('Sistema', 'Rendido', 'Dif.');
+			if ($cab !== null) $b .= $neg . $cab . $normal;
+			foreach ($d['formas'] as $f) {
+				$tS += (int)$f['esperado']; $tR += (int)$f['rendido'];
+				$b .= $this->lineas($f['nombre'] . ($f['efectivo'] ? ' (con fondo)' : ''), $W);
+				$b .= $tres($m($f['esperado']), $m($f['rendido']), $signo((int)$f['rendido'] - (int)$f['esperado']), 'Sistema', 'Rendido');
+			}
+			$b .= $linea . $neg . $this->t('TOTAL') . "\n" . $tres($m($tS), $m($tR), $signo($tR - $tS), 'Sistema', 'Rendido') . $normal;
+		} else {
+			foreach ($d['formas'] as $f) {
+				$tS += (int)$f['esperado'];
+				$b .= $dato($f['nombre'] . ($f['efectivo'] ? ' (con fondo)' : ''), $m($f['esperado']));
+			}
+			$b .= $total('TOTAL', $m($tS));
+		}
+
+		// ---- Efectivo: el cuadre de la caja ----
+		$b .= $seccion('EFECTIVO');
+		$b .= $dato('Fondo inicial', $m($r['fondo']));
+		if ($cerrada) {
+			$dif = (int)$c->diferencia;
+			$b .= $dato('Efectivo esperado', $m($r['efectivo_esperado']));
+			$b .= $dato('Efectivo entregado', $m($c->efectivo_entregado));
+			$b .= $total('DIFERENCIA', $signo($dif), true);
+			$b .= $centro . $neg . $alto . $this->t($dif > 0 ? 'SOBRA ' . $m($dif) : ($dif < 0 ? 'FALTA ' . $m(-$dif) : 'CAJA CUADRADA')) . $normal . "\n" . $izq;
+			$b .= $linea . $dato('Fondo próximo turno', $m($c->fondo_fijo));
+		} else {
+			$b .= $total('EFECTIVO EN CAJA', $m($r['efectivo_esperado']), true);
+		}
+
+		// ---- Otros totales (lo que no es venta) ----
 		$extras = '';
 		if ($r['descuentos']) $extras .= $dato('Descuentos otorgados', $m($r['descuentos']));
 		if ($ver('cierre_creditos') && !empty($r['creditos'])) $extras .= $dato('Créditos a clientes', $m($r['creditos']));
 		if ($ver('cierre_cortesias') && $r['cortesias']) $extras .= $dato('Cortesías', $m($r['cortesias']));
-		if ($ver('cierre_anulaciones') && $r['anuladas']) $extras .= $dato('Ventas anuladas', (string)(int)$r['anuladas']);
 		if ($r['propinas']) $extras .= $dato('Propinas (a garzones)', $m($r['propinas']));
 		if (!empty($r['pagos_credito'])) $extras .= $dato('Pagos de créditos', $m($r['pagos_credito']));
 		if ($ver('cierre_ingresos') && $r['ingresos']) $extras .= $dato('Ingresos de caja', $m($r['ingresos']));
 		if ($ver('cierre_ingresos') && $r['egresos']) $extras .= $dato('Retiros de caja', $m(-$r['egresos']));
-		if ($extras !== '') $b .= $linea . $extras;
-		$b .= "\n";
-
-		// ---- Formas de pago ----
-		$b .= $seccion('FORMAS DE PAGO');
-		if ($cerrada) {
-			$cab = $cols('Sistema', 'Rendido', 'Dif.');
-			$b .= $neg . ($cab !== null ? $cab : $this->fila('', 'Sistema / Rendido / Dif.', $W)) . $normal;
-			$tS = 0; $tR = 0;
-			foreach ($d['formas'] as $f) {
-				$dif = (int)$f['rendido'] - (int)$f['esperado'];
-				$tS += (int)$f['esperado']; $tR += (int)$f['rendido'];
-				$b .= $neg . $this->lineas($f['nombre'] . ($f['efectivo'] ? ' (con fondo)' : ''), $W) . $normal;
-				$fila = $cols($m($f['esperado']), $m($f['rendido']), $dif ? ($dif > 0 ? '+' : '') . $m($dif) : '0');
-				$b .= $fila !== null ? $fila : $dato('  Sistema', $m($f['esperado'])) . $dato('  Rendido', $m($f['rendido'])) . $dato('  Diferencia', $m($dif));
-			}
-			$b .= $linea;
-			$tD = $tR - $tS;
-			$tot = $cols($m($tS), $m($tR), $tD ? ($tD > 0 ? '+' : '') . $m($tD) : '0');
-			$b .= $neg . 'TOTAL' . "\n" . ($tot !== null ? $tot : $dato('  Sistema', $m($tS)) . $dato('  Rendido', $m($tR)) . $dato('  Diferencia', ($tD > 0 ? '+' : '') . $m($tD))) . $normal;
-		} else {
-			foreach ($d['formas'] as $f) $b .= $dato($f['nombre'] . ($f['efectivo'] ? ' (con fondo)' : ''), $m($f['esperado']));
-		}
-		$b .= "\n";
-
-		// ---- Efectivo ----
-		$b .= $seccion('EFECTIVO');
-		$b .= $dato('Fondo inicial', $m($r['fondo']));
-		if ($cerrada) {
-			$b .= $dato('Efectivo esperado', $m($r['efectivo_esperado']));
-			$b .= $dato('Efectivo entregado', $m($c->efectivo_entregado));
-			$b .= $dato('Fondo próximo turno', $m($c->fondo_fijo));
-			$dif = (int)$c->diferencia;
-			$estado = $dif > 0 ? 'SOBRA ' . $m($dif) : ($dif < 0 ? 'FALTA ' . $m(-$dif) : 'CAJA CUADRADA');
-			$b .= "\n" . $centro . $doble . $this->t('DIFERENCIA') . "\n" . $neg . $grande . $this->t($m($dif)) . $normal . "\n";
-			$b .= $neg . $this->t($estado) . $normal . "\n" . $doble . $izq;
-		} else {
-			$b .= "\n" . $centro . $doble . $this->t('EFECTIVO EN CAJA') . "\n" . $neg . $grande . $this->t($m($r['efectivo_esperado'])) . $normal . "\n" . $doble . $izq;
-		}
+		if ($ver('cierre_anulaciones') && $r['anuladas']) $extras .= $dato('Ventas anuladas', (int)$r['anuladas'] . ' venta(s)');
+		if ($extras !== '') $b .= $seccion('OTROS TOTALES') . $extras;
 
 		// ---- v1.62.0 (pedido del usuario: "que salga detallado"): detalle de la caja ----
 		$det = isset($d['detalle']) ? $d['detalle'] : array();
-		$cn0 = function ($n) { return rtrim(rtrim(number_format((float)$n, 3, ',', '.'), '0'), ','); };
 		if (!empty($det['documentos'])) {
-			$b .= "\n" . $seccion('VENTAS POR DOCUMENTO');
+			$b .= $seccion('VENTAS POR DOCUMENTO');
 			foreach ($det['documentos'] as $x) $b .= $dato($x['nombre'] . ' (' . $x['cantidad'] . ')', $m($x['total']));
 		}
 		if (!empty($det['familias'])) {
-			$b .= "\n" . $seccion('VENTAS POR FAMILIA');
-			foreach ($det['familias'] as $x) $b .= $dato($x['nombre'] . ' (' . $cn0($x['cantidad']) . ')', $m($x['total']));
+			$b .= $seccion('VENTAS POR FAMILIA');
+			foreach ($det['familias'] as $x) $b .= $dato($x['nombre'] . ' (' . $cn($x['cantidad']) . ')', $m($x['total']));
 		}
 		if (!empty($det['propinas'])) {
-			$b .= "\n" . $seccion('PROPINAS POR GARZÓN');
+			$b .= $seccion('PROPINAS POR GARZÓN');
 			foreach ($det['propinas'] as $x) $b .= $dato($x['nombre'], $m($x['propina']));
 		}
 		if ($ver('cierre_ingresos') && !empty($det['movimientos'])) {
-			$b .= "\n" . $seccion('INGRESOS Y RETIROS');
-			foreach ($det['movimientos'] as $x) {
-				$b .= $this->fila($x['hora'] . ' ' . $x['texto'], $x['ingreso'] ? '+' . $m($x['ingreso']) : $m(-$x['egreso']), $W);
-			}
+			$b .= $seccion('INGRESOS Y RETIROS');
+			foreach ($det['movimientos'] as $x) $b .= $dato($x['hora'] . ' ' . $x['texto'], $x['ingreso'] ? '+' . $m($x['ingreso']) : $m(-$x['egreso']));
 		}
 		if ($ver('cierre_anulaciones') && (!empty($det['anuladas']) || !empty($det['lineas_anuladas']))) {
-			$b .= "\n" . $seccion('ANULACIONES');
+			$b .= $seccion('ANULACIONES');
 			foreach ($det['anuladas'] as $x) {
-				$b .= $neg . $this->lineas($x['documento'] . ($x['folio'] ? ' N° ' . $x['folio'] : '') . '  ' . $x['hora'], $W) . $normal;
-				$b .= $dato('Monto', $m($x['total']));
-				if ($x['motivo'] !== '') $b .= $this->lineas('Motivo: ' . $x['motivo'], $W);
+				$b .= $dato($x['documento'] . ($x['folio'] ? ' N° ' . $x['folio'] : ''), $m($x['total']));
+				$b .= $this->lineas('  ' . $x['hora'] . ($x['motivo'] !== '' ? ' - ' . $x['motivo'] : ''), $W);
 			}
 			foreach ($det['lineas_anuladas'] as $x) {
-				$b .= $this->lineas($cn0($x['cantidad']) . ' x ' . $x['producto'] . ($x['mesa'] ? ' (mesa ' . $x['mesa'] . ')' : ''), $W);
-				$b .= $dato($x['tipo'] . ' ' . $x['hora'], $m($x['total']));
-				if ($x['motivo'] !== '') $b .= $this->lineas('Motivo: ' . $x['motivo'], $W);
+				$b .= $dato($cn($x['cantidad']) . ' x ' . $x['producto'] . ($x['mesa'] ? ' (mesa ' . $x['mesa'] . ')' : ''), $m($x['total']));
+				$b .= $this->lineas('  ' . $x['tipo'] . ' ' . $x['hora'] . ($x['motivo'] !== '' ? ' - ' . $x['motivo'] : ''), $W);
 			}
 		}
 
 		// ---- Inventario ----
 		if ($cerrada && !empty($d['inventario'])) {
-			$cn = function ($n) { return rtrim(rtrim(number_format((float)$n, 3, ',', '.'), '0'), ','); };
-			$b .= "\n" . $seccion('INVENTARIO DE CIERRE');
+			$b .= $seccion('INVENTARIO DE CIERRE');
 			$cab = $cols('Sistema', 'Contado', 'Dif.');
 			if ($cab !== null) $b .= $neg . $cab . $normal;
 			$bodega = null; $conDif = 0;
 			foreach ($d['inventario'] as $iv) {
-				if ($iv['bodega'] !== $bodega) { $bodega = $iv['bodega']; $b .= $neg . $this->lineas('> ' . $bodega, $W) . $normal; }
-				$b .= $this->lineas($iv['nombre'] . ($iv['umedida'] ? ' (' . $iv['umedida'] . ')' : ''), $W);
+				if ($iv['bodega'] !== $bodega) { $bodega = $iv['bodega']; $b .= $neg . $this->lineas($bodega, $W) . $normal; }
+				$b .= $this->lineas('  ' . $iv['nombre'] . ($iv['umedida'] ? ' (' . $iv['umedida'] . ')' : ''), $W);
 				$hayDif = abs($iv['diferencia']) > 0.0005;
 				if ($hayDif) $conDif++;
 				$dif = $hayDif ? ($iv['diferencia'] > 0 ? '+' : '') . $cn($iv['diferencia']) : '0';
 				$fila = $cols($cn($iv['stock']), $cn($iv['contado']), $dif);
 				$b .= $fila !== null ? $fila : $this->fila('  Sist. ' . $cn($iv['stock']) . '  Cont. ' . $cn($iv['contado']), 'Dif. ' . $dif, $W);
 			}
-			$b .= $linea . $centro . $this->t(count($d['inventario']) . ' insumo(s) - ' . ($conDif ? $conDif . ' con diferencia' : 'sin diferencias')) . "\n" . $izq;
+			$b .= $linea . $this->t(count($d['inventario']) . ' insumo(s) - ' . ($conDif ? $conDif . ' con diferencia' : 'sin diferencias')) . "\n";
 		}
 
-		// ---- Firmas ----
+		// ---- Pie: firmas (o aviso del informe parcial) y fecha de impresión ----
 		if ($cerrada) {
 			$ancho = intdiv($W - 2, 2);
 			$b .= "\n\n\n\n" . $izq . $this->t(str_repeat('_', $ancho) . '  ' . str_repeat('_', $ancho)) . "\n";
 			$b .= $this->t(str_pad('Cajero', $ancho, ' ', STR_PAD_BOTH) . '  ' . str_pad('Supervisor', $ancho, ' ', STR_PAD_BOTH)) . "\n";
-		} else {
-			$b .= "\n" . $centro . $neg . $this->t('Informe parcial: no cierra la caja.') . $normal . "\n";
 		}
-		$b .= "\n" . $centro . $this->t('Impreso el ' . date('d/m/Y H:i')) . "\n";
+		$b .= "\n" . $izq . $linea;
+		if (!$cerrada) $b .= $centro . $neg . $this->t('Informe parcial: no cierra la caja.') . $normal . "\n";
+		$b .= $centro . $this->t('Impreso el ' . date('d/m/Y H:i')) . "\n";
 		return $b . $izq . "\n\n\n\n\x1dVB\x00";
 	}
 
