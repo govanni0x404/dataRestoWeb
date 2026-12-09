@@ -429,7 +429,9 @@ Desmarcada, el número queda oculto en las impresiones. También se aplica al vo
 
                             <!-- Tab Otras Configuraciones -->
                             <div id="otras" class="tab">
-                                <div class="row">
+                                <!-- v1.67.1: dos columnas fijas: Compras a todo el ancho y Ventas | Inventario lado a lado (con el mosaico
+                                     por columnas, Inventario quedaba bajo Ventas y la derecha vacía) -->
+                                <div class="row t-dos-columnas">
                                     <div class="col-md-12">
                                         <div class="config-card">
                                             <div class="panel-heading">
