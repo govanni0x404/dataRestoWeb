@@ -94,6 +94,12 @@ class Mcaja extends CI_Model
 		$colPedir = isset($tiene['producto']['pedir_cantidad_en_venta']) ? '(p.pedir_cantidad_en_venta IS TRUE)' : 'false';
 		// Favoritos marcados en la Carta (migración 20261110190000); sin la columna no hay favoritos
 		$colFavorito = isset($tiene['producto']['favorito']) ? '(p.favorito IS TRUE)' : 'false';
+		// v1.69.0: las promos (normales y de sushi) tienen su propio "Favorito en la Caja" (migración 20261209180000)
+		$tp = $this->columnas($db, array('promo_web', 'promo_sushi_web'));
+		$favPromo = array();
+		if (isset($tp['promo_web']['favorito_web'])) $favPromo[] = 'EXISTS (SELECT 1 FROM promo_web fw WHERE fw.id_producto = p.id_producto AND fw.favorito_web IS TRUE)';
+		if (isset($tp['promo_sushi_web']['favorito_web'])) $favPromo[] = 'EXISTS (SELECT 1 FROM promo_sushi_web fs WHERE fs.id_producto = p.id_producto AND fs.favorito_web IS TRUE)';
+		if ($favPromo) $colFavorito = '(' . $colFavorito . ' OR ' . implode(' OR ', $favPromo) . ')';
 		// v1.30.3: máximo de agregados a elegir (migración 20261123100000). v1.43.0: -1 = sin límite, 0 = ninguno (ver sqlMaxAgregados)
 		$colMaxAg = self::sqlMaxAgregados(isset($tiene['producto']['max_agregados_web']), isset($tiene['producto']['varios_agregados_web']));
 		// v1.35.1: "Extras con cobro" del producto (migración 20261124150000)

@@ -466,7 +466,7 @@
 			if ($('.caja-venta').hasClass('mesa-modo-directa')) return;   // modo venta directa: la mesa de antes no recibe productos nuevos
 			if (soloFavoritos === true) {
 				if (!$.grep(catalogo.productos, function (p) { return p.favorito; }).length) {
-					toastr.info('Aún no hay productos favoritos. Se marcan con la estrella en la Carta.');
+					toastr.info('Aún no hay favoritos. Se marcan con la estrella en la Carta; las promos, con su casilla Favorito en la Caja.');
 					return;
 				}
 				familiaActiva = -1;

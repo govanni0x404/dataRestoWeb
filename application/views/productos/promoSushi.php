@@ -158,7 +158,9 @@
                             <div class="ps-solo-rol"><label for="psPiezasRol">Piezas por roll</label><input type="text" inputmode="numeric" class="form-control" id="psPiezasRol" value="10"></div>
                             <div><label for="psFamilia">Familia <a class="ps-nueva-fam" id="psNuevaFamilia" title="Crear una familia nueva (queda elegida)"><i class="fa fa-plus"></i> Nueva</a></label><select class="form-control" id="psFamilia"></select></div>
                             <div><label for="psDestino">Destino de impresión</label><select class="form-control" id="psDestino"></select></div>
-                            <div class="ps-ancho ps-check-col"><label class="ps-check"><input type="checkbox" id="psVigente" checked> Vigente (se vende en la Caja)</label></div>
+                            <div class="ps-ancho ps-check-col"><label class="ps-check"><input type="checkbox" id="psVigente" checked> Vigente (se vende en la Caja)</label>
+                                <!-- v1.69.0 (pedido del usuario): la promo sale en el botón Favoritos (★) de la Caja -->
+                                <label class="ps-check" id="psFavoritoCaja" style="margin-top:6px" title="Sale en el botón Favoritos (★) de la Caja"><input type="checkbox" id="psFavorito"> <i class="fa fa-star" style="color:#D97706;margin:0 4px"></i> Favorito en la Caja</label></div>
                             <div class="ps-ancho ps-solo-rol ps-check-col"><label class="ps-check" title="Cada roll va en su propia línea con el precio de su envoltorio (se pone en la parte 2, Envoltorios). Un roll con un envoltorio sin precio lleva su parte del precio de la promo."><input type="checkbox" id="psPrecioEnv"> Cada roll se cobra según su envoltorio</label></div>
                         </div>
                         <div class="ps-pie-form">
@@ -282,7 +284,7 @@
         $('#cboPromoSushi').html('<option value="0">— Nueva promo ' + (esRol() ? 'por roll' : 'por pieza') + ' —</option>' + $.map(d.promos, function (p) {
             if (p.modo !== ps.modo) return null;
             var cuanto = p.modo === 'rol' ? (p.piezas / p.piezas_rol) + ' rolls (' + p.piezas + ' pz)' : p.piezas + ' pz';
-            return '<option value="' + p.id_producto + '">' + esc(p.nombre) + ' · ' + cuanto + ' · ' + pesos(p.precio) + (p.vigente ? '' : ' (no vigente)') + '</option>';
+            return '<option value="' + p.id_producto + '">' + (p.favorito ? '★ ' : '') + esc(p.nombre) + ' · ' + cuanto + ' · ' + pesos(p.precio) + (p.vigente ? '' : ' (no vigente)') + '</option>';
         }).join(''));
     }
     function rollsPiezas() {
@@ -294,6 +296,9 @@
     function cargarDatos(elegir) {
         return post('obtenerPromosSushi').done(function (d) {
             ps.datos = d;
+            // v1.69.0: sin la columna (base sin actualizar) la casilla queda apagada, con su aviso
+            $('#psFavorito').prop('disabled', !d.con_favorito);
+            $('#psFavoritoCaja').attr('title', d.con_favorito ? 'Sale en el botón Favoritos (★) de la Caja' : 'Falta actualizar la base: cierra sesión y vuelve a entrar');
             // Al abrir una promo, arriba queda su modo
             var elegida = elegir ? $.grep(d.promos, function (p) { return p.id_producto === elegir; })[0] : null;
             if (elegida) ps.modo = elegida.modo;
@@ -357,7 +362,7 @@
             $('#psRolls').val(''); $('#psPiezasRol').val('10'); rollsPiezas();
             $('#psNombre').attr('placeholder', esRol() ? 'Ej: PROMO 3 ROLLS' : 'Ej: PROMO 30 PIEZAS MIXTAS');
             var sushi = $.grep(ps.datos.familias, function (f) { return /sushi/i.test(f.nombre_familia); })[0];
-            $('#psFamilia').val(sushi ? String(sushi.id_familia) : '0'); $('#psDestino').val('0'); $('#psVigente').prop('checked', true);
+            $('#psFamilia').val(sushi ? String(sushi.id_familia) : '0'); $('#psDestino').val('0'); $('#psVigente').prop('checked', true); $('#psFavorito').prop('checked', false);
             pintarCatalogo();
             pintarFija();
             setTimeout(function () { $('#psNombre').focus(); }, 300);
@@ -369,7 +374,7 @@
             $('#psTituloForm').text('Editar ' + p.nombre);
             $('#psNombre').val(p.nombre); $('#psPiezas').val(p.piezas); $('#psPrecio').val(p.precio); $('#psPaso').val(p.paso);
             $('#psRolls').val(p.modo === 'rol' ? p.piezas / p.piezas_rol : ''); $('#psPiezasRol').val(p.piezas_rol || 10); rollsPiezas();
-            $('#psFamilia').val(String(p.id_familia)); $('#psDestino').val(String(p.id_dimpresion)); $('#psVigente').prop('checked', p.vigente);
+            $('#psFamilia').val(String(p.id_familia)); $('#psDestino').val(String(p.id_dimpresion)); $('#psVigente').prop('checked', p.vigente); $('#psFavorito').prop('checked', !!p.favorito);
             $('#psPrecioEnv').prop('checked', !!p.precio_envoltorio);
             pintarCatalogo();
             pintarFija();
@@ -506,7 +511,8 @@
             // v1.32.0
             // v1.32.1: los límites se ponen en la parte 2 (cada sección); aquí se mandan los que ya tiene
             precio_envoltorio: esRol() && $('#psPrecioEnv').is(':checked') ? 1 : 0, max_envoltorios: ps.promo ? ps.promo.max_envoltorios : 1,
-            max_extras: ps.promo ? ps.promo.max_extras : -1, max_salsas: ps.promo ? ps.promo.max_salsas : -1   // v1.32.5: -1 = sin límite
+            max_extras: ps.promo ? ps.promo.max_extras : -1, max_salsas: ps.promo ? ps.promo.max_salsas : -1,   // v1.32.5: -1 = sin límite
+            favorito: $('#psFavorito').is(':checked') ? 1 : 0   // v1.69.0
         };
         if (esRol()) { datos.piezas = datos.rolls * datos.piezas_rol; datos.paso = datos.piezas_rol; }
         if (!datos.nombre) { showAppAlert('warning', 'Escribe el nombre de la promo', { duration: 4000 }); return; }

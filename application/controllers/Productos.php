@@ -1100,6 +1100,7 @@ class Productos extends CI_Controller
 				// v1.32.0: precio según el envoltorio, máximos y quitar "fija"
 				'precio_envoltorio' => $in->post('precio_envoltorio'), 'max_envoltorios' => $in->post('max_envoltorios'),
 				'max_extras' => $in->post('max_extras'), 'max_salsas' => $in->post('max_salsas'), 'fija' => $in->post('fija'),
+				'favorito' => $in->post('favorito'),   // v1.69.0: favorito en la Caja
 			));
 		});
 	}

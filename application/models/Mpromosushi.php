@@ -62,6 +62,13 @@ class Mpromosushi extends CI_Model
 
 	private static function si($v) { return $v === true || $v === 't'; }
 
+	/** v1.69.0: ¿ya tiene "Favorito en la Caja" (migración 20261209180000)? */
+	private function conFavorito($db)
+	{
+		$r = $db->query("SELECT count(*) AS n FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'promo_sushi_web' AND column_name = 'favorito_web'")->row();
+		return $r && (int)$r->n > 0;
+	}
+
 	/** v1.32.1: ¿ya tiene el máximo de bases (migración 20261124100000)? */
 	private function conMaxBases($db)
 	{
@@ -118,6 +125,7 @@ class Mpromosushi extends CI_Model
 		if (!$this->disponible($db)) return $this->sinTablas();
 		$promos = $db->query("SELECT s.id_producto, p.nombre_producto AS nombre, s.piezas, s.paso, s.max_rellenos, " . $this->selModo($db) . ", " . $this->selOpciones($db) . ",
 				(p.vigente IS TRUE) AS vigente, COALESCE(p.precio_bruto, 0) AS precio,
+				" . ($this->conFavorito($db) ? '(s.favorito_web IS TRUE)' : 'false') . " AS favorito,
 				(SELECT count(*) FROM promo_sushi_opcion_web o WHERE o.id_producto_promo = s.id_producto) AS opciones
 			FROM promo_sushi_web s JOIN producto p ON p.id_producto = s.id_producto
 			ORDER BY s.piezas, p.nombre_producto")->result();
@@ -126,6 +134,7 @@ class Mpromosushi extends CI_Model
 			$p->max_rellenos = (int)$p->max_rellenos; $p->precio = (int)$p->precio; $p->opciones = (int)$p->opciones;
 			$p->modo = $p->modo === 'rol' ? 'rol' : 'pieza'; $p->piezas_rol = max(1, (int)$p->piezas_rol);   // v1.26.0
 			$p->vigente = $p->vigente === true || $p->vigente === 't';
+			$p->favorito = self::si($p->favorito);   // v1.69.0
 			$p->fija = self::si($p->fija_web) && self::si($p->con_armado);   // v1.32.0
 			unset($p->fija_web, $p->con_armado, $p->precio_envoltorio_web, $p->max_envoltorios_web, $p->max_extras_web, $p->max_salsas_web, $p->max_bases_web);
 		}
@@ -142,6 +151,7 @@ class Mpromosushi extends CI_Model
 			'destinos' => $db->query('SELECT id_dimpresion, nombre_dimpresion FROM dimpresion ORDER BY nombre_dimpresion')->result(),
 			'con_rol' => $this->tieneRol($db),   // v1.26.0
 			'con_opciones' => $this->conOpciones($db),   // v1.32.0
+			'con_favorito' => $this->conFavorito($db),   // v1.69.0
 			'config' => $this->configSushi($db),         // v1.32.0: por pieza, bases y salsas (Configuraciones)
 		);
 	}
@@ -152,7 +162,8 @@ class Mpromosushi extends CI_Model
 		$db = $this->db();
 		if (!$this->disponible($db)) return $this->sinTablas();
 		$p = $db->query("SELECT s.id_producto, p.nombre_producto AS nombre, s.piezas, s.paso, s.max_rellenos, " . $this->selModo($db) . ", " . $this->selOpciones($db) . ", (p.vigente IS TRUE) AS vigente,
-				COALESCE(p.precio_bruto, 0) AS precio, COALESCE(p.id_familia, 0) AS id_familia, COALESCE(p.id_dimpresion, 0) AS id_dimpresion
+				COALESCE(p.precio_bruto, 0) AS precio, COALESCE(p.id_familia, 0) AS id_familia, COALESCE(p.id_dimpresion, 0) AS id_dimpresion,
+				" . ($this->conFavorito($db) ? '(s.favorito_web IS TRUE)' : 'false') . " AS favorito
 			FROM promo_sushi_web s JOIN producto p ON p.id_producto = s.id_producto WHERE s.id_producto = ?", array((int)$idPromo))->row();
 		if (!$p) return array('error' => 'La promo ya no existe. Recarga la página.');
 		$opciones = array();
@@ -174,7 +185,8 @@ class Mpromosushi extends CI_Model
 			// v1.32.0
 			'fija' => self::si($p->fija_web) && self::si($p->con_armado), 'precio_envoltorio' => self::si($p->precio_envoltorio_web),
 			'max_envoltorios' => max(1, (int)$p->max_envoltorios_web), 'max_extras' => max(-1, (int)$p->max_extras_web), 'max_salsas' => max(-1, (int)$p->max_salsas_web),
-			'max_bases' => max(1, (int)$p->max_bases_web)),
+			'max_bases' => max(1, (int)$p->max_bases_web),
+			'favorito' => self::si($p->favorito)),   // v1.69.0
 			'opciones' => $opciones);
 	}
 
@@ -254,6 +266,11 @@ class Mpromosushi extends CI_Model
 				$this->ok($db->query('UPDATE promo_sushi_web SET precio_envoltorio_web = ?, max_envoltorios_web = ?, max_extras_web = ?, max_salsas_web = ?'
 					. ($quitarFija ? ', fija_web = false' : '') . ' WHERE id_producto = ?',
 					array($precioEnv ? 't' : 'f', $maxEnv, $maxExtras, $maxSalsas, $id)));
+			}
+			// v1.69.0: favorito en la Caja (solo si llega; sin la columna, se ignora)
+			if (isset($d['favorito']) && $d['favorito'] !== null && $this->conFavorito($db)) {
+				$this->ok($db->query('UPDATE promo_sushi_web SET favorito_web = ? WHERE id_producto = ?',
+					array(in_array((string)$d['favorito'], array('1', 'true', 't'), true) ? 't' : 'f', $id)));
 			}
 			$this->precioEnTodasLasListas($db, $id, $precio);
 			if ($db->trans_status() === false) throw new Exception('No se pudo grabar la promo');

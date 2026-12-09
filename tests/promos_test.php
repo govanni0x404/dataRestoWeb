@@ -188,6 +188,40 @@ if ($mesa && $menuE) {
 	postJson(BASE . '/Caja/anularPedidoMesa', array('id_mesa' => $mesa, 'motivo' => 'Prueba automática', 'autorizacion' => $aut));
 }
 
+echo "Favorito en la Caja (v1.69.0):\n";
+$grabarE = function ($extra) use ($idE, $nombre, $fam, $itemsElegir) {
+	return pedir(BASE . '/Productos/grabarPromo', array_merge(array('id_producto' => $idE, 'nombre' => $nombre . ' E', 'precio' => 5000, 'id_familia' => $fam,
+		'id_subfamilia' => 0, 'vigente' => 1, 'elegir' => 2, 'items' => $itemsElegir), $extra));
+};
+$favCaja = function ($id) {
+	list(, $b) = pedir(BASE . '/Caja/catalogo?id_lprecio=1');
+	foreach (json($b)['productos'] ?? array() as $x) if ((int)$x['id_producto'] === $id) return !empty($x['favorito']);
+	return null;
+};
+$favLista = function ($id) {
+	list(, $b) = pedir(BASE . '/Productos/promos');
+	foreach (json($b)['promos'] ?? array() as $x) if ((int)$x['id_producto'] === $id) return !empty($x['favorito']);
+	return null;
+};
+// Con PRUEBA_PSQL también se revisa la base directo
+$sqlUno = function ($q) {
+	$psql = getenv('PRUEBA_PSQL');
+	return $psql ? trim((string)shell_exec($psql . ' -At -c ' . escapeshellarg($q) . ' 2>&1')) : null;
+};
+revisar('una promo parte sin favorito', $favCaja($idE) === false && $favLista($idE) === false);
+list($c, $b) = $grabarE(array('favorito' => 1));
+revisar('se marca como favorita al grabarla', $c === 200, "código $c: " . substr($b, 0, 200));
+if (getenv('PRUEBA_PSQL')) revisar('queda en promo_web.favorito_web', $sqlUno('SELECT (favorito_web IS TRUE)::int FROM promo_web WHERE id_producto = ' . $idE) === '1');
+list(, $b) = pedir(BASE . '/Productos/promos?id=' . $idE);
+revisar('al abrirla trae la casilla marcada', !empty(json($b)['promo']['favorito']));
+revisar('en la lista de promos sale con estrella', $favLista($idE) === true);
+revisar('la Caja la trae como favorita (sale en Favoritos)', $favCaja($idE) === true);
+if (getenv('PRUEBA_PSQL')) revisar('no toca la estrella de la Carta (producto.favorito)', $sqlUno('SELECT (favorito IS TRUE)::int FROM producto WHERE id_producto = ' . $idE) === '0');
+$grabarE(array());
+revisar('grabar sin la casilla (pantalla antigua) la deja como estaba', $favCaja($idE) === true);
+$grabarE(array('favorito' => 0));
+revisar('se desmarca y deja de salir en Favoritos', $favCaja($idE) === false && $favLista($idE) === false);
+
 echo "Botones de la Carta:\n";
 pedir(BASE . '/Configuraciones/guardar', array('promos_sushi_web' => '0'));
 list(, $h) = pedir(BASE . '/Productos', null, false);

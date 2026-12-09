@@ -208,6 +208,31 @@ list($c) = ps('quitarFijaSushi', array('id_promo' => $idPromo));
 list(, $p) = ps('obtenerPromoSushi', array('id_producto' => $idPromo));
 revisar('"Quitar fija" en la Carta la deja para armar otra vez', $c === 200 && empty($p['promo']['fija']));
 
+echo "Favorito en la Caja (v1.69.0):\n";
+$favCaja = function ($id) {
+	list(, $b) = pedir(BASE . '/Caja/catalogo?id_lprecio=1');
+	foreach (json($b)['productos'] ?? array() as $x) if ((int)$x['id_producto'] === $id) return !empty($x['favorito']);
+	return null;
+};
+list(, $d) = ps('obtenerPromosSushi');
+revisar('la pantalla sabe que hay favorito', !empty($d['con_favorito']));
+revisar('la promo de sushi parte sin favorito', $favCaja($idPromo) === false);
+list($c, $r, $b) = ps('grabarPromoSushi', array_merge($datosPromo, array('favorito' => 1)));
+revisar('se marca como favorita al grabarla', $c === 200, "código $c: " . substr($b, 0, 200));
+list(, $p) = ps('obtenerPromoSushi', array('id_producto' => $idPromo));
+revisar('al abrirla trae la casilla marcada', !empty($p['promo']['favorito']));
+list(, $d) = ps('obtenerPromosSushi');
+$enLista = null;
+foreach ($d['promos'] ?? array() as $x) if ((int)$x['id_producto'] === $idPromo) $enLista = !empty($x['favorito']);
+revisar('en la lista de promos sale como favorita', $enLista === true);
+revisar('la Caja la trae como favorita (sale en Favoritos)', $favCaja($idPromo) === true);
+list(, $b) = pedir(BASE . '/Caja/catalogo?id_lprecio=1');
+$esSushi = false;
+foreach (json($b)['sushis'] ?? array() as $x) if ((int)$x['id_producto'] === $idPromo) $esSushi = true;
+revisar('desde Favoritos se abre como promo de sushi (sigue en sushis)', $esSushi);
+ps('grabarPromoSushi', array_merge($datosPromo, array('favorito' => 0)));
+revisar('se desmarca y deja de salir en Favoritos', $favCaja($idPromo) === false);
+
 // Dejar la copia como estaba
 ps('grabarPromoSushi', array_merge($datosPromo, array('vigente' => 0)));
 pedir(BASE . '/Configuraciones/guardar', array('sushi_salsas_web' => '0', 'sushi_bases_web' => '1', 'sushi_por_pieza_web' => '1'));

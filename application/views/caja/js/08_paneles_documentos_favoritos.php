@@ -189,7 +189,7 @@
 			$('#favToolbar').prop('hidden', !favs.length);
 			if (!favs.length) {
 				$l.html(favEstado('fa-star-o', 'Aún no hay productos favoritos',
-					'Marca la opción Favorito En Caja (y Venta a público) en la ficha del producto para verlo aquí.'));
+					'Marca la opción Favorito En Caja (y Venta a público) en la ficha del producto, o la casilla Favorito en la Caja de una promo (Carta > Promos o Promos Sushi), para verlo aquí.'));
 				return;
 			}
 			// v1.32.1 (pedido del usuario): una sola lista con TODAS las familias y, debajo de cada una, sus subfamilias,

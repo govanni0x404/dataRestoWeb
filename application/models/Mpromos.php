@@ -57,17 +57,19 @@ class Mpromos extends CI_Model
 		if (!$this->disponible($db)) return array('disponible' => false, 'promos' => array(), 'productos' => array(), 'familias' => array());
 		$promos = array();
 		$elegir = $this->conElegir($db) ? 'COALESCE(w.elegir, 0)' : '0';
+		$fav = $this->conColumna($db, 'favorito_web') ? '(w.favorito_web IS TRUE)' : 'false';   // v1.69.0
 		foreach ($db->query("SELECT w.id_producto, p.nombre_producto AS nombre, COALESCE(p.precio_bruto, 0) AS precio, (p.vigente IS TRUE) AS vigente,
-				$elegir AS elegir,
+				$elegir AS elegir, $fav AS favorito,
 				CASE WHEN $elegir > 0 THEN 'Elige ' || $elegir || ': ' || COALESCE(string_agg(pd.nombre_producto, ' / ' ORDER BY pd.nombre_producto), '')
 				ELSE COALESCE(string_agg(CASE WHEN pp.cantidad > 1 THEN pp.cantidad || ' ' ELSE '' END || pd.nombre_producto, ' + ' ORDER BY pp.orden, pp.id_promo_producto_web), '') END AS detalle
 			FROM promo_web w JOIN producto p ON p.id_producto = w.id_producto
 			LEFT JOIN promo_producto_web pp ON pp.id_producto_promo = w.id_producto AND pp.vigente IS TRUE
 			LEFT JOIN producto pd ON pd.id_producto = pp.id_producto
-			GROUP BY w.id_producto, p.nombre_producto, p.precio_bruto, p.vigente" . ($elegir === '0' ? '' : ', w.elegir') . "
+			GROUP BY w.id_producto, p.nombre_producto, p.precio_bruto, p.vigente" . ($elegir === '0' ? '' : ', w.elegir') . ($fav === 'false' ? '' : ', w.favorito_web') . "
 			ORDER BY p.nombre_producto")->result() as $r) {
 			$promos[] = array('id_producto' => (int)$r->id_producto, 'nombre' => (string)$r->nombre, 'precio' => (int)$r->precio,
-				'vigente' => $r->vigente === 't' || $r->vigente === true, 'detalle' => (string)$r->detalle, 'elegir' => (int)$r->elegir);
+				'vigente' => $r->vigente === 't' || $r->vigente === true, 'detalle' => (string)$r->detalle, 'elegir' => (int)$r->elegir,
+				'favorito' => $r->favorito === 't' || $r->favorito === true);
 		}
 		$sushi = $this->hayTabla($db, 'promo_sushi_web');
 		$productos = array();
@@ -82,7 +84,7 @@ class Mpromos extends CI_Model
 			ORDER BY p.nombre_producto")->result() as $r) {
 			$productos[] = array('id_producto' => (int)$r->id_producto, 'nombre' => (string)$r->nombre, 'familia' => (string)$r->familia, 'precio' => (int)$r->precio);
 		}
-		return array('disponible' => true, 'promos' => $promos, 'productos' => $productos,
+		return array('disponible' => true, 'promos' => $promos, 'productos' => $productos, 'con_favorito' => $fav !== 'false',
 			'familias' => $db->query('SELECT id_familia, nombre_familia FROM familia ORDER BY nombre_familia')->result(),
 			// v1.39.7 (pedido del usuario): la promo también puede tener subfamilia (las de su familia)
 			'subfamilias' => $db->query('SELECT id_subfamilia, nombre_subfamilia, COALESCE(id_familia, 0) AS id_familia FROM subfamilia ORDER BY nombre_subfamilia')->result());
@@ -94,6 +96,7 @@ class Mpromos extends CI_Model
 		$db = $this->db();
 		if (!$this->disponible($db)) return array('error' => 'Falta actualizar la base: cierra sesión y vuelve a entrar.');
 		$p = $db->query('SELECT w.id_producto, ' . ($this->conElegir($db) ? 'COALESCE(w.elegir, 0)' : '0') . ' AS elegir,
+				' . ($this->conColumna($db, 'favorito_web') ? '(w.favorito_web IS TRUE)' : 'false') . ' AS favorito,
 				p.nombre_producto AS nombre, COALESCE(p.precio_bruto, 0) AS precio,
 				COALESCE(p.id_familia, 0) AS id_familia, COALESCE(p.id_subfamilia, 0) AS id_subfamilia, (p.vigente IS TRUE) AS vigente
 			FROM promo_web w JOIN producto p ON p.id_producto = w.id_producto WHERE w.id_producto = ?', array((int)$id))->row();
@@ -106,10 +109,10 @@ class Mpromos extends CI_Model
 		}
 		return array('ok' => true, 'promo' => array('id_producto' => (int)$p->id_producto, 'nombre' => (string)$p->nombre, 'precio' => (int)$p->precio,
 			'id_familia' => (int)$p->id_familia, 'id_subfamilia' => (int)$p->id_subfamilia, 'vigente' => $p->vigente === 't' || $p->vigente === true,
-			'items' => $items, 'elegir' => (int)$p->elegir));
+			'items' => $items, 'elegir' => (int)$p->elegir, 'favorito' => $p->favorito === 't' || $p->favorito === true));
 	}
 
-	/** Crea o edita una promo: {id_producto, nombre, precio, id_familia, id_subfamilia, vigente, elegir, items: [{id_producto, cantidad}]}. */
+	/** Crea o edita una promo: {id_producto, nombre, precio, id_familia, id_subfamilia, vigente, elegir, favorito, items: [{id_producto, cantidad}]}. */
 	public function grabar($d)
 	{
 		$db = $this->db();
@@ -169,6 +172,11 @@ class Mpromos extends CI_Model
 					: $db->query('INSERT INTO promo_web (id_producto) VALUES (?)', array($id)));
 			}
 			if ($this->conElegir($db)) $this->ok($db->query('UPDATE promo_web SET elegir = ? WHERE id_producto = ?', array($elegir > 0 ? $elegir : null, $id)));
+			// v1.69.0: favorito en la Caja (solo si llega; sin la columna, se ignora)
+			if (isset($d['favorito']) && $this->conColumna($db, 'favorito_web')) {
+				$this->ok($db->query('UPDATE promo_web SET favorito_web = ? WHERE id_producto = ?',
+					array(in_array((string)$d['favorito'], array('1', 'true', 't'), true) ? 't' : 'f', $id)));
+			}
 			// Sus productos: se reusa la fila que ya tenía cada producto; las que sobran quedan no vigentes (no se borran)
 			$antes = array();
 			foreach ($db->query('SELECT id_promo_producto_web, id_producto FROM promo_producto_web WHERE id_producto_promo = ? ORDER BY id_promo_producto_web', array($id))->result() as $r) {
