@@ -29,7 +29,7 @@ class Permisos
 	/** Métodos públicos que actúan sobre la sesión del usuario (cambiar empresa, descargar el instalador del agente). */
 	// 19-11-2026 (auditoría): crear y revocar equipos de impresión también piden la clave anti-CSRF
 	// v1.27.0: login/respaldodiario (respaldo automático del día, en segundo plano)
-	private static $publicosConSesion = array('login/relogin' => true, 'login/postloginwarmup' => true, 'login/respaldodiario' => true, 'agenteimpresion/instalador' => true,
+	private static $publicosConSesion = array('login/relogin' => true, 'login/empresascambio' => true, 'login/postloginwarmup' => true, 'login/respaldodiario' => true, 'agenteimpresion/instalador' => true,
 		'agenteimpresion/crear' => true, 'agenteimpresion/revocar' => true, 'agenteimpresion/sucursal' => true);
 
 	/** Cualquier usuario con sesión (trabaja solo sobre el propio usuario). */

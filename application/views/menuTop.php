@@ -743,13 +743,6 @@
                                 <li><a href="profile.html"><i class="ti-user"></i>&nbsp; Perfil</a></li>
                                 <li><a href="lockscreen.html"><i class="ti-lock"></i>&nbsp; Bloquear</a></li>
                             -->
-                                <?php
-                                if (!empty($empresas)) {
-                                ?>
-                                    <li><a onclick="cambiarEmpresa()" href="#"><i class=" pe-7s-refresh"></i>&nbsp; Cambiar
-                                            Empresa</a></li>
-                                <?php
-                                }
                                 ?>
                                 <?php if ($this->session->userdata('id_rol') == 1 && menu_visible('Configuraciones')) : ?>
                                     <li class="active"><a href="<?php echo base_url() ?>index.php/Configuraciones"><i class=""></i>Configuraciones</a></li>
@@ -803,89 +796,33 @@
                                 </li>
                                 <li><a href="<?php echo base_url() ?>index.php/Login/logout_ci"><i class=" pe-7s-power"></i>&nbsp; Cerrar Sesion</a></li>
                             </ul>
-                            <div class="modal fade modal-success" id="modalCambioClienteSucursal" tabindex="-1" role="dialog">
+                            <?php /* v1.70.0 (pedido del usuario): cambio de empresa, solo el superusuario (rol 1). Se abre desde el
+                                Dashboard (botón Cambiar empresa); la lista la da la intranet (Login/empresasCambio) al abrirla. */
+                            if (!RESTO_MODO_LOCAL && (int)$this->session->userdata('id_rol') === 1) : ?>
+                            <div class="modal fade" id="modalCambioClienteSucursal" tabindex="-1" role="dialog" aria-labelledby="ceTitulo">
                                 <div class="modal-dialog" role="document">
                                     <div class="modal-content">
-                                        <div class="modal-header">
-                                            <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-                                            <h1 class="modal-title">Cambiar Empresa</h1>
-                                        </div>
-                                        <div class="modal-body">
-                                            <form action="<?php echo base_url() ?>index.php/Login/relogin" method="post">
-                                                <fieldset>
-
-                                                    <label for="">Empresa</label><br>
-                                                    <input style="display:none" type="text" name="username" value="<?php echo htmlspecialchars((string)$this->session->userdata('correo_acceso'), ENT_QUOTES, 'UTF-8') ?>">
-                                                    <?php if (!empty($empresas)) { ?>
-                                                        <select style="width:80%" onchange="this.form.submit()" name="empresa" class="color9-bg color4" name="">
-                                                            <?php
-                                                            foreach ($empresas as $v) {
-                                                                if ($v['nombre_cliente'] == $this->session->userdata('nombre_cliente')) {
-                                                            ?>
-                                                                    <option selected value='<?php echo $v['id_cliente']; ?>'>
-                                                                        <?php echo $v['nombre_cliente'] . " - " . $v['nombre_fantasia']; ?>
-                                                                    </option>
-                                                                <?php
-                                                                } else {
-                                                                ?>
-                                                                    <option value='<?php echo $v['id_cliente']; ?>'>
-                                                                        <?php echo $v['nombre_cliente'] . " - " . $v['nombre_fantasia']; ?>
-                                                                    </option>
-                                                            <?php
-                                                                }
-                                                            } //end foreach
-                                                            ?>
-                                                        </select>
-                                                    <?php
-                                                    } ?>
-
-                                                </fieldset>
-                                                <fieldset>
-
-                                                    <?php if (!empty($conexiones)) { ?>
-                                                        <label for="">Conexión :</label><br>
-                                                        <input style="display:none" type="text" name="username" value="<?php echo htmlspecialchars((string)$this->session->userdata('correo_acceso'), ENT_QUOTES, 'UTF-8') ?>">
-
-                                                        <select style="width:80%" onchange="this.form.submit()" name="nConexion" class="color9-bg color4" name="">
-                                                            <?php
-                                                            foreach ($conexiones as $v) {
-                                                                if ($v['nombre_conexion'] == $this->session->userdata('nombre_conexion')) {
-                                                            ?>
-                                                                    <option selected value='<?php echo $v['nombre_conexion']; ?>'>
-                                                                        <?php echo $v['nombre_conexion']; ?>
-                                                                    </option>
-                                                                <?php
-                                                                } else {
-                                                                ?>
-                                                                    <option value='<?php echo $v['nombre_conexion']; ?>'>
-                                                                        <?php echo $v['nombre_conexion']; ?>
-                                                                    </option>
-                                                            <?php
-                                                                }
-                                                            } //end foreach
-                                                            ?>
-                                                        </select>
-                                                    <?php
-                                                    } ?>
-
-                                                </fieldset>
-
-
-
-
-
-
-
-                                            </form>
-                                        </div>
-                                        <div class="modal-footer">
-                                            <!--	<button type="button" class="btn btn-danger" data-dismiss="modal"><i class="pe-7s-close-circle"></i> Close</button>-->
-                                            <button type="button" class=" btn btn-labeled btn-danger m-b-5" data-dismiss="modal"><span class="btn-label">
-                                                    <i class="pe-7s-close-circle"></i></span> Cerrar</button>
-                                        </div>
-                                    </div><!-- /.modal-content -->
-                                </div><!-- /.modal-dialog -->
-                            </div><!-- /.modal -->
+                                        <form action="<?php echo base_url() ?>index.php/Login/relogin" method="post" id="formCambioEmpresa">
+                                            <div class="modal-header">
+                                                <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar"><span aria-hidden="true">&times;</span></button>
+                                                <h4 class="modal-title" id="ceTitulo"><i class="fa fa-exchange"></i> Cambiar empresa</h4>
+                                            </div>
+                                            <div class="modal-body">
+                                                <input type="hidden" name="username" value="<?php echo htmlspecialchars((string)$this->session->userdata('correo_acceso'), ENT_QUOTES, 'UTF-8') ?>">
+                                                <p style="margin-bottom:6px">Empresa actual: <b><?php echo htmlspecialchars((string)$this->session->userdata('nombre_cliente'), ENT_QUOTES, 'UTF-8') ?></b></p>
+                                                <label for="ceEmpresa">Cambiar a</label>
+                                                <select class="form-control" name="empresa" id="ceEmpresa" disabled><option value="">Cargando empresas…</option></select>
+                                                <p class="help-block" id="ceAyuda" style="margin-bottom:0">Salen las empresas donde este correo tiene acceso web a DataRestoWeb en la intranet. Al cambiar, se entra a la empresa elegida y vuelves al Dashboard.</p>
+                                            </div>
+                                            <div class="modal-footer">
+                                                <button type="button" class="btn btn-default" data-dismiss="modal">Cancelar</button>
+                                                <button type="submit" class="btn btn-success" id="ceCambiar" disabled><i class="fa fa-exchange"></i> Cambiar</button>
+                                            </div>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                            <?php endif; ?>
 
 
 
@@ -1478,12 +1415,38 @@
             </nav> <!-- /. main navigation -->
             <div class="clearfix"></div>
             <script type="text/javascript">
-                function cambiarEmpresa() {
-                    $('#modalCambioClienteSucursal').modal({
-                        backdrop: 'static',
-                        keyboard: false
-                    });
-                }
+                // v1.70.0: ventana Cambiar empresa (solo superusuario): la lista se pide a la intranet cada vez que se abre.
+                // jQuery se carga en menuFooter: se arma al terminar de cargar la página. La ventana va al final del body
+                // (dentro del encabezado quedaba detrás del fondo oscuro).
+                document.addEventListener('DOMContentLoaded', function () {
+                if (!window.jQuery || !document.getElementById('modalCambioClienteSucursal')) return;
+                var $ = window.jQuery;
+                $('#modalCambioClienteSucursal').appendTo('body');
+                $(document).on('show.bs.modal', '#modalCambioClienteSucursal', function (ev) {
+                    if (ev.target !== this) return;
+                    var $sel = $('#ceEmpresa').prop('disabled', true).html('<option value="">Cargando empresas…</option>');
+                    var $btn = $('#ceCambiar').prop('disabled', true).html('<i class="fa fa-exchange"></i> Cambiar');
+                    var $ayuda = $('#ceAyuda').removeClass('text-danger').text('Salen las empresas donde este correo tiene acceso web a DataRestoWeb en la intranet. Al cambiar, se entra a la empresa elegida y vuelves al Dashboard.');
+                    $.ajax({ url: '<?php echo base_url() ?>index.php/Login/empresasCambio', dataType: 'json', cache: false })
+                        .done(function (r) {
+                            if (!r || !r.ok) { $sel.html('<option value="">Sin lista</option>'); $ayuda.addClass('text-danger').text((r && r.mensaje) || 'No se pudo cargar la lista de empresas.'); return; }
+                            var otras = $.grep(r.empresas, function (e) { return !e.actual; });
+                            if (!otras.length) { $sel.html('<option value="">No hay otras empresas</option>'); $ayuda.text('Este correo no tiene acceso web a DataRestoWeb en otra empresa. En la intranet, crea el acceso en esa empresa (con "Permite cambio conexión" y el software de DataRestoWeb).'); return; }
+                            $sel.empty().append($('<option value="">').text('Elige la empresa…'));
+                            $.each(otras, function (i, e) { $sel.append($('<option>').val(e.id_cliente).text(e.nombre)); });
+                            $sel.prop('disabled', false).trigger('focus');
+                        })
+                        .fail(function (x) {
+                            var m = x.responseJSON && x.responseJSON.mensaje;
+                            $sel.html('<option value="">Sin lista</option>'); $ayuda.addClass('text-danger').text(m || 'No se pudo cargar la lista de empresas. Revisa la conexión e intenta de nuevo.');
+                        });
+                });
+                $(document).on('change', '#ceEmpresa', function () { $('#ceCambiar').prop('disabled', !this.value); });
+                $(document).on('submit', '#formCambioEmpresa', function (ev) {
+                    if (!$('#ceEmpresa').val()) { ev.preventDefault(); return; }
+                    $('#ceCambiar').prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Cambiando…');
+                });
+                });
             </script>
 
         </header> <!-- /. main header -->

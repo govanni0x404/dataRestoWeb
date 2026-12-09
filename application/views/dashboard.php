@@ -10,7 +10,7 @@
 	.dash-header .header-title h4 { margin: 4px 0 0; font-size: 14px; font-weight: 400; color: var(--t-texto-suave, #7A6A5E); font-family: inherit; }
 	.dash-header .header-title h4:empty { display: none; }
 	.dash-header .breadcrumb:empty { display: none; }
-	.dash-header .dash-header-acciones { flex: 0 0 auto; }
+	.dash-header .dash-header-acciones { flex: 0 0 auto; display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 	.dash-btn-exportar { display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 16px; border-radius: 9px;
 		background: var(--t-superficie, #fff) !important; border: 1px solid var(--t-borde, #EADFD2) !important; color: var(--t-texto, #3A2A22) !important; font-weight: 600; box-shadow: none; }
 	.dash-btn-exportar:hover, .dash-btn-exportar:focus { border-color: var(--t-primario-borde, #EFD2C6) !important; color: var(--t-enlace, var(--t-primario, #B4432E)) !important; background: var(--t-superficie, #fff) !important; }
@@ -226,9 +226,23 @@ $fechaActual = date('d-m-Y');
 		<select onclick="VercierreCajaPDF()" style="width:100%; height:34px;" id="opciones" nombre="opciones" class="form-control select2">
 			<option value="1"><a onclick="VercierreCajaPDF()" href="#ExportarPdf" data-toggle="tab"><i class="pe-7s-monitor"></i> Exportar PDF</a></option>
 		</select>-->
+		<?php // v1.70.0 (pedido del usuario): cambiar de empresa, solo el superusuario (rol 1); la ventana está en menuTop
+		if (!RESTO_MODO_LOCAL && (int)$this->session->userdata('id_rol') === 1) : ?>
+		<button type="button" class="btn btn-default dash-btn-exportar" id="btnCambiarEmpresa" data-toggle="modal" data-target="#modalCambioClienteSucursal"
+			title="Entrar a otra empresa donde datamaule tiene acceso"><i class="fa fa-exchange"></i> Cambiar empresa</button>
+		<?php endif; ?>
 		<button onclick="PDFDetalleCaja()" class="btn btn-default dash-btn-exportar"><i
 				class="fa fa-file-pdf-o"></i> Exportar PDF</button>
 	</div>
+	<?php $errorCambio = $this->session->flashdata('cambio_empresa_error'); if ($errorCambio) : ?>
+	<script>
+		// v1.70.0: el cambio de empresa falló; se sigue en la empresa actual
+		document.addEventListener('DOMContentLoaded', function () {
+			var m = <?php echo json_encode('No se cambió de empresa: ' . $errorCambio, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE); ?>;
+			if (window.toastr) toastr.error(m, 'Cambiar empresa', { timeOut: 12000, closeButton: true }); else alert(m);
+		});
+	</script>
+	<?php endif; ?>
 </div> <!-- /.Content Header (Page header) -->
 
 <div class="row dash">

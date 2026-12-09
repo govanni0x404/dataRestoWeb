@@ -439,6 +439,25 @@ class Mlogin extends CI_Model
 	}
 
 	/** Conexiones del cliente. Mismo formato de antes: JSON [{nombre_conexion}]. */
+	/**
+	 * v1.70.0 (cambio de empresa del superusuario): empresas donde el correo de la sesión tiene acceso a DataRestoWeb
+	 * (AppWebLogin/empresas_usuario, la misma lista que usa mipdv_web: un acceso web por empresa con este software).
+	 * @return array|null [{id_cliente, nombre_cliente, nombre_fantasia}, ...]; null si la intranet no respondió
+	 */
+	public function empresasUsuario()
+	{
+		if (strlen((string)$this->session->userdata('rut_cliente')) === 0) {
+			return null;
+		}
+		$r = $this->_postBearer('empresas_usuario', array());
+		$dec = is_array($r['decoded']) ? $r['decoded'] : array();
+		if ($r['http_code'] !== 200 || empty($dec['ok']) || !is_array($dec['data'] ?? null)) {
+			log_message('error', sprintf('[MLOGIN][empresas_usuario][FAIL] http=%d msg="%s"', $r['http_code'], substr((string)($dec['mensaje'] ?? $r['curl_error']), 0, 160)));
+			return null;
+		}
+		return $dec['data'];
+	}
+
 	public function obtenerListaConexionesUsuario($idCliente)
 	{
 		if (strlen((string)$this->session->userdata('rut_cliente')) === 0) {

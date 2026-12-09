@@ -229,6 +229,11 @@ class Login extends CI_Controller
 			if ((string)$this->input->post('username') !== $username) {
 				redirect(base_url());
 			}
+			// v1.70.0 (pedido del usuario): solo el superusuario (rol 1, el acceso de datamaule) cambia de empresa
+			if (!$this->puedeCambiarEmpresa()) {
+				$this->errorCambioEmpresa('Solo el superusuario puede cambiar de empresa.');
+				return;
+			}
 			$idEmpresa = (int)$this->input->post('empresa');
 			$nombreConexion = trim((string)$this->input->post('nConexion'));
 			$idSoftware = RESTO_ID_SOFTWARE;
@@ -253,8 +258,7 @@ class Login extends CI_Controller
 						$this->session->set_userdata($bearerAntes);
 					}
 					log_message('error', 'Login::relogin sin conexión para la empresa ' . $idEmpresa . ': ' . $con['motivo']);
-					$this->session->set_flashdata('usuario_incorrecto', 'No se pudo obtener la base de datos de la empresa seleccionada. Intente nuevamente.');
-					redirect(base_url());
+					$this->errorCambioEmpresa('No se pudo obtener la base de datos de la empresa elegida. Intenta nuevamente.');
 					return;
 				}
 				$this->conexionestenant->guardar($check_user->nombre_conexion, $con['db_server'], $con['bd_name']);
@@ -322,18 +326,69 @@ class Login extends CI_Controller
 					'id_rol'              => $rolUsuario,
 				);
 				$this->session->set_userdata($data);
+				// v1.70.0: lo que la sesión guardaba de la empresa anterior no sirve en la nueva (sucursal elegida, lista de
+				// cajas autorizadas, comandas por imprimir, sincronizaciones ya hechas con la intranet)
+				$this->session->unset_userdata(array('id_sucursal_trabajo', 'empresas_intranet_sinc', 'empresa_sesion_sinc',
+					'caja_lista_autorizada', 'caja_comandas'));
 				$this->aplicarDefectos();
 				$this->index();
 			} else {
 				if (!empty($bearerAntes['awl_bearer_access_token']) && $this->session->userdata('awl_bearer_access_token')) {
 					$this->session->set_userdata($bearerAntes);
 				}
-				$this->session->set_flashdata('usuario_incorrecto', $this->Mlogin->mensajeUltimoFallo());
-				redirect(base_url());
+				$this->errorCambioEmpresa($this->Mlogin->mensajeUltimoFallo());
 			}
 
 
 		}
+
+	/** v1.70.0: el cambio de empresa es solo del superusuario (rol 1, datamaule) y necesita la intranet (no en modo local). */
+	private function puedeCambiarEmpresa()
+	{
+		return !RESTO_MODO_LOCAL && $this->session->userdata('is_logued_in') && (int)$this->session->userdata('id_rol') === 1;
+	}
+
+	/** v1.70.0: el cambio de empresa falló: se sigue en la empresa actual y el Dashboard muestra el motivo. */
+	private function errorCambioEmpresa($mensaje)
+	{
+		$this->session->set_flashdata('cambio_empresa_error', (string)$mensaje);
+		redirect(base_url() . 'index.php/Dashboard');
+	}
+
+	/**
+	 * v1.70.0 (pedido del usuario: "acceder con el superusuario datamaule y cambiar entre empresas, como en el pdv web"):
+	 * empresas a las que puede cambiar el superusuario, para la ventana Cambiar empresa del Dashboard.
+	 * Son las de la intranet donde su correo tiene acceso web a DataRestoWeb (en cada empresa se crea ese acceso con
+	 * "Permite cambio conexión"). Responde {ok, empresas: [{id_cliente, nombre, actual}], mensaje}.
+	 */
+	public function empresasCambio()
+	{
+		$this->output->set_content_type('application/json');
+		if (!$this->puedeCambiarEmpresa()) {
+			$this->output->set_status_header(403)->set_output(json_encode(array('ok' => false, 'empresas' => array(), 'mensaje' => 'Solo el superusuario puede cambiar de empresa.')));
+			return;
+		}
+		$filas = $this->Mlogin->empresasUsuario();
+		if ($filas === null) {
+			$this->output->set_output(json_encode(array('ok' => false, 'empresas' => array(),
+				'mensaje' => 'La intranet no respondió con la lista de empresas. Intenta de nuevo en un momento; si sigue, cierra sesión y vuelve a entrar.')));
+			return;
+		}
+		$actual = (int)$this->session->userdata('id_cliente');
+		$empresas = array();
+		foreach ($filas as $f) {
+			$f = (array)$f;
+			$id = (int)($f['id_cliente'] ?? 0);
+			if ($id < 1 || isset($empresas[$id])) continue;
+			$razon = trim((string)($f['nombre_cliente'] ?? ''));
+			$fantasia = trim((string)($f['nombre_fantasia'] ?? ''));
+			$nombre = $fantasia !== '' && strcasecmp($fantasia, $razon) !== 0 ? $fantasia . ($razon !== '' ? ' - ' . $razon : '') : ($razon !== '' ? $razon : 'Empresa ' . $id);
+			$empresas[$id] = array('id_cliente' => $id, 'nombre' => $nombre, 'actual' => $id === $actual);
+		}
+		$empresas = array_values($empresas);
+		usort($empresas, function ($a, $b) { return strcasecmp($a['nombre'], $b['nombre']); });
+		$this->output->set_output(json_encode(array('ok' => true, 'empresas' => $empresas, 'mensaje' => ''), JSON_UNESCAPED_UNICODE));
+	}
 
 	/**
 	 * Migraciones de la base de la empresa (application/migrations, ver migrations/LEEME_RESTO.md).
