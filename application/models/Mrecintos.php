@@ -14,8 +14,14 @@ class Mrecintos extends CI_Model
       redirect(base_url()); //redireccionar al login
     }
     $this->load->helper('tenant'); $this->db = get_tenant_db($this);
-    $q = "SELECT r.id_recinto, r.nombre_recinto, r.vigente, r.id_dimpresion, d.nombre_dimpresion from recinto r 
+    // v1.74.0 (multisucursal): solo los recintos de la sucursal en que se está y los de todas (sin sucursal)
+    $this->load->helper('sucursal_empresa');
+    $conSuc = suc_columna($this->db, 'recinto', 'id_sucursal_intranet_web');
+    $filtro = $conSuc ? sucursal_filtro_sql($this->db, 'r.id_sucursal_intranet_web') : '';
+    $q = "SELECT r.id_recinto, r.nombre_recinto, r.vigente, r.id_dimpresion, d.nombre_dimpresion,
+      " . ($conSuc ? 'COALESCE(r.id_sucursal_intranet_web, 0)' : '0') . " AS id_sucursal from recinto r 
     left join dimpresion d on r.id_dimpresion=d.id_dimpresion
+    where true$filtro
     order by r.id_recinto asc";
 
     $consulta = $this->db->query($q);
@@ -30,6 +36,7 @@ class Mrecintos extends CI_Model
         "nombre_dimpresion" => $key->nombre_dimpresion,
         // Para marcar el destino actual al editar el recinto
         "id_dimpresion" => $key->id_dimpresion,
+        "sucursal" => (int)$key->id_sucursal > 0 ? (nombre_sucursal_base($this->db, (int)$key->id_sucursal) ?: 'Sucursal ' . (int)$key->id_sucursal) : 'Todas',
       ));
     }
     $results = array(
@@ -48,7 +55,15 @@ class Mrecintos extends CI_Model
       redirect(base_url()); //redireccionar al login
     }
     $this->load->helper('tenant'); $this->db = get_tenant_db($this);
+    $this->load->helper('sucursal_empresa');
+    $conSuc = suc_columna($this->db, 'recinto', 'id_sucursal_intranet_web');
     if ($id) {
+      // v1.74.0 (multisucursal): un recinto de otra sucursal no se cambia desde esta
+      $f = $conSuc ? sucursal_filtro_sql($this->db, 'r.id_sucursal_intranet_web') : '';
+      if ($f !== '' && !$this->db->query("SELECT 1 FROM recinto r WHERE r.id_recinto = ?$f", array((int)$id))->row()) {
+        set_status_header(409);
+        return array('error' => 'Ese recinto es de otra sucursal. Cámbiate a esa sucursal en el menú para editarlo.');
+      }
       $this->db->where('id_recinto', $id);
       $this->db->update('recinto', $data);
       // 16-11-2026 (QA): si no se actualizó ninguna fila el registro no existe: error (404) y no "éxito"
@@ -58,6 +73,8 @@ class Mrecintos extends CI_Model
       }
       $consulta = $this->db->query("select " . (int)$id . " as id_recinto");
     } else {
+      // v1.74.0 (multisucursal): el recinto nuevo es de la sucursal en que se está (con una sola sucursal, de todas)
+      if ($conSuc) $data['id_sucursal_intranet_web'] = sucursal_para_nuevo($this->db);
       $this->db->insert('recinto', $data);
       $consulta = $this->db->query("SELECT CURRVAL('recinto_id_recinto_seq'::regclass) as id_recinto");
     }

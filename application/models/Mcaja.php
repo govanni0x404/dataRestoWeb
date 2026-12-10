@@ -5397,7 +5397,7 @@ class Mcaja extends CI_Model
 			. $this->Mtipomesa->idSql('m') . ' AS id_tipo_mesa';   // v1.22.0: sin tipo = el por defecto
 		// 05-12-2026 (multisucursal): solo los recintos de la sucursal de trabajo (la de la caja; en la app, la del garzón) y los
 		// sin sucursal. Con una sola sucursal, sin filtro (como antes).
-		$filtroSuc = $this->filtroRecintoSucursal($db, 'r');
+		$filtroSuc = $this->filtroMesaSucursal($db, 'm', 'r');
 		$rows = $this->q($db, "SELECT $selPlano, m.id_mesa, m.disponible, m.bloqueo_caja, m.bloqueo_pedido, COALESCE(m.id_cotizacion, 0) AS ref_cotizacion,
 				COALESCE(r.id_recinto, 0) AS id_recinto, COALESCE(r.nombre_recinto, 'Sin recinto') AS recinto,
 				c.id_cotizacion, c.total, u.nombre_usuario AS atiende,
@@ -5472,7 +5472,7 @@ class Mcaja extends CI_Model
 		}
 		// También los recintos que aún no tienen mesas
 		$sectores = array();
-		foreach ($this->q($db, 'SELECT r.id_recinto, r.nombre_recinto FROM recinto r WHERE r.vigente IS NOT FALSE' . $filtroSuc . ' ORDER BY r.id_recinto')->result() as $r) {
+		foreach ($this->q($db, 'SELECT r.id_recinto, r.nombre_recinto FROM recinto r WHERE r.vigente IS NOT FALSE' . $this->filtroRecintoSucursal($db, 'r') . ' ORDER BY r.id_recinto')->result() as $r) {
 			if ($modo === 'directa' && !isset($conMesas[(int)$r->id_recinto])) continue;
 			$sectores[] = array('id' => (int)$r->id_recinto, 'nombre' => $r->nombre_recinto);
 		}
@@ -5943,6 +5943,13 @@ class Mcaja extends CI_Model
 		return sucursal_filtro_sql($db, "$r.id_sucursal_intranet_web");
 	}
 
+	/** v1.74.0: lo mismo para mesas (alias $m, recinto $r en LEFT JOIN): la de su recinto; sin recinto, la sucursal donde se creó. */
+	private function filtroMesaSucursal($db, $m = 'm', $r = 'r')
+	{
+		$this->load->helper('sucursal_empresa');
+		return sucursal_filtro_sql($db, sucursal_mesa_sql($db, $m, $r));
+	}
+
 	/** 05-12-2026 (multisucursal): condición SQL para lo grabado por cajas (id de caja en $exprIdCaja) de la sucursal de trabajo. */
 	private function filtroCajaSucursal($db, $exprIdCaja)
 	{
@@ -5954,10 +5961,12 @@ class Mcaja extends CI_Model
 	private function exigirMesaDeSucursal($db, $m)
 	{
 		$this->load->helper('sucursal_empresa');
-		if (empty($m->id_recinto) || !suc_columna($db, 'recinto', 'id_sucursal_intranet_web') || !es_multisucursal($db)) return;
+		if (empty($m->id_mesa) || !es_multisucursal($db)) return;
 		$s = sucursal_trabajo($db);
 		if ($s <= 0) return;
-		$r = $this->q($db, 'SELECT COALESCE(id_sucursal_intranet_web, 0) AS s FROM recinto WHERE id_recinto = ?', array((int)$m->id_recinto))->row();
+		// v1.74.0: también las mesas sin recinto creadas en otra sucursal
+		$r = $this->q($db, 'SELECT COALESCE(' . sucursal_mesa_sql($db, 'm', 'r') . ', 0) AS s FROM mesa m LEFT JOIN recinto r ON r.id_recinto = m.id_recinto
+			WHERE m.id_mesa = ?', array((int)$m->id_mesa))->row();
 		if ($r && (int)$r->s > 0 && (int)$r->s !== $s) {
 			throw new Exception('Esa mesa es de otra sucursal (' . (nombre_sucursal_base($db, (int)$r->s) ?: (int)$r->s) . ')', 409);
 		}
@@ -6378,7 +6387,7 @@ class Mcaja extends CI_Model
 	{
 		if (!$this->tieneMesas($db)) return array();
 		// 05-12-2026 (multisucursal): las de la sucursal de trabajo (y las sin sucursal)
-		$filtroSuc = $this->filtroRecintoSucursal($db, 'r');
+		$filtroSuc = $this->filtroMesaSucursal($db, 'm', 'r');
 		return array_map('intval', array_column($this->q($db, "SELECT m.id_mesa FROM mesa m JOIN cotizacion c ON c.id_cotizacion = m.id_cotizacion
 			LEFT JOIN recinto r ON r.id_recinto = m.id_recinto
 			WHERE m.id_cotizacion > 0 AND m.vigente IS NOT FALSE AND c.pagado IS NOT TRUE AND c.vigente IS NOT FALSE

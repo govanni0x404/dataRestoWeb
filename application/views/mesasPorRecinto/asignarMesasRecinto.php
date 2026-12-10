@@ -54,6 +54,7 @@
                             <h4>Mesas por Recinto</h4>
                         </div>
                     </div>
+                    <?php $this->load->view('sucursalAviso.php'); ?>
                     <div class="mr-barra">
                         <p class="t-lista-ayuda" style="margin:0"><i class="fa fa-hand-pointer-o"></i> Seleccione una mesa de la tabla para asignarla a un recinto, o asigne varias de una vez.</p>
                         <!-- v1.38.3 (pedido del usuario): varias mesas a un recinto de una vez -->

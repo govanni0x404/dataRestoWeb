@@ -19,6 +19,8 @@ class MesasPorRecinto extends CI_Controller
       'nombreUsuario' => $this->session->userdata('nombre_usuario'),
     );
     
+    $this->load->helper(array('tenant', 'sucursal_empresa'));
+    $this->load->vars(array('sucPantalla' => sucursal_pantalla(get_tenant_db($this)), 'sucQue' => 'las mesas y recintos'));   // v1.74.0
     $this->load->view('menuTop.php', $data);
     $this->load->view('mesasPorRecinto/asignarMesasRecinto.php');
     $this->load->view('menuFooter.php');

@@ -17,6 +17,8 @@ class Recintos extends CI_Controller
     $data = array(
       'nombreUsuario' => $this->session->userdata('nombre_usuario'),
     );
+    $this->load->helper(array('tenant', 'sucursal_empresa'));
+    $this->load->vars(array('sucPantalla' => sucursal_pantalla(get_tenant_db($this)), 'sucQue' => 'los recintos'));   // v1.74.0
     $this->load->view('menuTop.php', $data);
     $this->load->view('recintos/recinto.php');
     $this->load->view('menuFooter.php');

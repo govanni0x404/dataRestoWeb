@@ -115,6 +115,12 @@ function ListadoDeMesas() {
                 }
             },
             {
+                // v1.74.0: solo con varias sucursales
+                mData: "sucursal",
+                className: "text-center",
+                visible: <?php echo !empty($sucPantalla['multi']) ? 'true' : 'false'; ?>
+            },
+            {
                 data: null,
                 defaultContent: '<span class="sr-only">Ver más datos de la mesa</span>',
                 className: 'dtr-control',

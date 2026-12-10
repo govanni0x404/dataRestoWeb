@@ -91,6 +91,12 @@ function ListadoDeRecinto() {
                 className: "text-center",
                 visible: false
             },
+            {
+                // v1.74.0: solo con varias sucursales
+                mData: "sucursal",
+                className: "text-center",
+                visible: <?php echo !empty($sucPantalla['multi']) ? 'true' : 'false'; ?>
+            },
         ],
         'language': {
             // traduce la linea de abajo que quedaba en ingles

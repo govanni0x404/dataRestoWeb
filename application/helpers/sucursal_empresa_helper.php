@@ -231,6 +231,37 @@ function sucursal_filtro_sql($db, $expr, $idSucursal = null, $soloPropias = fals
 	return $soloPropias ? " AND COALESCE($expr, 0) = $s" : " AND COALESCE($expr, 0) IN (0, $s)";
 }
 
+/**
+ * v1.74.0 (pedido del usuario: "las mesas se deben poder manejar por sucursal"): sucursal de una mesa (alias $m, con su
+ * recinto $r en LEFT JOIN) como expresión SQL: la de su recinto; sin recinto, la propia de la mesa (mesa.id_sucursal_intranet_web,
+ * la sucursal donde se creó). NULL = de todas las sucursales.
+ */
+function sucursal_mesa_sql($db, $m = 'm', $r = 'r')
+{
+	$rec = suc_columna($db, 'recinto', 'id_sucursal_intranet_web') ? "$r.id_sucursal_intranet_web" : 'NULL';
+	if (!suc_columna($db, 'mesa', 'id_sucursal_intranet_web')) return $rec;
+	return "(CASE WHEN $r.id_recinto IS NOT NULL THEN $rec ELSE $m.id_sucursal_intranet_web END)";
+}
+
+/**
+ * v1.74.0: sucursal para lo que se crea por sucursal (recintos, mesas): la de trabajo si la base tiene varias sucursales;
+ * null = de todas (una sola sucursal, "Todas las sucursales" o sin sucursal conocida).
+ */
+function sucursal_para_nuevo($db)
+{
+	if (!es_multisucursal($db)) return null;
+	$s = sucursal_trabajo($db);
+	return $s > 0 ? $s : null;
+}
+
+/** v1.74.0: para las pantallas: {multi, id, nombre} de la sucursal que se está viendo (id 0 = todas). */
+function sucursal_pantalla($db)
+{
+	if (!es_multisucursal($db)) return array('multi' => false, 'id' => 0, 'nombre' => '');
+	$s = sucursal_trabajo($db);
+	return array('multi' => true, 'id' => $s, 'nombre' => $s > 0 ? nombre_sucursal_base($db, $s) : 'Todas las sucursales');
+}
+
 /** Sucursal de una caja (tabla caja con alias $alias) como expresión SQL: la de su caja de Control de cajas; 'NULL' sin las columnas. */
 function sucursal_caja_sql($db, $alias = 'c')
 {

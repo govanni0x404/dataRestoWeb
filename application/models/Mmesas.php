@@ -22,13 +22,21 @@ class Mmesas extends CI_Model
     // 19-11-2026 (auditoría): el nombre propio del plano de la Caja manda sobre el del tipo, como en la Caja
     $conPlano = (bool)$this->db->query("SELECT 1 FROM information_schema.columns WHERE table_schema = 'public'
       AND table_name = 'mesa_plano' AND column_name = 'nombre'")->row();
+    // v1.74.0 (multisucursal): solo las mesas de la sucursal en que se está (la de su recinto; sin recinto, donde se crearon)
+    // y las de todas
+    $this->load->helper('sucursal_empresa');
+    $sucMesa = sucursal_mesa_sql($this->db, 'm', 'r');
+    $filtroSuc = sucursal_filtro_sql($this->db, $sucMesa);
     $q = "SELECT m.id_mesa, m.disponible, m.bloqueo_caja, m.id_cotizacion, 
-                 m.bloqueo_pedido, m.id_garzon, m.id_recinto, m.vigente,
+                 m.bloqueo_pedido, m.id_garzon, m.id_recinto, m.vigente, COALESCE(r.nombre_recinto, '') AS recinto,
+                 COALESCE($sucMesa, 0) AS id_sucursal,
                  " . ($conTipo ? $this->Mtipomesa->idSql('m') . " AS id_tipo_mesa, COALESCE(tm.nombre, '') AS tipo_mesa"
                     : "0 AS id_tipo_mesa, '' AS tipo_mesa") . ", " . ($conPlano ? "COALESCE(NULLIF(trim(pl.nombre), ''), " . $this->Mtipomesa->nombreSql('m', 'tm') . ")" : $this->Mtipomesa->nombreSql('m', 'tm')) . " AS nombre_caja
           FROM mesa m
           " . $this->Mtipomesa->joinSql('m', 'tm') . "
           " . ($conPlano ? 'LEFT JOIN mesa_plano pl ON pl.id_mesa = m.id_mesa' : '') . "
+          LEFT JOIN recinto r ON r.id_recinto = m.id_recinto
+          WHERE true$filtroSuc
           ORDER BY m.id_mesa ASC";
 
     $consulta = $this->db->query($q);
@@ -56,6 +64,8 @@ class Mmesas extends CI_Model
         "tipo_mesa" => (string)$key->tipo_mesa,
         "nombre_caja" => (string)$key->nombre_caja,
         "venta_directa" => $idDirecta > 0 && (int)$key->id_mesa === $idDirecta,   // v1.23.1
+        "recinto" => (string)$key->recinto,   // v1.74.0
+        "sucursal" => (int)$key->id_sucursal > 0 ? (nombre_sucursal_base($this->db, (int)$key->id_sucursal) ?: 'Sucursal ' . (int)$key->id_sucursal) : 'Todas',
       ));
     }
     
@@ -97,6 +107,8 @@ class Mmesas extends CI_Model
 
     $this->load->model('Mtipomesa');
     $idTipo = $this->Mtipomesa->conMesa() ? $this->Mtipomesa->idParaGrabar($idTipoElegido) : null;   // v1.23.1: el elegido o el por defecto
+    $conSucMesa = suc_columna($this->db, 'mesa', 'id_sucursal_intranet_web');
+    $sucNueva = sucursal_para_nuevo($this->db);
     for ($i = 0; $i < $cantidad; $i++) {
       $data = array(
         'disponible' => true,
@@ -109,6 +121,8 @@ class Mmesas extends CI_Model
       );
       // v1.22.0: las mesas nuevas nacen con el tipo por defecto ("General")
       if ($idTipo) $data['id_tipo_mesa_web'] = $idTipo;
+      // v1.74.0 (multisucursal): la mesa nueva es de la sucursal en que se está
+      if ($conSucMesa) $data['id_sucursal_intranet_web'] = $sucNueva;
       
       $this->db->insert('mesa', $data);
       $consulta = $this->db->query("SELECT CURRVAL('mesa_id_mesa_seq'::regclass) as id_mesa");
@@ -140,6 +154,10 @@ class Mmesas extends CI_Model
       $exists = $this->db->get('mesa');
       
       if ($exists->num_rows() > 0) {
+          // v1.74.0 (multisucursal): una mesa de otra sucursal no se cambia desde esta
+          if (!$this->deEstaSucursal(array((int)$id))) {
+              return array('error' => 'La mesa ' . (int)$id . ' es de otra sucursal. Cámbiate a esa sucursal en el menú para editarla.');
+          }
           // 14-11-2026: una mesa con pedido abierto no se desactiva (el pedido quedaba sin mesa visible)
           $m = $exists->row();
           $ocupada = (int)($m->id_cotizacion ?? 0) > 0 || (isset($m->disponible) && ($m->disponible === 'f' || $m->disponible === false));
@@ -168,6 +186,7 @@ class Mmesas extends CI_Model
   {
     $this->load->helper('tenant'); $this->db = get_tenant_db($this);
     $ids = array_map('intval', $ids);
+    if (!$this->deEstaSucursal($ids)) return array('error' => 'Hay mesas de otra sucursal. Recarga la página.');   // v1.74.0
     $this->db->trans_begin();
     $this->db->where_in('id_mesa', $ids);
     $this->load->model('Mtipomesa');
@@ -179,5 +198,18 @@ class Mmesas extends CI_Model
     }
     $this->db->trans_commit();
     return array('ok' => true, 'cambiadas' => (int)$n);
+  }
+
+  /** v1.74.0 (multisucursal): ¿son todas estas mesas de la sucursal en que se está (o de todas)? Con una sola sucursal, sí. */
+  private function deEstaSucursal(array $ids)
+  {
+    $this->load->helper('sucursal_empresa');
+    $ids = array_values(array_filter(array_map('intval', $ids), function ($x) { return $x > 0; }));
+    if (!$ids) return true;
+    $f = sucursal_filtro_sql($this->db, sucursal_mesa_sql($this->db, 'm', 'r'));
+    if ($f === '') return true;
+    $n = (int)$this->db->query('SELECT count(*) AS n FROM mesa m LEFT JOIN recinto r ON r.id_recinto = m.id_recinto
+      WHERE m.id_mesa IN (' . implode(',', $ids) . ')' . $f)->row()->n;
+    return $n === count(array_unique($ids));
   }
 }

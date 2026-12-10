@@ -23,7 +23,7 @@ class Mreservas extends CI_Model
 	{
 		$this->load->helper('sucursal_empresa');
 		$numero = suc_columna($db, 'mesa', 'numero_web') ? 'COALESCE(mx.numero_web, mx.id_mesa)' : 'mx.id_mesa';
-		$filtro = suc_columna($db, 'recinto', 'id_sucursal_intranet_web') ? sucursal_filtro_sql($db, 'rx.id_sucursal_intranet_web') : '';
+		$filtro = sucursal_filtro_sql($db, sucursal_mesa_sql($db, 'mx', 'rx'));   // v1.74.0: la sucursal de la mesa
 		return array("LEFT JOIN mesa mx ON mx.id_mesa = $alias.id_mesa AND $alias.id_mesa > 0 LEFT JOIN recinto rx ON rx.id_recinto = mx.id_recinto",
 			$filtro, "CASE WHEN mx.id_mesa IS NULL THEN '' ELSE 'Mesa ' || $numero END");
 	}
@@ -88,7 +88,7 @@ class Mreservas extends CI_Model
 		$db = $this->db();
 		$this->load->helper('sucursal_empresa');
 		$numero = suc_columna($db, 'mesa', 'numero_web') ? 'COALESCE(m.numero_web, m.id_mesa)' : 'm.id_mesa';
-		$filtro = suc_columna($db, 'recinto', 'id_sucursal_intranet_web') ? sucursal_filtro_sql($db, 'r.id_sucursal_intranet_web') : '';
+		$filtro = sucursal_filtro_sql($db, sucursal_mesa_sql($db, 'm', 'r'));   // v1.74.0: la sucursal de la mesa
 		return array_map(function ($m) { return array('id' => (int)$m->id_mesa, 'nombre' => 'Mesa ' . (int)$m->numero . ($m->recinto !== '' ? ' · ' . $m->recinto : '')); },
 			$db->query("SELECT m.id_mesa, $numero AS numero, COALESCE(r.nombre_recinto, '') AS recinto FROM mesa m LEFT JOIN recinto r ON r.id_recinto = m.id_recinto
 				WHERE m.vigente IS NOT FALSE$filtro ORDER BY r.nombre_recinto, $numero, m.id_mesa")->result());
@@ -111,7 +111,7 @@ class Mreservas extends CI_Model
 		// 05-12-2026 (multisucursal): la mesa tiene que ser de la sucursal de trabajo (o de un recinto sin sucursal)
 		if ($idMesa > 0) {
 			$this->load->helper('sucursal_empresa');
-			$f = suc_columna($db, 'recinto', 'id_sucursal_intranet_web') ? sucursal_filtro_sql($db, 'r.id_sucursal_intranet_web') : '';
+			$f = sucursal_filtro_sql($db, sucursal_mesa_sql($db, 'm', 'r'));   // v1.74.0: la sucursal de la mesa
 			if ($f !== '' && !$db->query("SELECT 1 FROM mesa m LEFT JOIN recinto r ON r.id_recinto = m.id_recinto WHERE m.id_mesa = ?$f", array($idMesa))->row()) {
 				throw new Exception('Esa mesa es de otra sucursal', 400);
 			}

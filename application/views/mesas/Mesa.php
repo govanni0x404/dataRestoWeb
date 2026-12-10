@@ -99,6 +99,7 @@
                             <button onclick="AbrirModalTipoVarias()" type="button" class="btn btn-info" id="btnTipoVarias" style="display:none"><i class="fa fa-exchange"></i> Cambiar varias mesas a otro tipo</button>
                         </div>
                     </div>
+                    <?php $this->load->view('sucursalAviso.php'); ?>
                     <p class="t-lista-ayuda"><i class="fa fa-hand-pointer-o"></i> Haga clic en una fila para ver o editar el registro.</p>
                     <div class="table-responsive t-lista-tabla">
                         <table id="tablaMesas" class="display responsive" style="width: 100%">
@@ -109,6 +110,7 @@
                                     <th class="text text-center">TIPO DE MESA</th>
                                     <th class="text text-center">DISPONIBLE</th>
                                     <th class="text text-center">VIGENTE</th>
+                                    <th class="text text-center">SUCURSAL</th>
                                     <th><span class="sr-only">Detalle</span></th>
                                 </tr>
                             </thead>

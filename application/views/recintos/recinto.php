@@ -60,6 +60,7 @@
                 <button onclick="AbrirModalNuevoRecinto()" type="button" class="btn btn-primary btn-crear-nuevo"><i class="fa fa-plus"></i> Crear Nuevo Recinto</button>
             </div>
           </div>
+          <?php $this->load->view('sucursalAviso.php'); ?>
           <p class="t-lista-ayuda"><i class="fa fa-hand-pointer-o"></i> Haga clic en una fila para ver o editar el registro.</p>
           <div class="table-responsive t-lista-tabla">
             <table id="tablaRecinto" class="display responsive" style="width: 100%">
@@ -69,6 +70,7 @@
                   <th class="text text-center">RECINTO</th>
                   <th class="text text-center">VIGENTE</th>
                   <th class="text text-center">ID DIMPRESION</th>
+                  <th class="text text-center">SUCURSAL</th>
                 </tr>
               </thead>
             </table>
