@@ -157,8 +157,8 @@
 							+ ' Créalas en la intranet y luego, en Herramientas &gt; Control de cajas, usa "Actualizar desde la intranet".' : ''));
 				return;
 			}
-			$('#infoControlCaja').html('<i class="fa fa-tags"></i>Lista de precios: <b>' + esc(c.lista) + '</b>' + (c.cambia_lista ? '' : ' (fija)')
-				+ '<br><i class="fa fa-cubes"></i>Bodega: <b>' + esc(c.bodega) + '</b>');
+			// v1.75.1 (pedido del usuario): ya no se muestran la lista de precios y la bodega de la caja elegida (vacío = oculto)
+			$('#infoControlCaja').empty();
 		}
 		$('#cboControlCaja').on('change', function () {
 			infoCajaControl();

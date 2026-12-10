@@ -35,6 +35,8 @@
 				return;
 			}
 			opcionesSelect($('#delSector'), catalogo.delivery.sectores, '— Sin sector —');
+			// v1.75.2: el mantenedor de sectores se quitó; el campo sale solo si la base ya tiene sectores (p. ej. del POS)
+			$('#grupoDelSector').toggle((catalogo.delivery.sectores || []).length > 0);
 			opcionesSelect($('#delRepartidor'), catalogo.delivery.repartidores, '— Sin asignar —');
 			if (!deliveryListo) { deliveryListo = true; cargarDeliverys(); }   // el número de pendientes en la pestaña
 		}

@@ -1794,7 +1794,7 @@
 									<div class="form-group"><label for="delDireccion">Dirección *</label><input type="text" id="delDireccion" class="form-control" maxlength="250" autocomplete="off" placeholder="Calle, número, depto."></div>
 									<div class="form-group"><label for="delReferencia">Referencia</label><input type="text" id="delReferencia" class="form-control" maxlength="250" autocomplete="off" placeholder="Ej: casa azul, portón negro"></div>
 									<div class="del-fila">
-										<div class="form-group"><label for="delSector">Sector</label><select id="delSector" class="form-control"><option value="0">— Sin sector —</option></select></div>
+										<div class="form-group" id="grupoDelSector"><label for="delSector">Sector</label><select id="delSector" class="form-control"><option value="0">— Sin sector —</option></select></div>
 										<div class="form-group"><label for="delRepartidor">Repartidor</label><select id="delRepartidor" class="form-control"><option value="0">— Sin asignar —</option></select></div>
 									</div>
 									<div class="del-cobro" id="grupoCobroDelivery" role="radiogroup" aria-label="Cuándo se cobra">

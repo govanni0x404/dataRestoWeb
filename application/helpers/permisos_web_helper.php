@@ -34,14 +34,6 @@ function permisos_web_catalogo()
 			'Cocina' => 'Pantalla de cocina',
 			'Reservas' => 'Reservas de mesas',
 		),
-		'Mantención › Delivery' => array(
-			'Delivery' => 'Sector',
-		),
-		'Mantención › Eventos o presupuestos' => array(
-			'GastoEventos' => 'Gastos en eventos',
-			'IngresoEventos' => 'Ingresos en eventos',
-			'TipoEvento' => 'Tipos de evento',
-		),
 		'Mantención › Grupos/Familias' => array(
 			'Familias' => 'Familias de productos',
 			'FamiliasInsumos' => 'Familias de insumos',

@@ -1065,11 +1065,7 @@
                         $__showCanalDeventa = false && menu_visible('CanalDeventa');   // v1.75.0: oculto (quitar 'false &&' para que vuelva)
                         $__showCentroCosto = menu_visible('CentroCosto');
                         $__showComuna = menu_visible('Comuna');
-                        $__showDelivery = menu_visible('Delivery');
                         $__showDestinoDeImpresion = menu_visible('DestinoDeImpresion');
-                        $__showGastoEventos = menu_visible('GastoEventos');
-                        $__showIngresoEventos = menu_visible('IngresoEventos');
-                        $__showTipoEvento = menu_visible('TipoEvento');
                         $__showFamilias = menu_visible('Familias');
                         $__showFamiliasInsumos = menu_visible('FamiliasInsumos');
                         $__showFamiliasReceta = menu_visible('FamiliasReceta');
@@ -1083,10 +1079,8 @@
                         $__showUmedida = menu_visible('Umedida');
                         $__showUsuario = false && menu_visible('Usuario');   // v1.75.0: oculto (quitar 'false &&' para que vuelva)
 
-                        $__showTablasDelivery = $__showDelivery;
-                        $__showTablasEventos = $__showGastoEventos || $__showIngresoEventos || $__showTipoEvento;
                         $__showTablasGruposFamilias = $__showFamilias || $__showFamiliasInsumos || $__showFamiliasReceta;
-                        $__showTablas = $__showAgregados || $__showCategoriasAgregados || $__showBodegas || $__showCanalDeventa || $__showCentroCosto || $__showComuna || $__showTablasDelivery || $__showDestinoDeImpresion || $__showTablasEventos || $__showTablasGruposFamilias || $__showFormasDePago || $__showDocumentosTributarios || $__showImpuestos || $__showProvincias || $__showSubFamilias || $__showTurnos || $__showUmedida || $__showUsuario;
+                        $__showTablas = $__showAgregados || $__showCategoriasAgregados || $__showBodegas || $__showCanalDeventa || $__showCentroCosto || $__showComuna || $__showDestinoDeImpresion || $__showTablasGruposFamilias || $__showFormasDePago || $__showDocumentosTributarios || $__showImpuestos || $__showProvincias || $__showSubFamilias || $__showTurnos || $__showUmedida || $__showUsuario;
 
                         $__showInsumos = menu_visible('Insumos');
                         $__showRecetas = menu_visible('Recetas');
@@ -1203,32 +1197,6 @@
                                     <a href="#" class="dropdown-toggle" data-toggle="dropdown"><i class="fa fa-wrench"></i> Mantencion</a>
                                     <ul class="dropdown-menu">
                                         <!-- 11-11-2026: primero los submenús y después las opciones (las tablas, antes Mantención > Tablas) -->
-                                        <?php if ($__showTablasDelivery) : ?>
-                                            <li class="dropdown">
-                                                <a href="#" class="dropdown-toggle" data-toggle="dropdown"><i class="fa fa-motorcycle"></i> Delivery</a>
-                                                <ul class="dropdown-menu">
-                                                    <?php if ($__showDelivery) : ?>
-                                                        <li class="active"><a href="<?php echo base_url() ?>index.php/Delivery"><i class="fa fa-map-marker"></i>Sector</a></li>
-                                                    <?php endif; ?>
-                                                </ul>
-                                            </li>
-                                        <?php endif; ?>
-                                        <?php if ($__showTablasEventos) : ?>
-                                            <li class="dropdown">
-                                                <a href="#" class="dropdown-toggle" data-toggle="dropdown"><i class="fa fa-calendar"></i> Eventos O Presupuestos</a>
-                                                <ul class="dropdown-menu">
-                                                    <?php if ($__showGastoEventos) : ?>
-                                                        <li class="active"><a href="<?php echo base_url() ?>index.php/GastoEventos"><i class="fa fa-arrow-circle-down"></i>Gastos En Eventos</a></li>
-                                                    <?php endif; ?>
-                                                    <?php if ($__showIngresoEventos) : ?>
-                                                        <li class="active"><a href="<?php echo base_url() ?>index.php/IngresoEventos"><i class="fa fa-arrow-circle-up"></i>Ingreso En Eventos</a></li>
-                                                    <?php endif; ?>
-                                                    <?php if ($__showTipoEvento) : ?>
-                                                        <li class="active"><a href="<?php echo base_url() ?>index.php/TipoEvento"><i class="fa fa-tag"></i>Tipo De Eventos</a></li>
-                                                    <?php endif; ?>
-                                                </ul>
-                                            </li>
-                                        <?php endif; ?>
                                         <?php if ($__showTablasGruposFamilias) : ?>
                                             <li class="dropdown">
                                                 <a href="#" class="dropdown-toggle" data-toggle="dropdown"><i class="fa fa-sitemap"></i> Grupos/Familias</a>
