@@ -495,25 +495,41 @@
       meta.content = tema === 'system' ? 'light dark' : tema;
       hoja.media = tema === 'dark' ? 'screen' : tema === 'light' ? 'not all' : 'screen and (prefers-color-scheme: dark)';
       opcion.value = tema;
+      pintar(tema);
       requestAnimationFrame(actualizarGraficos);
     }
+    // v1.70.5 (pedido del usuario): el tema se elige en la ventana Apariencia (tarjetas con una muestra); el menú muestra el elegido.
+    // La lista #restoApariencia sigue (oculta en la ventana): guarda el valor y su "change" avisa a los gráficos (js.php).
+    var nombres = { light: 'Claro', dark: 'Oscuro', system: 'Dispositivo' };
+    var valorMenu = document.getElementById('restoAparienciaValor');
+    function pintar(tema) {
+      if (valorMenu) valorMenu.textContent = nombres[tema] || '';
+      Array.prototype.forEach.call(document.querySelectorAll('#modalApariencia .ce-tema'), function (b) {
+        b.setAttribute('aria-checked', b.getAttribute('data-tema') === tema ? 'true' : 'false');
+      });
+    }
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('#modalApariencia .ce-tema');
+      if (!b) return;
+      opcion.value = b.getAttribute('data-tema');
+      opcion.dispatchEvent(new Event('change', { bubbles: true }));
+    });
     opcion.value = raiz.dataset.tema || 'system';
+    pintar(opcion.value);
     grupo.hidden = false;
-    grupo.addEventListener('click', function (e) { e.stopPropagation(); });
     opcion.addEventListener('change', function () {
       aplicar(opcion.value);
       try {
         localStorage.setItem(clave, opcion.value);
       } catch (e) {}
     });
-    opcion.addEventListener('keydown', function (e) {
-      if (e.key !== 'Escape' && e.key !== 'Tab') e.stopPropagation();
-    });
     window.addEventListener('storage', function (e) {
       if (e.key === clave || e.key === null) aplicar(e.key === clave ? e.newValue : null);
     });
     function marcarSistema() {
       opcion.options[0].title = 'El dispositivo está en modo ' + (sistema.matches ? 'oscuro' : 'claro');
+      var ahora = document.getElementById('apSistema');
+      if (ahora) ahora.textContent = 'Ahora: ' + (sistema.matches ? 'oscuro' : 'claro');
       requestAnimationFrame(actualizarGraficos);
     }
     if (sistema.addEventListener) sistema.addEventListener('change', marcarSistema);

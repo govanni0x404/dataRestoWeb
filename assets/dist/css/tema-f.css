@@ -195,7 +195,11 @@ html body .navbar-top-links .dropdown-user > .t-perfil-apariencia { padding: 0; 
 html body .navbar-top-links .dropdown-user > .t-perfil-apariencia[hidden] { display: none; }
 /* v1.70.3 (pedido del usuario: "alinear todo"): en el menú del usuario cada fila tiene el ícono en una columna de 18 px y el
    texto parte a 36 px, igual que las listas de sucursal y apariencia (en escritorio lo ajusta theme.css con flex) */
-html body .navbar-top-links .dropdown-user > li > a { padding-left: 10px; font-size: 13px; font-weight: 500; }
+html body .navbar-top-links .dropdown-user > li > a { display: flex; align-items: center; padding-left: 10px; font-size: 13px; font-weight: 500; }
+/* v1.70.5: Sucursal y Apariencia son filas como las demás; a la derecha, lo elegido (más chico y tenue, cortado si es largo) */
+.dropdown-user .t-menu-texto { flex: 0 0 auto; }
+.dropdown-user .t-menu-valor { min-width: 0; margin-left: auto; padding-left: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: 11px; font-weight: 500; opacity: .7; }
 html body .navbar-top-links .dropdown-user > li > a > i:first-child { display: inline-block; width: 18px; margin: 0 8px 0 0; text-align: center; font-size: 14px; }
 .t-perfil-tema { position: relative; }
 .t-perfil-tema > i {

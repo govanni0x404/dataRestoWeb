@@ -204,8 +204,8 @@
     <link href="<?php echo base_url() ?>assets/plugins/sweetalert/sweetalert.css" rel="stylesheet" type="text/css" />
     <link href="<?php echo base_url() ?>/assets/plugins/select2/select2.css" rel="stylesheet" />
     <link href="<?php echo base_url() ?>/assets/plugins/date-range-picker/daterangepicker.css" rel="stylesheet" />
-    <link href="<?php echo base_url() ?>assets/dist/css/theme.css?v=35" rel="stylesheet" type="text/css" />
-    <link href="<?php echo base_url() ?>assets/dist/css/tema-f.css?v=10" rel="stylesheet" type="text/css" />
+    <link href="<?php echo base_url() ?>assets/dist/css/theme.css?v=36" rel="stylesheet" type="text/css" />
+    <link href="<?php echo base_url() ?>assets/dist/css/tema-f.css?v=11" rel="stylesheet" type="text/css" />
     <link id="restoTemaOscuro" href="<?php echo base_url() ?>assets/dist/css/tema-oscuro.css?v=9" rel="stylesheet" media="screen and (prefers-color-scheme: dark)">
     <link href="<?php echo base_url() ?>assets/dist/css/diseno-responsivo.css?v=3" rel="stylesheet" media="screen">
     <link href="<?php echo base_url() ?>assets/dist/css/tablas-responsivas.css?v=3" rel="stylesheet" media="screen">
@@ -746,68 +746,20 @@
                                 <?php if ($this->session->userdata('id_rol') == 1 && menu_visible('Configuraciones')) : ?>
                                     <li class="active"><a href="<?php echo base_url() ?>index.php/Configuraciones"><i class="fa fa-cog" aria-hidden="true"></i>Configuraciones</a></li>
                                 <?php endif; ?>
-                                <?php if ($__sucMenu && $__sucMenu['puede']) : ?>
-                                    <li class="t-perfil-apariencia" id="restoOpcionSucursal">
-                                        <label class="sr-only" for="restoSucursalTrabajo">Sucursal de trabajo</label>
-                                        <div class="t-perfil-tema" title="<?php echo $__sucMenu['caja'] ? 'Con tu caja abierta, la Caja trabaja con la sucursal de la caja; lo elegido aquí rige los reportes' : 'Sucursal de trabajo: lo que muestran las bodegas, compras y reportes' ?>">
-                                            <i class="fa fa-map-marker" aria-hidden="true"></i>
-                                            <select id="restoSucursalTrabajo" aria-label="Sucursal de trabajo">
-                                                <option value="0"<?php echo $__sucMenu['elegida'] === 0 ? ' selected' : '' ?>>Mi sucursal (intranet)</option>
-                                                <?php foreach ($__sucMenu['lista'] as $__idS => $__nomS) : ?>
-                                                    <option value="<?php echo (int)$__idS ?>"<?php echo (int)$__idS === (int)$__sucMenu['elegida'] ? ' selected' : '' ?>><?php echo htmlspecialchars($__nomS, ENT_QUOTES, 'UTF-8') ?></option>
-                                                <?php endforeach; ?>
-                                                <?php if ($__sucMenu['todas']) : ?><option value="-1"<?php echo $__sucMenu['elegida'] < 0 ? ' selected' : '' ?>>Todas las sucursales</option><?php endif; ?>
-                                            </select>
-                                            <i class="fa fa-angle-down" aria-hidden="true"></i>
-                                        </div>
-                                    </li>
-                                    <script>
-                                        (function () {
-                                            var sel = document.getElementById('restoSucursalTrabajo');
-                                            if (!sel || !window.fetch) return;
-                                            // v1.70.2 (pedido del usuario: "no está funcionando"): un clic en la lista cerraba el menú del
-                                            // usuario antes de poder elegir; igual que Modo claro, el clic se queda dentro de esta opción
-                                            var opcionSuc = document.getElementById('restoOpcionSucursal');
-                                            if (opcionSuc) opcionSuc.addEventListener('click', function (e) { e.stopPropagation(); });
-                                            sel.addEventListener('keydown', function (e) { if (e.key !== 'Escape' && e.key !== 'Tab') e.stopPropagation(); });
-                                            sel.addEventListener('change', function () {
-                                                sel.disabled = true;
-                                                fetch('<?php echo base_url() ?>index.php/SucursalTrabajo/elegir', {
-                                                    method: 'POST', credentials: 'same-origin',
-                                                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Content-Type': 'application/x-www-form-urlencoded' },
-                                                    body: 'id_sucursal=' + encodeURIComponent(sel.value)
-                                                }).then(function (r) {
-                                                    return r.json().then(function (j) { return { ok: r.ok, j: j }; });
-                                                }).then(function (x) {
-                                                    if (!x.ok) { sel.disabled = false; window.alert((x.j && x.j.error) || 'No se pudo cambiar la sucursal'); return; }
-                                                    location.reload();
-                                                }).catch(function () { sel.disabled = false; window.alert('No se pudo cambiar la sucursal'); });
-                                            });
-                                        })();
-                                    </script>
+                                <?php // v1.70.5 (pedido del usuario): sucursal y apariencia son botones que abren su ventana (antes, listas
+                                // desplegables que no quedaban alineadas con las otras filas). Las ventanas están más abajo.
+                                if ($__sucMenu && $__sucMenu['puede']) : ?>
+                                    <li id="restoOpcionSucursal"><a href="#" data-toggle="modal" data-target="#modalSucursalTrabajo"
+                                        title="<?php echo $__sucMenu['caja'] ? 'Con tu caja abierta, la Caja trabaja con la sucursal de la caja; lo elegido aquí rige los reportes' : 'Sucursal de trabajo: lo que muestran las bodegas, compras y reportes' ?>"><i class="fa fa-map-marker" aria-hidden="true"></i><span class="t-menu-texto">Sucursal</span><small class="t-menu-valor"><?php
+                                        echo htmlspecialchars($__sucMenu['elegida'] < 0 ? 'Todas' : ($__sucMenu['nombre'] !== '' ? $__sucMenu['nombre'] : 'Mi sucursal'), ENT_QUOTES, 'UTF-8') ?></small></a></li>
                                 <?php endif; ?>
-                                <li class="t-perfil-apariencia" id="restoOpcionApariencia" hidden>
-                                    <label class="sr-only" for="restoApariencia">Apariencia</label>
-                                    <div class="t-perfil-tema">
-                                        <i class="fa fa-moon-o" aria-hidden="true"></i>
-                                        <select id="restoApariencia">
-                                            <option value="system">Tema del dispositivo</option>
-                                            <option value="light">Modo claro</option>
-                                            <option value="dark">Modo oscuro</option>
-                                        </select>
-                                        <i class="fa fa-angle-down" aria-hidden="true"></i>
-                                    </div>
-                                </li>
+                                <li id="restoOpcionApariencia" hidden><a href="#" data-toggle="modal" data-target="#modalApariencia"><i class="fa fa-adjust" aria-hidden="true"></i><span class="t-menu-texto">Apariencia</span><small class="t-menu-valor" id="restoAparienciaValor"></small></a></li>
                                 <li><a href="<?php echo base_url() ?>index.php/Login/logout_ci"><i class="fa fa-power-off" aria-hidden="true"></i>Cerrar sesión</a></li>
                             </ul>
-                            <?php /* v1.70.0 (pedido del usuario): cambio de empresa, solo el superusuario (rol 1). Se abre desde el
-                                Dashboard (botón Cambiar empresa); la lista la da la intranet (Login/empresasCambio) al abrirla. */
-                            if (!RESTO_MODO_LOCAL && (int)$this->session->userdata('id_rol') === 1) : ?>
-                            <?php $__nomActual = trim((string)$this->session->userdata('nombre_cliente')); ?>
                             <style>
-                                /* v1.70.4 (pedido del usuario: "darle un poco más de diseño"): ventana Cambiar empresa */
-                                #modalCambioClienteSucursal .modal-dialog { width: min(520px, calc(100vw - 24px)); margin-top: 8vh; }
-                                #modalCambioClienteSucursal .modal-content { border: 0; border-radius: 16px; overflow: hidden; box-shadow: var(--t-sombra-alta, 0 12px 32px rgba(0,0,0,.18)); }
+                                /* v1.70.4 (pedido del usuario: "darle un poco más de diseño"): ventana Cambiar empresa; v1.70.5: también Sucursal y Apariencia */
+                                .ce-modal .modal-dialog { width: min(520px, calc(100vw - 24px)); margin-top: 8vh; }
+                                .ce-modal .modal-content { border: 0; border-radius: 16px; overflow: hidden; box-shadow: var(--t-sombra-alta, 0 12px 32px rgba(0,0,0,.18)); }
                                 .ce-cab { display: flex; align-items: center; gap: 14px; padding: 18px 20px; border-bottom: 1px solid var(--t-borde, #eadfd2); }
                                 .ce-cab-icono { flex: 0 0 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-size: 19px;
                                     background: var(--t-primario-suave, #fbeee8); color: var(--t-primario, #b4432e); }
@@ -856,8 +808,119 @@
                                 .ce-pie .ce-ir { background: var(--t-primario, #b4432e); border-color: var(--t-primario, #b4432e); color: #fff; }
                                 .ce-pie .ce-ir:hover, .ce-pie .ce-ir:focus { background: var(--t-primario-osc, #933524); border-color: var(--t-primario-osc, #933524); color: #fff; }
                                 .ce-pie .ce-ir[disabled] { opacity: .45; }
+                                /* v1.70.5: ventanas de sucursal y apariencia (mismo diseño que Cambiar empresa) y filas del menú */
+                                .ce-aviso { display: flex; gap: 10px; margin-bottom: 16px; padding: 10px 12px; border-radius: 10px; font-size: 12.5px;
+                                    background: var(--t-aviso-fondo, #fff4df); border: 1px solid var(--t-aviso-borde, #f3ddb4); color: var(--t-aviso, #a66c25); }
+                                .ce-aviso i { margin-top: 2px; }
+                                .ce-temas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+                                .ce-tema { display: flex; flex-direction: column; gap: 8px; padding: 10px; text-align: left; border: 1px solid var(--t-borde, #eadfd2);
+                                    border-radius: 12px; background: var(--t-superficie, #fff); color: inherit; transition: border-color .15s, background .15s, box-shadow .15s; }
+                                .ce-tema:hover { border-color: var(--t-primario-borde, #efd2c6); }
+                                .ce-tema:focus-visible { outline: 2px solid var(--t-primario, #b4432e); outline-offset: 1px; }
+                                .ce-tema[aria-checked="true"] { border-color: var(--t-primario, #b4432e); background: var(--t-primario-suave, #fbeee8);
+                                    box-shadow: 0 0 0 3px color-mix(in srgb, var(--t-primario, #b4432e) 14%, transparent); }
+                                .ce-tema b { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--t-texto-fuerte, #2a1d17); }
+                                .ce-tema b .fa-check { margin-left: auto; color: var(--t-primario, #b4432e); visibility: hidden; }
+                                .ce-tema[aria-checked="true"] b .fa-check { visibility: visible; }
+                                .ce-tema small { color: var(--t-texto-suave, #7a6a5e); font-size: 11.5px; min-height: 1.3em; }
+                                /* Muestra de cada tema: barra lateral, encabezado y dos tarjetas */
+                                .ce-muestra { position: relative; height: 70px; border-radius: 8px; overflow: hidden; display: grid; grid-template-columns: 22% 1fr; border: 1px solid rgba(0,0,0,.08); }
+                                .ce-muestra::before { content: ""; background: #3a2a22; }
+                                .ce-muestra > span { display: flex; flex-direction: column; gap: 5px; padding: 7px; }
+                                .ce-muestra > span > i { display: block; height: 8px; border-radius: 3px; }
+                                .ce-muestra > span > i:first-child { width: 60%; }
+                                .ce-muestra > span > i + i { height: 18px; }
+                                .ce-muestra.claro > span { background: #f6f1e8; } .ce-muestra.claro > span > i { background: #fff; box-shadow: 0 0 0 1px #eadfd2; }
+                                .ce-muestra.claro > span > i:first-child { background: #b4432e; box-shadow: none; }
+                                .ce-muestra.oscuro::before { background: #14110f; } .ce-muestra.oscuro > span { background: #1d1916; }
+                                .ce-muestra.oscuro > span > i { background: #2a2420; } .ce-muestra.oscuro > span > i:first-child { background: #e3b04b; }
+                                .ce-muestra.sistema > span { background: linear-gradient(135deg, #f6f1e8 50%, #1d1916 50%); }
+                                .ce-muestra.sistema > span > i { background: linear-gradient(135deg, #fff 50%, #2a2420 50%); }
+                                .ce-muestra.sistema > span > i:first-child { background: linear-gradient(135deg, #b4432e 50%, #e3b04b 50%); }
+                                @media (max-width: 480px) { .ce-temas { grid-template-columns: 1fr; } .ce-tema { flex-direction: row; align-items: center; } .ce-muestra { flex: 0 0 90px; height: 56px; } .ce-tema > div { flex: 1; } }
+                                .ce-modal [hidden] { display: none !important; }   /* un aviso oculto no se ve aunque su estilo diga flex */
                             </style>
-                            <div class="modal fade" id="modalCambioClienteSucursal" tabindex="-1" role="dialog" aria-labelledby="ceTitulo">
+                            <?php if ($__sucMenu && $__sucMenu['puede']) :
+                                // v1.70.5 (pedido del usuario): la sucursal de trabajo se elige en una ventana, como Cambiar empresa
+                                $__opSuc = array(array(0, 'Mi sucursal (intranet)', 'La sucursal con que iniciaste sesión', 'fa-home'));
+                                foreach ($__sucMenu['lista'] as $__idS => $__nomS) $__opSuc[] = array((int)$__idS, (string)$__nomS, '', '');
+                                if ($__sucMenu['todas']) $__opSuc[] = array(-1, 'Todas las sucursales', 'Sin filtrar: suma todas las sucursales', 'fa-th-large');
+                                $__elegidaSuc = $__sucMenu['elegida'] < 0 ? -1 : (int)$__sucMenu['elegida'];
+                            ?>
+                            <div class="modal fade ce-modal" id="modalSucursalTrabajo" tabindex="-1" role="dialog" aria-labelledby="stTitulo">
+                                <div class="modal-dialog" role="document">
+                                    <div class="modal-content">
+                                        <div class="ce-cab">
+                                            <div class="ce-cab-icono" aria-hidden="true"><i class="fa fa-map-marker"></i></div>
+                                            <div>
+                                                <h4 id="stTitulo">Sucursal de trabajo</h4>
+                                                <p>Lo que ves en reportes, bodegas y compras</p>
+                                            </div>
+                                            <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar"><span aria-hidden="true">&times;</span></button>
+                                        </div>
+                                        <div class="ce-cuerpo">
+                                            <?php if ($__sucMenu['caja']) : ?>
+                                                <div class="ce-aviso"><i class="fa fa-info-circle" aria-hidden="true"></i><span>Tienes tu caja abierta: la Caja sigue trabajando con la sucursal de la caja. Lo que elijas aquí rige los reportes, bodegas y compras.</span></div>
+                                            <?php endif; ?>
+                                            <span class="ce-etiqueta" id="stEtiqueta">Elige la sucursal</span>
+                                            <div class="ce-lista" id="stLista" role="radiogroup" aria-labelledby="stEtiqueta">
+                                                <?php foreach ($__opSuc as $__o) : $__sel = $__o[0] === $__elegidaSuc; ?>
+                                                    <button type="button" class="ce-empresa" role="radio" aria-checked="<?php echo $__sel ? 'true' : 'false' ?>" tabindex="<?php echo $__sel ? '0' : '-1' ?>" data-id="<?php echo (int)$__o[0] ?>">
+                                                        <span class="ce-avatar" aria-hidden="true"><?php if ($__o[3] !== '') : ?><i class="fa <?php echo $__o[3] ?>"></i><?php else : ?><?php echo htmlspecialchars(mb_strtoupper(mb_substr(trim($__o[1]), 0, 1) . (preg_match('/\s(\S)/u', trim($__o[1]), $__mm) ? $__mm[1] : mb_substr(trim($__o[1]), 1, 1))), ENT_QUOTES, 'UTF-8') ?><?php endif; ?></span>
+                                                        <span class="ce-textos"><b><?php echo htmlspecialchars($__o[1], ENT_QUOTES, 'UTF-8') ?></b><?php if ($__o[2] !== '') : ?><small><?php echo htmlspecialchars($__o[2], ENT_QUOTES, 'UTF-8') ?></small><?php endif; ?></span>
+                                                        <?php if ($__sel) : ?><span class="ce-insignia">Actual</span><?php endif; ?>
+                                                        <span class="ce-marca" aria-hidden="true"><i class="fa fa-check"></i></span>
+                                                    </button>
+                                                <?php endforeach; ?>
+                                            </div>
+                                            <div class="ce-estado ce-error" id="stError" hidden></div>
+                                            <div class="ce-nota"><i class="fa fa-info-circle" aria-hidden="true"></i><span>Cada caja trabaja siempre con su propia sucursal (la de Control de cajas). Esto solo cambia lo que ves.</span></div>
+                                        </div>
+                                        <div class="ce-pie">
+                                            <button type="button" class="btn btn-default" data-dismiss="modal">Cancelar</button>
+                                            <button type="button" class="btn ce-ir" id="stUsar" data-actual="<?php echo $__elegidaSuc ?>" disabled><i class="fa fa-check"></i> Usar esta sucursal</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <?php endif; ?>
+                            <?php // v1.70.5 (pedido del usuario): apariencia en una ventana con una muestra de cada tema; se aplica al tocarla ?>
+                            <div class="modal fade ce-modal" id="modalApariencia" tabindex="-1" role="dialog" aria-labelledby="apTitulo">
+                                <div class="modal-dialog" role="document">
+                                    <div class="modal-content">
+                                        <div class="ce-cab">
+                                            <div class="ce-cab-icono" aria-hidden="true"><i class="fa fa-adjust"></i></div>
+                                            <div>
+                                                <h4 id="apTitulo">Apariencia</h4>
+                                                <p>Cómo se ve el sistema en este navegador</p>
+                                            </div>
+                                            <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar"><span aria-hidden="true">&times;</span></button>
+                                        </div>
+                                        <div class="ce-cuerpo">
+                                            <?php // La lista sigue existiendo (oculta): guarda el tema elegido y avisa a los gráficos (js.php) con su "change" ?>
+                                            <select id="restoApariencia" hidden aria-hidden="true" tabindex="-1">
+                                                <option value="system">Tema del dispositivo</option>
+                                                <option value="light">Modo claro</option>
+                                                <option value="dark">Modo oscuro</option>
+                                            </select>
+                                            <div class="ce-temas" role="radiogroup" aria-label="Tema">
+                                                <button type="button" class="ce-tema" role="radio" aria-checked="false" data-tema="light"><span class="ce-muestra claro" aria-hidden="true"><span><i></i><i></i></span></span><div><b><i class="fa fa-sun-o" aria-hidden="true"></i> Claro<i class="fa fa-check" aria-hidden="true"></i></b><small>Fondo claro</small></div></button>
+                                                <button type="button" class="ce-tema" role="radio" aria-checked="false" data-tema="dark"><span class="ce-muestra oscuro" aria-hidden="true"><span><i></i><i></i></span></span><div><b><i class="fa fa-moon-o" aria-hidden="true"></i> Oscuro<i class="fa fa-check" aria-hidden="true"></i></b><small>Descansa la vista</small></div></button>
+                                                <button type="button" class="ce-tema" role="radio" aria-checked="false" data-tema="system"><span class="ce-muestra sistema" aria-hidden="true"><span><i></i><i></i></span></span><div><b><i class="fa fa-desktop" aria-hidden="true"></i> Dispositivo<i class="fa fa-check" aria-hidden="true"></i></b><small id="apSistema">Igual que el equipo</small></div></button>
+                                            </div>
+                                            <div class="ce-nota"><i class="fa fa-info-circle" aria-hidden="true"></i><span>Se aplica al instante y queda guardado en este navegador (vale para todas sus pestañas).</span></div>
+                                        </div>
+                                        <div class="ce-pie">
+                                            <button type="button" class="btn ce-ir" data-dismiss="modal"><i class="fa fa-check"></i> Listo</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <?php /* v1.70.0 (pedido del usuario): cambio de empresa, solo el superusuario (rol 1). Se abre desde el
+                                Dashboard (botón Cambiar empresa); la lista la da la intranet (Login/empresasCambio) al abrirla. */
+                            if (!RESTO_MODO_LOCAL && (int)$this->session->userdata('id_rol') === 1) : ?>
+                            <?php $__nomActual = trim((string)$this->session->userdata('nombre_cliente')); ?>
+                            <div class="modal fade ce-modal" id="modalCambioClienteSucursal" tabindex="-1" role="dialog" aria-labelledby="ceTitulo">
                                 <div class="modal-dialog" role="document">
                                     <div class="modal-content">
                                         <form action="<?php echo base_url() ?>index.php/Login/relogin" method="post" id="formCambioEmpresa">
@@ -1494,9 +1557,54 @@
                 // jQuery se carga en menuFooter: se arma al terminar de cargar la página. La ventana va al final del body
                 // (dentro del encabezado quedaba detrás del fondo oscuro).
                 document.addEventListener('DOMContentLoaded', function () {
-                if (!window.jQuery || !document.getElementById('modalCambioClienteSucursal')) return;
+                if (!window.jQuery) return;
                 var $ = window.jQuery;
-                $('#modalCambioClienteSucursal').appendTo('body');
+                $('.ce-modal').appendTo('body');
+                // v1.70.5: ventana Sucursal de trabajo (antes, una lista en el menú): se elige una tarjeta y "Usar esta sucursal"
+                var stElegir = function ($b) {
+                    $('#stLista .ce-empresa').attr({ 'aria-checked': 'false', tabindex: '-1' });
+                    $b.attr({ 'aria-checked': 'true', tabindex: '0' });
+                    $('#stUsar').prop('disabled', String($b.data('id')) === String($('#stUsar').data('actual')));
+                };
+                var stUsar = function () {
+                    var $b = $('#stLista .ce-empresa[aria-checked="true"]'), $u = $('#stUsar');
+                    if (!$b.length || $u.prop('disabled')) return;
+                    $u.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Cambiando…');
+                    $('#stError').prop('hidden', true);
+                    fetch('<?php echo base_url() ?>index.php/SucursalTrabajo/elegir', {
+                        method: 'POST', credentials: 'same-origin',
+                        headers: { 'X-Requested-With': 'XMLHttpRequest', 'Content-Type': 'application/x-www-form-urlencoded' },
+                        body: 'id_sucursal=' + encodeURIComponent($b.data('id'))
+                    }).then(function (r) {
+                        return r.json().then(function (j) { return { ok: r.ok, j: j }; });
+                    }).then(function (x) {
+                        if (x.ok) { location.reload(); return; }
+                        $u.prop('disabled', false).html('<i class="fa fa-check"></i> Usar esta sucursal');
+                        $('#stError').text((x.j && (x.j.error || x.j.mensaje)) || 'No se pudo cambiar la sucursal').prop('hidden', false);
+                    }).catch(function () {
+                        $u.prop('disabled', false).html('<i class="fa fa-check"></i> Usar esta sucursal');
+                        $('#stError').text('No se pudo cambiar la sucursal. Revisa la conexión e intenta de nuevo.').prop('hidden', false);
+                    });
+                };
+                $(document).on('show.bs.modal', '#modalSucursalTrabajo', function (ev) {
+                    if (ev.target !== this) return;
+                    var actual = String($('#stUsar').data('actual'));
+                    $('#stError').prop('hidden', true);
+                    $('#stUsar').html('<i class="fa fa-check"></i> Usar esta sucursal');
+                    stElegir($('#stLista .ce-empresa').filter(function () { return String($(this).data('id')) === actual; }).first());
+                });
+                $(document).on('shown.bs.modal', '#modalSucursalTrabajo', function () { $('#stLista .ce-empresa[aria-checked="true"]').trigger('focus'); });
+                $(document).on('click', '#stLista .ce-empresa', function () { stElegir($(this)); });
+                $(document).on('dblclick', '#stLista .ce-empresa', function () { stElegir($(this)); stUsar(); });
+                $(document).on('click', '#stUsar', stUsar);
+                $(document).on('keydown', '#stLista .ce-empresa', function (e) {
+                    if (e.key === 'Enter') { e.preventDefault(); stElegir($(this)); stUsar(); return; }
+                    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+                    e.preventDefault();
+                    var $v = $('#stLista .ce-empresa'), i = $v.index(this) + (e.key === 'ArrowDown' ? 1 : -1);
+                    if (i >= 0 && i < $v.length) { stElegir($v.eq(i)); $v.eq(i).trigger('focus'); }
+                });
+                if (!document.getElementById('modalCambioClienteSucursal')) return;
                 var ceUrl = '<?php echo base_url() ?>index.php/Login/empresasCambio';
                 var ceEsc = function (t) { return $('<div>').text(t == null ? '' : String(t)).html(); };
                 // Iniciales para el avatar: primeras letras de las dos primeras palabras ("Pizzeria Don Gaspar" -> "PD")

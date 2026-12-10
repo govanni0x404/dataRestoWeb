@@ -39,7 +39,7 @@ list($c, $b) = pedir(BASE . '/SucursalTrabajo/elegir', array('id_sucursal' => 12
 revisar('una sucursal ajena se rechaza', $c === 400, "$c $b");
 list($c, $html) = pedir(BASE . '/Configuraciones');
 revisar('pestaña Sucursales visible', $c === 200 && strpos($html, "openTab(event, 'sucursales')") !== false);
-revisar('menú con el selector de sucursal', strpos($html, 'id="restoSucursalTrabajo"') !== false);
+revisar('menú con la ventana de sucursal de trabajo', strpos($html, 'id="modalSucursalTrabajo"') !== false);   // v1.70.5: antes una lista (restoSucursalTrabajo)
 
 list($c, $b) = pedir(BASE . '/Configuraciones/multisucursal');
 $d = json($b);
