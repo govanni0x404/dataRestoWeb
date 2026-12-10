@@ -253,8 +253,9 @@ class Mcontrolcaja extends CI_Model
 				COALESCE(cc.terminal, '') AS terminal, COALESCE($suc, 0) AS id_sucursal,
 				COALESCE(l.nombre_lprecio, '') AS lista, COALESCE(b.nombre_bodega, '') AS bodega,
 				(cc.permitir_cambio_lprecio_caja IS TRUE) AS cambia_lista,
-				(SELECT COALESCE(u.nombre_usuario, 'otro usuario') FROM caja c LEFT JOIN usuario u ON u.id_usuario = c.id_usuario
-					WHERE c.id_control_caja = cc.id_control_caja AND c.cerrada IS NOT TRUE AND c.id_usuario <> ? ORDER BY c.id_caja DESC LIMIT 1) AS ocupada_por
+				(SELECT CASE WHEN c.id_usuario = ? THEN 'tú (caja N° ' || c.id_caja || ')' ELSE COALESCE(u.nombre_usuario, 'otro usuario') END
+					FROM caja c LEFT JOIN usuario u ON u.id_usuario = c.id_usuario
+					WHERE c.id_control_caja = cc.id_control_caja AND c.cerrada IS NOT TRUE ORDER BY c.id_caja DESC LIMIT 1) AS ocupada_por
 			FROM control_caja cc
 			LEFT JOIN lprecio l ON l.id_lprecio = cc.id_lprecio AND cc.id_lprecio > 0
 			LEFT JOIN bodega b ON b.id_bodega = cc.id_bodega AND cc.id_bodega > 0

@@ -141,6 +141,28 @@ function nombre_sucursal_base($db, $idSucursal)
 	return isset($s[(int)$idSucursal]) ? $s[(int)$idSucursal] : '';
 }
 
+/**
+ * v1.72.2 (pedido del usuario: "tengo una caja para cada sucursal"): quien puede cambiar de sucursal en el menú puede tener
+ * una caja abierta en cada sucursal; la Caja usa la de la sucursal elegida. Devuelve esa sucursal elegida (> 0) o 0 =
+ * como antes (una sola caja abierta por usuario: una sola sucursal, sin elegir o sin permiso para elegir).
+ */
+function sucursal_caja_elegida($db)
+{
+	$CI = get_instance();
+	$e = (int)$CI->session->userdata('id_sucursal_trabajo');
+	if ($e <= 0 || !es_multisucursal($db) || !isset(sucursales_base($db)[$e]) || !puede_elegir_sucursal($db)) return 0;
+	return $e;
+}
+
+/** v1.72.2: condición para la caja abierta del usuario (tabla caja con alias $alias): solo la de la sucursal elegida o sin sucursal. */
+function caja_abierta_filtro_sql($db, $alias = 'c')
+{
+	$e = sucursal_caja_elegida($db);
+	if ($e <= 0) return '';
+	$suc = sucursal_caja_sql($db, $alias);
+	return $suc === 'NULL' ? '' : " AND COALESCE($suc, 0) IN (0, $e)";
+}
+
 /** Sucursal (intranet) de la caja abierta del usuario en la Caja web, con caja de Control de cajas; 0 si no hay. */
 function sucursal_caja_abierta($db, $idUsuario)
 {
@@ -148,7 +170,7 @@ function sucursal_caja_abierta($db, $idUsuario)
 	if ($idUsuario <= 0 || !suc_columna($db, 'caja', 'id_control_caja') || !suc_columna($db, 'control_caja', 'id_sucursal')) return 0;
 	$suc = control_caja_sucursal_sql($db, 'cc');
 	$r = $db->query("SELECT COALESCE($suc, 0) AS s FROM caja c JOIN control_caja cc ON cc.id_control_caja = c.id_control_caja
-		WHERE c.cerrada IS NOT TRUE AND c.nombre_computador = 'CAJA WEB' AND c.id_usuario = ? ORDER BY c.id_caja DESC LIMIT 1", array($idUsuario));
+		WHERE c.cerrada IS NOT TRUE AND c.nombre_computador = 'CAJA WEB' AND c.id_usuario = ?" . caja_abierta_filtro_sql($db, 'c') . " ORDER BY c.id_caja DESC LIMIT 1", array($idUsuario));
 	$f = $r ? $r->row() : null;
 	return $f ? (int)$f->s : 0;
 }

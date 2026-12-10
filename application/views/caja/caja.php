@@ -388,33 +388,36 @@
 	.caja-apertura .icono { width: 88px; height: 88px; line-height: 88px; margin: 6px auto 14px; border-radius: 50%; background: var(--t-primario-suave, #FBEEE8);
 		font-size: 48px; color: var(--t-enlace, var(--t-primario, #B4432E)); text-align: center; display: block; }
 	.caja-apertura p.text-muted { font-size: 14px; line-height: 1.6; margin-bottom: 18px; }
-	/* v1.72.1: sucursal y caja como tarjetas (la lista queda oculta y es la que manda) */
-	.caja-apertura .ap-oculto { display: none !important; }
-	.ap-tarjetas { display: grid; gap: 8px; }
-	.ap-tarjetas.cargando { opacity: .5; pointer-events: none; }
-	.ap-tarjeta { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; text-align: left; background: #fff;
-		border: 1.5px solid var(--t-borde, #E6DED6); border-radius: 12px; transition: border-color .15s, background .15s, box-shadow .15s; }
-	.ap-tarjeta:hover { border-color: #1B7F3D; }
-	.ap-tarjeta:focus-visible { outline: 2px solid #1B7F3D; outline-offset: 2px; }
-	.ap-tarjeta .ap-ico { flex: 0 0 34px; height: 34px; line-height: 34px; border-radius: 50%; text-align: center; font-size: 16px;
-		background: var(--t-fondo-suave, #F4EFEA); color: var(--t-texto-suave, #7A6A5E); }
-	.ap-tarjeta .ap-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
-	.ap-tarjeta .ap-txt b { font-size: 14px; color: var(--t-texto-fuerte, #2A1D17); }
-	.ap-tarjeta .ap-txt small { font-size: 12px; color: var(--t-texto-suave, #7A6A5E); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	.ap-tarjeta .ap-ok { font-size: 20px; color: #1B7F3D; opacity: 0; transition: opacity .15s; }
-	.ap-tarjeta.activa { border-color: #1B7F3D; background: #F1F8F3; box-shadow: 0 0 0 3px rgba(27, 127, 61, .12); }
-	.ap-tarjeta.activa .ap-ico { background: #1B7F3D; color: #fff; }
-	.ap-tarjeta.activa .ap-ok { opacity: 1; }
-	.ap-vacio { padding: 12px; border: 1.5px dashed var(--t-borde, #E6DED6); border-radius: 12px; font-size: 13px; text-align: center; color: var(--t-texto-suave, #7A6A5E); }
+	/* v1.72.2 (pedido del usuario: "los selects estaban bien, solo alinearlos y más bonitos"): sucursal y caja con select2,
+	   cada opción en dos líneas (nombre y detalle); las cajas en uso salen en gris y no se pueden elegir */
+	/* select2 3.4 copia la clase form-control del select al contenedor: se le quita el alto, borde y relleno de Bootstrap
+	   (eso corría el texto hacia abajo); la flecha del sprite (que con más alto mostraba dos) se cambia por un chevron */
+	.caja-apertura .select2-container, .caja-apertura .select2-container.form-control { width: 100%; height: auto; padding: 0; border: 0; box-shadow: none; background: transparent; }
+	.caja-apertura .select2-container .select2-choice { display: block; height: 46px; line-height: 44px; border-radius: 10px; padding: 0 36px 0 12px; background: #fff; background-image: none;
+		border: 1px solid var(--t-borde, #E6DED6); box-shadow: none; }
+	.caja-apertura .select2-container-active .select2-choice, .caja-apertura .select2-dropdown-open .select2-choice { border-color: #1B7F3D; box-shadow: 0 0 0 3px rgba(27, 127, 61, .12); }
+	.caja-apertura .select2-container .select2-choice .select2-chosen { margin-right: 0; line-height: 44px; }
+	.caja-apertura .select2-container .select2-choice .select2-arrow { border-left: 0; background: transparent; background-image: none; width: 34px; }
+	.caja-apertura .select2-container .select2-choice .select2-arrow b { background: none !important; text-align: center; line-height: 44px; color: var(--t-texto-suave, #7A6A5E); }
+	.caja-apertura .select2-container .select2-choice .select2-arrow b:after { content: "\f107"; font-family: FontAwesome; font-size: 18px; }
+	.ap-sel { display: flex; align-items: center; gap: 10px; min-width: 0; }
+	.ap-sel i { flex: 0 0 18px; text-align: center; color: #1B7F3D; }
+	.ap-sel .ap-sel-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.ap-sel b { font-weight: 700; color: var(--t-texto-fuerte, #2A1D17); }
+	.ap-sel small { margin-left: 6px; color: var(--t-texto-suave, #7A6A5E); font-size: 12px; }
+	.ap-drop .select2-results { max-height: 300px; }
+	.ap-drop .select2-results li { padding: 0; }
+	.ap-drop .select2-results .select2-result-label { padding: 8px 12px; }
+	.ap-op { display: flex; align-items: center; gap: 10px; }
+	.ap-op i { flex: 0 0 18px; text-align: center; opacity: .7; }
+	.ap-op span { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+	.ap-op b { font-size: 14px; }
+	.ap-op small { font-size: 12px; opacity: .75; white-space: normal; }
+	.ap-drop .select2-disabled { background: #F4F4F4 !important; }
+	.ap-drop .select2-disabled .ap-op { color: #9A9A9A; }
+	.ap-op .ap-uso { margin-left: auto; padding: 2px 8px; border-radius: 10px; background: #ECECEC; color: #777; font-size: 11px; font-weight: 700; white-space: nowrap; }
 	.caja-apertura .caja-control-info { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: var(--t-fondo-suave, #F7F3EE); }
 	.caja-apertura .caja-control-info:empty { display: none; }
-	/* v1.72.0: caja abierta en otra sucursal: los dos caminos, numerados */
-	.caja-otra-suc #textoOtraSucursal { font-size: 15px; line-height: 1.6; margin-bottom: 16px; }
-	.caja-otra-suc-pasos { display: grid; gap: 10px; margin-bottom: 18px; }
-	.caja-otra-suc-pasos > div { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; background: var(--t-fondo-suave, #F7F3EE);
-		font-size: 13px; line-height: 1.5; }
-	.caja-otra-suc-pasos b { flex: 0 0 22px; height: 22px; border-radius: 50%; background: #1B7F3D; color: #fff; font-size: 12px; line-height: 22px; text-align: center; }
-	.caja-otra-suc-error { margin: 0 0 10px; font-size: 13px; text-align: center; }
 	.caja-apertura label, .caja-cierre-form label, .caja-mov-form label { font-size: 12px; color: var(--t-texto-suave, #7A6A5E); text-transform: uppercase; letter-spacing: .3px; font-weight: 700; margin-bottom: 5px; }
 	.caja-apertura .input-group-addon, .caja-cierre-form .input-group-addon { font-weight: 700; }
 	#fondoInicial, #efectivoContado { font-size: 22px; font-weight: 800; color: var(--t-texto-fuerte, #2A1D17); text-align: right; }
@@ -1647,23 +1650,6 @@
 	<div class="col-xs-12">
 
 		<!-- Sin caja abierta -->
-		<!-- v1.72.0 (pedido del usuario): la caja abierta es de otra sucursal que la elegida en el menú: no se usa aquí -->
-		<div id="panelOtraSucursal" class="panel panel-success lobidisable caja-apertura caja-otra-suc" style="display:none;">
-			<div class="panel-heading">
-				<div class="panel-title"><h4><i class="fa fa-map-marker"></i>Tu caja está en otra sucursal</h4></div>
-			</div>
-			<div class="panel-body">
-				<i class="pe-7s-map-marker icono"></i>
-				<p class="text-center" id="textoOtraSucursal"></p>
-				<div class="caja-otra-suc-pasos">
-					<div><b>1</b><span id="pasoOtraSucursal1"></span></div>
-					<div><b>2</b><span id="pasoOtraSucursal2"></span></div>
-				</div>
-				<p class="caja-otra-suc-error text-danger" id="errorOtraSucursal" hidden></p>
-				<button type="button" class="btn btn-success btn-lg btn-block" id="btnIrSucursalCaja"><i class="fa fa-exchange"></i> <span></span></button>
-				<p class="help-block text-center">Cada usuario tiene una sola caja abierta a la vez, como en el POS.</p>
-			</div>
-		</div>
 		<div id="panelApertura" class="panel panel-success lobidisable caja-apertura" style="display:none;">
 			<div class="panel-heading">
 				<div class="panel-title"><h4><i class="pe-7s-unlock"></i>Abrir caja</h4></div>
@@ -1680,14 +1666,12 @@
 					<select class="form-control" id="cboEmpresaApertura"></select>
 				</div>
 				<div class="form-group" id="grupoSucursalApertura" style="display:none">
-					<label>Sucursal</label>
-					<select class="form-control ap-oculto" id="cboSucursalApertura" aria-hidden="true" tabindex="-1"></select>
-					<div class="ap-tarjetas" id="tarjetasSucursalApertura" role="group" aria-label="Sucursal"></div>
+					<label for="cboSucursalApertura">Sucursal</label>
+					<select class="form-control" id="cboSucursalApertura"></select>
 				</div>
 				<div class="form-group" id="grupoControlCaja" style="display:none">
-					<label>Caja</label>
-					<select class="form-control ap-oculto" id="cboControlCaja" aria-hidden="true" tabindex="-1"></select>
-					<div class="ap-tarjetas" id="tarjetasControlCaja" role="group" aria-label="Caja"></div>
+					<label for="cboControlCaja">Caja</label>
+					<select class="form-control" id="cboControlCaja"></select>
 					<p class="help-block caja-control-info" id="infoControlCaja"></p>
 				</div>
 				<div class="form-group">

@@ -3,20 +3,6 @@
 			return get('estado').done(function (r) {
 				resumen = r.caja;
 				$('body').toggleClass('caja-sin-abrir', !resumen);   // fondo con foto mientras se pide abrir la caja
-				// v1.72.0: la caja abierta es de otra sucursal que la elegida en el menú: no se usa aquí
-				$('#panelOtraSucursal').hide();
-				if (!resumen && r.otra_sucursal) {
-					var os = r.otra_sucursal;
-					$('#panelCaja, #panelApertura').hide();
-					$('#textoOtraSucursal').html('Estás trabajando en <b>' + esc(os.sucursal_elegida) + '</b>, pero tu caja abierta (N° ' + os.id_caja
-						+ ') es de <b>' + esc(os.sucursal_caja) + '</b>.');
-					$('#pasoOtraSucursal1').text('Para seguir vendiendo con esa caja, cambia a ' + os.sucursal_caja + '.');
-					$('#pasoOtraSucursal2').text('Para abrir una caja en ' + os.sucursal_elegida + ', primero cierra la caja N° ' + os.id_caja + ' desde ' + os.sucursal_caja + '.');
-					$('#btnIrSucursalCaja').data('id', os.id_sucursal_caja).prop('disabled', false).find('span').text('Ir a ' + os.sucursal_caja);
-					$('#errorOtraSucursal').prop('hidden', true);
-					$('#panelOtraSucursal').show();
-					return;
-				}
 				if (!resumen) {
 					$('#panelCaja').hide();
 					$('#panelApertura').show();
@@ -25,8 +11,7 @@
 					$('#ayudaFondo').toggle(sugerido !== null && sugerido !== undefined);
 					pintarApertura(r);
 					cargarDteResumen();   // v1.61.1: avisa si quedaron documentos sin folio en cajas cerradas
-					if ($('#grupoControlCaja').is(':visible') && !$('#cboControlCaja').val()) $('#tarjetasControlCaja .ap-tarjeta').first().focus();
-					else $('#fondoInicial').focus();
+					if (!($('#grupoControlCaja').is(':visible') && !$('#cboControlCaja').val())) $('#fondoInicial').focus();
 					return;
 				}
 				$('#panelApertura').hide();
@@ -46,20 +31,6 @@
 			});
 		}
 
-		// v1.72.0: "Ir a <sucursal de la caja>": cambia la sucursal de trabajo (como el menú del usuario) y recarga
-		$('#btnIrSucursalCaja').on('click', function () {
-			var $b = $(this).prop('disabled', true);
-			$.ajax({ url: '<?php echo base_url() ?>index.php/SucursalTrabajo/elegir', type: 'POST', dataType: 'json', data: { id_sucursal: $b.data('id') } })
-				.done(function () {
-					try { sessionStorage.setItem('restoWeb.sucursalCambiada', $b.find('span').text().replace(/^Ir a /, '')); } catch (e) {}
-					location.reload();
-				})
-				.fail(function (x) {
-					$b.prop('disabled', false);
-					$('#errorOtraSucursal').text((x.responseJSON && (x.responseJSON.error || x.responseJSON.mensaje)) || 'No se pudo cambiar la sucursal').prop('hidden', false);
-				});
-		});
-
 		// Herramientas > Control de cajas: al abrir se elige empresa, sucursal y una de sus cajas que no esté en uso
 		// (12-11-2026). Sin cajas en Control de cajas se abre como antes.
 		var cajasControl = [];
@@ -78,6 +49,7 @@
 					$e.append($('<option>').val(e.id).text((e.rut ? e.rut + ' · ' : '') + (e.nombre || 'Empresa')));
 				});
 				$e.val(String(apertura.id_empresa));
+				armarSelect2($e, 'fa-building');   // v1.72.2: igual que sucursal y caja
 				pintarSucursalesApertura();
 			}
 			pintarCajasControl(r.cajas_control || []);
@@ -97,39 +69,28 @@
 			} else {
 				$s.append($('<option>').val('').text('Sin sucursales (Herramientas > Control de cajas)')).prop('disabled', true);
 			}
-			pintarTarjetasApertura($s, $('#tarjetasSucursalApertura'), 'fa-map-marker');
+			armarSelect2($s, 'fa-map-marker');
 		}
-		// v1.72.1 (pedido del usuario: "se ve muy desordenado"): sucursal y caja se eligen tocando tarjetas en vez de una
-		// lista desplegable. La lista sigue (oculta) y manda: la tarjeta solo cambia su valor y avisa con change.
-		function pintarTarjetasApertura($sel, $cont, icono) {
-			var opciones = $sel.find('option').filter(function () { return this.value !== ''; });
-			$cont.empty();
-			if (!opciones.length) {
-				$cont.append($('<div class="ap-vacio">').text($sel.find('option').first().text() || 'Sin opciones'));
-				return;
-			}
-			opciones.each(function () {
-				var o = this, sel = $sel.val() === o.value;
-				var $b = $('<button type="button" class="ap-tarjeta">').toggleClass('activa', sel).attr('aria-pressed', sel ? 'true' : 'false')
-					.append($('<i class="fa ' + icono + ' ap-ico" aria-hidden="true">'))
-					.append($('<span class="ap-txt">').append($('<b>').text($(o).attr('data-t') || $(o).text()))
-						.append($(o).attr('data-d') ? $('<small>').text($(o).attr('data-d')) : null))
-					.append($('<i class="fa fa-check-circle ap-ok" aria-hidden="true">'));
-				$b.on('click', function () {
-					if ($sel.prop('disabled') || $sel.val() === o.value) return;
-					$cont.find('.ap-tarjeta').removeClass('activa').attr('aria-pressed', 'false');
-					$b.addClass('activa').attr('aria-pressed', 'true');
-					$sel.val(o.value).trigger('change');
-				});
-				$cont.append($b);
-			});
+		// v1.72.2 (pedido del usuario: "los selects estaban bien, solo alinearlos y más bonitos, con select2"): cada opción
+		// en dos líneas (data-t nombre, data-d detalle); las cajas en uso (disabled) en gris con quién la tiene.
+		function armarSelect2($sel, icono) {
+			var html = function (o, cerrado) {
+				var $o = $(o.element && o.element[0] ? o.element[0] : o.element), t = $o.attr('data-t'), d = $o.attr('data-d'), uso = $o.attr('data-uso');
+				if (!t) return esc(o.text);
+				if (cerrado) return '<span class="ap-sel"><i class="fa ' + icono + '"></i><span class="ap-sel-txt"><b>' + esc(t) + '</b>' + (d ? '<small>' + esc(d) + '</small>' : '') + '</span></span>';
+				return '<span class="ap-op"><i class="fa ' + icono + '"></i><span><b>' + esc(t) + '</b>' + (d ? '<small>' + esc(d) + '</small>' : '') + '</span>'
+					+ (uso ? '<em class="ap-uso">En uso: ' + esc(uso) + '</em>' : '') + '</span>';
+			};
+			if ($sel.data('select2')) $sel.select2('destroy');
+			$sel.select2({ width: '100%', minimumResultsForSearch: 8, dropdownCssClass: 'ap-drop',
+				formatResult: function (o) { return html(o, false); }, formatSelection: function (o) { return html(o, true); },
+				escapeMarkup: function (m) { return m; } });
 		}
 		function cargarCajasApertura(idSucursal) {
 			$('#cboControlCaja').prop('disabled', true);
-			$('#tarjetasControlCaja').addClass('cargando');
 			get('cajasParaAbrir', { id_sucursal: idSucursal || 0 }).done(function (r) {
 				pintarApertura(r);
-			}).always(function () { $('#cboControlCaja').prop('disabled', false); $('#tarjetasControlCaja').removeClass('cargando'); });
+			}).always(function () { $('#cboControlCaja').prop('disabled', false); });
 		}
 		$('#cboEmpresaApertura').on('change', function () {
 			var id = Number($(this).val());
@@ -155,28 +116,33 @@
 			$('#textoApertura').html(pideCaja
 				? 'No tienes una caja abierta.<br>Elige la empresa, la sucursal y la caja, e ingresa el fondo inicial (sencillo).'
 				: 'No tienes una caja abierta.<br>Ingresa el fondo inicial (sencillo) para comenzar a vender.');
+			var libres = $.grep(cajas, function (c) { return !c.ocupada_por; });
 			if (!cajas.length) {
 				$s.append($('<option>').val('').text(apertura.sin_caja_local ? 'Sin caja (modo local, solo para probar)'
-					: (apertura.id_sucursal ? 'No hay cajas libres en esta sucursal' : 'Elige la sucursal')));
-				pintarTarjetasApertura($s, $('#tarjetasControlCaja'), 'fa-desktop');
+					: (apertura.id_sucursal ? 'No hay cajas en esta sucursal' : 'Elige la sucursal')));
+				armarSelect2($s, 'fa-desktop');
 				infoCajaControl();
 				return;
 			}
 			var ultima = 0;
 			try { ultima = Number(localStorage.getItem(CLAVE_ULTIMA_CAJA)) || 0; } catch (e) { ultima = 0; }
-			var elegir = $.grep(cajas, function (c) { return c.id === ultima; })[0] || (cajas.length === 1 ? cajas[0] : null);
-			$s.append($('<option>').val('').text(apertura.sin_caja_local ? 'Sin caja (modo local, solo para probar)' : '— Elige la caja —'));
+			var elegir = $.grep(libres, function (c) { return c.id === ultima; })[0] || (libres.length === 1 ? libres[0] : null);
+			$s.append($('<option>').val('').text(apertura.sin_caja_local ? 'Sin caja (modo local, solo para probar)'
+				: (libres.length ? '— Elige la caja —' : 'Todas las cajas de esta sucursal están en uso')));
 			$.each(cajas, function (i, c) {
-				$s.append($('<option>').val(c.id).text((c.nombre || 'Caja ' + c.caja_n) + (c.terminal ? ' · ' + c.terminal : ''))
-					.attr('data-t', c.nombre || 'Caja ' + c.caja_n).attr('data-d', c.terminal ? 'Terminal ' + c.terminal : ''));
+				// v1.72.2: la caja en uso se ve, pero en gris y sin poder elegirla (te obliga a elegir otra)
+				$s.append($('<option>').val(c.id).prop('disabled', !!c.ocupada_por)
+					.text((c.nombre || 'Caja ' + c.caja_n) + (c.terminal ? ' · ' + c.terminal : '') + (c.ocupada_por ? ' (en uso: ' + c.ocupada_por + ')' : ''))
+					.attr('data-t', c.nombre || 'Caja ' + c.caja_n).attr('data-d', c.terminal ? 'Terminal ' + c.terminal : '')
+					.attr('data-uso', c.ocupada_por || ''));
 			});
 			$s.val(elegir ? String(elegir.id) : '');
-			pintarTarjetasApertura($s, $('#tarjetasControlCaja'), 'fa-desktop');
+			armarSelect2($s, 'fa-desktop');
 			infoCajaControl();
 		}
 		function infoCajaControl() {
 			var id = Number($('#cboControlCaja').val()) || 0;
-			var c = $.grep(cajasControl, function (x) { return x.id === id; })[0];
+			var c = $.grep(cajasControl, function (x) { return x.id === id && !x.ocupada_por; })[0];
 			if (!c && apertura.sin_caja_local) {
 				$('#infoControlCaja').html('<i class="fa fa-flask"></i>Modo local de pruebas: puedes abrir sin elegir caja. En el servidor real hay que elegir una.');
 				return;
@@ -184,8 +150,8 @@
 			if (!c) {
 				var enUso = apertura.cajas_en_uso;
 				$('#infoControlCaja').html(enUso
-					? '<i class="fa fa-exclamation-triangle"></i>' + (cajasControl.length ? '' : 'Todas las cajas de esta sucursal están en uso. ')
-						+ enUso + (enUso === 1 ? ' caja abierta' : ' cajas abiertas') + ' por otros usuarios.'
+					? '<i class="fa fa-exclamation-triangle"></i>' + ($.grep(cajasControl, function (x) { return !x.ocupada_por; }).length ? '' : 'Todas las cajas de esta sucursal están en uso. ')
+						+ enUso + (enUso === 1 ? ' caja en uso (en gris en la lista).' : ' cajas en uso (en gris en la lista).')
 					: (!cajasControl.length && (apertura.hay_cajas || apertura.exige_caja)
 						? '<i class="fa fa-info-circle"></i>' + (apertura.id_sucursal ? 'Esta sucursal' : 'Esta empresa') + ' no tiene cajas de DataRestoWeb autorizadas en la intranet.'
 							+ ' Créalas en la intranet y luego, en Herramientas &gt; Control de cajas, usa "Actualizar desde la intranet".' : ''));

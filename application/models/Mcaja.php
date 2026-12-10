@@ -50,10 +50,26 @@ class Mcaja extends CI_Model
 	public function cajaAbierta($idUsuario)
 	{
 		$db = $this->conexion();
+		// v1.72.2: con una caja por sucursal, la de la sucursal elegida en el menú (sucursal_caja_elegida)
+		$this->load->helper('sucursal_empresa');
 		return $this->q($db, "SELECT c.*, to_char(c.fecha_movimiento, 'DD/MM/YYYY HH24:MI') AS apertura
 			FROM caja c
-			WHERE c.cerrada IS NOT TRUE AND c.nombre_computador = ? AND c.id_usuario = ?
+			WHERE c.cerrada IS NOT TRUE AND c.nombre_computador = ? AND c.id_usuario = ?" . caja_abierta_filtro_sql($db, 'c') . "
 			ORDER BY c.id_caja DESC LIMIT 1", array(self::COMPUTADOR, (int)$idUsuario))->row();
+	}
+
+	/**
+	 * v1.72.2: ¿ya tiene el usuario una caja abierta que impide abrir otra en la sucursal $sucCaja? Con una caja por
+	 * sucursal, solo la de esa sucursal (o una sin sucursal); si no, cualquiera (como antes).
+	 */
+	private function cajaQueImpideAbrir($db, $idUsuario, $sucCaja)
+	{
+		$this->load->helper('sucursal_empresa');
+		$suc = sucursal_caja_sql($db, 'c');
+		$porSucursal = (int)$sucCaja > 0 && $suc !== 'NULL' && es_multisucursal($db) && puede_elegir_sucursal($db);
+		return $this->q($db, "SELECT c.id_caja FROM caja c WHERE c.cerrada IS NOT TRUE AND c.nombre_computador = ? AND c.id_usuario = ?"
+			. ($porSucursal ? " AND COALESCE($suc, 0) IN (0, " . (int)$sucCaja . ')' : '') . ' ORDER BY c.id_caja DESC LIMIT 1',
+			array(self::COMPUTADOR, (int)$idUsuario))->row();
 	}
 
 	/** Como el POS: la caja nueva parte con el sencillo que dejó el último cierre. */
@@ -2085,8 +2101,13 @@ class Mcaja extends CI_Model
 	public function abrirCaja($idUsuario, $fondo, $idControlCaja = 0)
 	{
 		$db = $this->conexion();
-		if ($this->cajaAbierta($idUsuario)) throw new Exception('Ya tienes una caja abierta', 409);
 		$idControlCaja = (int)$idControlCaja;
+		$this->load->helper('sucursal_empresa');
+		$sucAbrir = $idControlCaja > 0 ? sucursal_control_caja($db, $idControlCaja) : 0;   // v1.72.2: una caja por sucursal
+		$msgYaAbierta = $sucAbrir > 0 && es_multisucursal($db) && puede_elegir_sucursal($db)
+			? 'Ya tienes una caja abierta en ' . nombre_sucursal_base($db, $sucAbrir) . '. Cámbiate a esa sucursal en el menú para usarla.'
+			: 'Ya tienes una caja abierta';
+		if ($this->cajaQueImpideAbrir($db, $idUsuario, $sucAbrir)) throw new Exception($msgYaAbierta, 409);
 		$this->load->model('Mcontrolcaja');
 		// 12-11-2026: la caja se elige después de la empresa y la sucursal (de cualquier sucursal). Si hay cajas vigentes
 		// de la intranet, hay que elegir una; sin cajas se abre como antes.
@@ -2115,7 +2136,7 @@ class Mcaja extends CI_Model
 			// 14-11-2026 (QA): un doble clic abría dos cajas del mismo usuario (la revisión de arriba iba fuera de la
 			// transacción). Candado por usuario hasta terminar: el segundo envío espera al primero y aquí ya la ve abierta.
 			$this->q($db, 'SELECT pg_advisory_xact_lock(?, ?)', array(self::LOCK_ABRIR_CAJA, (int)$idUsuario));
-			if ($this->cajaAbierta($idUsuario)) throw new Exception('Ya tienes una caja abierta', 409);
+			if ($this->cajaQueImpideAbrir($db, $idUsuario, $sucAbrir)) throw new Exception($msgYaAbierta, 409);
 			if (!$idControlCaja) {
 				$id = $this->insertarCaja($db, $cols, $idUsuario, $fondo, $ahora, $r, 0);
 				$db->trans_commit();
@@ -2123,8 +2144,10 @@ class Mcaja extends CI_Model
 			}
 			// La caja elegida se bloquea mientras se abre: dos cajeros no abren la misma a la vez
 			$this->q($db, 'SELECT 1 FROM control_caja WHERE id_control_caja = ? FOR UPDATE', array($idControlCaja));
-			$otro = $this->q($db, "SELECT COALESCE(u.nombre_usuario, 'otro usuario') AS usuario FROM caja c LEFT JOIN usuario u ON u.id_usuario = c.id_usuario
-				WHERE c.id_control_caja = ? AND c.cerrada IS NOT TRUE AND c.id_usuario <> ? LIMIT 1", array($idControlCaja, (int)$idUsuario))->row();
+			// v1.72.2: también si la tiene abierta el mismo usuario (ahora puede tener una caja por sucursal)
+			$otro = $this->q($db, "SELECT CASE WHEN c.id_usuario = ? THEN 'ti (caja N° ' || c.id_caja || ')' ELSE COALESCE(u.nombre_usuario, 'otro usuario') END AS usuario
+				FROM caja c LEFT JOIN usuario u ON u.id_usuario = c.id_usuario
+				WHERE c.id_control_caja = ? AND c.cerrada IS NOT TRUE LIMIT 1", array((int)$idUsuario, $idControlCaja))->row();
 			if ($otro) throw new Exception('La ' . $elegible['nombre'] . ' ya está abierta por ' . $otro->usuario . '. Elige otra caja.', 409);
 			$id = $this->insertarCaja($db, $cols, $idUsuario, $fondo, $ahora, $r, $idControlCaja);
 			$db->trans_commit();
@@ -6941,8 +6964,9 @@ class Mcaja extends CI_Model
 			$c['control_caja']['permitir_cambio_lprecio_caja'], $c['control_caja']['nombre_caja'])) return null;
 		$idUsuario = (int)$this->session->userdata('id_usuario');
 		if ($idUsuario <= 0) return null;
-		$c = $this->q($db, "SELECT COALESCE(id_control_caja, 0) AS id FROM caja WHERE cerrada IS NOT TRUE AND nombre_computador = ? AND id_usuario = ?
-			ORDER BY id_caja DESC LIMIT 1", array(self::COMPUTADOR, $idUsuario))->row();
+		$this->load->helper('sucursal_empresa');
+		$c = $this->q($db, "SELECT COALESCE(c.id_control_caja, 0) AS id FROM caja c WHERE c.cerrada IS NOT TRUE AND c.nombre_computador = ? AND c.id_usuario = ?"
+			. caja_abierta_filtro_sql($db, 'c') . ' ORDER BY c.id_caja DESC LIMIT 1', array(self::COMPUTADOR, $idUsuario))->row();   // v1.72.2
 		return $this->cajaControl = $c ? $this->datosControlCaja($db, (int)$c->id) : null;
 	}
 

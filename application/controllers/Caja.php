@@ -54,10 +54,6 @@ class Caja extends CI_Controller
 	{
 		$this->ejecutar(function () {
 			$caja = $this->Mcaja->cajaAbierta($this->idUsuario());
-			// v1.72.0 (pedido del usuario: "abrí caja con la sucursal C, cambié a DEMO y me abre con la misma caja"): si la
-			// sucursal elegida en el menú es otra que la de la caja abierta, la Caja no la usa: avisa dónde está y cómo seguir.
-			$otra = $caja ? $this->cajaEnOtraSucursal() : null;
-			if ($otra) return array('caja' => null, 'otra_sucursal' => $otra);
 			// 18-11-2026: con la caja abierta solo se lee: se suelta la sesión para no frenar la impresión que corre a la
 			// vez (después de cobrar se piden estado, boleta y comanda juntos). La apertura (abajo) sí escribe.
 			if ($caja) {
@@ -65,6 +61,7 @@ class Caja extends CI_Controller
 				return array('caja' => $this->resumenVisible($this->Mcaja->resumenCaja($caja)));
 			}
 			// Herramientas > Control de cajas: al abrir se elige empresa, sucursal y una caja libre (sin cajas, como antes)
+			// v1.72.2: una caja por sucursal: en la sucursal elegida no hay; se elige sucursal y caja (las abiertas, en gris)
 			return array('caja' => null, 'fondo_sugerido' => $this->Mcaja->fondoSugerido($this->idUsuario())) + $this->apertura(0);
 		});
 	}
@@ -153,13 +150,13 @@ class Caja extends CI_Controller
 				$res['id_sucursal'] = $idSucursal;
 				$cajas = $idSucursal ? $this->Mcontrolcaja->paraAbrir($this->idUsuario(), $idSucursal) : array();
 			}
-			// Solo las que no están en uso (sin turno abierto de otro usuario)
-			// 05-12-2026: ni las de un tótem (Herramientas > Integraciones > Tótem): esas las abre el tótem solo
+			// v1.72.2 (pedido del usuario): las que están en uso también se muestran, en gris y sin poder elegirlas
+			// (ocupada_por: el usuario, o "ti (caja N° X)" si es tuya). 05-12-2026: las de un tótem no (las abre el tótem solo)
 			$deTotem = $this->cajasDeTotem();
 			foreach ($cajas as $c) {
 				if (isset($deTotem[(int)$c['id']])) continue;
 				if ($c['ocupada_por'] !== '') $res['cajas_en_uso']++;
-				else $res['cajas_control'][] = $c;
+				$res['cajas_control'][] = $c;
 			}
 		} catch (Exception $e) {
 			log_message('error', 'Caja::apertura: ' . $e->getMessage());
@@ -193,6 +190,15 @@ class Caja extends CI_Controller
 				throw new Exception('Esa caja es del tótem "' . $deTotem[$idControl] . '": la abre el tótem solo. Elige otra caja.', 409);
 			}
 			$this->Mcaja->abrirCaja($this->idUsuario(), $fondo, $idControl);
+			// v1.72.2: con una caja por sucursal, abrir en una sucursal te deja trabajando en ella (menú > Sucursal)
+			if ($idControl > 0) {
+				$this->load->helper(array('tenant', 'sucursal_empresa'));
+				$db = get_tenant_db($this);
+				$suc = sucursal_control_caja($db, $idControl);
+				if ($suc > 0 && isset(sucursales_base($db)[$suc]) && es_multisucursal($db) && puede_elegir_sucursal($db)) {
+					$this->session->set_userdata('id_sucursal_trabajo', $suc);
+				}
+			}
 			return array('ok' => true);
 		}, true);
 	}
@@ -2136,32 +2142,7 @@ class Caja extends CI_Controller
 	{
 		$caja = $this->Mcaja->cajaAbierta($this->idUsuario());
 		if (!$caja) throw new Exception('No tienes una caja abierta', 409);
-		// v1.72.0: con otra sucursal elegida en el menú, la caja abierta (de otra sucursal) no se usa para vender ni cobrar
-		$otra = $this->cajaEnOtraSucursal();
-		if ($otra) {
-			throw new Exception('Tu caja abierta (N° ' . $otra['id_caja'] . ') es de ' . $otra['sucursal_caja'] . ' y estás en ' . $otra['sucursal_elegida']
-				. '. Cambia a ' . $otra['sucursal_caja'] . ' en el menú del usuario (Sucursal) para usarla.', 409);
-		}
 		return $caja;
-	}
-
-	/**
-	 * v1.72.0: la caja abierta del usuario es de una sucursal y en el menú (Sucursal de trabajo) eligió otra. Una caja por
-	 * usuario, como el POS: para abrir una en la sucursal elegida, primero se cierra la otra. null = no hay conflicto (una
-	 * sola sucursal, sin sucursal elegida o la misma). [id_caja, id_sucursal_caja, sucursal_caja, sucursal_elegida].
-	 */
-	private function cajaEnOtraSucursal()
-	{
-		$elegida = (int)$this->session->userdata('id_sucursal_trabajo');
-		if ($elegida <= 0) return null;   // 0 = la de la intranet / caja; -1 = todas: la caja manda, como antes
-		$this->load->helper(array('tenant', 'sucursal_empresa'));
-		$db = get_tenant_db($this);
-		if (!es_multisucursal($db)) return null;
-		$sucCaja = (int)sucursal_caja_abierta($db, $this->idUsuario());
-		if ($sucCaja <= 0 || $sucCaja === $elegida || !isset(sucursales_base($db)[$sucCaja])) return null;
-		$caja = $this->Mcaja->cajaAbierta($this->idUsuario());
-		return array('id_caja' => $caja ? (int)$caja->id_caja : 0, 'id_sucursal_caja' => $sucCaja,
-			'sucursal_caja' => (string)nombre_sucursal_base($db, $sucCaja), 'sucursal_elegida' => (string)nombre_sucursal_base($db, $elegida));
 	}
 
 	/** Ejecuta la acción y responde JSON; los errores salen como {error} con su código HTTP. */
