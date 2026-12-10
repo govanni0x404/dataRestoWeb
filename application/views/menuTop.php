@@ -765,6 +765,11 @@
                                         (function () {
                                             var sel = document.getElementById('restoSucursalTrabajo');
                                             if (!sel || !window.fetch) return;
+                                            // v1.70.2 (pedido del usuario: "no está funcionando"): un clic en la lista cerraba el menú del
+                                            // usuario antes de poder elegir; igual que Modo claro, el clic se queda dentro de esta opción
+                                            var opcionSuc = document.getElementById('restoOpcionSucursal');
+                                            if (opcionSuc) opcionSuc.addEventListener('click', function (e) { e.stopPropagation(); });
+                                            sel.addEventListener('keydown', function (e) { if (e.key !== 'Escape' && e.key !== 'Tab') e.stopPropagation(); });
                                             sel.addEventListener('change', function () {
                                                 sel.disabled = true;
                                                 fetch('<?php echo base_url() ?>index.php/SucursalTrabajo/elegir', {
