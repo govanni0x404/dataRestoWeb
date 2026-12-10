@@ -226,11 +226,6 @@ $fechaActual = date('d-m-Y');
 		<select onclick="VercierreCajaPDF()" style="width:100%; height:34px;" id="opciones" nombre="opciones" class="form-control select2">
 			<option value="1"><a onclick="VercierreCajaPDF()" href="#ExportarPdf" data-toggle="tab"><i class="pe-7s-monitor"></i> Exportar PDF</a></option>
 		</select>-->
-		<?php // v1.70.0 (pedido del usuario): cambiar de empresa, solo el superusuario (rol 1); la ventana está en menuTop
-		if (!RESTO_MODO_LOCAL && (int)$this->session->userdata('id_rol') === 1) : ?>
-		<button type="button" class="btn btn-default dash-btn-exportar" id="btnCambiarEmpresa" data-toggle="modal" data-target="#modalCambioClienteSucursal"
-			title="Entrar a otra empresa donde datamaule tiene acceso"><i class="fa fa-exchange"></i> Cambiar empresa</button>
-		<?php endif; ?>
 		<button onclick="PDFDetalleCaja()" class="btn btn-default dash-btn-exportar"><i
 				class="fa fa-file-pdf-o"></i> Exportar PDF</button>
 	</div>

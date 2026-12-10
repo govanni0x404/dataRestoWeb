@@ -427,6 +427,8 @@
     $nav.find('ul.nav.navbar-nav > li.dropdown > a.dropdown-toggle').on('click.tLateral', function(e){
       if (!esEscritorio()) return;
       e.preventDefault();
+      // v1.70.1 (pedido del usuario): abrir un grupo cierra el menú del usuario (antes quedaba abierto y lo tapaba)
+      $('.main-header .top-nav .navbar-top-links > li.open').removeClass('open').children('.dropdown-toggle').attr('aria-expanded', 'false');
       var $li = $(this).parent(), $menu = $li.children('.dropdown-menu');
       // Barra contraída: se despliega flotando sobre el contenido con este grupo abierto
       var desplegada = !!(window.tLateral && window.tLateral.desplegar());
@@ -434,6 +436,12 @@
       $li.siblings('.t-abierto').removeClass('t-abierto').children('.dropdown-menu').stop(true, true).slideUp(160);
       $li.toggleClass('t-abierto', abrir);
       $menu.stop(true, true)[abrir ? 'slideDown' : 'slideUp'](160);
+    });
+    // v1.70.1 (pedido del usuario): y al revés, abrir el menú del usuario cierra el grupo abierto de la barra
+    // (si no, el menú del usuario quedaba encima de Herramientas y lo tapaba)
+    $('.main-header .top-nav .navbar-top-links > li.dropdown').on('show.bs.dropdown.tLateral', function(){
+      if (!esEscritorio()) return;
+      $nav.find('ul.nav.navbar-nav > li.dropdown.t-abierto').removeClass('t-abierto').children('.dropdown-menu').stop(true, true).slideUp(160);
     });
 
     var vistaEscritorio = window.matchMedia('(min-width: 993px)');

@@ -739,11 +739,10 @@
                                 </span>
                             </a>
                             <ul class="dropdown-menu dropdown-user">
-                                <!--
-                                <li><a href="profile.html"><i class="ti-user"></i>&nbsp; Perfil</a></li>
-                                <li><a href="lockscreen.html"><i class="ti-lock"></i>&nbsp; Bloquear</a></li>
-                            -->
-                                ?>
+                                <?php // v1.70.1 (pedido del usuario): Cambiar empresa en este menú, solo el superusuario (rol 1); la ventana está más abajo
+                                if (!RESTO_MODO_LOCAL && (int)$this->session->userdata('id_rol') === 1) : ?>
+                                    <li><a href="#" id="btnCambiarEmpresa" data-toggle="modal" data-target="#modalCambioClienteSucursal"><i class="fa fa-exchange"></i>&nbsp; Cambiar empresa</a></li>
+                                <?php endif; ?>
                                 <?php if ($this->session->userdata('id_rol') == 1 && menu_visible('Configuraciones')) : ?>
                                     <li class="active"><a href="<?php echo base_url() ?>index.php/Configuraciones"><i class=""></i>Configuraciones</a></li>
                                 <?php endif; ?>
