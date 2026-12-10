@@ -168,9 +168,9 @@
     function error(x, porDefecto) { showAppAlert('error', (x && x.responseJSON && x.responseJSON.error) || porDefecto); }
     function producto(id) { return $.grep(datos.productos, function (p) { return p.id_producto === id; })[0]; }
 
-    window.abrirPromos = function () {
+    window.abrirPromos = function (id) {   // v1.71.0: con id (desde la lista de la Carta) abre esa promo
         $('#ModalPromos').modal('show');
-        cargar(null);
+        cargar(id > 0 ? id : null);
     };
     function cargar(elegir) {
         $('#prLista').html('<div class="pr-vacio"><i class="fa fa-spinner fa-spin"></i> Cargando…</div>');

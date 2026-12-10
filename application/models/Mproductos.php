@@ -62,18 +62,31 @@ class Mproductos extends CI_Model
 		// Favoritos de la Caja (migración 20261110190000): sin la columna el listado sigue igual, sin estrellas
 		$tieneFavorito = $this->tieneColumnaFavorito();
 		$tieneDestino2 = $this->db->field_exists('id_dimpresion2_web', 'producto');   // v1.30.0 (migración 20261121150000)
+		// v1.71.0 (pedido del usuario: filtro arriba para ver las promos entre los productos o solo las promos, y saber si
+		// es de sushi): tipo de cada fila. 'promo' = promo normal (producto.es_promo_web, o está en promo_web), 'sushi' =
+		// promo de sushi (producto.es_promo_sushi_web, o está en promo_sushi_web), '' = producto. Las tablas cubren una base
+		// a la que aún no le corre la migración 20261210150000.
+		$tipos = array();
+		$cPromo = $this->db->field_exists('es_promo_web', 'producto') ? 'p.es_promo_web IS TRUE' : 'false';
+		$cSushi = $this->db->field_exists('es_promo_sushi_web', 'producto') ? 'p.es_promo_sushi_web IS TRUE' : 'false';
+		if ($this->db->table_exists('promo_web')) $cPromo .= ' OR p.id_producto IN (SELECT id_producto FROM promo_web)';
+		if ($this->db->table_exists('promo_sushi_web')) $cSushi .= ' OR p.id_producto IN (SELECT id_producto FROM promo_sushi_web)';
+		$tipos[] = "WHEN $cPromo THEN 'promo'";
+		$tipos[] = "WHEN $cSushi THEN 'sushi'";
+		$tipoPack = $tipos ? "CASE " . implode(' ', $tipos) . " ELSE '' END" : "''";
 
 		// 19-11-2026 (auditoría): también los id, para que al editar cada lista se elija por número y no por nombre
 		$q = "SELECT p.id_producto, p.cbarra, p.nombre_producto, f.nombre_familia,
         p.id_familia, COALESCE(p.id_subfamilia, 0) AS id_subfamilia, p.id_umedida, p.id_dimpresion, p.id_bodega, p.impto_iva, p.impto_ila,
         COALESCE(p.id_menu, 0) AS id_menu, COALESCE(p.id_receta, 0) AS id_receta, u.nombre_umedida, i.nombre_impuesto as iva, ii.nombre_impuesto as impto_adicional,
-        d.nombre_dimpresion, b.nombre_bodega, p.pponderado,
+        COALESCE(d.nombre_dimpresion, 'SIN IMPRESIÓN') AS nombre_dimpresion, b.nombre_bodega, p.pponderado,
         (select nombre_menu from menu m where m.id_menu=p.id_menu) as menu,
         (select nombre_subfamilia from subfamilia sf where sf.id_subfamilia=p.id_subfamilia) as subfamilia,
         (select nombre_receta from receta r where r.id_receta=p.id_receta) as receta, 
         p.vigente, p.con_agregado, p.venta_publico, p.permite_porcion, p.venta_segun_stock, p.elaboracion_propia, p.permitir_venta_sin_precio, p.venta_uno_a_uno, p.pedir_cantidad_en_venta,
         p.ver_en_dispositivos_moviles,p.permite_cortesia,
         " . ($tieneFavorito ? "(p.favorito IS TRUE)" : "false") . " AS favorito,
+        " . $tipoPack . " AS tipo_pack,
         " . ($tieneDestino2 ? "COALESCE(p.id_dimpresion2_web, 0)" : "0") . " AS id_dimpresion2_web,
         " . ($this->hayColumna($this->db, 'producto', 'varios_agregados_web') ? "(p.varios_agregados_web IS TRUE)" : "false") . " AS varios_agregados
         from producto p
@@ -81,7 +94,7 @@ class Mproductos extends CI_Model
         join umedida u on p.id_umedida=u.id_umedida
         join impuesto i on p.impto_iva=i.id_impuesto
         join impuesto ii on p.impto_ila=ii.id_impuesto
-        join dimpresion d on p.id_dimpresion=d.id_dimpresion
+        left join dimpresion d on p.id_dimpresion=d.id_dimpresion   -- v1.71.0: los sin impresion (0) también salen (antes no: las promos no se veían)
         join bodega b on p.id_bodega=b.id_bodega
         order by p.nombre_producto asc";
 		/*if ($id_familia > 0) {
@@ -123,7 +136,8 @@ class Mproductos extends CI_Model
 				'id_familia' => (int)$key->id_familia, 'id_subfamilia' => (int)$key->id_subfamilia, 'id_umedida' => (int)$key->id_umedida,
 				'id_dimpresion' => (int)$key->id_dimpresion, 'id_bodega' => (int)$key->id_bodega, 'impto_iva' => (int)$key->impto_iva,
 				'id_menu' => (int)$key->id_menu, 'id_receta' => (int)$key->id_receta,
-				'id_dimpresion2_web' => (int)$key->id_dimpresion2_web   // v1.30.0: segundo destino de impresión (0 = no)
+				'id_dimpresion2_web' => (int)$key->id_dimpresion2_web,   // v1.30.0: segundo destino de impresión (0 = no)
+				'tipo_pack' => (string)$key->tipo_pack   // v1.71.0: '' producto, 'promo' o 'sushi'
 			)
 			);
 		}

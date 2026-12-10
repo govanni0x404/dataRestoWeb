@@ -17,7 +17,36 @@ var datosProductoPendiente = null;
 var preciosExistentes = []; 
 var debeAbrirAgregados = false;
 
+// v1.71.0 (pedido del usuario): filtro de la Carta. 'productos' (sin promos, como se abre), 'todos' o 'promos'.
+// Queda guardado en este navegador. Las promos se reconocen por tipo_pack ('promo' o 'sushi').
+var filtroCarta = 'productos';
+try { filtroCarta = localStorage.getItem('restoWeb.cartaFiltro') || 'productos'; } catch (e) {}
+if (['productos', 'todos', 'promos'].indexOf(filtroCarta) < 0) filtroCarta = 'productos';
+$.fn.dataTable.ext.search.push(function (settings, data, idx, fila) {
+    if (!settings.nTable || settings.nTable.id !== 'tableCartaProductos' || !fila) return true;
+    var esPromo = !!fila.tipo_pack;
+    return filtroCarta === 'todos' || (filtroCarta === 'promos' ? esPromo : !esPromo);
+});
+function pintarFiltroCarta() {
+    $('.carta-filtro button').each(function () { $(this).attr('aria-pressed', $(this).data('filtro') === filtroCarta ? 'true' : 'false'); });
+}
+function contarFiltroCarta(filas) {
+    var promos = $.grep(filas || [], function (f) { return !!f.tipo_pack; }).length, total = (filas || []).length;
+    $('[data-cuenta="productos"]').text(total - promos);
+    $('[data-cuenta="todos"]').text(total);
+    $('[data-cuenta="promos"]').text(promos);
+}
+$(document).on('click', '.carta-filtro button', function () {
+    filtroCarta = $(this).data('filtro');
+    try { localStorage.setItem('restoWeb.cartaFiltro', filtroCarta); } catch (e) {}
+    pintarFiltroCarta();
+    if (tablaCartaProductos && tablaCartaProductos.draw) tablaCartaProductos.draw();
+});
+var nombresTipoCarta = { promo: 'PROMO', sushi: 'PROMO SUSHI' };
+var ayudaTipoCarta = { promo: 'Promo normal (Carta > Promos)', sushi: 'Promo de sushi (Carta > Promos Sushi)' };
+
 $(document).ready(function() {
+    pintarFiltroCarta();
     ListadoCartaDeProductos();
 });
 
@@ -156,15 +185,23 @@ function ListadoCartaDeProductos() {
         },
         "columns": [
             {mData: "id_producto", className: "text-center", visible: false},
-            {mData: "favorito", className: "text-center all col-favorito", render: function(d, type) {
+            {mData: "favorito", className: "text-center all col-favorito", render: function(d, type, fila) {
                 if (type !== 'display') return d === 'SI' ? 1 : 0;
+                // v1.71.0: la promo tiene su propio "Favorito en la Caja" en su ventana (no la estrella de los productos)
+                if (fila && (fila.tipo_pack === 'promo' || fila.tipo_pack === 'sushi')) return '';
                 var on = d === 'SI';
                 return '<button type="button" class="btn-favorito' + (on ? ' activo' : '') + '" title="' +
                     (on ? 'Quitar de favoritos de la Caja' : 'Marcar como favorito de la Caja') + '" aria-pressed="' + on + '">' +
                     '<i class="fa ' + (on ? 'fa-star' : 'fa-star-o') + '"></i></button>';
             }},
             {mData: "cbarra", className: "text-center", responsivePriority: 3},
-            {mData: "nombre_producto", className: "text-left all col-nombre-principal"},
+            {mData: "nombre_producto", className: "text-left all col-nombre-principal", render: function (d, type, fila) {
+                var t = fila && fila.tipo_pack;
+                if (!t || !nombresTipoCarta[t]) return type === 'display' ? $('<div>').text(d == null ? '' : d).html() : d;
+                if (type !== 'display') return d + ' ' + nombresTipoCarta[t];   // buscar "promo" o "sushi" también las encuentra
+                return '<span class="carta-tipo carta-tipo-' + t + '" title="' + ayudaTipoCarta[t] + '">' + nombresTipoCarta[t] + '</span>'
+                    + $('<div>').text(d == null ? '' : d).html();
+            }},
             {mData: "nombre_familia", className: "text-left"},
             {mData: "nombre_umedida", className: "text-left"},
             {mData: "iva", className: "text-center", render: $.fn.dataTable.render.number(',', '.', 0, '$'), visible: false},
@@ -196,6 +233,7 @@ function ListadoCartaDeProductos() {
         ],
         // Sin la columna producto.favorito en la base (migración pendiente) no se muestran las estrellas
         "initComplete": function(settings, json) {
+            contarFiltroCarta(json && json.aaData);   // v1.71.0
             var hayFavoritos = !!(json && json.favoritos);
             this.api().column(1).visible(hayFavoritos);
             $('#grupoFavorito').toggle(hayFavoritos);
@@ -212,8 +250,16 @@ function ListadoCartaDeProductos() {
         'buttons': []
     });
     
+    tablaCartaProductos.on('xhr', function (e, settings, json) { contarFiltroCarta(json && json.aaData); });   // v1.71.0: al recargar
     tablaCartaProductos.on('select', function(e, dt, type, indexes) {
         var rowData = tablaCartaProductos.rows(indexes).data().toArray();
+        // v1.71.0: una promo se edita en su ventana (sus productos, precio y si el cliente elige), no en la ficha del producto
+        if (rowData[0] && (rowData[0].tipo_pack === 'promo' || rowData[0].tipo_pack === 'sushi')) {
+            tablaCartaProductos.rows(indexes).deselect();
+            if (rowData[0].tipo_pack === 'promo' && typeof abrirPromos === 'function') abrirPromos(+rowData[0].id_producto);
+            else if (rowData[0].tipo_pack === 'sushi' && typeof abrirPromosSushi === 'function') abrirPromosSushi(+rowData[0].id_producto);
+            return;
+        }
 
         $("#txtID").val(rowData[0].id_producto);
         $("#txtCbarra").val(rowData[0].cbarra);

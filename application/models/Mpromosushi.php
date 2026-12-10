@@ -138,10 +138,13 @@ class Mpromosushi extends CI_Model
 			$p->fija = self::si($p->fija_web) && self::si($p->con_armado);   // v1.32.0
 			unset($p->fija_web, $p->con_armado, $p->precio_envoltorio_web, $p->max_envoltorios_web, $p->max_extras_web, $p->max_salsas_web, $p->max_bases_web);
 		}
+		$this->load->model('Mpromos');   // v1.71.0: Mpromos::sinPromosSql
 		$productos = $db->query("SELECT p.id_producto, p.nombre_producto AS nombre, COALESCE(f.nombre_familia, '') AS familia,
 				COALESCE(p.id_familia, 0) AS id_familia, (p.vigente IS TRUE) AS vigente
 			FROM producto p LEFT JOIN familia f ON f.id_familia = p.id_familia
-			WHERE p.id_producto NOT IN (SELECT id_producto FROM promo_sushi_web)
+			WHERE p.id_producto NOT IN (SELECT id_producto FROM promo_sushi_web)"
+			// v1.71.0: tampoco las promos normales (son promos, no ingredientes)
+			. Mpromos::sinPromosSql($db) . "
 			ORDER BY p.nombre_producto")->result();
 		foreach ($productos as $p) { $p->id_producto = (int)$p->id_producto; $p->id_familia = (int)$p->id_familia; $p->vigente = $p->vigente === true || $p->vigente === 't'; }
 		return array(
@@ -252,12 +255,18 @@ class Mpromosushi extends CI_Model
 				if ($antes->modo !== $modo) throw new Exception('Esta promo es ' . ($antes->modo === 'rol' ? 'por roll' : 'por pieza') . ': no se puede cambiar. Crea otra promo.');
 				$this->ok($db->query('UPDATE producto SET nombre_producto = ?, id_familia = ?, id_dimpresion = ?, vigente = ?, precio_bruto = ?
 					WHERE id_producto = ?', array($nombre, $idFamilia, $idDimpresion, $vigente ? 't' : 'f', $precio, $id)));
+				$this->load->model('Mpromos');
+				Mpromos::marcarPromo($db, $id, 'sushi', false);   // v1.71.0: una promo antigua queda marcada al editarla
 				$this->ok($db->query('UPDATE promo_sushi_web SET piezas = ?, paso = ?, max_rellenos = ?, vigente = ? WHERE id_producto = ?',
 					array($piezas, $paso, $maxRellenos, $vigente ? 't' : 'f', $id)));
 				if ($modo === 'rol') $this->ok($db->query('UPDATE promo_sushi_web SET piezas_rol = ? WHERE id_producto = ?', array($piezasRol, $id)));
 			} else {
 				$id = $this->crearProducto($db, array('nombre' => $nombre, 'id_familia' => $idFamilia, 'id_dimpresion' => $idDimpresion,
 					'precio' => $precio, 'venta_publico' => true, 'vigente' => $vigente));
+				// v1.71.0: el producto queda marcado como promo de sushi (es_promo_sushi_web) con código SUSHI-<n>. Los
+				// ingredientes nuevos (crearOpcion) no: esos sí son productos.
+				$this->load->model('Mpromos');
+				Mpromos::marcarPromo($db, $id, 'sushi', true);
 				$this->ok($db->query('INSERT INTO promo_sushi_web (id_producto, piezas, paso, max_rellenos, vigente) VALUES (?, ?, ?, ?, ?)',
 					array($id, $piezas, $paso, $maxRellenos, $vigente ? 't' : 'f')));
 				if ($modo === 'rol') $this->ok($db->query("UPDATE promo_sushi_web SET modo = 'rol', piezas_rol = ? WHERE id_producto = ?", array($piezasRol, $id)));

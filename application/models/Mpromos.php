@@ -80,6 +80,7 @@ class Mpromos extends CI_Model
 			FROM producto p LEFT JOIN familia f ON f.id_familia = p.id_familia
 			WHERE p.vigente IS TRUE AND COALESCE(p.id_menu, 0) = 0
 			  AND p.id_producto NOT IN (SELECT id_producto FROM promo_web)"
+			. self::sinPromosSql($db)   // v1.71.0: ni promos de sushi ni normales marcadas
 			. ($sushi ? " AND p.id_producto NOT IN (SELECT id_producto FROM promo_sushi_web)" : '') . "
 			ORDER BY p.nombre_producto")->result() as $r) {
 			$productos[] = array('id_producto' => (int)$r->id_producto, 'nombre' => (string)$r->nombre, 'familia' => (string)$r->familia, 'precio' => (int)$r->precio);
@@ -163,8 +164,10 @@ class Mpromos extends CI_Model
 				if (!$db->query('SELECT 1 FROM promo_web WHERE id_producto = ? FOR UPDATE', array($id))->row()) throw new Exception('La promo ya no existe. Recarga la página.');
 				$this->ok($db->query('UPDATE producto SET nombre_producto = ?, id_familia = ?, id_subfamilia = ?, vigente = ?, precio_bruto = ?, es_menu = false, id_menu = 0
 					WHERE id_producto = ?', array($nombre, $idFamilia, $idSub, $vigente ? 't' : 'f', $precio, $id)));
+				self::marcarPromo($db, $id, 'promo', false);   // v1.71.0: una promo antigua queda marcada al editarla (el código lo cambia la migración)
 			} else {
 				$id = $this->crearProducto($db, $nombre, $idFamilia, $precio, $vigente);
+				self::marcarPromo($db, $id, 'promo', true);   // v1.71.0: es_promo_web y código PROMO-<id>
 				if ($idSub > 0) $this->ok($db->query('UPDATE producto SET id_subfamilia = ? WHERE id_producto = ?', array($idSub, $id)));
 				// v1.68.0: la promo ya no tiene unión con los menús (promo_web.id_menu se quita en la migración 20261209160000)
 				$this->ok($this->conColumna($db, 'id_menu')
@@ -202,6 +205,41 @@ class Mpromos extends CI_Model
 			return array('error' => $e->getMessage());
 		}
 		return array('ok' => true, 'id_producto' => $id);
+	}
+
+	/**
+	 * v1.71.0 (pedido del usuario: "crea un campo nuevo en producto ... para las promos normales, y para las promos de
+	 * sushi"): la fila de la promo en producto lleva es_promo_web = true (promo normal) o es_promo_sushi_web = true
+	 * (promo de sushi), migración 20261210150000. La casilla "es pack" del sistema anterior no se usa. Sus datos siguen en
+	 * promo_web / promo_producto_web o en promo_sushi_web. La fila sigue en producto porque la venta (detalle_venta), la
+	 * boleta, las listas de precio y los informes la necesitan.
+	 * Con $codigo = true también cambia el código de barras a uno propio (PROMO-<id> / SUSHI-<id>), para no gastar números
+	 * del correlativo de la Carta (obtenerSiguienteCodigoBarra solo cuenta los códigos numéricos). Lo usa Mpromosushi.
+	 * Sin la columna (base sin actualizar) solo cambia el código.
+	 */
+	public static function marcarPromo($db, $id, $tipo, $codigo)
+	{
+		$col = $tipo === 'sushi' ? 'es_promo_sushi_web' : 'es_promo_web';
+		$c = $db->query("SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'producto' AND column_name = ?", array($col))->row();
+		$sets = array();
+		if ($c) $sets[] = $col . ' = true';
+		if ($codigo) $sets[] = "cbarra = " . $db->escape($tipo === 'sushi' ? 'SUSHI-' : 'PROMO-') . " || id_producto";
+		if (!$sets) return;
+		if ($db->query('UPDATE producto SET ' . implode(', ', $sets) . ' WHERE id_producto = ?', array((int)$id)) === false) {
+			throw new Exception('No se pudo marcar el producto como promo');
+		}
+	}
+
+	/** SQL que deja fuera las promos (normales y de sushi) por sus campos en producto; '' si la base aún no los tiene. */
+	public static function sinPromosSql($db, $alias = 'p')
+	{
+		$w = '';
+		foreach (array('es_promo_web', 'es_promo_sushi_web') as $col) {
+			if ($db->query("SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'producto' AND column_name = ?", array($col))->row()) {
+				$w .= " AND $alias.$col IS NOT TRUE";
+			}
+		}
+		return $w;
 	}
 
 	/** Producto nuevo para la promo (IVA, unidad y bodega del producto más común, como las promos de sushi). */

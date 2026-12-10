@@ -258,8 +258,8 @@
     }
     function post(accion, datos) { return $.ajax({ url: URL_PS + accion, type: 'POST', dataType: 'json', data: datos || {} }); }
 
-    window.abrirPromosSushi = function () {
-        cargarDatos(0).done(function () { $('#ModalPromosSushi').modal('show'); });
+    window.abrirPromosSushi = function (id) {   // v1.71.0: con id (desde la lista de la Carta) abre esa promo
+        cargarDatos(id > 0 ? id : 0).done(function () { $('#ModalPromosSushi').modal('show'); });
     };
 
     /** v1.26.0: la lista de promos del modo elegido arriba (por pieza o por roll) */
