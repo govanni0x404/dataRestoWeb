@@ -183,11 +183,11 @@
     <title>DataRestoWeb</title>
 
     <!-- Favicon and touch icons -->
-    <link rel="shortcut icon" href="<?php echo base_url() ?>assets/dist/img/ico/datamaule36x36.png" type="image/x-icon">
-    <link rel="apple-touch-icon" type="image/x-icon" href="<?php echo base_url() ?>assets/dist/img/ico/datamaule36x36.png">
-    <link rel="apple-touch-icon" type="image/x-icon" sizes="72x72" href="<?php echo base_url() ?>assets/dist/img/ico/datamaule36x36.png">
-    <link rel="apple-touch-icon" type="image/x-icon" sizes="114x114" href="<?php echo base_url() ?>assets/dist/img/ico/datamaule36x36.png">
-    <link rel="apple-touch-icon" type="image/x-icon" sizes="144x144" href="<?php echo base_url() ?>assets/dist/img/ico/datamaule36x36.png">
+    <link rel="icon" type="image/png" href="<?php echo base_url() ?>assets/dist/img/ico/datamaule36x36.png?v=2"><!-- v1.71.1: tipo PNG real y ?v=2 para que el navegador lo vuelva a pedir -->
+    <link rel="apple-touch-icon" type="image/png" href="<?php echo base_url() ?>assets/dist/img/ico/datamaule36x36.png?v=2">
+    <link rel="apple-touch-icon" type="image/png" sizes="72x72" href="<?php echo base_url() ?>assets/dist/img/ico/datamaule36x36.png?v=2">
+    <link rel="apple-touch-icon" type="image/png" sizes="114x114" href="<?php echo base_url() ?>assets/dist/img/ico/datamaule36x36.png?v=2">
+    <link rel="apple-touch-icon" type="image/png" sizes="144x144" href="<?php echo base_url() ?>assets/dist/img/ico/datamaule36x36.png?v=2">
 
     <script>
         // Barra lateral contraída (preferencia guardada en este navegador): se marca antes de pintar para que no salte

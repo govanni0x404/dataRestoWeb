@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>DataRestoWeb</title>
 
-    <link rel="shortcut icon" href="<?php echo base_url() ?>assets/dist/img/ico/datamaule36x36.png" type="image/x-icon">
+    <link rel="icon" type="image/png" href="<?php echo base_url() ?>assets/dist/img/ico/datamaule36x36.png?v=2"><!-- v1.71.1: tipo PNG real y ?v=2 para que el navegador lo vuelva a pedir -->
     
     <script src="https://ajax.googleapis.com/ajax/libs/webfont/1.6.26/webfont.js"></script>
     <script>

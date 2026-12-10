@@ -6658,12 +6658,23 @@ class Mcaja extends CI_Model
 		$this->exigirAutorizacion($db, 'liberar una mesa', $idUsuario, $idRol, isset($p['autorizacion']) ? $p['autorizacion'] : null);
 		$db->trans_begin();
 		try {
-			$this->bloquearMesa($db, $idMesa);
+			$m = $this->bloquearMesa($db, $idMesa);
 			// Un pedido sin productos (envío incompleto de la app) no impide liberar la mesa; liberarla a mano lo cierra ya
 			$this->cerrarPedidosVacios($db, $idMesa, true);
 			$cot = $this->cotizacionDeMesa($db, $idMesa);
 			if ($cot && $this->lineasDeCotizacion($db, (int)$cot->id_cotizacion)) {
-				throw new Exception('La mesa tiene un pedido abierto: cóbralo o anula sus productos', 409);
+				// v1.71.1 (pedido del usuario: "hay una mesa así y no puedo liberarla"): la app de garzones o el POS marcan
+				// bloqueo_caja / bloqueo_pedido mientras usan la mesa; si se cerraron de golpe, la mesa queda bloqueada con su
+				// pedido y no se podía abrir (bloqueada), liberar (tiene pedido) ni anular. Ahora se quita solo el bloqueo: el
+				// pedido se conserva y la mesa queda ocupada, para cobrarlo o anularlo.
+				$bloq = function ($v) { return $v === 't' || $v === true; };
+				if (!$bloq($m->bloqueo_caja) && !$bloq($m->bloqueo_pedido)) {
+					throw new Exception('La mesa tiene un pedido abierto: cóbralo o anula sus productos', 409);
+				}
+				$this->q($db, 'UPDATE mesa SET bloqueo_caja = false, bloqueo_pedido = false WHERE id_mesa = ?', array((int)$idMesa));
+				log_message('info', 'Mcaja: bloqueo quitado a la mesa ' . (int)$idMesa . ' (pedido ' . (int)$cot->id_cotizacion . ') por el usuario ' . (int)$idUsuario);
+				$db->trans_commit();
+				return array('ok' => true, 'desbloqueada' => true);
 			}
 			$this->desocuparMesa($db, $idMesa);
 			$db->trans_commit();

@@ -17,7 +17,7 @@ $cuerpo = rawurlencode("Referencia: $referencia\nFecha: $hora\nMotivo: $motivo\n
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <title>No se pudo entrar · DataRestoWeb</title>
-    <link rel="shortcut icon" href="<?php echo base_url() ?>assets/dist/img/ico/datamaule36x36.png" type="image/x-icon">
+    <link rel="icon" type="image/png" href="<?php echo base_url() ?>assets/dist/img/ico/datamaule36x36.png?v=2"><!-- v1.71.1: tipo PNG real y ?v=2 para que el navegador lo vuelva a pedir -->
     <link href="<?php echo base_url() ?>assets/font-awesome/css/font-awesome.min.css" rel="stylesheet" type="text/css" />
     <style type="text/css">
         * { margin: 0; padding: 0; box-sizing: border-box; }

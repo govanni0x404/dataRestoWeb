@@ -584,10 +584,21 @@
 			});
 		});
 		function ofrecerLiberar(id) {
-			swal({ title: nombreMesa(id) + ' bloqueada', text: 'Está marcada como ocupada o en uso, pero no tiene un pedido que se pueda abrir aquí. ¿Liberarla?', type: 'warning', showCancelButton: true, confirmButtonColor: '#C9372C', confirmButtonText: 'Liberar', cancelButtonText: 'Cancelar' }, function (ok) {
+			// v1.71.1: bloqueada CON pedido (la app de garzones o el POS la dejaron en uso): se quita el bloqueo y el pedido se conserva
+			var m = $.grep(mesasLista || [], function (x) { return x.id_mesa === id; })[0];
+			var conPedido = !!(m && m.con_pedido);
+			var texto = conPedido
+				? 'Quedó en uso en otro equipo (app de garzones o POS) con un pedido de ' + fmt(m.total) + (m.atiende ? ' (atiende ' + m.atiende + ')' : '') + '.\n'
+					+ 'Si nadie la está usando ahora, quita el bloqueo: el pedido se conserva y podrás cobrarlo o anularlo.'
+				: 'Está marcada como ocupada o en uso, pero no tiene un pedido que se pueda abrir aquí. ¿Liberarla?';
+			swal({ title: nombreMesa(id) + ' bloqueada', text: texto, type: 'warning', showCancelButton: true, confirmButtonColor: '#C9372C',
+				confirmButtonText: conPedido ? 'Quitar bloqueo' : 'Liberar', cancelButtonText: 'Cancelar' }, function (ok) {
 				if (!ok) return;
 				enviarConAutorizacion(function (aut) { return postJson('liberarMesa', { id_mesa: id, autorizacion: aut }); },
-					function () { toastr.success(nombreMesa(id) + ' liberada'); cargarMesas(); });
+					function (r) {
+						toastr.success(r && r.desbloqueada ? nombreMesa(id) + ' desbloqueada: su pedido sigue abierto, tócala para cobrarlo o anularlo' : nombreMesa(id) + ' liberada');
+						cargarMesas();
+					});
 			});
 		}
 
