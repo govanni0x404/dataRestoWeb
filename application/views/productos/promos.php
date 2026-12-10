@@ -169,6 +169,9 @@
     function producto(id) { return $.grep(datos.productos, function (p) { return p.id_producto === id; })[0]; }
 
     window.abrirPromos = function (id) {   // v1.71.0: con id (desde la lista de la Carta) abre esa promo
+        // v1.75.3 (pedido del usuario): al volver a abrir quedaba la promo anterior a medias (la familia volvía a "Elige…",
+        // porque la lista de familias se arma de nuevo). Ahora sin id parte limpio (promo nueva) y con id abre esa promo entera.
+        actual = null;
         $('#ModalPromos').modal('show');
         cargar(id > 0 ? id : null);
     };
@@ -183,7 +186,7 @@
             $('#prFamilia').html('<option value="0">Elige…</option>' + $.map(r.familias, function (f) { return '<option value="' + f.id_familia + '">' + esc(f.nombre_familia) + '</option>'; }).join(''));
             pintarSubfamilias(0);
             pintarLista();
-            if (elegir) abrirPromo(elegir); else if (!actual) nueva();
+            if (elegir) abrirPromo(elegir); else nueva();
         }).fail(function (x) { error(x, 'No se pudieron cargar las promos'); });
     }
     function pintarLista() {
