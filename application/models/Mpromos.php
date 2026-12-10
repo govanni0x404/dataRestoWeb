@@ -11,9 +11,8 @@ defined('BASEPATH') or exit('No direct script access allowed');
  * que un menú y la venta queda como antes: la línea de la promo con su precio y una línea por producto en $0 (stock e
  * impresora de cada producto), unidas en detalle_promo_web.
  * v1.72.0 (pedido del usuario: "siento que la tabla promo_web está demás"): la promo vive en producto (es_promo_web,
- * promo_elegir_web y favorito, migración 20261210180000) + promo_producto_web (sus productos). promo_web ya no se lee:
- * solo se mantiene al día (espejoPromoWeb) hasta que la borre la segunda parte, por si queda un archivo viejo en el
- * servidor que todavía la use.
+ * promo_elegir_web y favorito, migración 20261210180000) + promo_producto_web (sus productos).
+ * v1.73.0 (segunda parte): la tabla promo_web se borró (migración 20261211100000) y ya no se mantiene al día.
  */
 class Mpromos extends CI_Model
 {
@@ -52,24 +51,6 @@ class Mpromos extends CI_Model
 		$r = $db->query("SELECT count(*) AS n FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'producto'
 			AND column_name IN ('es_promo_web', 'promo_elegir_web', 'favorito')")->row();
 		return $r && (int)$r->n === 3;
-	}
-
-	/**
-	 * v1.72.0 (primera parte): promo_web ya no se lee, pero mientras exista se deja igual que producto, para que un archivo
-	 * viejo que quede en el servidor siga viendo las promos. La segunda parte borra la tabla y esta función.
-	 */
-	private function espejoPromoWeb($db, $id, $elegir, $favorito)
-	{
-		if (!$this->hayTabla($db, 'promo_web')) return;
-		$cols = array();
-		foreach ($db->query("SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'promo_web'")->result() as $c) $cols[$c->column_name] = true;
-		if (!$db->query('SELECT 1 FROM promo_web WHERE id_producto = ?', array((int)$id))->row()) {
-			$this->ok(isset($cols['id_menu'])
-				? $db->query('INSERT INTO promo_web (id_producto, id_menu) VALUES (?, 0)', array((int)$id))
-				: $db->query('INSERT INTO promo_web (id_producto) VALUES (?)', array((int)$id)));
-		}
-		if (isset($cols['elegir'])) $this->ok($db->query('UPDATE promo_web SET elegir = ? WHERE id_producto = ?', array($elegir > 0 ? $elegir : null, (int)$id)));
-		if (isset($cols['favorito_web'])) $this->ok($db->query('UPDATE promo_web SET favorito_web = ? WHERE id_producto = ?', array($favorito ? 't' : 'f', (int)$id)));
 	}
 
 	/** Promos, productos que se pueden poner en una promo, familias y subfamilias. */
@@ -194,8 +175,6 @@ class Mpromos extends CI_Model
 				$this->ok($db->query('UPDATE producto SET favorito = ? WHERE id_producto = ?',
 					array(in_array((string)$d['favorito'], array('1', 'true', 't'), true) ? 't' : 'f', $id)));
 			}
-			$fav = $db->query('SELECT (favorito IS TRUE) AS f FROM producto WHERE id_producto = ?', array($id))->row();
-			$this->espejoPromoWeb($db, $id, $elegir, $fav && ($fav->f === 't' || $fav->f === true));
 			// Sus productos: se reusa la fila que ya tenía cada producto; las que sobran quedan no vigentes (no se borran)
 			$antes = array();
 			foreach ($db->query('SELECT id_promo_producto_web, id_producto FROM promo_producto_web WHERE id_producto_promo = ? ORDER BY id_promo_producto_web', array($id))->result() as $r) {

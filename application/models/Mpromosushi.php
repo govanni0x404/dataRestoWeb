@@ -72,12 +72,6 @@ class Mpromosushi extends CI_Model
 		return $r && (int)$r->n > 0;
 	}
 
-	/** v1.72.0 (primera parte): ¿todavía existe la columna vieja promo_sushi_web.favorito_web? (se mantiene igual hasta borrarla) */
-	private function conFavoritoViejo($db)
-	{
-		$r = $db->query("SELECT count(*) AS n FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'promo_sushi_web' AND column_name = 'favorito_web'")->row();
-		return $r && (int)$r->n > 0;
-	}
 
 	/** v1.32.1: ¿ya tiene el máximo de bases (migración 20261124100000)? */
 	private function conMaxBases($db)
@@ -267,8 +261,9 @@ class Mpromosushi extends CI_Model
 					WHERE id_producto = ?', array($nombre, $idFamilia, $idDimpresion, $vigente ? 't' : 'f', $precio, $id)));
 				$this->load->model('Mpromos');
 				Mpromos::marcarPromo($db, $id, 'sushi', false);   // v1.71.0: una promo antigua queda marcada al editarla
-				$this->ok($db->query('UPDATE promo_sushi_web SET piezas = ?, paso = ?, max_rellenos = ?, vigente = ? WHERE id_producto = ?',
-					array($piezas, $paso, $maxRellenos, $vigente ? 't' : 'f', $id)));
+				// v1.73.0: activa/inactiva solo en producto.vigente (promo_sushi_web.vigente se borró, migración 20261211100000)
+				$this->ok($db->query('UPDATE promo_sushi_web SET piezas = ?, paso = ?, max_rellenos = ? WHERE id_producto = ?',
+					array($piezas, $paso, $maxRellenos, $id)));
 				if ($modo === 'rol') $this->ok($db->query('UPDATE promo_sushi_web SET piezas_rol = ? WHERE id_producto = ?', array($piezasRol, $id)));
 			} else {
 				$id = $this->crearProducto($db, array('nombre' => $nombre, 'id_familia' => $idFamilia, 'id_dimpresion' => $idDimpresion,
@@ -277,8 +272,8 @@ class Mpromosushi extends CI_Model
 				// ingredientes nuevos (crearOpcion) no: esos sí son productos.
 				$this->load->model('Mpromos');
 				Mpromos::marcarPromo($db, $id, 'sushi', true);
-				$this->ok($db->query('INSERT INTO promo_sushi_web (id_producto, piezas, paso, max_rellenos, vigente) VALUES (?, ?, ?, ?, ?)',
-					array($id, $piezas, $paso, $maxRellenos, $vigente ? 't' : 'f')));
+				$this->ok($db->query('INSERT INTO promo_sushi_web (id_producto, piezas, paso, max_rellenos) VALUES (?, ?, ?, ?)',
+					array($id, $piezas, $paso, $maxRellenos)));   // v1.73.0: sin vigente (va en producto)
 				if ($modo === 'rol') $this->ok($db->query("UPDATE promo_sushi_web SET modo = 'rol', piezas_rol = ? WHERE id_producto = ?", array($piezasRol, $id)));
 			}
 			if ($conOp) {
@@ -290,7 +285,6 @@ class Mpromosushi extends CI_Model
 			if (isset($d['favorito']) && $d['favorito'] !== null && $this->conFavorito($db)) {
 				$fav = in_array((string)$d['favorito'], array('1', 'true', 't'), true) ? 't' : 'f';
 				$this->ok($db->query('UPDATE producto SET favorito = ? WHERE id_producto = ?', array($fav, $id)));   // v1.72.0
-				if ($this->conFavoritoViejo($db)) $this->ok($db->query('UPDATE promo_sushi_web SET favorito_web = ? WHERE id_producto = ?', array($fav, $id)));
 			}
 			$this->precioEnTodasLasListas($db, $id, $precio);
 			if ($db->trans_status() === false) throw new Exception('No se pudo grabar la promo');

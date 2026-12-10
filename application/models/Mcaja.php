@@ -453,7 +453,7 @@ class Mcaja extends CI_Model
 		$cfg = $this->opcionesSushi($db);
 		$si = function ($v) { return $v === true || $v === 't'; };
 		foreach ($this->q($db, "SELECT s.id_producto, s.piezas, s.paso, s.max_rellenos, $selRol, $selOp FROM promo_sushi_web s
-			JOIN producto p ON p.id_producto = s.id_producto AND p.vigente IS TRUE")->result() as $r) {   // v1.72.0: activa = producto.vigente (s.vigente se borrará)
+			JOIN producto p ON p.id_producto = s.id_producto AND p.vigente IS TRUE")->result() as $r) {   // v1.72.0: activa = producto.vigente
 			$rol = $r->modo === 'rol';
 			$pr = max(1, (int)$r->piezas_rol);
 			$fijo = $si($r->fija_web) && $r->armado_fijo_web ? json_decode((string)$r->armado_fijo_web, true) : null;
