@@ -21,9 +21,10 @@ class Mrecetas extends CI_Model
 		}
 
 		$this->load->helper('tenant'); $this->db = get_tenant_db($this);
-		$q = "SELECT r.*, fr.nombre_familia_receta
+		// v1.74.2: LEFT JOIN, una receta sin familia (o con una familia borrada) igual sale en la lista
+		$q = "SELECT r.*, COALESCE(fr.nombre_familia_receta, '') AS nombre_familia_receta
         from receta r
-        join familia_receta fr on r.id_familia_receta = fr.id_familia_receta";
+        left join familia_receta fr on r.id_familia_receta = fr.id_familia_receta";
 
 		$consulta = $this->db->query($q);
 		$sampleData = $consulta->result();

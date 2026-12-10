@@ -231,19 +231,8 @@ class MapiMovil extends CI_Model
 			}
 		}
 
+		// v1.75.0 (pedido del usuario): sin mensajes predefinidos; la nota se escribe a mano (la lista va vacía para la app)
 		$mensajes = array();
-		if (isset($cols['mensaje_producto'])) {
-			$q = "SELECT id_mensaje_producto, id_producto, mensaje FROM mensaje_producto WHERE mensaje IS NOT NULL";
-			if ($tiene('mensaje_producto', 'vigente')) $q .= " AND vigente IS NOT FALSE";
-			foreach ($db->query($q . " ORDER BY id_producto, id_mensaje_producto")->result() as $m) {
-				if (!isset($idsProductos[(int)$m->id_producto])) continue;
-				$mensajes[] = array(
-					'id_mensaje' => (int)$m->id_mensaje_producto,
-					'id_producto' => (int)$m->id_producto,
-					'mensaje' => $m->mensaje,
-				);
-			}
-		}
 
 		// v1.24.1: menús (Productos > Menú) para que la app pueda armarlos: por producto-menú sus categorías (min, max,
 		// estricto) y los productos de cada una con su costo adicional. En pedidoMesa van como detalle[].menu =

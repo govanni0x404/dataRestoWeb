@@ -748,63 +748,9 @@ if (strlen((string)$this->session->userdata("nombre_usuario")) == 0) { return ar
 		return $r;
 	}
 
-	public function obtenerMensajesDelProducto($idProducto)
-	{
-		if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
-			redirect(base_url()); //redireccionar al login
-		}
-		$this->load->helper('tenant'); $this->db = get_tenant_db($this);
-		$q = 'SELECT mp.id_mensaje_producto, p.nombre_producto, mp.mensaje, mp.vigente
-        from mensaje_producto mp
-        join producto p on p.id_producto=mp.id_producto
-        where mp.id_producto=' . (int)$idProducto . ' order by mp.id_mensaje_producto';
-		$query = $this->db->query($q)->result();
-		return $query;
-	}
 
-	public function grabarMsgProductos($id, $data)
-	{
-		if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
-			redirect(base_url()); //redireccionar al login
-		}
-		$this->load->helper('tenant'); $this->db = get_tenant_db($this);
-		if ($id) {
-			$this->db->where('id_mensaje_producto', $id);
-			$this->db->update('mensaje_producto', $data);
-			// 16-11-2026 (QA): si no se actualizó ninguna fila el registro no existe: error (404) y no "éxito"
-			if ($this->db->affected_rows() < 1) {
-				set_status_header(404);
-				return array('error' => 'El registro ya no existe (pudo haberlo borrado otra persona). Recarga la página.');
-			}
-			$consulta = $this->db->query("select " . (int)$id . " as id_mensaje_producto");
-		} else {
-			$this->db->insert('mensaje_producto', $data);
-			$consulta = $this->db->query("SELECT CURRVAL('mensaje_producto_id_mensaje_producto_seq'::regclass) as id_mensaje_producto");
-		}
-		return $consulta->result();
-	}
 
-	public function HabilitarMensajeProducto($id, $data)
-	{
-		if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
-			redirect(base_url()); //redireccionar al login
-		}
-		$this->load->helper('tenant'); $this->db = get_tenant_db($this);
-		$this->db->where('id_mensaje_producto', $id);
-		$r = $this->db->update('mensaje_producto', $data);
-		return $r;
-	}
 
-	public function DeshabilitarMensajeProducto($id, $data)
-	{
-		if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
-			redirect(base_url()); //redireccionar al login
-		}
-		 $this->load->helper('tenant'); $this->db = get_tenant_db($this);
-		$this->db->where('id_mensaje_producto', $id);
-		$r = $this->db->update('mensaje_producto', $data);
-		return $r;
-	}
 
 	public function obtenerListadoMenu()
 	{

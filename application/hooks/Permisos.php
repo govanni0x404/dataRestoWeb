@@ -38,7 +38,8 @@ class Permisos
 	/** Solo gerencia o un rol autorizado explícitamente en Privilegios de Usuario. */
 	// pagoelectronico (19-11-2026): tiene la clave del programa de pago de las cajas
 	// integraciones (04-12-2026): vincula equipos externos (tótem) y los revoca. monitorcocina: guarda la clave del KDS
-	private static $sensibles = array('usuario', 'privilegiosusuario', 'configuraciones', 'controlcaja', 'pagoelectronico', 'aparienciamesas', 'integraciones', 'monitorcocina');
+	// v1.75.0: canaldeventa (oculto del menú y de Privilegios por ahora): solo gerencia, igual que en permisos_web_sensibles()
+	private static $sensibles = array('usuario', 'privilegiosusuario', 'configuraciones', 'controlcaja', 'pagoelectronico', 'aparienciamesas', 'integraciones', 'monitorcocina', 'canaldeventa');
 
 	/** Reportes: sin excepción para las consultas, muestran ventas, cajas y propinas. */
 	private static $reportes = array('dashboard', 'cierresdecaja', 'consolidadoventas', 'detalleoperaciones',

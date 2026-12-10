@@ -162,6 +162,18 @@
                 if (!revisar()) { e.preventDefault(); e.stopPropagation(); }
             }, true);
 
+            // v1.74.1: el acceso a la intranet (para Cambiar empresa) dura una hora: se renueva desde cualquier pantalla.
+            // Va con el XMLHttpRequest original para que no cuente como actividad (no alarga la sesión del usuario).
+            <?php if ($this->session->userdata('is_logued_in') && !(defined('RESTO_MODO_LOCAL') && RESTO_MODO_LOCAL)): ?>
+            setInterval(function () {
+                if (document.hidden && Date.now() - ultimaActividad() > DURACION) return;
+                var x = new XMLHttpRequest();
+                abrir.call(x, 'GET', <?php echo json_encode(base_url() . 'index.php/Login/renovarAcceso') ?> + '?_=' + Date.now(), true);
+                x.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+                enviar.call(x);
+            }, 240000);
+            <?php endif; ?>
+
             window.restoSesion = {
                 revisar: revisar,
                 expirar: expirar,
@@ -1050,7 +1062,7 @@
                         $__showAgregados = menu_visible('Agregados');
                         $__showCategoriasAgregados = menu_visible('CategoriasAgregados');   // v1.35.0
                         $__showBodegas = menu_visible('Bodegas');
-                        $__showCanalDeventa = menu_visible('CanalDeventa');
+                        $__showCanalDeventa = false && menu_visible('CanalDeventa');   // v1.75.0: oculto (quitar 'false &&' para que vuelva)
                         $__showCentroCosto = menu_visible('CentroCosto');
                         $__showComuna = menu_visible('Comuna');
                         $__showDelivery = menu_visible('Delivery');
@@ -1065,19 +1077,16 @@
                         $__showPagoElectronico = menu_visible('PagoElectronico');   // 19-11-2026: máquinas POS
                         $__showDocumentosTributarios = menu_visible('DocumentosTributarios');
                         $__showImpuestos = menu_visible('Impuestos');
-                        $__showMensajesPorProductos = menu_visible('MensajesPorProductos');
-                        $__showMoneda = menu_visible('Moneda');
                         $__showProvincias = menu_visible('Provincias');
                         $__showSubFamilias = menu_visible('SubFamilias');
                         $__showTurnos = menu_visible('Turnos');
                         $__showUmedida = menu_visible('Umedida');
-                        $__showItemGastosMensuales = menu_visible('ItemGastosMensuales');
-                        $__showUsuario = menu_visible('Usuario');
+                        $__showUsuario = false && menu_visible('Usuario');   // v1.75.0: oculto (quitar 'false &&' para que vuelva)
 
                         $__showTablasDelivery = $__showDelivery;
                         $__showTablasEventos = $__showGastoEventos || $__showIngresoEventos || $__showTipoEvento;
                         $__showTablasGruposFamilias = $__showFamilias || $__showFamiliasInsumos || $__showFamiliasReceta;
-                        $__showTablas = $__showAgregados || $__showCategoriasAgregados || $__showBodegas || $__showCanalDeventa || $__showCentroCosto || $__showComuna || $__showTablasDelivery || $__showDestinoDeImpresion || $__showTablasEventos || $__showTablasGruposFamilias || $__showFormasDePago || $__showDocumentosTributarios || $__showImpuestos || $__showMensajesPorProductos || $__showMoneda || $__showProvincias || $__showSubFamilias || $__showTurnos || $__showUmedida || $__showItemGastosMensuales || $__showUsuario;
+                        $__showTablas = $__showAgregados || $__showCategoriasAgregados || $__showBodegas || $__showCanalDeventa || $__showCentroCosto || $__showComuna || $__showTablasDelivery || $__showDestinoDeImpresion || $__showTablasEventos || $__showTablasGruposFamilias || $__showFormasDePago || $__showDocumentosTributarios || $__showImpuestos || $__showProvincias || $__showSubFamilias || $__showTurnos || $__showUmedida || $__showUsuario;
 
                         $__showInsumos = menu_visible('Insumos');
                         $__showRecetas = menu_visible('Recetas');
@@ -1087,8 +1096,9 @@
                         $__showTipoMesa = menu_visible('TipoMesa');   // 19-11-2026: tipos de mesa
                         $__showRecintosGrupo = $__showRecintos || $__showMesasPorRecinto || $__showTipoMesa;
 
-                        // 11-11-2026: Mantención = las tablas (CRUD) y Recintos; Lista de Precios, Clientes, Proveedor, Carta, Insumos y Recetas van en la raíz
-                        $__showMantencion = $__showTablas || $__showRecintosGrupo;
+                        // 11-11-2026: Mantención = las tablas (CRUD); Lista de Precios, Clientes, Proveedor, Carta, Insumos y Recetas van en la raíz
+                        // v1.74.1 (pedido del usuario): Recintos, Mesas por recinto y Tipos de mesa pasan al grupo Mesas
+                        $__showMantencion = $__showTablas;
 
                         $__showInsumosPorBodega = menu_visible('InsumosPorBodega');
                         $__showDetalleOperaciones = menu_visible('DetalleOperaciones');
@@ -1117,7 +1127,9 @@
                         $__showAparienciaMesas = menu_visible('AparienciaMesas');
                         $__showIntegraciones = ($__isAdmin || menu_visible('Integraciones')) && modulo_apagado(get_instance(), 'Integraciones') === null;   // 04-12-2026; v1.65.0: casilla en Configuraciones
                         $__showMonitorCocina = ($__isAdmin || menu_visible('MonitorCocina')) && modulo_apagado(get_instance(), 'MonitorCocina') === null;   // 04-12-2026; v1.65.0: casilla en Configuraciones
-                        $__showHerramientas = $__showPrivilegiosUsuario || $__showMesas || $__showControlCaja || $__showAparienciaMesas || $__showIntegraciones || $__showMonitorCocina;
+                        // v1.74.1: Mesas y Apariencia de mesas pasan al grupo Mesas (debajo de Lista de Precios)
+                        $__showGrupoMesas = $__showRecintosGrupo || $__showMesas || $__showAparienciaMesas;
+                        $__showHerramientas = $__showPrivilegiosUsuario || $__showControlCaja || $__showIntegraciones || $__showMonitorCocina;
 
                         ?>
                         <ul class="nav navbar-nav navbar-left" data-in="" data-out="">
@@ -1161,6 +1173,29 @@
                             <?php endif; ?>
                             <?php if ($__showListaDePrecios) : ?>
                                 <li class="active"><a href="<?php echo base_url() ?>index.php/ListaDePrecios"><i class="fa fa-tags"></i>Lista de Precios</a></li>
+                            <?php endif; ?>
+
+                            <?php if ($__showGrupoMesas) : /* v1.74.1 (pedido del usuario): todo lo de mesas en un solo grupo */ ?>
+                                <li class="dropdown">
+                                    <a href="#" class="dropdown-toggle" data-toggle="dropdown"><i class="fa fa-th-large"></i> Mesas</a>
+                                    <ul class="dropdown-menu">
+                                        <?php if ($__showRecintos) : ?>
+                                            <li class="active"><a href="<?php echo base_url() ?>index.php/Recintos"><i class="fa fa-building-o"></i>Recintos</a></li>
+                                        <?php endif; ?>
+                                        <?php if ($__showMesas) : ?>
+                                            <li class="active"><a href="<?php echo base_url() ?>index.php/Mesas"><i class="fa fa-th-large"></i>Mesas</a></li>
+                                        <?php endif; ?>
+                                        <?php if ($__showMesasPorRecinto) : ?>
+                                            <li class="active"><a href="<?php echo base_url() ?>index.php/MesasPorRecinto"><i class="fa fa-th"></i>Mesas por recinto</a></li>
+                                        <?php endif; ?>
+                                        <?php if ($__showTipoMesa) : ?>
+                                            <li class="active"><a href="<?php echo base_url() ?>index.php/TipoMesa"><i class="fa fa-tags"></i>Tipos de mesa</a></li>
+                                        <?php endif; ?>
+                                        <?php if ($__showAparienciaMesas) : ?>
+                                            <li><a href="<?php echo site_url('AparienciaMesas') ?>"><i class="fa fa-paint-brush" aria-hidden="true"></i>Apariencia de mesas</a></li>
+                                        <?php endif; ?>
+                                    </ul>
+                                </li>
                             <?php endif; ?>
 
                             <?php if ($__showMantencion) : ?>
@@ -1210,22 +1245,6 @@
                                                 </ul>
                                             </li>
                                         <?php endif; ?>
-                                        <?php if ($__showRecintosGrupo) : ?>
-                                            <li class="dropdown">
-                                                <a href="#" class="dropdown-toggle" data-toggle="dropdown"><i class="fa fa-building"></i> Recintos</a>
-                                                <ul class="dropdown-menu">
-                                                    <?php if ($__showRecintos) : ?>
-                                                        <li class="active"><a href="<?php echo base_url() ?>index.php/Recintos"><i class="fa fa-building-o"></i>Recintos</a></li>
-                                                    <?php endif; ?>
-                                                    <?php if ($__showMesasPorRecinto) : ?>
-                                                        <li class="active"><a href="<?php echo base_url() ?>index.php/MesasPorRecinto"><i class="fa fa-th"></i>Mesas Por Recinto</a></li>
-                                                    <?php endif; ?>
-                                                    <?php if ($__showTipoMesa) : ?>
-                                                        <li class="active"><a href="<?php echo base_url() ?>index.php/TipoMesa"><i class="fa fa-tags"></i>Tipos De Mesa</a></li>
-                                                    <?php endif; ?>
-                                                </ul>
-                                            </li>
-                                        <?php endif; ?>
                                                     <?php if ($__showAgregados) : ?>
                                                         <li class="active"><a href="<?php echo base_url() ?>index.php/Agregados"><i class="fa fa-plus-square"></i>Agregados</a></li>
                                                     <?php endif; ?>
@@ -1235,9 +1254,11 @@
                                                     <?php if ($__showBodegas) : ?>
                                                         <li class="active"><a href="<?php echo base_url() ?>index.php/Bodegas"><i class="fa fa-cubes"></i>Bodegas</a></li>
                                                     <?php endif; ?>
+                                                    <?php /* v1.75.0 (pedido del usuario): acceso oculto por ahora; para que vuelva a salir, quitar este comentario
                                                     <?php if ($__showCanalDeventa) : ?>
                                                         <li class="active"><a href="<?php echo base_url() ?>index.php/CanalDeVenta"><i class="fa fa-random"></i>Canal De venta</a></li>
                                                     <?php endif; ?>
+                                                    */ ?>
                                                     <?php if ($__showCentroCosto) : ?>
                                                         <li class="active"><a href="<?php echo base_url() ?>index.php/CentroCosto"><i class="fa fa-pie-chart"></i>Centro Costo</a></li>
                                                     <?php endif; ?>
@@ -1261,12 +1282,6 @@
                                                     <?php if ($__showImpuestos) : ?>
                                                         <li class="active"><a href="<?php echo base_url() ?>index.php/Impuestos"><i class="fa fa-percent"></i>Impuestos</a></li>
                                                     <?php endif; ?>
-                                                    <?php if ($__showMensajesPorProductos) : ?>
-                                                        <li class="active"><a href="<?php echo base_url() ?>index.php/MensajesPorProductos"><i class="fa fa-commenting-o"></i>Mensajes Por Productos</a></li>
-                                                    <?php endif; ?>
-                                                    <?php if ($__showMoneda) : ?>
-                                                        <li class="active"><a href="<?php echo base_url() ?>index.php/Moneda"><i class="fa fa-money"></i>Moneda</a></li>
-                                                    <?php endif; ?>
                                                     <?php if ($__showProvincias) : ?>
                                                         <li class="active"><a href="<?php echo base_url() ?>index.php/Provincias"><i class="fa fa-globe"></i>Provincias</a></li>
                                                     <?php endif; ?>
@@ -1279,12 +1294,12 @@
                                                     <?php if ($__showUmedida) : ?>
                                                         <li class="active"><a href="<?php echo base_url() ?>index.php/Umedida"><i class="fa fa-balance-scale"></i>Unidad De Medida</a></li>
                                                     <?php endif; ?>
-                                                    <?php if ($__showItemGastosMensuales) : ?>
-                                                        <li class="active"><a href="<?php echo base_url() ?>index.php/ItemGastosMensuales"><i class="fa fa-list-alt"></i>Item Gastos Mensuales</a></li>
-                                                    <?php endif; ?>
+                                                    <?php /* v1.75.0 (pedido del usuario): Usuarios oculto por ahora (el acceso web se crea en la intranet);
+                                                       para que vuelva a salir, quitar este comentario
                                                     <?php if ($__showUsuario) : ?>
                                                         <li class="active"><a href="<?php echo base_url() ?>index.php/Usuario"><i class="fa fa-user"></i>Usuario</a></li>
                                                     <?php endif; ?>
+                                                    */ ?>
 
 
 
@@ -1369,11 +1384,6 @@
                                                         class="ti-money"></i>Formas De Pago</a></li>
                                             <li class="active"><a href="<?php echo base_url() ?>index.php/Impuestos"><i
                                                         class="ti-money"></i>Impuestos</a></li>
-                                            <li class="active"><a
-                                                    href="<?php echo base_url() ?>index.php/MensajesPorProductos"><i
-                                                        class="ti-money"></i>Mensajes Por Productos</a></li>
-                                            <li class="active"><a href="<?php echo base_url() ?>index.php/Moneda"><i
-                                                        class="ti-money"></i>Moneda</a></li>
                                             <li class="active"><a href="<?php echo base_url() ?>index.php/Provincias"><i
                                                         class="ti-money"></i>Provincias</a></li>
                                             <li class="active"><a
@@ -1383,9 +1393,6 @@
                                                         class="ti-money"></i>Turnos</a></li>
                                             <li class="active"><a href="<?php echo base_url() ?>index.php/Umedida"><i
                                                         class="ti-money"></i>Unidad De Medida</a></li>
-                                            <li class="active"><a
-                                                    href="<?php echo base_url() ?>index.php/ItemGastosMensuales"><i
-                                                        class="ti-money"></i>Item Gastos Mensuales</a></li>
                                         </ul>
                                     </li>
 
@@ -1515,14 +1522,8 @@
                                         <?php if ($__showPrivilegiosUsuario) : ?>
                                             <li class="active"><a href="<?php echo base_url() ?>index.php/PrivilegiosUsuario"><i class="fa fa-key"></i>Privilegios</a></li>
                                         <?php endif; ?>
-                                        <?php if ($__showMesas) : ?>
-                                            <li class="active"><a href="<?php echo base_url() ?>index.php/Mesas"><i class="fa fa-th-large"></i>Mesas</a></li>
-                                        <?php endif; ?>
                                         <?php if ($__showControlCaja) : ?>
                                             <li class="active"><a href="<?php echo base_url() ?>index.php/ControlCaja"><i class="fa fa-desktop"></i>Control de cajas</a></li>
-                                        <?php endif; ?>
-                                        <?php if ($__showAparienciaMesas) : ?>
-                                            <li><a href="<?php echo site_url('AparienciaMesas') ?>"><i class="fa fa-paint-brush" aria-hidden="true"></i>Apariencia de mesas</a></li>
                                         <?php endif; ?>
                                         <?php if ($__showIntegraciones) : ?>
                                             <li><a href="<?php echo site_url('Integraciones') ?>"><i class="fa fa-plug" aria-hidden="true"></i>Integraciones</a></li>

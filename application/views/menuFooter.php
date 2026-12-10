@@ -284,7 +284,7 @@
             window.alCambiarDatos = function (fn) { if (typeof fn === 'function') oyentes.push(fn); };
 
             // Se detecta solo: toda grabación (POST) que salió bien en esas pantallas avisa. Las consultas no.
-            var CATALOGO = /index\.php\/(Productos|Agregados|ListaDePrecios|Familias|SubFamilias|MensajesPorProductos|FormasDePago|Impuestos|ImagenProducto|Umedida|Configuraciones)\//i;
+            var CATALOGO = /index\.php\/(Productos|Agregados|ListaDePrecios|Familias|SubFamilias|FormasDePago|Impuestos|ImagenProducto|Umedida|Configuraciones)\//i;
             var MESAS = /index\.php\/(Mesas|MesasPorRecinto|Recintos|TipoMesa)\//i;
             var CONSULTA = /\/(listado|listar|obtener|buscar|busqueda|verificar|llenar|get|datos|tiposMesa|probar|destinoGaveta|empresas)/i;
             $(document).ajaxSuccess(function (ev, xhr, opts) {

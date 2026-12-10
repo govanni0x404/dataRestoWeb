@@ -9,7 +9,7 @@
  *  - Traspasos: "1,5" es uno y medio (coma decimal, como en Chile), no 15;
  *  - Traspasos con filas de stock repetidas (mismo insumo y bodega): ninguna fila queda negativa;
  *  - Impuestos: nombre vacío y tasa fuera de rango se rechazan; modificar ya no borra "recuperable";
- *  - Moneda: un nombre repetido se rechaza con un aviso claro;
+ *  - (Moneda: quitado en v1.75.0)
  *  - Entrada a bodega con cantidad_entrada NULL en la fila de stock: el saldo no queda vacío.
  */
 require __DIR__ . '/lib_pruebas.php';
@@ -91,15 +91,6 @@ list($c, $b) = pedir(BASE . '/Impuestos/grabarNuevoImpuesto', array('prod' => ar
 revisar('modificar un impuesto no borra "recuperable"', $c === 200 && sql("SELECT recuperable FROM impuesto WHERE id_impuesto = $idImp") === 't', "$c $b");
 sql("UPDATE impuesto SET recuperable = false WHERE id_impuesto = $idImp");
 
-echo "Moneda:\n";
-$nom = 'MONEDA PRUEBA V164';
-if (sql("SELECT count(*) FROM moneda WHERE nombre_moneda = '$nom'") === '0') {
-	list($c, $b) = pedir(BASE . '/Moneda/grabarNuevaMoneda', array('prod' => array('id_moneda' => 0, 'nombre_moneda' => $nom)));
-	revisar('se crea una moneda nueva', $c === 200, "$c $b");
-}
-list($c, $b) = pedir(BASE . '/Moneda/grabarNuevaMoneda', array('prod' => array('id_moneda' => 0, 'nombre_moneda' => strtolower($nom))));
-revisar('el mismo nombre (aunque sea en minúsculas) se rechaza', $c === 409 && strpos($b, 'Ya existe') !== false, "$c $b");
-list($c, $b) = pedir(BASE . '/Moneda/grabarNuevaMoneda', array('prod' => array('id_moneda' => 0, 'nombre_moneda' => '')));
-revisar('nombre vacío se rechaza', $c === 400, "$c $b");
+// v1.75.0: el módulo Moneda se quitó (no lo usaba nada); sus pruebas también
 
 terminar('correcciones de la v1.64.0');

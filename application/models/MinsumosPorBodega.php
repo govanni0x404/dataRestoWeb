@@ -24,13 +24,14 @@ class MinsumosPorBodega extends CI_Model
 
 		// Todas las bodegas: una fila por insumo con el stock total y cuántas bodegas lo tienen (el detalle por bodega
 		// se ve en el modal). Una bodega: solo sus filas.
-		$q = "SELECT i.id_insumo, i.nombre_insumo, u.nombre_umedida, round(sum(si.saldo)::numeric, 3) as saldo, gi.nombre_grupo_insumo,
+		$q = "SELECT i.id_insumo, i.nombre_insumo, u.nombre_umedida, round(sum(si.saldo)::numeric, 3) as saldo, COALESCE(gi.nombre_grupo_insumo, '') AS nombre_grupo_insumo,
 				count(DISTINCT si.id_bodega) AS bodegas, min(b.nombre_bodega) AS nombre_bodega
 			from stock_insumo si
 			join insumo i on si.id_insumo = i.id_insumo
 			join bodega b on b.id_bodega = si.id_bodega
-			join umedida u on i.id_umedida_inventario = u.id_umedida
-			join grupo_insumo gi on i.id_grupo_insumo = gi.id_grupo_insumo
+			-- v1.74.2: LEFT JOIN, el stock de un insumo sin familia o sin unidad igual sale
+			left join umedida u on i.id_umedida_inventario = u.id_umedida
+			left join grupo_insumo gi on i.id_grupo_insumo = gi.id_grupo_insumo
 			where 1=1";
 		if ($id_bodega > 0) {
 			$q = $q . " and b.id_bodega=" . (int)$id_bodega;

@@ -215,15 +215,8 @@ class Mcaja extends CI_Model
 			$reglasAg[(string)$idP] = (object)$reglasAg[(string)$idP];
 		}
 
+		// v1.75.0 (pedido del usuario): sin mensajes predefinidos; la nota se escribe siempre a mano en la Caja
 		$mensajes = array();
-		$tieneMsg = $this->columnas($db, array('mensaje_producto'));
-		if (isset($tieneMsg['mensaje_producto'])) {
-			$q = "SELECT id_producto, mensaje FROM mensaje_producto WHERE mensaje IS NOT NULL AND trim(mensaje) <> ''";
-			if (isset($tieneMsg['mensaje_producto']['vigente'])) $q .= " AND vigente IS NOT FALSE";
-			foreach ($this->q($db, $q . " ORDER BY id_producto, mensaje")->result() as $m) {
-				$mensajes[] = array('id_producto' => (int)$m->id_producto, 'mensaje' => trim($m->mensaje));
-			}
-		}
 
 		// v1.24.0: menús (producto-menú => categorías con sus productos), solo de productos que están en el catálogo
 		$menusCaja = array();

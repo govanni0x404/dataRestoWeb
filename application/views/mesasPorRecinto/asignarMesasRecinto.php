@@ -36,7 +36,7 @@
         <h1>Mesas por Recinto</h1>
         <small id="caja"></small>
         <ol class="breadcrumb">
-            <li><a href="<?php echo base_url() ?>index.php/Dashboard"><i class="pe-7s-home"></i> Mantencion</a></li>
+            <li><a href="<?php echo base_url() ?>index.php/Dashboard"><i class="pe-7s-home"></i> Mesas</a></li>
             <li class="active">Asignar Mesas a Recinto</li>
         </ol>
     </div>

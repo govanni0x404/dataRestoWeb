@@ -47,7 +47,7 @@ function permisos_web_catalogo()
 			'FamiliasInsumos' => 'Familias de insumos',
 			'FamiliasReceta' => 'Familias de recetas',
 		),
-		'Mantención › Recintos' => array(
+		'Mesas' => array(   // v1.74.1: el grupo Mesas del menú
 			'Recintos' => 'Recintos',
 			'MesasPorRecinto' => 'Mesas por recinto',
 			'TipoMesa' => 'Tipos de mesa',
@@ -56,7 +56,7 @@ function permisos_web_catalogo()
 			'Agregados' => 'Agregados',
 			'CategoriasAgregados' => 'Categorías de agregados',   // v1.35.0
 			'Bodegas' => 'Bodegas',
-			'CanalDeVenta' => 'Canal de venta',
+			// 'CanalDeVenta' => 'Canal de venta',   // v1.75.0: acceso oculto por ahora (ver menuTop)
 			'CentroCosto' => 'Centro de costo',
 			'Comuna' => 'Comunas',
 			'DestinoDeImpresion' => 'Destinos de impresión',
@@ -64,14 +64,11 @@ function permisos_web_catalogo()
 			'PagoElectronico' => 'Pago electrónico (máquinas POS)',
 			'DocumentosTributarios' => 'Documentos tributarios',
 			'Impuestos' => 'Impuestos',
-			'MensajesPorProductos' => 'Mensajes por producto',
-			'Moneda' => 'Moneda',
 			'Provincias' => 'Provincias',
 			'SubFamilias' => 'Subfamilias',
 			'Turnos' => 'Turnos',
 			'Umedida' => 'Unidades de medida',
-			'ItemGastosMensuales' => 'Ítems de gastos mensuales',
-			'Usuario' => 'Usuarios',
+			// 'Usuario' => 'Usuarios',   // v1.75.0: oculto por ahora (ver menuTop)
 		),
 		'Bodega' => array(
 			'EntradaBodega' => 'Entrada a bodega',
@@ -116,7 +113,8 @@ function permisos_web_catalogo()
 /** Módulos que con la regla antigua exigían permiso explícito. */
 function permisos_web_sensibles()
 {
-	return array('usuario', 'privilegiosusuario', 'configuraciones', 'controlcaja', 'pagoelectronico', 'aparienciamesas', 'integraciones', 'monitorcocina');
+	// v1.75.0: canaldeventa (oculto del menú y de Privilegios): fuera del catálogo, solo gerencia entra escribiendo la dirección
+	return array('usuario', 'privilegiosusuario', 'configuraciones', 'controlcaja', 'pagoelectronico', 'aparienciamesas', 'integraciones', 'monitorcocina', 'canaldeventa');
 }
 
 /** nombre en minúsculas => true, de todos los módulos del catálogo. */

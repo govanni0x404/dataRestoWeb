@@ -588,12 +588,6 @@
                                     </div>
                                     <div class="col-md-4">
                                         <div class="btn-group" role="group" aria-label="...">
-                                            <button id="BtnMensajesXProducto" onclick="AbrirModalMensajesDelProducto()"
-                                                type="button" class="btn btn-success"><i class="fa fa-commenting-o"></i> Mensaje Predefinidos</button>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-4">
-                                        <div class="btn-group" role="group" aria-label="...">
                                             <button id="BtnPrecioVenta" onclick="AbrirModalPrecioVenta()" type="button"
                                                 class="btn btn-success"><i class="fa fa-usd"></i> Precio Venta</button>
                                         </div>
@@ -1154,93 +1148,6 @@
     </div>
 </div>
 
-<div id="ModalMensajesDelProducto" class="modal fade t-modal-form" role="dialog" style="overflow-y: scroll;">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <!-- TITULO  MODAL  -->
-            <div id="tituloModal" class="modal-header btn-success">
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span
-                        aria-hidden="true">&times;</span></button>
-                <h4 class="modal-title text text-center">MENSAJES AL PRODUCTO
-                </h4>
-            </div>
-            <!-- FIN TITULO  MODAL  -->
-
-            <!-- CONTENIDO  MODAL  -->
-            <div class="modal-body">
-                <div class="h-panel">
-                    <ul id="myTab" class="nav nav-with title font">
-                        <li class="active"><a href="#tabDatosUsuarios" data-toggle="tab" id="tab1"
-                                class="text color1"></a></li>
-                    </ul>
-                    <div class="tab-pane fade active in" id="tabDatosUsuarios">
-                        <fieldset>
-                            <div class="col-md-12">
-                                <label for="txtMsgProducto">MENSAJE DEL PRODUCTO</label>
-                                <textarea onpaste="return false;" ondrop="return false;" autocomplete="off"
-                                    class="form-control" rows="3" id="txtMsgProducto"
-                                    placeholder="Mensaje adicional producto"></textarea>
-                            </div>
-                        </fieldset>
-                        <fieldset>
-                            <div class="col-md-6">
-                                <div class="btn-group" role="group" aria-label="...">
-                                    <div class="checkbox checkbox-success checkbox-circle">
-                                        <input id="ckVigenciaMsg" type="checkbox">
-                                        <label for="ckVigenciaMsg">
-                                            ACTIVO/VIGENTE
-                                        </label>
-                                    </div>
-                                </div>
-                            </div>
-
-                        </fieldset>
-                        <fieldset>
-                            <div class="col-md-4">
-                                <button onclick="grabarMsgProductos()" type="button" class="btn btn-primary"><i class="fa fa-check"></i> GRABAR MENSAJE</button>
-                            </div>
-                            <!--<div class="col-md-4">
-                                <button type="button" class="btn btn-warning"><i class="fa fa-plus"></i>NUEVO AGREGADO</button>
-                            </div>-->
-                        </fieldset>
-                        <br>
-                        <fieldset>
-                            <div class="col-md-12">
-                                <div class="panel panel-default">
-                                    <div class="panel-body table-responsive">
-                                        <table id="tableMsgAgregados" class="table table-hover display"
-                                            style="width:100%">
-                                            <thead>
-                                                <tr>
-                                                    <th>CODIGO</th>
-                                                    <th>PRODUCTO</th>
-                                                    <th>MENSAJE</th>
-                                                    <th>ACTIVO</th>
-                                                    <th style="width:10%">ACCION</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody id="detalleMsgDelProducto">
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                </div>
-                            </div>
-                        </fieldset>
-
-                        <!-- FIN CAMPOS DE REGISTRO  -->
-                    </div>
-                </div>
-            </div>
-            <!-- CONTENIDO  MODAL  -->
-
-            <!-- BOTONES  -->
-            <div class="modal-footer">
-                <button type="button" class="btn btn-default" data-dismiss="modal"><i class="fa fa-times"></i> SALIR</button>
-            </div>
-            <!-- FIN BOTONES  -->
-        </div>
-    </div>
-</div>
 
 
 <!-- v1.24.12: menús y sus categorías, rediseñado (mismos id: los usa jsMenu.php) -->

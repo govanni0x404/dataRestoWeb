@@ -369,6 +369,13 @@ class Login extends CI_Controller
 			return;
 		}
 		$filas = $this->Mlogin->empresasUsuario();
+		// v1.74.1: si el acceso a la intranet ya venció (la página quedó más de una hora sin abrirse), decirlo claro
+		$exp = (int)$this->session->userdata('awl_bearer_expires_at');
+		if ($filas === null && ($exp > 0 && $exp <= time() || (string)$this->session->userdata('awl_bearer_access_token') === '')) {
+			$this->output->set_output(json_encode(array('ok' => false, 'empresas' => array(), 'vencido' => true,
+				'mensaje' => 'Tu acceso a la intranet venció (el sistema estuvo más de una hora sin abrirse). Cierra sesión y vuelve a entrar para cambiar de empresa.')));
+			return;
+		}
 		if ($filas === null) {
 			$this->output->set_output(json_encode(array('ok' => false, 'empresas' => array(),
 				'mensaje' => 'La intranet no respondió con la lista de empresas. Intenta de nuevo en un momento; si sigue, cierra sesión y vuelve a entrar.')));
@@ -391,6 +398,23 @@ class Login extends CI_Controller
 		$empresas = array_values($empresas);
 		usort($empresas, function ($a, $b) { return strcasecmp($a['nombre'], $b['nombre']); });
 		$this->output->set_output(json_encode(array('ok' => true, 'empresas' => $empresas, 'mensaje' => ''), JSON_UNESCAPED_UNICODE));
+	}
+
+	/**
+	 * v1.74.1 (pedido del usuario: "Cambiar empresa" decía "La intranet no respondió" y había que cerrar sesión): el acceso a
+	 * la intranet (Bearer) dura una hora y solo se renovaba con la Caja abierta. Ahora cualquier pantalla lo llama cada
+	 * 4 minutos (menuTop) y se renueva cuando le quedan menos de 15 minutos. No cuenta como actividad del usuario.
+	 */
+	public function renovarAcceso()
+	{
+		$this->output->set_content_type('application/json');
+		if (!$this->session->userdata('is_logued_in')) {
+			$this->output->set_output(json_encode(array('ok' => false)));
+			return;
+		}
+		$this->Mlogin->renovarBearerSiCorresponde();
+		$exp = (int)$this->session->userdata('awl_bearer_expires_at');
+		$this->output->set_output(json_encode(array('ok' => true, 'vence_en' => $exp > 0 ? $exp - time() : null)));
 	}
 
 	/**

@@ -36,7 +36,7 @@
     <h1>Recintos</h1>
     <small id="caja"></small>
     <ol class="breadcrumb">
-      <li><a href="<?php echo base_url() ?>index.php/Dashboard"><i class="pe-7s-home"></i>Mantencion</a></li>
+      <li><a href="<?php echo base_url() ?>index.php/Dashboard"><i class="pe-7s-home"></i>Mesas</a></li>
       <li class="active">Recintos</li>
     </ol>
   </div>

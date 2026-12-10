@@ -17,7 +17,7 @@
     <div class="header-title">
         <h1>Apariencia de mesas</h1>
         <ol class="breadcrumb">
-            <li>Herramientas</li>
+            <li>Mesas</li>
             <li class="active">Apariencia de mesas</li>
         </ol>
     </div>

@@ -32,7 +32,7 @@
         <h1>Tipos de mesa</h1>
         <small>El tipo cambia el nombre con que la mesa sale en la Caja</small>
         <ol class="breadcrumb">
-            <li><a href="<?php echo base_url() ?>index.php/Dashboard"><i class="pe-7s-home"></i> Mantencion</a></li>
+            <li><a href="<?php echo base_url() ?>index.php/Dashboard"><i class="pe-7s-home"></i> Mesas</a></li>
             <li class="active">Tipos de mesa</li>
         </ol>
     </div>
@@ -53,7 +53,7 @@
                 </div>
                 <p class="tm-ayuda"><i class="fa fa-info-circle"></i>
                     Cada tipo tiene un texto que va antes del número de la mesa. Ej: el tipo <b>Delivery</b> con texto <b>D</b> hace que la mesa 1 salga como
-                    <b>Mesa D1</b>; sin texto sale como siempre, <b>Mesa 1</b>. El tipo de cada mesa se elige en <b>Herramientas &rsaquo; Mesas</b>.
+                    <b>Mesa D1</b>; sin texto sale como siempre, <b>Mesa 1</b>. El tipo de cada mesa se elige en <b>Mesas &rsaquo; Mesas</b>.
                     Si en el plano de la Caja le pusiste un nombre propio a la mesa, sale ese nombre. Haz clic en una fila para editarla.
                 </p>
                 <div class="table-responsive tm-tabla">

@@ -29,7 +29,6 @@ class Productos extends CI_Controller
 				$this->load->view('productos/modals.php');
 				$this->load->view('productos/jsOtros.php');
 				$this->load->view('productos/jsAgregados.php');
-				$this->load->view('productos/jsMensajesPorProducto.php');
 				$this->load->view('productos/jsPrecioVenta.php');
 				$this->load->view('productos/jsMenu.php');
 				$this->load->view('productos/jsReceta.php');
@@ -672,57 +671,9 @@ class Productos extends CI_Controller
 		}
 	}
 
-	public function obtenerMensajesDelProducto()
-	{
-		if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
-			echo json_encode(['error' => 'Sesión expirada']);
-			return;
-		}
-		$idProducto = $this->input->post('id_producto');
-		echo json_encode($this->Mproductos->obtenerMensajesDelProducto($idProducto));
-	}
 
-	public function grabarMsgProductos()
-	{
-		if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
-			echo json_encode(['error' => 'Sesión expirada']);
-			return;
-		}
-		$d = $this->input->post('prod');
-		// La pantalla de Productos no envía id_mensaje_producto (siempre es un mensaje nuevo)
-		$id = intval($d['id_mensaje_producto'] ?? 0);
-		$miData = array(
-			'id_producto' => $d['id_producto'],
-			'mensaje' => $d['mensaje'],
-			'vigente' => $d['vigente']
-		);
-		$r = $this->Mproductos->grabarMsgProductos($id, $miData);
-		echo json_encode($r);
-	}
 
-	public function HabilitarMensajeProducto()
-	{
-		if (strlen((string)$this->session->userdata('nombre_usuario')) > 0) {
-			$id = $this->input->post('data');
-			$miData = array(
-				'vigente' => 't'
-			);
-			$r = $this->Mproductos->HabilitarMensajeProducto($id, $miData);
-			echo $r;
-		}
-	}
 
-	public function DeshabilitarMensajeProducto()
-	{
-		if (strlen((string)$this->session->userdata('nombre_usuario')) > 0) {
-			$id = $this->input->post('data');
-			$miData = array(
-				'vigente' => 'f'
-			);
-			$r = $this->Mproductos->DeshabilitarMensajeProducto($id, $miData);
-			echo $r;
-		}
-	}
 
 	public function obtenerListadoMenu()
 	{

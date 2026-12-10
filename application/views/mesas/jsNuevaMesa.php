@@ -32,7 +32,7 @@
                                     <sup><a onclick="AbrirCrearTipoMesa('editar')">Nuevo</a></sup>
                                 </label>
                                 <select class="form-control input-sm" name="tipoMesa" id="tipoMesa"></select>
-                                <p class="help-block" style="font-size:12px;margin:4px 0 0">Así sale en la Caja: <b id="tipoMesaVista"></b>. Los tipos se crean en Mantención &rsaquo; Recintos &rsaquo; Tipos de mesa.</p>
+                                <p class="help-block" style="font-size:12px;margin:4px 0 0">Así sale en la Caja: <b id="tipoMesaVista"></b>. Los tipos se crean en Mesas &rsaquo; Tipos de mesa.</p>
                             </div>
                             <div class="col-md-12" id="divVigente" style="display:none;">
                                 <label for="vigente">VIGENTE *</label>
