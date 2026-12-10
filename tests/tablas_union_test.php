@@ -51,6 +51,9 @@ revisar('existen las tablas promo_producto_web y detalle_agregado_web',
 // v1.76.0: la unión de la promo vendida pasó a la columna id_detalle_promo_padre_web (antes la tabla detalle_promo_web)
 revisar('detalle_cotizacion y detalle_venta tienen la columna id_detalle_promo_padre_web',
 	(int)uno("SELECT count(*) FROM information_schema.columns WHERE table_name IN ('detalle_cotizacion','detalle_venta') AND column_name = 'id_detalle_promo_padre_web'") === 2);
+// v1.76.1: segunda parte, las tablas se borraron
+revisar('detalle_promo_web y detalle_promo_sushi_web ya no existen',
+	(int)uno("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name IN ('detalle_promo_web','detalle_promo_sushi_web')") === 0);
 revisar('ninguna promo sigue siendo menú', (int)uno("SELECT count(*) FROM producto WHERE es_promo_web IS TRUE AND (es_menu IS TRUE OR COALESCE(id_menu,0) > 0)") === 0);
 // v1.68.0: las promos ya no tienen unión con los menús ni dejan menús sobrantes
 // v1.73.0: la tabla promo_web se borró (segunda parte): ni ella ni su id_menu
