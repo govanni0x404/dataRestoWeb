@@ -729,7 +729,9 @@
                                     // la de la caja va aparte cuando es otra.
                                     $__idVista = sucursal_reporte($__dbSuc);
                                     $__sucMenu['nombre_vista'] = $__idVista > 0 ? nombre_sucursal_base($__dbSuc, $__idVista) : 'Todas las sucursales';
+                                    $__sucMenu['id_vista'] = (int)$__idVista;
                                     $__idCajaSuc = sucursal_caja_abierta($__dbSuc, (int)$this->session->userdata('id_usuario'));
+                                    $__sucMenu['id_caja'] = (int)$__idCajaSuc;
                                     $__sucMenu['nombre_caja'] = $__sucMenu['caja'] && $__idCajaSuc !== $__idVista ? nombre_sucursal_base($__dbSuc, $__idCajaSuc) : '';
                                     $__idSesSuc = (int)$this->session->userdata('id_sucursal');
                                     $__sucMenu['nombre_mia'] = $__sucMenu['caja'] ? nombre_sucursal_base($__dbSuc, $__idCajaSuc)
@@ -853,11 +855,13 @@
                             </style>
                             <?php if ($__sucMenu && $__sucMenu['puede']) :
                                 // v1.70.5 (pedido del usuario): la sucursal de trabajo se elige en una ventana, como Cambiar empresa
-                                $__opSuc = array(array(0, 'Mi sucursal (intranet)', $__sucMenu['caja'] ? 'La de tu caja abierta' . ($__sucMenu['nombre_mia'] !== '' ? ': ' . $__sucMenu['nombre_mia'] : '')
-                                    : 'La sucursal con que iniciaste sesión' . ($__sucMenu['nombre_mia'] !== '' ? ': ' . $__sucMenu['nombre_mia'] : ''), 'fa-home'));
-                                foreach ($__sucMenu['lista'] as $__idS => $__nomS) $__opSuc[] = array((int)$__idS, (string)$__nomS, '', '');
-                                if ($__sucMenu['todas']) $__opSuc[] = array(-1, 'Todas las sucursales', 'Sin filtrar: suma todas las sucursales', 'fa-th-large');
-                                $__elegidaSuc = $__sucMenu['elegida'] < 0 ? -1 : (int)$__sucMenu['elegida'];
+                                // v1.70.7 (pedido del usuario): solo las sucursales reales (sin "Mi sucursal (intranet)" ni "Todas las
+                                // sucursales"); "Actual" es la que se está viendo. La de la caja abierta lo dice debajo.
+                                $__opSuc = array();
+                                foreach ($__sucMenu['lista'] as $__idS => $__nomS) {
+                                    $__opSuc[] = array((int)$__idS, (string)$__nomS, $__sucMenu['caja'] && (int)$__idS === $__sucMenu['id_caja'] ? 'Aquí está tu caja abierta' : '', '');
+                                }
+                                $__elegidaSuc = (int)$__sucMenu['id_vista'];
                             ?>
                             <div class="modal fade ce-modal" id="modalSucursalTrabajo" tabindex="-1" role="dialog" aria-labelledby="stTitulo">
                                 <div class="modal-dialog" role="document">
