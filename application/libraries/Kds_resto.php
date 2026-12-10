@@ -785,14 +785,20 @@ class Kds_resto
 			? "(SELECT pm.nombre_producto FROM detalle_cotizacion h JOIN producto pm ON pm.id_producto = h.id_producto
 				WHERE d.es_detalle_menu IS TRUE AND h.id_detalle_cotizacion = d.id_menu
 				AND h.id_cotizacion = d.id_cotizacion AND h.es_menu IS TRUE)" : 'NULL';
-		$promoC = $conPromo ? "COALESCE((SELECT pp.nombre_producto FROM detalle_promo_web x JOIN producto pp ON pp.id_producto = x.id_producto_promo
-			WHERE x.id_detalle_cotizacion_producto = d.id_detalle_cotizacion LIMIT 1), $menuC, '')" : "COALESCE($menuC, '')";
+		// v1.76.0: la promo del producto está en la columna id_detalle_promo_padre_web de la misma fila (migración 20261213100000)
+		$porColumna = isset($c['detalle_cotizacion']['id_detalle_promo_padre_web'], $c['detalle_venta']['id_detalle_promo_padre_web']);
+		$promoC = $porColumna ? "COALESCE((SELECT pp.nombre_producto FROM detalle_cotizacion x JOIN producto pp ON pp.id_producto = x.id_producto
+			WHERE x.id_detalle_cotizacion = d.id_detalle_promo_padre_web AND d.es_detalle_promo_sushi_web IS NOT TRUE), $menuC, '')"
+			: ($conPromo ? "COALESCE((SELECT pp.nombre_producto FROM detalle_promo_web x JOIN producto pp ON pp.id_producto = x.id_producto_promo
+			WHERE x.id_detalle_cotizacion_producto = d.id_detalle_cotizacion LIMIT 1), $menuC, '')" : "COALESCE($menuC, '')");
 		// Venta directa: el menú es la fila «es_menu» anterior más cercana de la misma venta (se graban en orden: el menú y sus productos)
 		$menuV = isset($c['detalle_venta']['es_detalle_menu'], $c['detalle_venta']['es_menu'])
 			? "(SELECT pm.nombre_producto FROM detalle_venta mv JOIN producto pm ON pm.id_producto = mv.id_producto WHERE dv.es_detalle_menu IS TRUE
 				AND mv.id_venta = dv.id_venta AND mv.es_menu IS TRUE AND mv.id_detalle_venta < dv.id_detalle_venta ORDER BY mv.id_detalle_venta DESC LIMIT 1)" : 'NULL';
-		$promoV = $conPromo ? "COALESCE((SELECT pp.nombre_producto FROM detalle_promo_web x JOIN producto pp ON pp.id_producto = x.id_producto_promo
-			WHERE x.id_detalle_venta_producto = dv.id_detalle_venta LIMIT 1), $menuV, '')" : "COALESCE($menuV, '')";
+		$promoV = $porColumna ? "COALESCE((SELECT pp.nombre_producto FROM detalle_venta x JOIN producto pp ON pp.id_producto = x.id_producto
+			WHERE x.id_detalle_venta = dv.id_detalle_promo_padre_web AND dv.es_detalle_promo_sushi_web IS NOT TRUE), $menuV, '')"
+			: ($conPromo ? "COALESCE((SELECT pp.nombre_producto FROM detalle_promo_web x JOIN producto pp ON pp.id_producto = x.id_producto_promo
+			WHERE x.id_detalle_venta_producto = dv.id_detalle_venta LIMIT 1), $menuV, '')" : "COALESCE($menuV, '')");
 		$envioC = $this->epochSql($db, 'detalle_cotizacion', 'fecha_hora_impresion', 'd');
 		$envioV = $this->epochSql($db, 'venta', 'fecha_transaccion', 'v');
 

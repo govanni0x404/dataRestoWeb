@@ -46,8 +46,11 @@ function postJson($url, $datos)
 $aut = getenv('PRUEBA_CLAVE_ADMIN') ?: '';
 
 echo "Base:\n";
-revisar('existen las tablas promo_producto_web, detalle_promo_web y detalle_agregado_web',
-	(int)uno("SELECT count(*) FROM information_schema.tables WHERE table_name IN ('promo_producto_web','detalle_promo_web','detalle_agregado_web')") === 3);
+revisar('existen las tablas promo_producto_web y detalle_agregado_web',
+	(int)uno("SELECT count(*) FROM information_schema.tables WHERE table_name IN ('promo_producto_web','detalle_agregado_web')") === 2);
+// v1.76.0: la unión de la promo vendida pasó a la columna id_detalle_promo_padre_web (antes la tabla detalle_promo_web)
+revisar('detalle_cotizacion y detalle_venta tienen la columna id_detalle_promo_padre_web',
+	(int)uno("SELECT count(*) FROM information_schema.columns WHERE table_name IN ('detalle_cotizacion','detalle_venta') AND column_name = 'id_detalle_promo_padre_web'") === 2);
 revisar('ninguna promo sigue siendo menú', (int)uno("SELECT count(*) FROM producto WHERE es_promo_web IS TRUE AND (es_menu IS TRUE OR COALESCE(id_menu,0) > 0)") === 0);
 // v1.68.0: las promos ya no tienen unión con los menús ni dejan menús sobrantes
 // v1.73.0: la tabla promo_web se borró (segunda parte): ni ella ni su id_menu
@@ -164,17 +167,17 @@ revisar('con 1 solo agregado no se anota nada (queda como antes)', (int)uno("SEL
 revisar('los agregados no usan las columnas del menú (id_detalle_menu_web)', $hijoAg['col'] === 0 && $hijo0['col'] === 0);
 $promoFila = null; $promoElige = null;
 foreach ($fs as $f) { if ($f['prod'] === $idFija) $promoFila = $f; if ($f['prod'] === $idElige) $promoElige = $f; }
-$pr = sql("SELECT id_detalle_cotizacion, id_detalle_cotizacion_producto, id_producto, cantidad, COALESCE(mensaje,'') FROM detalle_promo_web
-	WHERE id_detalle_cotizacion IN (" . (int)$promoFila['id'] . ", " . (int)$promoElige['id'] . ") ORDER BY id_detalle_promo_web");
+$pr = sql("SELECT id_detalle_promo_padre_web, id_detalle_cotizacion, id_producto, cantidad, COALESCE(mensaje,'') FROM detalle_cotizacion
+	WHERE id_detalle_promo_padre_web IN (" . (int)$promoFila['id'] . ", " . (int)$promoElige['id'] . ") ORDER BY id_detalle_cotizacion");
 $deFija = array_values(array_filter($pr, function ($x) use ($promoFila) { return (int)$x[0] === $promoFila['id']; }));
 $deElige = array_values(array_filter($pr, function ($x) use ($promoElige) { return (int)$x[0] === $promoElige['id']; }));
-revisar('detalle_promo_web: la promo fija con sus 2 productos (1 y 2) y la "elige" con los 2 elegidos y el comentario',
+revisar('id_detalle_promo_padre_web: la promo fija con sus 2 productos (1 y 2) y la "elige" con los 2 elegidos y el comentario',
 	count($deFija) === 2 && (float)$deFija[1][3] === 2.0 && count($deElige) === 2 && $deElige[0][4] === 'sin cebolla', json_encode($pr));
-$colPromo = (int)uno("SELECT count(*) FROM detalle_cotizacion WHERE id_detalle_cotizacion IN (SELECT id_detalle_cotizacion_producto FROM detalle_promo_web) AND id_cotizacion = $cot AND COALESCE(id_detalle_menu_web,0) > 0");
+$colPromo = (int)uno("SELECT count(*) FROM detalle_cotizacion WHERE COALESCE(id_detalle_promo_padre_web,0) > 0 AND id_cotizacion = $cot AND COALESCE(id_detalle_menu_web,0) > 0");
 revisar('los productos de la promo ya no usan la columna id_detalle_menu_web', $colPromo === 0);
 // v1.45.0: la promo con sus propias marcas, no las del menú
 $mc = uno("SELECT sum((es_promo_web IS TRUE)::int) || ',' || sum((es_detalle_promo_web IS TRUE)::int) || ',' || sum((es_menu IS TRUE OR es_detalle_menu IS TRUE)::int)
-	FROM detalle_cotizacion WHERE id_cotizacion = $cot AND (id_producto IN ($idFija, $idElige) OR id_detalle_cotizacion IN (SELECT id_detalle_cotizacion_producto FROM detalle_promo_web))");
+	FROM detalle_cotizacion WHERE id_cotizacion = $cot AND (id_producto IN ($idFija, $idElige) OR COALESCE(id_detalle_promo_padre_web,0) > 0)");
 revisar('en el pedido: 2 filas es_promo_web, 4 es_detalle_promo_web y ninguna con es_menu / es_detalle_menu (el menú queda solo para el menú)', $mc === '2,4,0', "marcas $mc");
 
 list(, $b) = pedir(BASE . '/Caja/detalleMesa?id_mesa=' . $mesa);
@@ -216,7 +219,7 @@ list($c, $r, $b) = postJson(BASE . '/Caja/vender', array('id_mesa' => $mesa, 'pa
 revisar('cobrar la mesa completa', $c === 200 && !empty($r['id_venta']), "código $c: " . substr($b, 0, 300));
 $idVenta = (int)($r['id_venta'] ?? 0);
 $agV = (int)uno("SELECT count(*) FROM detalle_agregado_web WHERE id_venta = $idVenta");
-$prV = (int)uno("SELECT count(*) FROM detalle_promo_web WHERE id_venta = $idVenta");
+$prV = (int)uno("SELECT count(*) FROM detalle_venta h JOIN detalle_venta p ON p.id_detalle_venta = h.id_detalle_promo_padre_web AND p.id_venta = h.id_venta AND p.es_promo_web IS TRUE WHERE h.id_venta = $idVenta");
 $okV = (int)uno("SELECT count(*) FROM detalle_agregado_web a JOIN detalle_venta dv ON dv.id_detalle_venta = a.id_detalle_venta_agregado WHERE a.id_venta = $idVenta AND dv.id_venta = $idVenta");
 $flagsV = uno("SELECT (sum((es_con_agregados_web IS TRUE)::int))::text || ',' || (sum((es_agregado_web IS TRUE)::int))::text FROM detalle_venta WHERE id_venta = $idVenta");
 revisar('la venta cobrada también queda anotada: 2 agregados y 4 productos de promos, apuntando a sus filas de detalle_venta, con sus marcas',
@@ -237,7 +240,7 @@ $bol = pedir(BASE . '/Caja/ticket/' . $idV2, null, false)[1];
 revisar('en la boleta los agregados salen debajo del producto con "+"', mb_substr_count(html_entity_decode(strip_tags($bol)), '+ ') >= 3);
 revisar('quedan anotados 3 agregados (orden 1, 2 y 3) y 1 producto de la promo con cantidad 2',
 	uno("SELECT string_agg(orden::text, ',' ORDER BY orden) FROM detalle_agregado_web WHERE id_venta = $idV2") === '1,2,3'
-	&& uno("SELECT string_agg(cantidad::int::text, ',') FROM detalle_promo_web WHERE id_venta = $idV2") === '2');
+	&& uno("SELECT string_agg(cantidad::int::text, ',') FROM detalle_venta WHERE id_venta = $idV2 AND id_detalle_promo_padre_web > 0") === '2');
 $mv2 = uno("SELECT sum((es_promo_web IS TRUE)::int) || ',' || sum((es_detalle_promo_web IS TRUE)::int) || ',' || sum((es_menu IS TRUE OR es_detalle_menu IS TRUE)::int) FROM detalle_venta WHERE id_venta = $idV2");
 revisar('venta directa: la promo con es_promo_web / es_detalle_promo_web, sin las marcas del menú', $mv2 === '1,1,0', "marcas $mv2");
 revisar('en la boleta el producto de la promo sale debajo con "+"', mb_strpos(html_entity_decode(strip_tags($bol)), '+ ' . $op[2]['nombre']) !== false || mb_substr_count(html_entity_decode(strip_tags($bol)), '+ ') >= 4);

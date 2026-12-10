@@ -5151,14 +5151,27 @@ class Mcaja extends CI_Model
 		return $m;
 	}
 
+	/**
+	 * v1.76.0 (pedido del usuario: "detalle_promo_web repite datos de detalle_cotizacion, sería bueno sacarla", migración
+	 * 20261213100000): el producto de una promo (normal o de sushi) apunta a la fila de su promo con la columna
+	 * id_detalle_promo_padre_web de su misma tabla. Sin la columna (migración pendiente) sigue con las tablas de antes.
+	 */
+	private function conPromoPadre($db, $tabla)
+	{
+		$c = $this->columnas($db, array($tabla));
+		return isset($c[$tabla]['id_detalle_promo_padre_web']);
+	}
+
 	private function anotarUniones($db, $lineas, $ids, $idVenta = 0)
 	{
-		$t = $this->columnas($db, array('detalle_agregado_web', 'detalle_promo_web', 'detalle_promo_sushi_web'));
-		if (!$t) return;
 		$venta = $idVenta > 0;
+		$tablaFila = $venta ? 'detalle_venta' : 'detalle_cotizacion';
+		$porColumna = $this->conPromoPadre($db, $tablaFila);   // v1.76.0
+		$t = $this->columnas($db, array('detalle_agregado_web', 'detalle_promo_web', 'detalle_promo_sushi_web'));
+		if (!$t && !$porColumna) return;
 		// v1.45.0: la fila del hijo quedó con las marcas propias de la promo de sushi solo si la tabla del pedido/venta las tiene
 		$colsFila = $this->columnas($db, array($venta ? 'detalle_venta' : 'detalle_cotizacion'));
-		$sushiPorTabla = isset($t['detalle_promo_sushi_web']) && isset($colsFila[$venta ? 'detalle_venta' : 'detalle_cotizacion']['es_promo_sushi_web']);
+		$sushiPorTabla = ($porColumna || isset($t['detalle_promo_sushi_web'])) && isset($colsFila[$tablaFila]['es_promo_sushi_web']);
 		$pos = array();
 		foreach ($lineas as $i => $l) if (!empty($l['id_detalle'])) $pos[(int)$l['id_detalle']] = $i;
 		$padreDe = function ($l) use ($pos) {
@@ -5181,11 +5194,16 @@ class Mcaja extends CI_Model
 					if ($pi !== null && !empty($ids[$pi])) $agregado($ids[$pi], $ids[$i], $l['id_producto'], $l['agregado_de']);
 				}
 			}
-			$tablaPromo = isset($t['detalle_promo_web']) && !empty($l['promo']) ? 'detalle_promo_web'
+			$tablaPromo = ($porColumna || isset($t['detalle_promo_web'])) && !empty($l['promo']) ? 'detalle_promo_web'
 				: ($sushiPorTabla && !empty($l['promo_sushi']) ? 'detalle_promo_sushi_web' : '');   // v1.45.0
 			if ($tablaPromo !== '' && !empty($l['es_detalle_menu'])) {
 				$pi = $padreDe($l);
 				if ($pi === null || empty($ids[$pi])) continue;
+				if ($porColumna) {   // v1.76.0: en la misma fila del producto
+					$this->q($db, 'UPDATE ' . $tablaFila . ' SET id_detalle_promo_padre_web = ? WHERE ' . ($venta ? 'id_detalle_venta' : 'id_detalle_cotizacion') . ' = ?',
+						array((int)$ids[$pi], (int)$ids[$i]));
+					continue;
+				}
 				$this->q($db, 'INSERT INTO ' . $tablaPromo . ' (' . ($venta ? 'id_venta, id_detalle_venta, id_detalle_venta_producto' : 'id_detalle_cotizacion, id_detalle_cotizacion_producto')
 					. ', id_producto_promo, id_producto, cantidad, mensaje) VALUES (' . ($venta ? '?, ' : '') . '?, ?, ?, ?, ?, ?)',
 					array_merge($venta ? array((int)$idVenta) : array(), array((int)$ids[$pi], (int)$ids[$i],
@@ -5201,8 +5219,9 @@ class Mcaja extends CI_Model
 	 */
 	private function copiarUniones($db, $sel, $nuevos)
 	{
+		$porColumna = $this->conPromoPadre($db, 'detalle_cotizacion');   // v1.76.0
 		$t = $this->columnas($db, array('detalle_agregado_web', 'detalle_promo_web', 'detalle_promo_sushi_web'));
-		if (!$t) return;
+		if (!$t && !$porColumna) return;
 		foreach ($sel as $l) {
 			$viejo = (int)$l['id_detalle'];
 			$nuevo = isset($nuevos[$viejo]) ? (int)$nuevos[$viejo] : $viejo;
@@ -5221,9 +5240,13 @@ class Mcaja extends CI_Model
 				}
 			}
 			// v1.45.0: la promo de sushi, en su tabla (solo las filas que ya se unieron por tabla: 'sushi_tabla')
-			$tablaPromo = isset($t['detalle_promo_web']) && !empty($l['promo']) ? 'detalle_promo_web'
-				: (isset($t['detalle_promo_sushi_web']) && !empty($l['sushi_tabla']) ? 'detalle_promo_sushi_web' : '');
+			$tablaPromo = ($porColumna || isset($t['detalle_promo_web'])) && !empty($l['promo']) ? 'detalle_promo_web'
+				: (($porColumna || isset($t['detalle_promo_sushi_web'])) && !empty($l['sushi_tabla']) ? 'detalle_promo_sushi_web' : '');
 			if ($tablaPromo !== '' && !empty($l['es_detalle_menu']) && $padreViejo && ($nuevo !== $viejo || $padreNuevo !== $padreViejo)) {
+				if ($porColumna) {   // v1.76.0: la copia (o la fila movida) apunta a la copia de su promo
+					$this->q($db, 'UPDATE detalle_cotizacion SET id_detalle_promo_padre_web = ? WHERE id_detalle_cotizacion = ?', array($padreNuevo, $nuevo));
+					continue;
+				}
 				$this->q($db, 'INSERT INTO ' . $tablaPromo . ' (id_detalle_cotizacion, id_detalle_cotizacion_producto, id_producto_promo, id_producto, cantidad, mensaje)
 					SELECT ?, ?, id_producto_promo, id_producto, ?, mensaje FROM ' . $tablaPromo . ' WHERE id_detalle_cotizacion_producto = ? LIMIT 1',
 					array($padreNuevo, $nuevo, (float)$l['cantidad'], $viejo));
@@ -5247,7 +5270,9 @@ class Mcaja extends CI_Model
 			. (isset($cd['es_promo_web']) ? '(d.es_promo_web IS TRUE)' : 'false') . ' AS promo_padre, '
 			. (isset($cd['es_detalle_promo_web']) ? '(d.es_detalle_promo_web IS TRUE)' : 'false') . ' AS promo_hijo, '
 			. (isset($cd['es_promo_sushi_web']) ? '(d.es_promo_sushi_web IS TRUE)' : 'false') . ' AS sushi_padre, '
-			. (isset($cd['es_detalle_promo_sushi_web']) ? '(d.es_detalle_promo_sushi_web IS TRUE)' : 'false') . ' AS sushi_hijo, ';
+			. (isset($cd['es_detalle_promo_sushi_web']) ? '(d.es_detalle_promo_sushi_web IS TRUE)' : 'false') . ' AS sushi_hijo, '
+			// v1.76.0: la fila de la promo a la que pertenece el producto (antes en detalle_promo_web / detalle_promo_sushi_web)
+			. (isset($cd['id_detalle_promo_padre_web']) ? 'COALESCE(d.id_detalle_promo_padre_web, 0)' : '0') . ' AS promo_de, ';
 		$stockComanda = $conStock && isset($cd['stock_comanda_web']) ? 'd.stock_comanda_web' : 'NULL';
 		$rows = $this->q($db, "SELECT $selMenu $stockComanda AS stock_comanda_web,
 				d.id_detalle_cotizacion, d.id_producto, COALESCE(p.nombre_producto, 'Producto ' || d.id_producto) AS nombre,
@@ -5272,6 +5297,22 @@ class Mcaja extends CI_Model
 		$agHijo = array(); $agPrimeros = array(); $prHijo = array(); $prPadre = array(); $suHijo = array();
 		$tu = $this->columnas($db, array('detalle_agregado_web', 'detalle_promo_web', 'detalle_promo_sushi_web'));
 		$idsPedido = array_keys($vigentes);
+		if (isset($cd['id_detalle_promo_padre_web'])) {
+			// v1.76.0: la unión está en la misma fila; normal o de sushi según su marca (o la de su promo)
+			$productoDe = array(); $sushiPadres = array();
+			foreach ($rows as $r) {
+				$productoDe[(int)$r->id_detalle_cotizacion] = (int)$r->id_producto;
+				if ($si($r->sushi_padre)) $sushiPadres[(int)$r->id_detalle_cotizacion] = true;
+			}
+			foreach ($rows as $r) {
+				$padre = (int)$r->promo_de;
+				if ($padre <= 0) continue;
+				$u = array('padre' => $padre, 'id_producto_promo' => isset($productoDe[$padre]) ? $productoDe[$padre] : 0);
+				if ($si($r->sushi_hijo) || isset($sushiPadres[$padre])) $suHijo[(int)$r->id_detalle_cotizacion] = $u;
+				else { $prHijo[(int)$r->id_detalle_cotizacion] = $u; $prPadre[$padre] = true; }
+			}
+			unset($tu['detalle_promo_web'], $tu['detalle_promo_sushi_web']);   // ya no se leen las tablas
+		}
 		if ($idsPedido && isset($tu['detalle_agregado_web'])) {
 			foreach ($this->q($db, 'SELECT id_detalle_cotizacion AS padre, id_detalle_cotizacion_agregado AS hijo, id_producto, orden, COALESCE(mensaje, \'\') AS mensaje, valor
 					FROM detalle_agregado_web WHERE id_detalle_cotizacion_agregado IN ? OR (id_detalle_cotizacion IN ? AND id_detalle_cotizacion_agregado IS NULL)
@@ -5759,7 +5800,8 @@ class Mcaja extends CI_Model
 	private function insertarLineasPedido($db, $cols, $idCot, $lineas, $consumos, $idUsuario, $ahora, $destinos, $desdeApp)
 	{
 		$idsMenu = array();   // v1.24.0: índice de la línea del menú => su id_detalle_cotizacion
-		$conTablasUnion = (bool)$this->columnas($db, array('detalle_agregado_web', 'detalle_promo_web'));   // v1.41.0
+		$conTablasUnion = (bool)$this->columnas($db, array('detalle_agregado_web', 'detalle_promo_web'))   // v1.41.0
+			|| $this->conPromoPadre($db, 'detalle_cotizacion');   // v1.76.0: la promo, en la columna de la fila
 		foreach ($lineas as $iLin => $l) {
 			$sushiPorTabla = !empty($l['promo_sushi']) && isset($cols['detalle_cotizacion']['es_promo_sushi_web']);   // v1.45.0
 			// v1.61.8 (pedido del usuario, como el POS de escritorio): en un MENÚ, id_menu es el id_detalle_cotizacion de la
