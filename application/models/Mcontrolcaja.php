@@ -201,7 +201,7 @@ class Mcontrolcaja extends CI_Model
 				'turno' => $f->turno ? array('id_caja' => (int)$f->turno, 'usuario' => $f->turno_usuario, 'desde' => $f->turno_desde) : null,
 			);
 		}
-		return array('cajas' => $cajas, 'listas' => $this->listas(), 'bodegas' => $this->bodegas($idSucursal), 'lista_publica' => $this->listaPublica(),
+		return array('cajas' => $cajas, 'listas' => $this->listas(), 'bodegas' => $this->bodegas($idSucursal), 'lista_publica' => $this->listaPublica(), 'id_lista_publica' => $this->idListaPublica(),
 			'pago_electronico' => $conPago, 'maquinas_pago' => $this->Mpagoelectronico->opciones());
 	}
 
@@ -305,6 +305,15 @@ class Mcontrolcaja extends CI_Model
 	}
 
 	/** Nombre de la lista pública de Configuraciones (la que usa una caja sin lista propia). */
+	/** v1.72.1: id de la lista pública (para no mostrarla dos veces en Lista de precios). 0 si no se sabe. */
+	private function idListaPublica()
+	{
+		$c = $this->q("SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'configuracion' AND column_name = 'id_lpreciopublico'")->row();
+		$r = $c ? $this->q('SELECT l.id_lprecio FROM configuracion cf JOIN lprecio l ON l.id_lprecio = cf.id_lpreciopublico LIMIT 1')->row() : null;
+		if (!$r) $r = $this->q('SELECT id_lprecio FROM lprecio ORDER BY id_lprecio LIMIT 1')->row();
+		return $r ? (int)$r->id_lprecio : 0;
+	}
+
 	private function listaPublica()
 	{
 		$c = $this->q("SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'configuracion' AND column_name = 'id_lpreciopublico'")->row();

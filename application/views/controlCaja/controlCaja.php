@@ -5,13 +5,25 @@
     .cc-panel .cc-acciones .btn i { color: inherit; margin-right: 4px; }
     .cc-ayuda { margin: 0; padding: 12px 18px 0; font-size: 13px; color: var(--t-texto-tenue); }
     .cc-ayuda i { margin-right: 4px; }
-    .cc-tabla { padding: 12px 18px 18px; margin: 0; border: 0; }
-    .cc-tabla table { width: 100%; margin: 0; }
-    .cc-tabla th { font-size: 12px; text-transform: uppercase; letter-spacing: .3px; color: var(--t-texto-suave); white-space: nowrap; }
-    .cc-tabla td { vertical-align: middle !important; }
-    .cc-tabla select.form-control { min-width: 170px; height: 34px; padding: 4px 8px; }
-    .cc-tabla tr.cc-no-vigente td { color: var(--t-texto-tenue); background: var(--t-fondo-alt); }
-    .cc-tabla tr.cc-guardando { opacity: .6; }
+    /* v1.72.1: tarjetas por caja (antes una tabla muy ancha) */
+    .cc-cajas { padding: 14px 18px 18px; }
+    #cuerpoControlCaja { display: grid; gap: 14px; }
+    .cc-caja { border: 1px solid var(--t-borde); border-radius: 14px; background: #fff; overflow: hidden; transition: opacity .15s; }
+    .cc-caja.cc-no-vigente { background: var(--t-fondo-alt); }
+    .cc-caja.cc-no-vigente .cc-nombre { color: var(--t-texto-tenue); }
+    .cc-caja.cc-guardando { opacity: .6; }
+    .cc-caja-cab { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--t-borde); background: var(--t-fondo-alt); flex-wrap: wrap; }
+    .cc-num { flex: 0 0 auto; min-width: 42px; height: 42px; padding: 0 8px; border-radius: 12px; background: var(--t-primario-suave); color: var(--t-primario-osc);
+        border: 1px solid var(--t-primario-borde); font-size: 18px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+    .cc-caja-tit { flex: 1 1 200px; min-width: 0; }
+    .cc-caja-tit .cc-nombre { font-size: 15px; }
+    .cc-caja-estado { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .cc-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 16px; padding: 14px 16px 16px; }
+    .cc-campo label { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .3px; color: var(--t-texto-suave); margin-bottom: 5px; font-weight: 700; }
+    .cc-campo select.form-control { width: 100%; height: 36px; padding: 4px 8px; }
+    .cc-campo label.cc-switch { display: flex; height: 36px; padding: 0 10px; border: 1px solid var(--t-borde); border-radius: 6px; width: 100%; margin: 0;
+        text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 400; color: var(--t-texto-fuerte); }
+    .cc-campo .cc-ayuda-campo { display: block; margin-top: 4px; font-size: 11.5px; color: var(--t-texto-tenue); }
     .cc-nombre { font-weight: 600; color: var(--t-texto-fuerte); }
     .cc-sub { display: block; font-size: 12px; color: var(--t-texto-tenue); }
     .cc-chip { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
@@ -30,7 +42,7 @@
     .cc-sin-pago .cc-col-pago { display: none; }   /* sin la migración del pago electrónico */
     @media (max-width: 767px) {
         .cc-panel .cc-acciones, .cc-panel .cc-acciones .btn { width: 100%; }
-        .cc-tabla { padding: 10px; }
+        .cc-cajas { padding: 10px; }
     }
 </style>
 <div class="content-header">
@@ -76,26 +88,11 @@
                     los cambios se guardan al instante. Al abrir la Caja, el cajero elige una de las cajas vigentes y se usan su lista y su bodega.
                     En <b>Pago electrónico</b> se elige la máquina POS de la caja (menú Pago electrónico): con una máquina, la Caja cobra las tarjetas en ella.
                 </p>
-                <div class="table-responsive cc-tabla">
-                    <table class="table table-hover" id="tablaControlCaja">
-                        <thead>
-                            <tr>
-                                <th class="text-center">Caja N°</th>
-                                <th>Nombre</th>
-                                <th>Terminal</th>
-                                <th class="text-center cc-col-sucursal">Sucursal</th>
-                                <th>Lista de precios</th>
-                                <th>Bodega</th>
-                                <th class="text-center">Cambiar lista en caja</th>
-                                <th class="cc-col-pago">Pago electrónico</th>
-                                <th class="text-center">Vigente</th>
-                                <th>En uso</th>
-                            </tr>
-                        </thead>
-                        <tbody id="cuerpoControlCaja">
-                            <tr><td colspan="10" class="cc-vacio"><i class="fa fa-spinner fa-spin"></i> Cargando…</td></tr>
-                        </tbody>
-                    </table>
+                <!-- v1.72.1 (pedido del usuario: ordenar el diseño): una tarjeta por caja, con sus ajustes en una grilla -->
+                <div class="cc-cajas" id="tablaControlCaja">
+                    <div id="cuerpoControlCaja">
+                        <div class="cc-vacio"><i class="fa fa-spinner fa-spin"></i> Cargando…</div>
+                    </div>
                 </div>
                 <div class="cc-pie" id="pieControlCaja"></div>
             </div>

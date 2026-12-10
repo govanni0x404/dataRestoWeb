@@ -3,6 +3,20 @@
 			return get('estado').done(function (r) {
 				resumen = r.caja;
 				$('body').toggleClass('caja-sin-abrir', !resumen);   // fondo con foto mientras se pide abrir la caja
+				// v1.72.0: la caja abierta es de otra sucursal que la elegida en el menú: no se usa aquí
+				$('#panelOtraSucursal').hide();
+				if (!resumen && r.otra_sucursal) {
+					var os = r.otra_sucursal;
+					$('#panelCaja, #panelApertura').hide();
+					$('#textoOtraSucursal').html('Estás trabajando en <b>' + esc(os.sucursal_elegida) + '</b>, pero tu caja abierta (N° ' + os.id_caja
+						+ ') es de <b>' + esc(os.sucursal_caja) + '</b>.');
+					$('#pasoOtraSucursal1').text('Para seguir vendiendo con esa caja, cambia a ' + os.sucursal_caja + '.');
+					$('#pasoOtraSucursal2').text('Para abrir una caja en ' + os.sucursal_elegida + ', primero cierra la caja N° ' + os.id_caja + ' desde ' + os.sucursal_caja + '.');
+					$('#btnIrSucursalCaja').data('id', os.id_sucursal_caja).prop('disabled', false).find('span').text('Ir a ' + os.sucursal_caja);
+					$('#errorOtraSucursal').prop('hidden', true);
+					$('#panelOtraSucursal').show();
+					return;
+				}
 				if (!resumen) {
 					$('#panelCaja').hide();
 					$('#panelApertura').show();
@@ -11,7 +25,7 @@
 					$('#ayudaFondo').toggle(sugerido !== null && sugerido !== undefined);
 					pintarApertura(r);
 					cargarDteResumen();   // v1.61.1: avisa si quedaron documentos sin folio en cajas cerradas
-					if ($('#cboControlCaja').is(':visible') && !$('#cboControlCaja').val()) $('#cboControlCaja').focus();
+					if ($('#grupoControlCaja').is(':visible') && !$('#cboControlCaja').val()) $('#tarjetasControlCaja .ap-tarjeta').first().focus();
 					else $('#fondoInicial').focus();
 					return;
 				}
@@ -31,6 +45,20 @@
 				cargarDteResumen();   // v1.61.1: indicador de documentos pendientes de envío al SII
 			});
 		}
+
+		// v1.72.0: "Ir a <sucursal de la caja>": cambia la sucursal de trabajo (como el menú del usuario) y recarga
+		$('#btnIrSucursalCaja').on('click', function () {
+			var $b = $(this).prop('disabled', true);
+			$.ajax({ url: '<?php echo base_url() ?>index.php/SucursalTrabajo/elegir', type: 'POST', dataType: 'json', data: { id_sucursal: $b.data('id') } })
+				.done(function () {
+					try { sessionStorage.setItem('restoWeb.sucursalCambiada', $b.find('span').text().replace(/^Ir a /, '')); } catch (e) {}
+					location.reload();
+				})
+				.fail(function (x) {
+					$b.prop('disabled', false);
+					$('#errorOtraSucursal').text((x.responseJSON && (x.responseJSON.error || x.responseJSON.mensaje)) || 'No se pudo cambiar la sucursal').prop('hidden', false);
+				});
+		});
 
 		// Herramientas > Control de cajas: al abrir se elige empresa, sucursal y una de sus cajas que no esté en uso
 		// (12-11-2026). Sin cajas en Control de cajas se abre como antes.
@@ -62,18 +90,46 @@
 			var $s = $('#cboSucursalApertura').empty();
 			if (emp && emp.sucursales.length) {
 				$.each(emp.sucursales, function (i, x) {
-					$s.append($('<option>').val(x.id).text(x.nombre + (x.direccion ? ' · ' + x.direccion : '') + (x.comuna ? ', ' + x.comuna : '')));
+					$s.append($('<option>').val(x.id).text(x.nombre + (x.direccion ? ' · ' + x.direccion : '') + (x.comuna ? ', ' + x.comuna : ''))
+						.attr('data-t', x.nombre).attr('data-d', (x.direccion || '') + (x.comuna ? (x.direccion ? ', ' : '') + x.comuna : '')));
 				});
 				$s.val(String(apertura.id_sucursal)).prop('disabled', false);
 			} else {
 				$s.append($('<option>').val('').text('Sin sucursales (Herramientas > Control de cajas)')).prop('disabled', true);
 			}
+			pintarTarjetasApertura($s, $('#tarjetasSucursalApertura'), 'fa-map-marker');
+		}
+		// v1.72.1 (pedido del usuario: "se ve muy desordenado"): sucursal y caja se eligen tocando tarjetas en vez de una
+		// lista desplegable. La lista sigue (oculta) y manda: la tarjeta solo cambia su valor y avisa con change.
+		function pintarTarjetasApertura($sel, $cont, icono) {
+			var opciones = $sel.find('option').filter(function () { return this.value !== ''; });
+			$cont.empty();
+			if (!opciones.length) {
+				$cont.append($('<div class="ap-vacio">').text($sel.find('option').first().text() || 'Sin opciones'));
+				return;
+			}
+			opciones.each(function () {
+				var o = this, sel = $sel.val() === o.value;
+				var $b = $('<button type="button" class="ap-tarjeta">').toggleClass('activa', sel).attr('aria-pressed', sel ? 'true' : 'false')
+					.append($('<i class="fa ' + icono + ' ap-ico" aria-hidden="true">'))
+					.append($('<span class="ap-txt">').append($('<b>').text($(o).attr('data-t') || $(o).text()))
+						.append($(o).attr('data-d') ? $('<small>').text($(o).attr('data-d')) : null))
+					.append($('<i class="fa fa-check-circle ap-ok" aria-hidden="true">'));
+				$b.on('click', function () {
+					if ($sel.prop('disabled') || $sel.val() === o.value) return;
+					$cont.find('.ap-tarjeta').removeClass('activa').attr('aria-pressed', 'false');
+					$b.addClass('activa').attr('aria-pressed', 'true');
+					$sel.val(o.value).trigger('change');
+				});
+				$cont.append($b);
+			});
 		}
 		function cargarCajasApertura(idSucursal) {
 			$('#cboControlCaja').prop('disabled', true);
+			$('#tarjetasControlCaja').addClass('cargando');
 			get('cajasParaAbrir', { id_sucursal: idSucursal || 0 }).done(function (r) {
 				pintarApertura(r);
-			}).always(function () { $('#cboControlCaja').prop('disabled', false); });
+			}).always(function () { $('#cboControlCaja').prop('disabled', false); $('#tarjetasControlCaja').removeClass('cargando'); });
 		}
 		$('#cboEmpresaApertura').on('change', function () {
 			var id = Number($(this).val());
@@ -102,6 +158,7 @@
 			if (!cajas.length) {
 				$s.append($('<option>').val('').text(apertura.sin_caja_local ? 'Sin caja (modo local, solo para probar)'
 					: (apertura.id_sucursal ? 'No hay cajas libres en esta sucursal' : 'Elige la sucursal')));
+				pintarTarjetasApertura($s, $('#tarjetasControlCaja'), 'fa-desktop');
 				infoCajaControl();
 				return;
 			}
@@ -110,9 +167,11 @@
 			var elegir = $.grep(cajas, function (c) { return c.id === ultima; })[0] || (cajas.length === 1 ? cajas[0] : null);
 			$s.append($('<option>').val('').text(apertura.sin_caja_local ? 'Sin caja (modo local, solo para probar)' : '— Elige la caja —'));
 			$.each(cajas, function (i, c) {
-				$s.append($('<option>').val(c.id).text((c.nombre || 'Caja ' + c.caja_n) + (c.terminal ? ' · ' + c.terminal : '')));
+				$s.append($('<option>').val(c.id).text((c.nombre || 'Caja ' + c.caja_n) + (c.terminal ? ' · ' + c.terminal : ''))
+					.attr('data-t', c.nombre || 'Caja ' + c.caja_n).attr('data-d', c.terminal ? 'Terminal ' + c.terminal : ''));
 			});
 			$s.val(elegir ? String(elegir.id) : '');
+			pintarTarjetasApertura($s, $('#tarjetasControlCaja'), 'fa-desktop');
 			infoCajaControl();
 		}
 		function infoCajaControl() {

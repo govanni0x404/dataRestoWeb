@@ -94,12 +94,8 @@ class Mcaja extends CI_Model
 		$colPedir = isset($tiene['producto']['pedir_cantidad_en_venta']) ? '(p.pedir_cantidad_en_venta IS TRUE)' : 'false';
 		// Favoritos marcados en la Carta (migración 20261110190000); sin la columna no hay favoritos
 		$colFavorito = isset($tiene['producto']['favorito']) ? '(p.favorito IS TRUE)' : 'false';
-		// v1.69.0: las promos (normales y de sushi) tienen su propio "Favorito en la Caja" (migración 20261209180000)
-		$tp = $this->columnas($db, array('promo_web', 'promo_sushi_web'));
-		$favPromo = array();
-		if (isset($tp['promo_web']['favorito_web'])) $favPromo[] = 'EXISTS (SELECT 1 FROM promo_web fw WHERE fw.id_producto = p.id_producto AND fw.favorito_web IS TRUE)';
-		if (isset($tp['promo_sushi_web']['favorito_web'])) $favPromo[] = 'EXISTS (SELECT 1 FROM promo_sushi_web fs WHERE fs.id_producto = p.id_producto AND fs.favorito_web IS TRUE)';
-		if ($favPromo) $colFavorito = '(' . $colFavorito . ' OR ' . implode(' OR ', $favPromo) . ')';
+		// v1.69.0: las promos (normales y de sushi) tienen su "Favorito en la Caja". v1.72.0: va en producto.favorito, como
+		// los productos (migración 20261210180000 copió promo_web.favorito_web y promo_sushi_web.favorito_web).
 		// v1.30.3: máximo de agregados a elegir (migración 20261123100000). v1.43.0: -1 = sin límite, 0 = ninguno (ver sqlMaxAgregados)
 		$colMaxAg = self::sqlMaxAgregados(isset($tiene['producto']['max_agregados_web']), isset($tiene['producto']['varios_agregados_web']));
 		// v1.35.1: "Extras con cobro" del producto (migración 20261124150000)
@@ -317,7 +313,7 @@ class Mcaja extends CI_Model
 			JOIN detalle_categoria_menu d ON d.id_categoria_menu = c.id_categoria_menu" . (isset($det['vigente']) ? ' AND d.vigente IS NOT FALSE' : '') . "
 			JOIN producto pd ON pd.id_producto = d.id_producto AND pd.vigente IS TRUE
 			WHERE p.vigente IS TRUE AND COALESCE(p.id_menu, 0) > 0
-			  " . ($this->columnas($db, array('promo_producto_web')) ? 'AND p.id_producto NOT IN (SELECT id_producto FROM promo_web)' : '') . "
+			  " . (isset($t['producto']['es_promo_web']) ? 'AND p.es_promo_web IS NOT TRUE' : '') . "   -- v1.72.0: una promo no es un menú
 			ORDER BY p.id_producto, " . (isset($cat['orden']) ? 'COALESCE(c.orden, 0), ' : '') . "c.id_categoria_menu, pd.nombre_producto")->result();   // categorías en el orden en que se crearon
 		$si = function ($v) { return $v === true || $v === 't'; };
 		foreach ($rows as $r) {
@@ -349,16 +345,17 @@ class Mcaja extends CI_Model
 	/** v1.41.0: [id del producto-promo => promo con forma de menú (+ 'promo' => true)] desde promo_producto_web. */
 	private function promosNormales($db)
 	{
-		$t = $this->columnas($db, array('promo_web', 'promo_producto_web'));
-		if (!isset($t['promo_web'], $t['promo_producto_web'])) return array();
-		$elegir = isset($t['promo_web']['elegir']) ? 'COALESCE(w.elegir, 0)' : '0';
-		$rows = $this->q($db, "SELECT w.id_producto AS id_promo, $elegir AS elegir, pp.id_promo_producto_web, pp.id_producto, pp.cantidad,
+		// v1.72.0 (pedido del usuario: promo_web está demás): la promo es el producto con es_promo_web; "elige N" en
+		// producto.promo_elegir_web (migración 20261210180000)
+		$t = $this->columnas($db, array('producto', 'promo_producto_web'));
+		if (!isset($t['promo_producto_web'], $t['producto']['es_promo_web'], $t['producto']['promo_elegir_web'])) return array();
+		$rows = $this->q($db, "SELECT p.id_producto AS id_promo, COALESCE(p.promo_elegir_web, 0) AS elegir, pp.id_promo_producto_web, pp.id_producto, pp.cantidad,
 				pd.nombre_producto, COALESCE(pd.id_receta, 0) AS id_receta, COALESCE(pd.id_bodega, 0) AS id_bodega, p.nombre_producto AS nombre_promo
-			FROM promo_web w
-			JOIN producto p ON p.id_producto = w.id_producto AND p.vigente IS TRUE
-			JOIN promo_producto_web pp ON pp.id_producto_promo = w.id_producto AND pp.vigente IS TRUE
+			FROM producto p
+			JOIN promo_producto_web pp ON pp.id_producto_promo = p.id_producto AND pp.vigente IS TRUE
 			JOIN producto pd ON pd.id_producto = pp.id_producto AND pd.vigente IS TRUE
-			ORDER BY w.id_producto, pp.orden, pp.id_promo_producto_web")->result();
+			WHERE p.es_promo_web IS TRUE AND p.vigente IS TRUE
+			ORDER BY p.id_producto, pp.orden, pp.id_promo_producto_web")->result();
 		$res = array();
 		foreach ($rows as $r) {
 			$idP = (int)$r->id_promo;
@@ -440,7 +437,7 @@ class Mcaja extends CI_Model
 		$cfg = $this->opcionesSushi($db);
 		$si = function ($v) { return $v === true || $v === 't'; };
 		foreach ($this->q($db, "SELECT s.id_producto, s.piezas, s.paso, s.max_rellenos, $selRol, $selOp FROM promo_sushi_web s
-			JOIN producto p ON p.id_producto = s.id_producto AND p.vigente IS TRUE WHERE s.vigente IS TRUE")->result() as $r) {
+			JOIN producto p ON p.id_producto = s.id_producto AND p.vigente IS TRUE")->result() as $r) {   // v1.72.0: activa = producto.vigente (s.vigente se borrará)
 			$rol = $r->modo === 'rol';
 			$pr = max(1, (int)$r->piezas_rol);
 			$fijo = $si($r->fija_web) && $r->armado_fijo_web ? json_decode((string)$r->armado_fijo_web, true) : null;

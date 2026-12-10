@@ -86,6 +86,12 @@ class CierresDeCaja extends CI_Controller
         if (!$ids) return array();
         $this->load->helper(array('tenant', 'permisos_web', 'sucursal_empresa'));
         $db = get_tenant_db($this);
+        // v1.72.1: tu propia caja ya cerrada siempre se ve (al cerrar en la Caja, la caja podía ser de otra sucursal que
+        // la de los reportes y salía "Solo puedes ver el cierre de tus propias cajas")
+        if (count($ids) === 1) {
+            $c = $db->query('SELECT id_usuario, (cerrada IS TRUE) AS cerrada FROM caja WHERE id_caja = ?', array((int)$ids[0]))->row();
+            if ($c && ($c->cerrada === 't' || $c->cerrada === true) && (int)$c->id_usuario === (int)$this->session->userdata('id_usuario')) return $ids;
+        }
         if (permiso_web($this, 'CierresDeCaja')) {
             $filas = $db->query('SELECT c.id_caja FROM caja c WHERE c.id_caja IN ?' . reporte_caja_filtro_sql($db, 'c.id_caja'),
                 array(array_map('intval', $ids)))->result();
@@ -95,9 +101,6 @@ class CierresDeCaja extends CI_Controller
             $otras = $db->query('SELECT count(*) AS n FROM caja WHERE id_caja IN ?', array(array_map('intval', $ids)))->row();
             return ($otras && (int)$otras->n > count($ok)) ? null : $ok;
         }
-        if (count($ids) !== 1) return null;
-        $c = $db->query('SELECT id_usuario, (cerrada IS TRUE) AS cerrada FROM caja WHERE id_caja = ?', array((int)$ids[0]))->row();
-        $cerrada = $c && ($c->cerrada === 't' || $c->cerrada === true);
-        return ($c && $cerrada && (int)$c->id_usuario === (int)$this->session->userdata('id_usuario')) ? $ids : null;
+        return null;   // solo con la Caja: únicamente su caja cerrada (revisado arriba)
     }
 }

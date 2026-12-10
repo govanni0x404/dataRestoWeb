@@ -211,12 +211,21 @@ $sqlUno = function ($q) {
 revisar('una promo parte sin favorito', $favCaja($idE) === false && $favLista($idE) === false);
 list($c, $b) = $grabarE(array('favorito' => 1));
 revisar('se marca como favorita al grabarla', $c === 200, "código $c: " . substr($b, 0, 200));
-if (getenv('PRUEBA_PSQL')) revisar('queda en promo_web.favorito_web', $sqlUno('SELECT (favorito_web IS TRUE)::int FROM promo_web WHERE id_producto = ' . $idE) === '1');
+// v1.72.0: el favorito de la promo es producto.favorito (la misma estrella de la Carta); promo_web.favorito_web queda igual
+// mientras exista la tabla (primera parte)
+if (getenv('PRUEBA_PSQL')) revisar('queda en producto.favorito', $sqlUno('SELECT (favorito IS TRUE)::int FROM producto WHERE id_producto = ' . $idE) === '1');
+if (getenv('PRUEBA_PSQL') && $sqlUno("SELECT to_regclass('public.promo_web') IS NOT NULL") === 't') {
+	revisar('promo_web.favorito_web queda igual (espejo de la primera parte)', $sqlUno('SELECT (favorito_web IS TRUE)::int FROM promo_web WHERE id_producto = ' . $idE) === '1');
+}
 list(, $b) = pedir(BASE . '/Productos/promos?id=' . $idE);
 revisar('al abrirla trae la casilla marcada', !empty(json($b)['promo']['favorito']));
 revisar('en la lista de promos sale con estrella', $favLista($idE) === true);
 revisar('la Caja la trae como favorita (sale en Favoritos)', $favCaja($idE) === true);
-if (getenv('PRUEBA_PSQL')) revisar('no toca la estrella de la Carta (producto.favorito)', $sqlUno('SELECT (favorito IS TRUE)::int FROM producto WHERE id_producto = ' . $idE) === '0');
+// v1.72.0: la estrella de la Carta también la marca o desmarca (es la misma casilla)
+pedir(BASE . '/Productos/marcarFavorito', array('id_producto' => $idE, 'favorito' => 0));
+revisar('la estrella de la Carta la desmarca también en la Caja', $favCaja($idE) === false && $favLista($idE) === false);
+pedir(BASE . '/Productos/marcarFavorito', array('id_producto' => $idE, 'favorito' => 1));
+revisar('y la vuelve a marcar', $favCaja($idE) === true && $favLista($idE) === true);
 $grabarE(array());
 revisar('grabar sin la casilla (pantalla antigua) la deja como estaba', $favCaja($idE) === true);
 $grabarE(array('favorito' => 0));

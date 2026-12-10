@@ -646,9 +646,9 @@ class Totem_resto
 			foreach ($detalle as $l) if (!isset($l['menu'])) $ids[] = (int)$l['id_producto'];
 			if (!$ids) return $detalle;
 			$lista = implode(',', array_map('intval', $ids));
-			$conPromo = $db->query("SELECT to_regclass('public.promo_web') IS NOT NULL AS hay")->row();
-			$esMenu = $db->query('SELECT 1 FROM producto WHERE COALESCE(id_menu, 0) > 0 AND id_producto IN (' . $lista . ')'
-				. ($conPromo && ($conPromo->hay === 't' || $conPromo->hay === true) ? ' UNION ALL SELECT 1 FROM promo_web WHERE id_producto IN (' . $lista . ')' : '')
+			// v1.72.0: la promo se reconoce por producto.es_promo_web (promo_web ya no se lee)
+			$conPromo = $db->query("SELECT 1 AS hay FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'producto' AND column_name = 'es_promo_web'")->row();
+			$esMenu = $db->query('SELECT 1 FROM producto WHERE (COALESCE(id_menu, 0) > 0' . ($conPromo ? ' OR es_promo_web IS TRUE' : '') . ') AND id_producto IN (' . $lista . ')'
 				. ' LIMIT 1')->row();
 			if (!$esMenu) return $detalle;
 		}

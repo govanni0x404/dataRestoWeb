@@ -22,12 +22,16 @@
 			swal('Error', msg, 'error');
 		}
 		function vacio(html) {
-			$('#cuerpoControlCaja').html('<tr><td colspan="10" class="cc-vacio">' + html + '</td></tr>');
+			$('#cuerpoControlCaja').html('<div class="cc-vacio">' + html + '</div>');
 		}
 
 		function opcionesLista(sel) {
-			var h = '<option value="0">Pública' + (datos.lista_publica ? ' (' + esc(datos.lista_publica) + ')' : '') + '</option>';
+			// v1.72.1: la lista pública salía dos veces ("Pública (LISTA PUBLICO)" y "LISTA PUBLICO"): queda una sola, la que
+			// sigue a Configuraciones (valor 0). Una caja guardada con la pública elegida a mano se muestra en esa misma opción.
+			var pub = +datos.id_lista_publica || 0;
+			var h = '<option value="0">' + (datos.lista_publica ? esc(datos.lista_publica) + ' (pública)' : 'Pública') + '</option>';
 			$.each(datos.listas, function (i, l) {
+				if (pub && +l.id_lprecio === pub) return;
 				h += '<option value="' + l.id_lprecio + '"' + (+l.id_lprecio === sel ? ' selected' : '') + '>' + esc(l.nombre_lprecio) + '</option>';
 			});
 			return h;
@@ -112,22 +116,27 @@
 			var h = '';
 			$.each(datos.cajas, function (i, c) {
 				var uso = c.turno
-					? '<span class="cc-chip uso" title="Turno abierto desde ' + esc(c.turno.desde) + '">N° ' + c.turno.id_caja + ' · ' + esc(c.turno.usuario || 'sin usuario') + '</span>' +
-						'<span class="cc-sub">desde ' + esc(c.turno.desde) + '</span>'
-					: '<span class="cc-sub">—</span>';
-				h += '<tr data-id="' + c.id + '" class="' + (c.vigente ? '' : 'cc-no-vigente') + '">' +
-					'<td class="text-center">' + (c.caja_n || '') + '</td>' +
-					'<td><span class="cc-nombre">' + esc(c.nombre) + '</span>' + (c.administrador ? '<span class="cc-sub">Caja administrador</span>' : '') + '</td>' +
-					'<td>' + esc(c.terminal) + '</td>' +
-					'<td class="text-center cc-col-sucursal">' + (c.sucursal ? esc(c.sucursal) : (c.id_sucursal || '')) + '</td>' +
-					'<td><select class="form-control cc-lista">' + opcionesLista(c.id_lprecio) + '</select></td>' +
-					'<td><select class="form-control cc-bodega">' + opcionesBodega(c.id_bodega) + '</select></td>' +
-					'<td class="text-center"><label class="cc-switch"><input type="checkbox" class="cc-permitir"' + (c.permitir_cambio_lprecio ? ' checked' : '') + '> ' +
-						'<span>' + (c.permitir_cambio_lprecio ? 'Sí' : 'No') + '</span></label></td>' +
-					'<td class="cc-col-pago"><select class="form-control cc-pago">' + opcionesPago(c.id_pago_electronico) + '</select></td>' +
-					'<td class="text-center"><span class="cc-chip ' + (c.vigente ? 'si">Sí' : 'no">No') + '</span></td>' +
-					'<td>' + uso + '</td>' +
-					'</tr>';
+					? '<span class="cc-chip uso" title="Turno abierto desde ' + esc(c.turno.desde) + '"><i class="fa fa-user"></i> En uso: N° ' + c.turno.id_caja + ' · '
+						+ esc(c.turno.usuario || 'sin usuario') + ' · desde ' + esc(c.turno.desde) + '</span>'
+					: '<span class="cc-chip no">Libre</span>';
+				var sub = [];
+				if (c.terminal) sub.push('Terminal ' + esc(c.terminal));
+				if (c.administrador) sub.push('Caja administrador');
+				if (!porSucursal() && (c.sucursal || c.id_sucursal)) sub.push('Sucursal ' + esc(c.sucursal || c.id_sucursal));
+				h += '<div data-id="' + c.id + '" class="cc-caja' + (c.vigente ? '' : ' cc-no-vigente') + '">' +
+					'<div class="cc-caja-cab">' +
+						'<span class="cc-num" title="Caja N°">' + (c.caja_n || '·') + '</span>' +
+						'<div class="cc-caja-tit"><span class="cc-nombre">' + esc(c.nombre) + '</span>' + (sub.length ? '<span class="cc-sub">' + sub.join(' · ') + '</span>' : '') + '</div>' +
+						'<div class="cc-caja-estado"><span class="cc-chip ' + (c.vigente ? 'si">Vigente' : 'no">No vigente') + '</span>' + uso + '</div>' +
+					'</div>' +
+					'<div class="cc-campos">' +
+						'<div class="cc-campo"><label>Lista de precios</label><select class="form-control cc-lista">' + opcionesLista(c.id_lprecio) + '</select></div>' +
+						'<div class="cc-campo"><label>Cambiar lista en la caja</label><label class="cc-switch"><input type="checkbox" class="cc-permitir"' + (c.permitir_cambio_lprecio ? ' checked' : '') + '> ' +
+							'<span>' + (c.permitir_cambio_lprecio ? 'Sí, el cajero puede cambiarla' : 'No, la lista queda fija') + '</span></label></div>' +
+						'<div class="cc-campo"><label>Bodega</label><select class="form-control cc-bodega">' + opcionesBodega(c.id_bodega) + '</select></div>' +
+						(datos.pago_electronico ? '<div class="cc-campo"><label>Pago electrónico</label><select class="form-control cc-pago">' + opcionesPago(c.id_pago_electronico) + '</select></div>' : '') +
+					'</div>' +
+					'</div>';
 			});
 			$('#cuerpoControlCaja').html(h);
 			$('#pieControlCaja').text('Cajas vigentes: ' + datos.cajas.filter(function (c) { return c.vigente; }).length + ' de ' + datos.cajas.length + '.');
@@ -156,7 +165,7 @@
 
 		// Cada cambio se guarda al instante; si falla, la fila vuelve a lo guardado
 		$('#cuerpoControlCaja').on('change', 'select, input', function () {
-			var tr = $(this).closest('tr');
+			var tr = $(this).closest('.cc-caja');
 			var c = cajaDe(tr);
 			if (!c) return;
 			var nuevo = {
@@ -166,10 +175,10 @@
 				permitir_cambio_lprecio: tr.find('.cc-permitir').is(':checked') ? 1 : 0
 			};
 			if (datos.pago_electronico) nuevo.id_pago_electronico = +tr.find('.cc-pago').val() || 0;
-			tr.find('.cc-permitir').next('span').text(nuevo.permitir_cambio_lprecio ? 'Sí' : 'No');
+			tr.find('.cc-permitir').next('span').text(nuevo.permitir_cambio_lprecio ? 'Sí, el cajero puede cambiarla' : 'No, la lista queda fija');
 			tr.addClass('cc-guardando').find('select, input').prop('disabled', true);
 			$.ajax({ url: base + 'guardar', type: 'POST', dataType: 'json', data: nuevo }).done(function () {
-				c.id_lprecio = nuevo.id_lprecio;
+				c.id_lprecio = nuevo.id_lprecio;   // la pública queda en 0 (sigue a Configuraciones)
 				c.id_bodega = nuevo.id_bodega;
 				c.permitir_cambio_lprecio = !!nuevo.permitir_cambio_lprecio;
 				if ('id_pago_electronico' in nuevo) c.id_pago_electronico = nuevo.id_pago_electronico;
@@ -177,7 +186,7 @@
 			}).fail(function (xhr) {
 				tr.find('.cc-lista').val(String(c.id_lprecio));
 				tr.find('.cc-bodega').val(String(c.id_bodega));
-				tr.find('.cc-permitir').prop('checked', c.permitir_cambio_lprecio).next('span').text(c.permitir_cambio_lprecio ? 'Sí' : 'No');
+				tr.find('.cc-permitir').prop('checked', c.permitir_cambio_lprecio).next('span').text(c.permitir_cambio_lprecio ? 'Sí, el cajero puede cambiarla' : 'No, la lista queda fija');
 				tr.find('.cc-pago').val(String(c.id_pago_electronico || 0));
 				error(xhr, 'No se pudieron guardar los cambios');
 			}).always(function () {

@@ -187,8 +187,7 @@ function ListadoCartaDeProductos() {
             {mData: "id_producto", className: "text-center", visible: false},
             {mData: "favorito", className: "text-center all col-favorito", render: function(d, type, fila) {
                 if (type !== 'display') return d === 'SI' ? 1 : 0;
-                // v1.71.0: la promo tiene su propio "Favorito en la Caja" en su ventana (no la estrella de los productos)
-                if (fila && (fila.tipo_pack === 'promo' || fila.tipo_pack === 'sushi')) return '';
+                // v1.72.0: la promo también usa producto.favorito: su estrella es la misma casilla "Favorito en la Caja" de su ventana
                 var on = d === 'SI';
                 return '<button type="button" class="btn-favorito' + (on ? ' activo' : '') + '" title="' +
                     (on ? 'Quitar de favoritos de la Caja' : 'Marcar como favorito de la Caja') + '" aria-pressed="' + on + '">' +

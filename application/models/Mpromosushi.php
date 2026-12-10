@@ -62,8 +62,18 @@ class Mpromosushi extends CI_Model
 
 	private static function si($v) { return $v === true || $v === 't'; }
 
-	/** v1.69.0: ¿ya tiene "Favorito en la Caja" (migración 20261209180000)? */
+	/**
+	 * v1.69.0: "Favorito en la Caja". v1.72.0 (pedido del usuario: tablas de más): va en producto.favorito, como los
+	 * productos (migración 20261210180000 copió promo_sushi_web.favorito_web). ¿La base ya tiene producto.favorito?
+	 */
 	private function conFavorito($db)
+	{
+		$r = $db->query("SELECT count(*) AS n FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'producto' AND column_name = 'favorito'")->row();
+		return $r && (int)$r->n > 0;
+	}
+
+	/** v1.72.0 (primera parte): ¿todavía existe la columna vieja promo_sushi_web.favorito_web? (se mantiene igual hasta borrarla) */
+	private function conFavoritoViejo($db)
 	{
 		$r = $db->query("SELECT count(*) AS n FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'promo_sushi_web' AND column_name = 'favorito_web'")->row();
 		return $r && (int)$r->n > 0;
@@ -125,7 +135,7 @@ class Mpromosushi extends CI_Model
 		if (!$this->disponible($db)) return $this->sinTablas();
 		$promos = $db->query("SELECT s.id_producto, p.nombre_producto AS nombre, s.piezas, s.paso, s.max_rellenos, " . $this->selModo($db) . ", " . $this->selOpciones($db) . ",
 				(p.vigente IS TRUE) AS vigente, COALESCE(p.precio_bruto, 0) AS precio,
-				" . ($this->conFavorito($db) ? '(s.favorito_web IS TRUE)' : 'false') . " AS favorito,
+				" . ($this->conFavorito($db) ? '(p.favorito IS TRUE)' : 'false') . " AS favorito,
 				(SELECT count(*) FROM promo_sushi_opcion_web o WHERE o.id_producto_promo = s.id_producto) AS opciones
 			FROM promo_sushi_web s JOIN producto p ON p.id_producto = s.id_producto
 			ORDER BY s.piezas, p.nombre_producto")->result();
@@ -166,7 +176,7 @@ class Mpromosushi extends CI_Model
 		if (!$this->disponible($db)) return $this->sinTablas();
 		$p = $db->query("SELECT s.id_producto, p.nombre_producto AS nombre, s.piezas, s.paso, s.max_rellenos, " . $this->selModo($db) . ", " . $this->selOpciones($db) . ", (p.vigente IS TRUE) AS vigente,
 				COALESCE(p.precio_bruto, 0) AS precio, COALESCE(p.id_familia, 0) AS id_familia, COALESCE(p.id_dimpresion, 0) AS id_dimpresion,
-				" . ($this->conFavorito($db) ? '(s.favorito_web IS TRUE)' : 'false') . " AS favorito
+				" . ($this->conFavorito($db) ? '(p.favorito IS TRUE)' : 'false') . " AS favorito
 			FROM promo_sushi_web s JOIN producto p ON p.id_producto = s.id_producto WHERE s.id_producto = ?", array((int)$idPromo))->row();
 		if (!$p) return array('error' => 'La promo ya no existe. Recarga la página.');
 		$opciones = array();
@@ -278,8 +288,9 @@ class Mpromosushi extends CI_Model
 			}
 			// v1.69.0: favorito en la Caja (solo si llega; sin la columna, se ignora)
 			if (isset($d['favorito']) && $d['favorito'] !== null && $this->conFavorito($db)) {
-				$this->ok($db->query('UPDATE promo_sushi_web SET favorito_web = ? WHERE id_producto = ?',
-					array(in_array((string)$d['favorito'], array('1', 'true', 't'), true) ? 't' : 'f', $id)));
+				$fav = in_array((string)$d['favorito'], array('1', 'true', 't'), true) ? 't' : 'f';
+				$this->ok($db->query('UPDATE producto SET favorito = ? WHERE id_producto = ?', array($fav, $id)));   // v1.72.0
+				if ($this->conFavoritoViejo($db)) $this->ok($db->query('UPDATE promo_sushi_web SET favorito_web = ? WHERE id_producto = ?', array($fav, $id)));
 			}
 			$this->precioEnTodasLasListas($db, $id, $precio);
 			if ($db->trans_status() === false) throw new Exception('No se pudo grabar la promo');

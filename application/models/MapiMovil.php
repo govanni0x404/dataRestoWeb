@@ -280,16 +280,17 @@ class MapiMovil extends CI_Model
 		// v1.41.0: promos normales (promo_web + promo_producto_web, migración 20261126120000) con la misma forma de menú que
 		// arma la Caja (Mcaja::promosNormales): fija = una categoría por producto con su cantidad obligatoria; "elige N" = una
 		// categoría con todos. La opción es id_promo_producto_web, que es lo que valida la Caja al recibir el pedido.
-		$cp = $this->columnas($db, array('promo_web', 'promo_producto_web'));
-		if (isset($cp['promo_web'], $cp['promo_producto_web'])) {
-			$elegir = isset($cp['promo_web']['elegir']) ? 'COALESCE(w.elegir, 0)' : '0';
-			$rows = $db->query("SELECT w.id_producto AS id_promo, $elegir AS elegir, p.nombre_producto AS nombre_promo, pp.id_promo_producto_web,
+		// v1.72.0: la promo es el producto con es_promo_web y "elige N" en producto.promo_elegir_web (migración
+		// 20261210180000); promo_web ya no se lee
+		$cp = $this->columnas($db, array('producto', 'promo_producto_web'));
+		if (isset($cp['promo_producto_web'], $cp['producto']['es_promo_web'], $cp['producto']['promo_elegir_web'])) {
+			$rows = $db->query("SELECT p.id_producto AS id_promo, COALESCE(p.promo_elegir_web, 0) AS elegir, p.nombre_producto AS nombre_promo, pp.id_promo_producto_web,
 					pp.id_producto, pp.cantidad, pd.nombre_producto
-				FROM promo_web w
-				JOIN producto p ON p.id_producto = w.id_producto AND p.vigente IS TRUE
-				JOIN promo_producto_web pp ON pp.id_producto_promo = w.id_producto AND pp.vigente IS TRUE
+				FROM producto p
+				JOIN promo_producto_web pp ON pp.id_producto_promo = p.id_producto AND pp.vigente IS TRUE
 				JOIN producto pd ON pd.id_producto = pp.id_producto AND pd.vigente IS TRUE
-				ORDER BY w.id_producto, pp.orden, pp.id_promo_producto_web");
+				WHERE p.es_promo_web IS TRUE AND p.vigente IS TRUE
+				ORDER BY p.id_producto, pp.orden, pp.id_promo_producto_web");
 			$porPromo = array();
 			foreach (($rows ? $rows->result() : array()) as $r) {
 				$idP = (int)$r->id_promo;

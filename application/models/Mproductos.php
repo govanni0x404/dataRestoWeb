@@ -67,10 +67,11 @@ class Mproductos extends CI_Model
 		// promo de sushi (producto.es_promo_sushi_web, o está en promo_sushi_web), '' = producto. Las tablas cubren una base
 		// a la que aún no le corre la migración 20261210150000.
 		$tipos = array();
-		$cPromo = $this->db->field_exists('es_promo_web', 'producto') ? 'p.es_promo_web IS TRUE' : 'false';
-		$cSushi = $this->db->field_exists('es_promo_sushi_web', 'producto') ? 'p.es_promo_sushi_web IS TRUE' : 'false';
-		if ($this->db->table_exists('promo_web')) $cPromo .= ' OR p.id_producto IN (SELECT id_producto FROM promo_web)';
-		if ($this->db->table_exists('promo_sushi_web')) $cSushi .= ' OR p.id_producto IN (SELECT id_producto FROM promo_sushi_web)';
+		// v1.72.0: con la columna, solo la columna (promo_web se borrará en la segunda parte); sin ella, la tabla, como antes
+		$cPromo = $this->db->field_exists('es_promo_web', 'producto') ? 'p.es_promo_web IS TRUE'
+			: ($this->db->table_exists('promo_web') ? 'p.id_producto IN (SELECT id_producto FROM promo_web)' : 'false');
+		$cSushi = $this->db->field_exists('es_promo_sushi_web', 'producto') ? 'p.es_promo_sushi_web IS TRUE'
+			: ($this->db->table_exists('promo_sushi_web') ? 'p.id_producto IN (SELECT id_producto FROM promo_sushi_web)' : 'false');
 		$tipos[] = "WHEN $cPromo THEN 'promo'";
 		$tipos[] = "WHEN $cSushi THEN 'sushi'";
 		$tipoPack = $tipos ? "CASE " . implode(' ', $tipos) . " ELSE '' END" : "''";
@@ -172,6 +173,12 @@ class Mproductos extends CI_Model
 		$r = $this->db->query('UPDATE producto SET favorito = ' . ($favorito ? 'TRUE' : 'FALSE') . ' WHERE id_producto = ?', array((int)$idProducto));
 		if (!$r || $this->db->affected_rows() < 1) {
 			return array('ok' => false, 'error' => 'No se encontró el producto.');
+		}
+		// v1.72.0 (primera parte): si es una promo, las columnas viejas quedan iguales hasta que se borren
+		foreach (array('promo_web', 'promo_sushi_web') as $t) {
+			if ($this->hayColumna($this->db, $t, 'favorito_web')) {
+				$this->db->query("UPDATE $t SET favorito_web = ? WHERE id_producto = ?", array($favorito ? 't' : 'f', (int)$idProducto));
+			}
 		}
 		return array('ok' => true, 'favorito' => (bool)$favorito);
 	}
