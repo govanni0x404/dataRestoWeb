@@ -204,8 +204,8 @@
     <link href="<?php echo base_url() ?>assets/plugins/sweetalert/sweetalert.css" rel="stylesheet" type="text/css" />
     <link href="<?php echo base_url() ?>/assets/plugins/select2/select2.css" rel="stylesheet" />
     <link href="<?php echo base_url() ?>/assets/plugins/date-range-picker/daterangepicker.css" rel="stylesheet" />
-    <link href="<?php echo base_url() ?>assets/dist/css/theme.css?v=34" rel="stylesheet" type="text/css" />
-    <link href="<?php echo base_url() ?>assets/dist/css/tema-f.css?v=9" rel="stylesheet" type="text/css" />
+    <link href="<?php echo base_url() ?>assets/dist/css/theme.css?v=35" rel="stylesheet" type="text/css" />
+    <link href="<?php echo base_url() ?>assets/dist/css/tema-f.css?v=10" rel="stylesheet" type="text/css" />
     <link id="restoTemaOscuro" href="<?php echo base_url() ?>assets/dist/css/tema-oscuro.css?v=9" rel="stylesheet" media="screen and (prefers-color-scheme: dark)">
     <link href="<?php echo base_url() ?>assets/dist/css/diseno-responsivo.css?v=3" rel="stylesheet" media="screen">
     <link href="<?php echo base_url() ?>assets/dist/css/tablas-responsivas.css?v=3" rel="stylesheet" media="screen">
@@ -741,10 +741,10 @@
                             <ul class="dropdown-menu dropdown-user">
                                 <?php // v1.70.1 (pedido del usuario): Cambiar empresa en este menú, solo el superusuario (rol 1); la ventana está más abajo
                                 if (!RESTO_MODO_LOCAL && (int)$this->session->userdata('id_rol') === 1) : ?>
-                                    <li><a href="#" id="btnCambiarEmpresa" data-toggle="modal" data-target="#modalCambioClienteSucursal"><i class="fa fa-exchange"></i>&nbsp; Cambiar empresa</a></li>
+                                    <li><a href="#" id="btnCambiarEmpresa" data-toggle="modal" data-target="#modalCambioClienteSucursal"><i class="fa fa-exchange" aria-hidden="true"></i>Cambiar empresa</a></li>
                                 <?php endif; ?>
                                 <?php if ($this->session->userdata('id_rol') == 1 && menu_visible('Configuraciones')) : ?>
-                                    <li class="active"><a href="<?php echo base_url() ?>index.php/Configuraciones"><i class=""></i>Configuraciones</a></li>
+                                    <li class="active"><a href="<?php echo base_url() ?>index.php/Configuraciones"><i class="fa fa-cog" aria-hidden="true"></i>Configuraciones</a></li>
                                 <?php endif; ?>
                                 <?php if ($__sucMenu && $__sucMenu['puede']) : ?>
                                     <li class="t-perfil-apariencia" id="restoOpcionSucursal">
@@ -798,29 +798,100 @@
                                         <i class="fa fa-angle-down" aria-hidden="true"></i>
                                     </div>
                                 </li>
-                                <li><a href="<?php echo base_url() ?>index.php/Login/logout_ci"><i class=" pe-7s-power"></i>&nbsp; Cerrar Sesion</a></li>
+                                <li><a href="<?php echo base_url() ?>index.php/Login/logout_ci"><i class="fa fa-power-off" aria-hidden="true"></i>Cerrar sesión</a></li>
                             </ul>
                             <?php /* v1.70.0 (pedido del usuario): cambio de empresa, solo el superusuario (rol 1). Se abre desde el
                                 Dashboard (botón Cambiar empresa); la lista la da la intranet (Login/empresasCambio) al abrirla. */
                             if (!RESTO_MODO_LOCAL && (int)$this->session->userdata('id_rol') === 1) : ?>
+                            <?php $__nomActual = trim((string)$this->session->userdata('nombre_cliente')); ?>
+                            <style>
+                                /* v1.70.4 (pedido del usuario: "darle un poco más de diseño"): ventana Cambiar empresa */
+                                #modalCambioClienteSucursal .modal-dialog { width: min(520px, calc(100vw - 24px)); margin-top: 8vh; }
+                                #modalCambioClienteSucursal .modal-content { border: 0; border-radius: 16px; overflow: hidden; box-shadow: var(--t-sombra-alta, 0 12px 32px rgba(0,0,0,.18)); }
+                                .ce-cab { display: flex; align-items: center; gap: 14px; padding: 18px 20px; border-bottom: 1px solid var(--t-borde, #eadfd2); }
+                                .ce-cab-icono { flex: 0 0 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-size: 19px;
+                                    background: var(--t-primario-suave, #fbeee8); color: var(--t-primario, #b4432e); }
+                                .ce-cab h4 { margin: 0; font-size: 18px; font-weight: 700; color: var(--t-texto-fuerte, #2a1d17); }
+                                .ce-cab p { margin: 2px 0 0; font-size: 13px; color: var(--t-texto-suave, #7a6a5e); }
+                                .ce-cab .close { margin-left: auto; align-self: flex-start; font-size: 24px; opacity: .45; }
+                                .ce-cuerpo { padding: 18px 20px 6px; }
+                                .ce-etiqueta { display: block; margin: 0 0 8px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--t-texto-suave, #7a6a5e); }
+                                .ce-actual { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 18px; border-radius: 12px;
+                                    background: var(--t-fondo-alt, #fbf8f3); border: 1px solid var(--t-borde, #eadfd2); }
+                                .ce-actual .ce-avatar { background: var(--t-marino, #3a2a22); color: #fff; }
+                                .ce-actual b { display: block; font-size: 14px; color: var(--t-texto-fuerte, #2a1d17); }
+                                .ce-actual small { color: var(--t-texto-suave, #7a6a5e); }
+                                .ce-insignia { margin-left: auto; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700;
+                                    background: var(--t-primario-suave, #fbeee8); color: var(--t-primario, #b4432e); white-space: nowrap; }
+                                .ce-avatar { flex: 0 0 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; font-size: 13px; font-weight: 700;
+                                    background: var(--t-tinte-2, #f5efe6); color: var(--t-texto, #3a2a22); letter-spacing: .02em; }
+                                .ce-buscar { position: relative; margin-bottom: 10px; }
+                                .ce-buscar i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--t-texto-tenue, #a89a8c); }
+                                .ce-buscar input { padding-left: 34px; height: 38px; border-radius: 10px; }
+                                .ce-lista { max-height: 290px; overflow-y: auto; margin: 0 -4px; padding: 0 4px 4px; }
+                                .ce-empresa { display: flex; align-items: center; gap: 12px; width: 100%; margin-bottom: 8px; padding: 10px 12px; text-align: left;
+                                    border: 1px solid var(--t-borde, #eadfd2); border-radius: 12px; background: var(--t-superficie, #fff); color: inherit;
+                                    transition: border-color .15s, background .15s, box-shadow .15s; }
+                                .ce-empresa:hover { border-color: var(--t-primario-borde, #efd2c6); background: var(--t-fondo-alt, #fbf8f3); }
+                                .ce-empresa:focus-visible { outline: 2px solid var(--t-primario, #b4432e); outline-offset: 1px; }
+                                .ce-empresa .ce-textos { min-width: 0; flex: 1; }
+                                .ce-empresa b { display: block; font-size: 14px; color: var(--t-texto-fuerte, #2a1d17); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+                                .ce-empresa small { display: block; color: var(--t-texto-suave, #7a6a5e); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+                                .ce-empresa .ce-marca { flex: 0 0 22px; height: 22px; border-radius: 50%; border: 2px solid var(--t-borde, #eadfd2); display: grid; place-items: center;
+                                    color: transparent; font-size: 11px; transition: all .15s; }
+                                .ce-empresa[aria-checked="true"] { border-color: var(--t-primario, #b4432e); background: var(--t-primario-suave, #fbeee8);
+                                    box-shadow: 0 0 0 3px color-mix(in srgb, var(--t-primario, #b4432e) 14%, transparent); }
+                                .ce-empresa[aria-checked="true"] .ce-avatar { background: var(--t-primario, #b4432e); color: #fff; }
+                                .ce-empresa[aria-checked="true"] .ce-marca { background: var(--t-primario, #b4432e); border-color: var(--t-primario, #b4432e); color: #fff; }
+                                .ce-estado { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 26px 12px; text-align: center;
+                                    border: 1px dashed var(--t-borde, #eadfd2); border-radius: 12px; color: var(--t-texto-suave, #7a6a5e); font-size: 13px; }
+                                .ce-estado > i { font-size: 26px; color: var(--t-texto-tenue, #a89a8c); }
+                                .ce-estado.ce-error { border-style: solid; border-color: color-mix(in srgb, var(--t-peligro, #c9372c) 30%, transparent);
+                                    background: color-mix(in srgb, var(--t-peligro, #c9372c) 7%, transparent); color: var(--t-peligro, #c9372c); }
+                                .ce-estado.ce-error > i { color: var(--t-peligro, #c9372c); }
+                                .ce-nota { display: flex; gap: 8px; margin: 12px 0 10px; font-size: 12px; color: var(--t-texto-tenue, #a89a8c); }
+                                .ce-nota i { margin-top: 2px; }
+                                .ce-pie { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 20px; border-top: 1px solid var(--t-borde, #eadfd2); background: var(--t-fondo-alt, #fbf8f3); }
+                                .ce-pie .btn { height: 38px; padding: 0 18px; border-radius: 10px; font-weight: 600; }
+                                .ce-pie .ce-ir { background: var(--t-primario, #b4432e); border-color: var(--t-primario, #b4432e); color: #fff; }
+                                .ce-pie .ce-ir:hover, .ce-pie .ce-ir:focus { background: var(--t-primario-osc, #933524); border-color: var(--t-primario-osc, #933524); color: #fff; }
+                                .ce-pie .ce-ir[disabled] { opacity: .45; }
+                            </style>
                             <div class="modal fade" id="modalCambioClienteSucursal" tabindex="-1" role="dialog" aria-labelledby="ceTitulo">
                                 <div class="modal-dialog" role="document">
                                     <div class="modal-content">
                                         <form action="<?php echo base_url() ?>index.php/Login/relogin" method="post" id="formCambioEmpresa">
-                                            <div class="modal-header">
+                                            <input type="hidden" name="username" value="<?php echo htmlspecialchars((string)$this->session->userdata('correo_acceso'), ENT_QUOTES, 'UTF-8') ?>">
+                                            <input type="hidden" name="empresa" id="ceEmpresa" value="">
+                                            <div class="ce-cab">
+                                                <div class="ce-cab-icono" aria-hidden="true"><i class="fa fa-exchange"></i></div>
+                                                <div>
+                                                    <h4 id="ceTitulo">Cambiar empresa</h4>
+                                                    <p>Entra a otra empresa sin cerrar sesión</p>
+                                                </div>
                                                 <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar"><span aria-hidden="true">&times;</span></button>
-                                                <h4 class="modal-title" id="ceTitulo"><i class="fa fa-exchange"></i> Cambiar empresa</h4>
                                             </div>
-                                            <div class="modal-body">
-                                                <input type="hidden" name="username" value="<?php echo htmlspecialchars((string)$this->session->userdata('correo_acceso'), ENT_QUOTES, 'UTF-8') ?>">
-                                                <p style="margin-bottom:6px">Empresa actual: <b><?php echo htmlspecialchars((string)$this->session->userdata('nombre_cliente'), ENT_QUOTES, 'UTF-8') ?></b></p>
-                                                <label for="ceEmpresa">Cambiar a</label>
-                                                <select class="form-control" name="empresa" id="ceEmpresa" disabled><option value="">Cargando empresas…</option></select>
-                                                <p class="help-block" id="ceAyuda" style="margin-bottom:0">Salen las empresas donde este correo tiene acceso web a DataRestoWeb en la intranet. Al cambiar, se entra a la empresa elegida y vuelves al Dashboard.</p>
+                                            <div class="ce-cuerpo">
+                                                <span class="ce-etiqueta">Estás en</span>
+                                                <div class="ce-actual">
+                                                    <span class="ce-avatar" id="ceAvatarActual" aria-hidden="true"></span>
+                                                    <div style="min-width:0">
+                                                        <b><?php echo htmlspecialchars($__nomActual !== '' ? $__nomActual : 'Empresa actual', ENT_QUOTES, 'UTF-8') ?></b>
+                                                        <small>Empresa actual</small>
+                                                    </div>
+                                                    <span class="ce-insignia"><i class="fa fa-map-marker"></i> Aquí</span>
+                                                </div>
+                                                <span class="ce-etiqueta" id="ceEtiquetaLista">Elige a dónde ir</span>
+                                                <div class="ce-buscar" id="ceBuscarCaja" hidden>
+                                                    <i class="fa fa-search" aria-hidden="true"></i>
+                                                    <input type="search" class="form-control" id="ceBuscar" placeholder="Buscar empresa…" aria-label="Buscar empresa" autocomplete="off">
+                                                </div>
+                                                <div class="ce-lista" id="ceLista" role="radiogroup" aria-labelledby="ceEtiquetaLista"></div>
+                                                <div class="ce-nota"><i class="fa fa-info-circle" aria-hidden="true"></i><span>Salen las empresas donde este correo tiene acceso web a DataRestoWeb en la intranet. Al cambiar, entras a la empresa elegida y vuelves al Dashboard.</span></div>
                                             </div>
-                                            <div class="modal-footer">
+                                            <div class="ce-pie">
                                                 <button type="button" class="btn btn-default" data-dismiss="modal">Cancelar</button>
-                                                <button type="submit" class="btn btn-success" id="ceCambiar" disabled><i class="fa fa-exchange"></i> Cambiar</button>
+                                                <button type="submit" class="btn ce-ir" id="ceCambiar" disabled><i class="fa fa-sign-in"></i> Entrar a la empresa</button>
                                             </div>
                                         </form>
                                     </div>
@@ -1426,29 +1497,80 @@
                 if (!window.jQuery || !document.getElementById('modalCambioClienteSucursal')) return;
                 var $ = window.jQuery;
                 $('#modalCambioClienteSucursal').appendTo('body');
-                $(document).on('show.bs.modal', '#modalCambioClienteSucursal', function (ev) {
-                    if (ev.target !== this) return;
-                    var $sel = $('#ceEmpresa').prop('disabled', true).html('<option value="">Cargando empresas…</option>');
-                    var $btn = $('#ceCambiar').prop('disabled', true).html('<i class="fa fa-exchange"></i> Cambiar');
-                    var $ayuda = $('#ceAyuda').removeClass('text-danger').text('Salen las empresas donde este correo tiene acceso web a DataRestoWeb en la intranet. Al cambiar, se entra a la empresa elegida y vuelves al Dashboard.');
-                    $.ajax({ url: '<?php echo base_url() ?>index.php/Login/empresasCambio', dataType: 'json', cache: false })
+                var ceUrl = '<?php echo base_url() ?>index.php/Login/empresasCambio';
+                var ceEsc = function (t) { return $('<div>').text(t == null ? '' : String(t)).html(); };
+                // Iniciales para el avatar: primeras letras de las dos primeras palabras ("Pizzeria Don Gaspar" -> "PD")
+                var ceIniciales = function (t) {
+                    var p = String(t || '').replace(/[^0-9A-Za-zÁÉÍÓÚÑÜáéíóúñü ]+/g, ' ').trim().split(/\s+/);
+                    return ((p[0] || '?').charAt(0) + (p[1] ? p[1].charAt(0) : (p[0] || '').charAt(1))).toUpperCase();
+                };
+                var ceSinTilde = function (t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); };
+                var ceEstado = function (icono, html, error, reintentar) {
+                    $('#ceLista').html('<div class="ce-estado' + (error ? ' ce-error' : '') + '"><i class="fa ' + icono + '" aria-hidden="true"></i><div>' + html + '</div>'
+                        + (reintentar ? '<button type="button" class="btn btn-default btn-sm" id="ceReintentar"><i class="fa fa-refresh"></i> Reintentar</button>' : '') + '</div>');
+                };
+                var ceElegir = function ($b) {
+                    $('#ceLista .ce-empresa').attr({ 'aria-checked': 'false', tabindex: '-1' });
+                    $b.attr({ 'aria-checked': 'true', tabindex: '0' });
+                    $('#ceEmpresa').val($b.data('id'));
+                    $('#ceCambiar').prop('disabled', false);
+                };
+                function ceCargar() {
+                    $('#ceEmpresa').val('');
+                    $('#ceCambiar').prop('disabled', true).html('<i class="fa fa-sign-in"></i> Entrar a la empresa');
+                    $('#ceBuscarCaja').prop('hidden', true); $('#ceBuscar').val('');
+                    ceEstado('fa-spinner fa-spin', 'Buscando tus empresas en la intranet…');
+                    $.ajax({ url: ceUrl, dataType: 'json', cache: false })
                         .done(function (r) {
-                            if (!r || !r.ok) { $sel.html('<option value="">Sin lista</option>'); $ayuda.addClass('text-danger').text((r && r.mensaje) || 'No se pudo cargar la lista de empresas.'); return; }
+                            if (!r || !r.ok) { ceEstado('fa-exclamation-triangle', ceEsc((r && r.mensaje) || 'No se pudo cargar la lista de empresas.'), true, true); return; }
                             var otras = $.grep(r.empresas, function (e) { return !e.actual; });
-                            if (!otras.length) { $sel.html('<option value="">No hay otras empresas</option>'); $ayuda.text('Este correo no tiene acceso web a DataRestoWeb en otra empresa. En la intranet, crea el acceso en esa empresa (con "Permite cambio conexión" y el software de DataRestoWeb).'); return; }
-                            $sel.empty().append($('<option value="">').text('Elige la empresa…'));
-                            $.each(otras, function (i, e) { $sel.append($('<option>').val(e.id_cliente).text(e.nombre)); });
-                            $sel.prop('disabled', false).trigger('focus');
+                            if (!otras.length) {
+                                ceEstado('fa-building-o', '<b>No hay otras empresas</b><br>Este correo no tiene acceso web a DataRestoWeb en otra empresa. En la intranet, crea el acceso en esa empresa (con el software de DataRestoWeb y «Permite cambio conexión»).');
+                                return;
+                            }
+                            var html = $.map(otras, function (e) {
+                                var t = e.titulo || e.nombre, d = e.detalle || '';
+                                return '<button type="button" class="ce-empresa" role="radio" aria-checked="false" tabindex="-1" data-id="' + (+e.id_cliente) + '" data-buscar="' + ceEsc(ceSinTilde(t + ' ' + d)) + '">'
+                                    + '<span class="ce-avatar" aria-hidden="true">' + ceEsc(ceIniciales(t)) + '</span>'
+                                    + '<span class="ce-textos"><b>' + ceEsc(t) + '</b>' + (d ? '<small>' + ceEsc(d) + '</small>' : '') + '</span>'
+                                    + '<span class="ce-marca" aria-hidden="true"><i class="fa fa-check"></i></span></button>';
+                            }).join('');
+                            $('#ceLista').html(html);
+                            $('#ceLista .ce-empresa').first().attr('tabindex', '0');
+                            if (otras.length > 5) $('#ceBuscarCaja').prop('hidden', false);
+                            setTimeout(function () { (otras.length > 5 ? $('#ceBuscar') : $('#ceLista .ce-empresa').first()).trigger('focus'); }, 200);
                         })
                         .fail(function (x) {
                             var m = x.responseJSON && x.responseJSON.mensaje;
-                            $sel.html('<option value="">Sin lista</option>'); $ayuda.addClass('text-danger').text(m || 'No se pudo cargar la lista de empresas. Revisa la conexión e intenta de nuevo.');
+                            ceEstado('fa-exclamation-triangle', ceEsc(m || 'No se pudo cargar la lista de empresas. Revisa la conexión e intenta de nuevo.'), true, true);
                         });
+                }
+                $('#ceAvatarActual').text(ceIniciales($('#modalCambioClienteSucursal .ce-actual b').text()));
+                $(document).on('show.bs.modal', '#modalCambioClienteSucursal', function (ev) { if (ev.target === this) ceCargar(); });
+                $(document).on('click', '#ceReintentar', ceCargar);
+                $(document).on('click', '#ceLista .ce-empresa', function () { ceElegir($(this)); });
+                $(document).on('dblclick', '#ceLista .ce-empresa', function () { ceElegir($(this)); $('#formCambioEmpresa').trigger('submit'); });
+                // Flechas arriba/abajo para moverse entre las empresas (como una lista de opciones)
+                $(document).on('keydown', '#ceLista .ce-empresa', function (e) {
+                    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+                    e.preventDefault();
+                    var $v = $('#ceLista .ce-empresa:visible'), i = $v.index(this) + (e.key === 'ArrowDown' ? 1 : -1);
+                    if (i >= 0 && i < $v.length) { ceElegir($v.eq(i)); $v.eq(i).trigger('focus'); }
                 });
-                $(document).on('change', '#ceEmpresa', function () { $('#ceCambiar').prop('disabled', !this.value); });
+                $(document).on('input', '#ceBuscar', function () {
+                    var q = ceSinTilde(this.value.trim()), n = 0;
+                    $('#ceLista .ce-empresa').each(function () { var ok = !q || String($(this).data('buscar')).indexOf(q) >= 0; $(this).toggle(ok); if (ok) n++; });
+                    $('#ceLista .ce-sin-resultado').remove();
+                    if (!n) $('#ceLista').append('<div class="ce-estado ce-sin-resultado"><i class="fa fa-search" aria-hidden="true"></i><div>Ninguna empresa coincide con «' + ceEsc(this.value.trim()) + '»</div></div>');
+                });
+                $(document).on('keydown', '#ceBuscar', function (e) {
+                    if (e.key === 'ArrowDown') { e.preventDefault(); var $p = $('#ceLista .ce-empresa:visible').first(); if ($p.length) { ceElegir($p); $p.trigger('focus'); } }
+                    if (e.key === 'Enter') { e.preventDefault(); var $u = $('#ceLista .ce-empresa:visible'); if ($u.length === 1) { ceElegir($u); $('#formCambioEmpresa').trigger('submit'); } }
+                });
                 $(document).on('submit', '#formCambioEmpresa', function (ev) {
                     if (!$('#ceEmpresa').val()) { ev.preventDefault(); return; }
-                    $('#ceCambiar').prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Cambiando…');
+                    $('#ceCambiar').prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Entrando…');
+                    $('#ceLista .ce-empresa').prop('disabled', true);
                 });
                 });
             </script>

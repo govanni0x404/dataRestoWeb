@@ -867,6 +867,9 @@ html body .main-header .top-nav .navbar-brand { display: none !important; }
     }
     html body .main-header .top-nav .navbar-top-links .dropdown-user > li > a::after { content: none !important; }
     html body .main-header .top-nav .navbar-top-links .dropdown-user > li > a i { color: var(--t-mostaza, #E3B04B) !important; }
+    /* v1.70.3 (pedido del usuario: "alinear todo"): todos los íconos en una columna de 18 px y el texto parte en el mismo lugar
+       (10 + 18 + 8 = 36 px, igual que las listas de sucursal y apariencia, tema-f.css) */
+    html body .main-header .top-nav .navbar-top-links .dropdown-user > li > a > i:first-child { flex: 0 0 18px; width: 18px; margin: 0 !important; text-align: center; font-size: 14px; }
     html body .main-header .top-nav .navbar-top-links .dropdown-user > li > a:hover,
     html body .main-header .top-nav .navbar-top-links .dropdown-user > li.active > a:hover { background: rgba(255, 255, 255, .08) !important; color: #fff !important; }
     html body .main-header .top-nav .navbar-top-links .dropdown-user > li.active > a { background: transparent !important; }

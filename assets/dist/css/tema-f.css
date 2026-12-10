@@ -193,16 +193,21 @@ html body .navbar-top-links .dropdown-user > li { border-bottom-color: var(--t-b
 html body .navbar-top-links .dropdown-user > li:last-child { border-bottom: 0; }
 html body .navbar-top-links .dropdown-user > .t-perfil-apariencia { padding: 0; color: var(--t-texto); }
 html body .navbar-top-links .dropdown-user > .t-perfil-apariencia[hidden] { display: none; }
+/* v1.70.3 (pedido del usuario: "alinear todo"): en el menú del usuario cada fila tiene el ícono en una columna de 18 px y el
+   texto parte a 36 px, igual que las listas de sucursal y apariencia (en escritorio lo ajusta theme.css con flex) */
+html body .navbar-top-links .dropdown-user > li > a { padding-left: 10px; font-size: 13px; font-weight: 500; }
+html body .navbar-top-links .dropdown-user > li > a > i:first-child { display: inline-block; width: 18px; margin: 0 8px 0 0; text-align: center; font-size: 14px; }
 .t-perfil-tema { position: relative; }
 .t-perfil-tema > i {
     position: absolute; top: 50%; transform: translateY(-50%); pointer-events: none;
     color: var(--t-perfil-tema-icono, #805600);
 }
-.t-perfil-tema > .fa-moon-o { inset-inline-start: 10px; }
+/* v1.70.3: el ícono de cada lista (sucursal, apariencia) en la misma columna que los íconos de las otras filas del menú */
+.t-perfil-tema > i:first-child { inset-inline-start: 10px; width: 18px; text-align: center; font-size: 14px; }
 .t-perfil-tema > .fa-angle-down { inset-inline-end: 11px; }
 .t-perfil-tema > select {
     appearance: none; display: block; width: 100%; min-height: 38px;
-    padding: 6px 28px 6px 32px; border: 0; border-radius: 8px;
+    padding: 6px 28px 6px 36px; border: 0; border-radius: 8px;
     background: transparent; color: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
 }
 .t-perfil-tema > select:hover { background: var(--t-perfil-tema-hover, var(--t-fondo-alt)); }

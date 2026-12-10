@@ -383,7 +383,10 @@ class Login extends CI_Controller
 			$razon = trim((string)($f['nombre_cliente'] ?? ''));
 			$fantasia = trim((string)($f['nombre_fantasia'] ?? ''));
 			$nombre = $fantasia !== '' && strcasecmp($fantasia, $razon) !== 0 ? $fantasia . ($razon !== '' ? ' - ' . $razon : '') : ($razon !== '' ? $razon : 'Empresa ' . $id);
-			$empresas[$id] = array('id_cliente' => $id, 'nombre' => $nombre, 'actual' => $id === $actual);
+			// v1.70.4: título (nombre de fantasía o razón social) y detalle (la razón social, si es otra) para las tarjetas
+			$titulo = $fantasia !== '' ? $fantasia : ($razon !== '' ? $razon : 'Empresa ' . $id);
+			$detalle = $fantasia !== '' && $razon !== '' && strcasecmp($fantasia, $razon) !== 0 ? $razon : '';
+			$empresas[$id] = array('id_cliente' => $id, 'nombre' => $nombre, 'titulo' => $titulo, 'detalle' => $detalle, 'actual' => $id === $actual);
 		}
 		$empresas = array_values($empresas);
 		usort($empresas, function ($a, $b) { return strcasecmp($a['nombre'], $b['nombre']); });
