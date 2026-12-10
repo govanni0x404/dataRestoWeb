@@ -724,6 +724,16 @@
                                         'puede' => puede_elegir_sucursal($__dbSuc),
                                         'todas' => puede_ver_todas_sucursales($__dbSuc),
                                     );
+                                    // v1.70.6 (pedido del usuario: "no me indica si cambié de sucursal"): el pie y el menú muestran la
+                                    // sucursal que se ve en reportes, bodegas y compras (sucursal_reporte), no la de la caja abierta;
+                                    // la de la caja va aparte cuando es otra.
+                                    $__idVista = sucursal_reporte($__dbSuc);
+                                    $__sucMenu['nombre_vista'] = $__idVista > 0 ? nombre_sucursal_base($__dbSuc, $__idVista) : 'Todas las sucursales';
+                                    $__idCajaSuc = sucursal_caja_abierta($__dbSuc, (int)$this->session->userdata('id_usuario'));
+                                    $__sucMenu['nombre_caja'] = $__sucMenu['caja'] && $__idCajaSuc !== $__idVista ? nombre_sucursal_base($__dbSuc, $__idCajaSuc) : '';
+                                    $__idSesSuc = (int)$this->session->userdata('id_sucursal');
+                                    $__sucMenu['nombre_mia'] = $__sucMenu['caja'] ? nombre_sucursal_base($__dbSuc, $__idCajaSuc)
+                                        : (isset(sucursales_base($__dbSuc)[$__idSesSuc]) ? nombre_sucursal_base($__dbSuc, $__idSesSuc) : '');
                                 }
                                 $__dbSuc->db_debug = $__debugSuc;
                             } catch (Throwable $__e) {
@@ -735,7 +745,8 @@
                                 <span class="t-usuario-pie">
                                     <b><?php echo htmlspecialchars($__nombreUsuarioPie, ENT_QUOTES, 'UTF-8') ?></b>
                                     <?php if ($__nombreRolPie !== '') : ?><small><?php echo htmlspecialchars($__nombreRolPie, ENT_QUOTES, 'UTF-8') ?></small><?php endif; ?>
-                                    <?php if ($__sucMenu && $__sucMenu['nombre'] !== '') : ?><small class="t-sucursal-pie" title="Sucursal de trabajo"><i class="fa fa-map-marker" aria-hidden="true"></i> <?php echo htmlspecialchars($__sucMenu['nombre'], ENT_QUOTES, 'UTF-8') ?></small><?php endif; ?>
+                                    <?php if ($__sucMenu && $__sucMenu['nombre_vista'] !== '') : ?><small class="t-sucursal-pie" title="Sucursal que ves en reportes, bodegas y compras"><i class="fa fa-map-marker" aria-hidden="true"></i> <?php echo htmlspecialchars($__sucMenu['nombre_vista'], ENT_QUOTES, 'UTF-8') ?></small><?php endif; ?>
+                                    <?php if ($__sucMenu && $__sucMenu['nombre_caja'] !== '') : ?><small class="t-sucursal-pie" title="Tu caja abierta trabaja con esta sucursal"><i class="fa fa-desktop" aria-hidden="true"></i> Caja: <?php echo htmlspecialchars($__sucMenu['nombre_caja'], ENT_QUOTES, 'UTF-8') ?></small><?php endif; ?>
                                 </span>
                             </a>
                             <ul class="dropdown-menu dropdown-user">
@@ -751,7 +762,7 @@
                                 if ($__sucMenu && $__sucMenu['puede']) : ?>
                                     <li id="restoOpcionSucursal"><a href="#" data-toggle="modal" data-target="#modalSucursalTrabajo"
                                         title="<?php echo $__sucMenu['caja'] ? 'Con tu caja abierta, la Caja trabaja con la sucursal de la caja; lo elegido aquí rige los reportes' : 'Sucursal de trabajo: lo que muestran las bodegas, compras y reportes' ?>"><i class="fa fa-map-marker" aria-hidden="true"></i><span class="t-menu-texto">Sucursal</span><small class="t-menu-valor"><?php
-                                        echo htmlspecialchars($__sucMenu['elegida'] < 0 ? 'Todas' : ($__sucMenu['nombre'] !== '' ? $__sucMenu['nombre'] : 'Mi sucursal'), ENT_QUOTES, 'UTF-8') ?></small></a></li>
+                                        echo htmlspecialchars($__sucMenu['elegida'] < 0 ? 'Todas' : $__sucMenu['nombre_vista'], ENT_QUOTES, 'UTF-8') ?></small></a></li>
                                 <?php endif; ?>
                                 <li id="restoOpcionApariencia" hidden><a href="#" data-toggle="modal" data-target="#modalApariencia"><i class="fa fa-adjust" aria-hidden="true"></i><span class="t-menu-texto">Apariencia</span><small class="t-menu-valor" id="restoAparienciaValor"></small></a></li>
                                 <li><a href="<?php echo base_url() ?>index.php/Login/logout_ci"><i class="fa fa-power-off" aria-hidden="true"></i>Cerrar sesión</a></li>
@@ -842,7 +853,8 @@
                             </style>
                             <?php if ($__sucMenu && $__sucMenu['puede']) :
                                 // v1.70.5 (pedido del usuario): la sucursal de trabajo se elige en una ventana, como Cambiar empresa
-                                $__opSuc = array(array(0, 'Mi sucursal (intranet)', 'La sucursal con que iniciaste sesión', 'fa-home'));
+                                $__opSuc = array(array(0, 'Mi sucursal (intranet)', $__sucMenu['caja'] ? 'La de tu caja abierta' . ($__sucMenu['nombre_mia'] !== '' ? ': ' . $__sucMenu['nombre_mia'] : '')
+                                    : 'La sucursal con que iniciaste sesión' . ($__sucMenu['nombre_mia'] !== '' ? ': ' . $__sucMenu['nombre_mia'] : ''), 'fa-home'));
                                 foreach ($__sucMenu['lista'] as $__idS => $__nomS) $__opSuc[] = array((int)$__idS, (string)$__nomS, '', '');
                                 if ($__sucMenu['todas']) $__opSuc[] = array(-1, 'Todas las sucursales', 'Sin filtrar: suma todas las sucursales', 'fa-th-large');
                                 $__elegidaSuc = $__sucMenu['elegida'] < 0 ? -1 : (int)$__sucMenu['elegida'];
@@ -1578,7 +1590,11 @@
                     }).then(function (r) {
                         return r.json().then(function (j) { return { ok: r.ok, j: j }; });
                     }).then(function (x) {
-                        if (x.ok) { location.reload(); return; }
+                        if (x.ok) {
+                            // v1.70.6: al recargar se avisa a qué sucursal se cambió
+                            try { sessionStorage.setItem('restoWeb.sucursalCambiada', $.trim($b.find('.ce-textos b').text())); } catch (e) {}
+                            location.reload(); return;
+                        }
                         $u.prop('disabled', false).html('<i class="fa fa-check"></i> Usar esta sucursal');
                         $('#stError').text((x.j && (x.j.error || x.j.mensaje)) || 'No se pudo cambiar la sucursal').prop('hidden', false);
                     }).catch(function () {
@@ -1593,6 +1609,14 @@
                     $('#stUsar').html('<i class="fa fa-check"></i> Usar esta sucursal');
                     stElegir($('#stLista .ce-empresa').filter(function () { return String($(this).data('id')) === actual; }).first());
                 });
+                try {
+                    var stAviso = sessionStorage.getItem('restoWeb.sucursalCambiada');
+                    if (stAviso) {
+                        sessionStorage.removeItem('restoWeb.sucursalCambiada');
+                        var stMsg = 'Ahora ves: ' + stAviso + '. Los reportes, bodegas y compras muestran esta sucursal.';
+                        if (window.toastr) toastr.success(stMsg, 'Sucursal cambiada', { timeOut: 5000 });
+                    }
+                } catch (e) {}
                 $(document).on('shown.bs.modal', '#modalSucursalTrabajo', function () { $('#stLista .ce-empresa[aria-checked="true"]').trigger('focus'); });
                 $(document).on('click', '#stLista .ce-empresa', function () { stElegir($(this)); });
                 $(document).on('dblclick', '#stLista .ce-empresa', function () { stElegir($(this)); stUsar(); });
