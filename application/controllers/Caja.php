@@ -882,7 +882,10 @@ class Caja extends CI_Controller
 	public function precuenta()
 	{
 		if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) redirect(base_url());
-		if (!$this->Mcaja->tienePermiso($this->idRol())) show_error('Tu rol no tiene acceso a la Caja', 403, 'Sin acceso');
+		// v1.78.2: el equipo de garzones la usa para imprimir la precuenta con el diseño de la página, como la Caja
+		$garzon = $this->esGarzon();
+		if (!$garzon && !$this->Mcaja->tienePermiso($this->idRol())) show_error('Tu rol no tiene acceso a la Caja', 403, 'Sin acceso');
+		$sucursalGarzon = $garzon ? (int)$this->session->userdata('id_sucursal_trabajo') : 0;
 		$this->soltarSesion();
 		// Dividir cuenta: precuenta de una parte (sel = "id_detalle:cantidad,...", la de un comensal) o de la mesa con su
 		// división en partes iguales (partes, parte = cuál se destaca, inicio = partes ya cobradas)
@@ -898,7 +901,8 @@ class Caja extends CI_Controller
 			show_error($e->getMessage(), 409, 'Precuenta');
 		}
 		if (!$d) show_error('La mesa no tiene un pedido abierto', 404);
-		$d['descuento'] = max(0, (int)$this->input->get('descuento'));
+		if ($garzon) $d['empresa'] = $this->empresaSucursalGarzon(isset($d['empresa']) ? $d['empresa'] : null, $sucursalGarzon);
+		$d['descuento'] = $garzon ? 0 : max(0, (int)$this->input->get('descuento'));   // el garzón no hace descuentos
 		$d['papel'] = $this->papelTicket();
 		$d['titulo'] = mb_substr(trim((string)$this->input->get('titulo')), 0, 60);
 		$d['parte'] = max(0, (int)$this->input->get('parte'));
@@ -2173,9 +2177,9 @@ class Caja extends CI_Controller
 	 * La precuenta de la Caja lleva la dirección de la sucursal de la caja abierta (Mcaja::empresaPrecuenta). El garzón no
 	 * tiene caja: se usa la sucursal de su equipo (empresa_sucursal, como sucursal_de_caja()). Sin dirección, la de la empresa.
 	 */
-	private function empresaSucursalGarzon($empresa)
+	private function empresaSucursalGarzon($empresa, $suc = null)
 	{
-		$suc = (int)$this->session->userdata('id_sucursal_trabajo');
+		if ($suc === null) $suc = (int)$this->session->userdata('id_sucursal_trabajo');   // (precuenta() ya soltó la sesión: la pasa)
 		if (!$empresa || $suc <= 0) return $empresa;
 		$this->load->helper(array('tenant', 'sucursal_empresa'));
 		$db = get_tenant_db($this);

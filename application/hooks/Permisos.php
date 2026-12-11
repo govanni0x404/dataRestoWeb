@@ -34,7 +34,7 @@ class Permisos
 	 */
 	private static $garzon = array('index', 'estado', 'catalogo', 'mantenersesion', 'mesas', 'detallemesa', 'vistamesa', 'enviarmesa',
 		'guardarmensajemesa', 'reservallego', 'anularlineamesa', 'liberarmesa', 'reenviarcomanda', 'imprimircomanda', 'precuentagarzon', 'mesaenuso',
-		'comandalocal', 'comandaimpresa', 'comanda', 'subirimagenimpresion',   // v1.78.1: comandas por el agente del equipo
+		'comandalocal', 'comandaimpresa', 'comanda', 'subirimagenimpresion', 'precuenta',   // v1.78.1: comandas por el agente del equipo
 		'kdspedidos', 'auditar');
 
 	/** Métodos públicos que actúan sobre la sesión del usuario (cambiar empresa, descargar el instalador del agente). */

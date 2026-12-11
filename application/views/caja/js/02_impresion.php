@@ -173,7 +173,7 @@
 		// 18-11-2026: listo() = avisa que terminó (quita la pantalla de "Imprimiendo…")
 		function imprimirPrecuenta(p, url, listo) {
 			listo = listo || function () {};
-			if (GARZON) { precuentaGarzon(p, listo); return; }
+			if (GARZON) { precuentaGarzon(p, url, listo); return; }
 			if (!impresionLocalActiva() || !window.ImpresionLocal) { imprimir(url); setTimeout(listo, 800); return; }
 			$.ajax({ url: base + 'precuentaLocal', type: 'POST', dataType: 'json', data: p })
 				.done(function (r) {
@@ -350,11 +350,13 @@
 		}
 		// Precuenta: sale en la impresora de la caja de la sucursal, por la cola del agente de impresión (Caja::precuentaGarzon)
 		// v1.78.1: sin agente en la cola del servidor, el servidor devuelve la precuenta armada (local) y sale por el agente de este equipo
-		function precuentaGarzon(p, listo) {
+		// v1.78.2: con el diseño de la página (como imagen), igual que la Caja; si la imagen no se puede hacer, sale con el formato del agente
+		function precuentaGarzon(p, url, listo) {
 			$.ajax({ url: base + 'precuentaGarzon', type: 'POST', dataType: 'json', data: { id_mesa: p.id_mesa, local: window.ImpresionLocal ? 1 : 0 } })
 				.done(function (r) {
 					if (r.local) {
-						ImpresionLocal.imprimir(r.destino, r.operaciones).then(function (res) {
+						var porAgente = function () { return ImpresionLocal.imprimir(r.destino, r.operaciones); };
+						(conImagen() && url ? imprimirComoImagen(url, r.destino, 1, porAgente) : porAgente()).then(function (res) {
 							listo();
 							toastr.success('Precuenta enviada a ' + res.impresora, '', { timeOut: 3000 });
 						}, function (e) {
