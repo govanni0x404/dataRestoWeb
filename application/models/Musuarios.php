@@ -51,7 +51,7 @@ class Musuarios extends CI_Model
 
       return $results;
     } catch (Exception $e) {
-      error_log('Error en ListadoDeUsuarios: ' . $e->getMessage());
+      log_message('error', 'Musuarios::ListadoDeUsuarios: ' . $e->getMessage() . ' en ' . basename($e->getFile()) . ':' . $e->getLine());   // v1.80.0
       return array(
         "sEcho" => 1,
         "iTotalRecords" => 0,
@@ -103,7 +103,7 @@ class Musuarios extends CI_Model
 
       } catch (Exception $e) {
 
-          error_log('Error en grabarNuevoUsuario: ' . $e->getMessage());
+          log_message('error', 'Musuarios::grabarNuevoUsuario: ' . $e->getMessage() . ' en ' . basename($e->getFile()) . ':' . $e->getLine());   // v1.80.0
           return ['error' => $this->mensajeError($e->getMessage())];
       }
   }
@@ -133,7 +133,7 @@ class Musuarios extends CI_Model
           return [['id_usuario' => $id, 'success' => true]];
           
       } catch (Exception $e) {
-          error_log('Error en editarUsuario: ' . $e->getMessage());
+          log_message('error', 'Musuarios::editarUsuario: ' . $e->getMessage() . ' en ' . basename($e->getFile()) . ':' . $e->getLine());   // v1.80.0
           return ['error' => $this->mensajeError($e->getMessage())];
       }
   }

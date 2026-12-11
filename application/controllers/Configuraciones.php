@@ -50,6 +50,8 @@ class Configuraciones extends CI_Controller {
         );
         // 04-12-2026: las pestañas Respaldos y Migraciones son solo para el usuario DATAMAULE (técnicos de Datamaule)
         $data['es_datamaule'] = $this->esDatamaule();
+        $this->load->helper('permisos_web');
+        $data['es_superusuario'] = es_superusuario($this);   // v1.80.0: pestaña Registros
         // 05-12-2026 (multisucursal): la pestaña Sucursales solo con más de una sucursal de la intranet en esta base
         $this->load->helper('sucursal_empresa');
         $data['multisucursal'] = es_multisucursal($tenantDb);
@@ -490,6 +492,80 @@ class Configuraciones extends CI_Controller {
     // Solo el usuario DATAMAULE (04-12-2026, antes cualquier rol 1): un respaldo tiene todos los datos de la empresa.
 
     /** ¿La sesión es del usuario DATAMAULE (técnicos de Datamaule)? */
+    /**
+     * v1.80.0 (pedido del usuario): Configuraciones > Registros. Lee el registro del servidor (application/logs/log-FECHA.php)
+     * solo para el superusuario (rol 1 de la intranet). GET fecha (AAAA-MM-DD, hoy por defecto), nivel (ERROR | todos),
+     * buscar (texto), empresa (todas | esta). Devuelve los últimos 500 que calzan, del más nuevo al más antiguo, y las
+     * fechas que hay. Lee línea a línea: el archivo puede pesar decenas de MB con el registro completo (nivel 4).
+     */
+    public function registros() {
+        $this->output->set_content_type('application/json', 'utf-8');
+        $this->load->helper('permisos_web');
+        if (!es_superusuario($this)) {
+            return $this->output->set_status_header(403)->set_output(json_encode(array('error' => 'Solo el superusuario puede ver los registros')));
+        }
+        $carpeta = rtrim((string)($this->config->item('log_path') ?: APPPATH . 'logs/'), '/\\') . DIRECTORY_SEPARATOR;
+        $fechas = array();
+        foreach (glob($carpeta . 'log-*.php') ?: array() as $f) {
+            if (preg_match('/log-(\d{4}-\d{2}-\d{2})\.php$/', $f, $m)) $fechas[$m[1]] = filesize($f);
+        }
+        krsort($fechas);
+        $fechas = array_slice($fechas, 0, 60, true);
+        $fecha = (string)$this->input->get('fecha');
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha)) $fecha = date('Y-m-d');
+        $nivel = strtoupper((string)$this->input->get('nivel')) === 'TODOS' ? '' : 'ERROR';
+        $buscar = mb_substr(trim((string)$this->input->get('buscar')), 0, 100);
+        $soloEsta = (string)$this->input->get('empresa') === 'esta';
+        $marca = 'empresa=' . (string)$this->session->userdata('nombre_conexion') . ' ';
+        $lineas = array();
+        $total = 0;
+        $archivo = $carpeta . 'log-' . $fecha . '.php';
+        $actual = null;
+        $cerrar = function () use (&$actual, &$lineas, &$total, $nivel, $buscar, $soloEsta, $marca) {
+            if ($actual === null) return;
+            $ok = ($nivel === '' || $actual['nivel'] === $nivel)
+                && ($buscar === '' || mb_stripos($actual['mensaje'], $buscar) !== false)
+                && (!$soloEsta || strpos($actual['mensaje'], $marca) !== false);
+            if ($ok) {
+                $total++;
+                $lineas[] = $actual;
+                if (count($lineas) > 500) array_shift($lineas);
+            }
+            $actual = null;
+        };
+        if (is_file($archivo) && ($h = @fopen($archivo, 'rb'))) {
+            while (($l = fgets($h, 65536)) !== false) {
+                if (preg_match('/^(ERROR|DEBUG|INFO|WARNING|ALL) - (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) --> (.*)$/s', $l, $m)) {
+                    $cerrar();
+                    // Rápido: con el filtro de nivel, lo demás ni se guarda
+                    $actual = ($nivel === '' || $m[1] === $nivel) ? array('nivel' => $m[1], 'hora' => $m[3], 'mensaje' => rtrim($m[4])) : null;
+                } elseif ($actual !== null && mb_strlen($actual['mensaje']) < 8000) {
+                    $actual['mensaje'] .= "\n" . rtrim($l);   // líneas siguientes del mismo registro (traza, consulta)
+                }
+            }
+            $cerrar();
+            fclose($h);
+        }
+        // La marca [empresa=… usuario=… ruta=… ip=…] (core/MY_Log.php) se separa para mostrarla aparte
+        $salida = array();
+        foreach (array_reverse($lineas) as $r) {
+            $ctx = '';
+            if (preg_match('/\s\[(empresa=[^\]]*)\]\s*$/', $r['mensaje'], $m)) {
+                $ctx = $m[1];
+                $r['mensaje'] = rtrim(substr($r['mensaje'], 0, -strlen($m[0])));
+            }
+            $salida[] = array('nivel' => $r['nivel'], 'hora' => $r['hora'], 'mensaje' => mb_substr(html_entity_decode($r['mensaje'], ENT_QUOTES, 'UTF-8'), 0, 8000), 'contexto' => $ctx);
+        }
+        $this->output->set_output(json_encode(array(
+            'fecha' => $fecha, 'fechas' => array_keys($fechas), 'existe' => is_file($archivo),
+            'lineas' => $salida, 'total' => $total, 'mostradas' => count($salida),
+            'empresa' => (string)$this->session->userdata('nombre_conexion'),
+            // v1.80.1: tamaño del día, límite y días que se guardan (core/MY_Log.php)
+            'mb' => is_file($archivo) ? round(filesize($archivo) / 1048576, 1) : 0,
+            'max_mb' => (int)(MY_Log::maxBytes() / 1048576), 'dias' => MY_Log::dias(),
+        ), JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE));
+    }
+
     private function esDatamaule() {
         return strtoupper(trim((string)$this->session->userdata('nombre_usuario'))) === 'DATAMAULE';
     }

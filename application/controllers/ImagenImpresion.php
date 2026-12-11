@@ -26,6 +26,7 @@ class ImagenImpresion extends CI_Controller
 			$clave = $this->imagen_impresion->guardar(isset($_FILES['imagen']) ? $_FILES['imagen'] : null);
 			$res = array('url' => $this->imagen_impresion->rutaPublica($clave));
 		} catch (Exception $e) {
+			if ($e->getCode() < 400 || $e->getCode() >= 500) log_message('error', 'ImagenImpresion: ' . $e->getMessage() . ' en ' . basename($e->getFile()) . ':' . $e->getLine());   // v1.80.0
 			$codigo = $e->getCode() >= 400 && $e->getCode() < 600 ? $e->getCode() : 500;
 			$res = array('error' => $e->getMessage());
 		}

@@ -103,6 +103,8 @@ class Login extends CI_Controller
 				'autoriza_cambio_conexion' => 'f',
 				'lista_conexiones' => array('nombre_conexion' => $conexion),
 				'id_rol' => (int)$u->id_rol,
+				// v1.80.0: sin intranet (solo este computador): gerencia hace de superusuario para probar
+				'id_rol_intranet' => (int)$u->id_rol === 1 ? 1 : 0,
 			));
 			$this->session->unset_userdata('dev_login_token');
 			$this->aplicarDefectos();
@@ -214,7 +216,10 @@ class Login extends CI_Controller
 				'id_software' => $idSoftware,
 				'autoriza_cambio_conexion' => $check_user->autoriza_cambio_conexion,
 				'lista_conexiones' => $listaConexiones,
-				'id_rol' => $rolUsuario  // Usar la variable correcta
+				'id_rol' => $rolUsuario,  // Usar la variable correcta
+				// v1.80.0 (pedido del usuario): rol en la intranet (1 = superusuario de DATAMAULE, 2 = usuario de la empresa).
+				// id_rol es el de la base de la empresa, donde la gerencia de cada cliente también es 1.
+				'id_rol_intranet' => (int)$check_user->id_rol,
 			);
 			$this->session->set_userdata($data);
 			$this->aplicarDefectos();
@@ -331,6 +336,7 @@ class Login extends CI_Controller
 					'autoriza_cambio_conexion'=> $check_user->autoriza_cambio_conexion,
 					'lista_conexiones'=>$listaConexiones,
 					'id_rol'              => $rolUsuario,
+					'id_rol_intranet'     => (int)$check_user->id_rol,   // v1.80.0
 				);
 				$this->session->set_userdata($data);
 				// v1.70.0: lo que la sesión guardaba de la empresa anterior no sirve en la nueva (sucursal elegida, lista de
@@ -352,7 +358,10 @@ class Login extends CI_Controller
 	/** v1.70.0: el cambio de empresa es solo del superusuario (rol 1, datamaule) y necesita la intranet (no en modo local). */
 	private function puedeCambiarEmpresa()
 	{
-		return !RESTO_MODO_LOCAL && $this->session->userdata('is_logued_in') && (int)$this->session->userdata('id_rol') === 1;
+		// v1.80.0 (pedido del usuario: "solo debe ser visible para usuarios con rol 1"): el rol 1 de la intranet (superusuario),
+		// no el de la base de la empresa (ahí la gerencia de cada cliente también es 1)
+		$this->load->helper('permisos_web');
+		return !RESTO_MODO_LOCAL && $this->session->userdata('is_logued_in') && es_superusuario($this);
 	}
 
 	/** v1.70.0: el cambio de empresa falló: se sigue en la empresa actual y el Dashboard muestra el motivo. */

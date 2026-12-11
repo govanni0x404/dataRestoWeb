@@ -160,6 +160,7 @@ class Recetas extends CI_Controller
 			));
 			
 		} catch (Exception $e) {
+			log_message('error', 'Recetas: ' . $e->getMessage() . ' en ' . basename($e->getFile()) . ':' . $e->getLine());   // v1.80.0
 			echo json_encode(array(
 				'status' => 'error',
 				'message' => 'Error al guardar: ' . $e->getMessage()
@@ -183,6 +184,7 @@ class Recetas extends CI_Controller
 			$r = $this->Mrecetas->grabarNuevaFamiliaReceta($id, $miData);
 			echo json_encode(array('status' => 'success', 'data' => $r));
 		} catch (Exception $e) {
+			log_message('error', 'Recetas: ' . $e->getMessage() . ' en ' . basename($e->getFile()) . ':' . $e->getLine());   // v1.80.0
 			echo json_encode(array('status' => 'error', 'message' => $e->getMessage()));
 		}
 	}
@@ -203,6 +205,7 @@ class Recetas extends CI_Controller
 			$r = $this->Mrecetas->grabarNuevaSeccion($id, $miData);
 			echo json_encode(array('status' => 'success', 'data' => $r));
 		} catch (Exception $e) {
+			log_message('error', 'Recetas: ' . $e->getMessage() . ' en ' . basename($e->getFile()) . ':' . $e->getLine());   // v1.80.0
 			echo json_encode(array('status' => 'error', 'message' => $e->getMessage()));
 		}
 	}

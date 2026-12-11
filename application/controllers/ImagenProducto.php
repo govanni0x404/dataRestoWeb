@@ -453,6 +453,7 @@ class ImagenProducto extends CI_Controller
 		try {
 			$this->output->set_output(json_encode($accion()));
 		} catch (Exception $e) {
+			if ($e->getCode() < 400 || $e->getCode() >= 500) log_message('error', 'ImagenProducto: ' . $e->getMessage() . ' en ' . basename($e->getFile()) . ':' . $e->getLine());   // v1.80.0
 			$codigo = $e->getCode() >= 400 && $e->getCode() < 600 ? $e->getCode() : 500;
 			$this->output->set_status_header($codigo)->set_output(json_encode(array('error' => $e->getMessage())));
 		}

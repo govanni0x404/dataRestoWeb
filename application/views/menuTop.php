@@ -767,7 +767,7 @@
                             </a>
                             <ul class="dropdown-menu dropdown-user">
                                 <?php // v1.70.1 (pedido del usuario): Cambiar empresa en este menú, solo el superusuario (rol 1); la ventana está más abajo
-                                if (!RESTO_MODO_LOCAL && (int)$this->session->userdata('id_rol') === 1) : ?>
+                                if (!RESTO_MODO_LOCAL && es_superusuario($this)) : /* v1.80.0: rol 1 de la intranet */ ?>
                                     <li><a href="#" id="btnCambiarEmpresa" data-toggle="modal" data-target="#modalCambioClienteSucursal"><i class="fa fa-exchange" aria-hidden="true"></i>Cambiar empresa</a></li>
                                 <?php endif; ?>
                                 <?php if ($this->session->userdata('id_rol') == 1 && menu_visible('Configuraciones')) : ?>
@@ -948,7 +948,7 @@
                             </div>
                             <?php /* v1.70.0 (pedido del usuario): cambio de empresa, solo el superusuario (rol 1). Se abre desde el
                                 Dashboard (botón Cambiar empresa); la lista la da la intranet (Login/empresasCambio) al abrirla. */
-                            if (!RESTO_MODO_LOCAL && (int)$this->session->userdata('id_rol') === 1) : ?>
+                            if (!RESTO_MODO_LOCAL && es_superusuario($this)) : /* v1.80.0: rol 1 de la intranet */ ?>
                             <?php $__nomActual = trim((string)$this->session->userdata('nombre_cliente')); ?>
                             <div class="modal fade ce-modal" id="modalCambioClienteSucursal" tabindex="-1" role="dialog" aria-labelledby="ceTitulo">
                                 <div class="modal-dialog" role="document">

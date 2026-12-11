@@ -1074,3 +1074,56 @@
         });
     })();
 </script>
+
+<?php if (!empty($es_superusuario)) : ?>
+<script>
+    // v1.80.0 (pedido del usuario): Configuraciones > Registros (Configuraciones::registros). Solo el superusuario.
+    (function () {
+        if (!document.getElementById('registros')) return;
+        var URL = '<?php echo base_url() ?>index.php/Configuraciones/registros';
+        var cargado = false, tBuscar = null, pedido = null;
+        function esc(t) { return $('<span>').text(t == null ? '' : String(t)).html(); }
+        function chips(ctx) {
+            var h = '';
+            (ctx || '').replace(/(empresa|usuario|ruta|ip)=([^=]*?)(?=\s(?:empresa|usuario|ruta|ip)=|$)/g, function (_, k, v) {
+                v = $.trim(v);
+                if (v && v !== '-') h += '<span class="reg-chip" title="' + esc(k) + '">' + ({ empresa: '🏢 ', usuario: '👤 ', ruta: '📄 ', ip: '🌐 ' }[k] || '') + esc(v) + '</span>';
+            });
+            return h;
+        }
+        function cargar() {
+            cargado = true;
+            if (pedido) pedido.abort();
+            $('#regLista').html('<div class="emp-vacio"><i class="fa fa-spinner fa-spin"></i> Cargando…</div>');
+            pedido = $.ajax({ url: URL, dataType: 'json', cache: false, data: { fecha: $('#regFecha').val() || '', nivel: $('#regNivel').val(), empresa: $('#regEmpresa').val(), buscar: $('#regBuscar').val() } })
+                .done(function (r) {
+                    var $f = $('#regFecha');
+                    if (!$f.children().length || $f.val() !== r.fecha) {
+                        $f.empty();
+                        var fechas = r.fechas.indexOf(r.fecha) < 0 ? [r.fecha].concat(r.fechas) : r.fechas;
+                        $.each(fechas, function (i, d) { $f.append($('<option>').val(d).text(d.split('-').reverse().join('-'))); });
+                        $f.val(r.fecha);
+                    }
+                    var nota = !r.existe ? 'Ese día no tiene registro.' : (r.total > r.mostradas ? 'Se muestran los ' + r.mostradas + ' más recientes de ' + r.total + '.' : r.total + ' registro' + (r.total === 1 ? '' : 's') + '.');
+                    // v1.80.1: tamaño y limpieza automática
+                    if (r.existe) nota += ' Archivo del día: ' + String(r.mb).replace('.', ',') + ' MB' + (r.mb >= r.max_mb * 3 ? ' (lleno: ya no se anota más ese día).' : r.mb >= r.max_mb ? ' (pasó ' + r.max_mb + ' MB: solo se anotan errores).' : '.');
+                    nota += ' Se guardan ' + r.dias + ' días; los más antiguos se borran solos.';
+                    $('#regNota').text(nota);
+                    var $l = $('#regLista').empty();
+                    if (!r.lineas.length) { $l.html('<div class="emp-vacio">' + (r.existe ? 'Nada que mostrar con estos filtros. ¡Sin errores!' : 'Sin registro ese día.') + '</div>'); return; }
+                    $.each(r.lineas, function (i, x) {
+                        $l.append('<div class="reg-item ' + esc(x.nivel.toLowerCase()) + '"><div class="reg-cabeza"><b>' + esc(x.hora) + '</b><span class="reg-chip">' + esc(x.nivel) + '</span>' + chips(x.contexto) + '</div><pre>' + esc(x.mensaje) + '</pre></div>');
+                    });
+                })
+                .fail(function (x, estado) {
+                    if (estado === 'abort') return;
+                    $('#regLista').html('<div class="emp-vacio">' + esc((x.responseJSON && x.responseJSON.error) || 'No se pudo leer el registro') + '</div>');
+                });
+        }
+        $('#tabRegistrosBtn').on('click', function () { if (!cargado) cargar(); });
+        $('#btnRecargarRegistros').on('click', cargar);
+        $('#regFecha, #regNivel, #regEmpresa').on('change', cargar);
+        $('#regBuscar').on('input', function () { clearTimeout(tBuscar); tBuscar = setTimeout(cargar, 400); });
+    })();
+</script>
+<?php endif; ?>

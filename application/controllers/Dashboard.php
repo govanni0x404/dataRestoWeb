@@ -43,6 +43,7 @@ class Dashboard extends CI_Controller
 			$this->output->set_output(json_encode($this->Manalitica->analitica(
 				(int)$this->input->post('id_caja'), $this->input->post('desde'), $this->input->post('hasta'))));
 		} catch (Throwable $e) {
+			log_message('error', 'Dashboard::analitica: ' . $e->getMessage() . ' en ' . basename($e->getFile()) . ':' . $e->getLine());   // v1.80.0
 			$this->output->set_status_header(500)->set_output(json_encode(array('error' => $e->getMessage())));
 		}
 	}
@@ -61,6 +62,7 @@ class Dashboard extends CI_Controller
 			$this->output->set_output(json_encode($this->Manalitica->ventasMesas((int)$in->post('id_caja'), $in->post('desde'), $in->post('hasta'),
 				(int)$in->post('id_recinto'), (int)$in->post('id_tipo'), (int)$in->post('id_mesa'))));
 		} catch (Throwable $e) {
+			log_message('error', 'Dashboard: ' . $e->getMessage() . ' en ' . basename($e->getFile()) . ':' . $e->getLine());   // v1.80.0
 			$this->output->set_status_header(500)->set_output(json_encode(array('error' => $e->getMessage())));
 		}
 	}

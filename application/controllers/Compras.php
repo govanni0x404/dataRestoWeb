@@ -204,6 +204,7 @@ class Compras extends CI_Controller
       $r = $db->query('SELECT COALESCE(id_tdocumento_compra, 0) AS id FROM configuracion LIMIT 1')->row();
       return $r ? (int)$r->id : 0;
     } catch (Throwable $e) {
+      log_message('error', 'Compras::documentoCompraDefecto: ' . $e->getMessage() . ' en ' . basename($e->getFile()) . ':' . $e->getLine());   // v1.80.0
       return 0;
     }
   }

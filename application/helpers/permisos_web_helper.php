@@ -105,6 +105,16 @@ function permisos_web_catalogo()
 }
 
 /** Módulos que con la regla antigua exigían permiso explícito. */
+/**
+ * v1.80.0: superusuario = rol 1 en la INTRANET (session id_rol_intranet, lo da la API al entrar). Ve Cambiar empresa y
+ * Configuraciones > Registros. El id_rol de la sesión es el de la base de la empresa: ahí la gerencia de cada cliente
+ * también es 1, por eso no sirve para esto. Una sesión anterior a v1.80.0 no lo tiene: no es superusuario hasta volver a entrar.
+ */
+function es_superusuario($CI)
+{
+	return (int)$CI->session->userdata('id_rol_intranet') === 1;
+}
+
 function permisos_web_sensibles()
 {
 	// v1.75.0: canaldeventa (oculto del menú y de Privilegios): fuera del catálogo, solo gerencia entra escribiendo la dirección

@@ -4394,6 +4394,7 @@ class Mcaja extends CI_Model
 			$c = $this->dte()->configuracion($db);
 			return $c && !empty($c['prueba']);
 		} catch (Throwable $e) {
+			log_message('error', 'Mcaja::dtePrueba: ' . $e->getMessage() . ' en ' . basename($e->getFile()) . ':' . $e->getLine());   // v1.80.0
 			return false;
 		}
 	}

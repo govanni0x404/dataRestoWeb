@@ -35,6 +35,7 @@ class Usuario extends CI_Controller
             $resultado = $this->Musuarios->ListadoDeUsuarios();
             echo json_encode($resultado);
         } catch (Exception $e) {
+            log_message('error', 'Usuario::listado: ' . $e->getMessage() . ' en ' . basename($e->getFile()) . ':' . $e->getLine());   // v1.80.0
             echo json_encode(array(
                 'error' => true,
                 'message' => $e->getMessage()

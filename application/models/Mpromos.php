@@ -196,6 +196,7 @@ class Mpromos extends CI_Model
 			if ($db->trans_status() === false) throw new Exception('No se pudo grabar la promo');
 			$db->trans_commit();
 		} catch (Exception $e) {
+			log_message('error', 'Mpromos: ' . $e->getMessage() . ' en ' . basename($e->getFile()) . ':' . $e->getLine());   // v1.80.0
 			$db->trans_rollback();
 			return array('error' => $e->getMessage());
 		}

@@ -103,6 +103,7 @@ function movimiento_bodega_grabar($db, $tipo, $idEsBodega, $idBodega, $detalle, 
 		}
 		return $res;
 	} catch (Throwable $e) {
+		log_message('error', 'movimiento_bodega: ' . $e->getMessage() . ' en ' . basename($e->getFile()) . ':' . $e->getLine());   // v1.80.0
 		$db->trans_rollback();
 		movimiento_bodega_borrar_vacio($db, $idEsBodega);
 		return array('error' => $e->getMessage() . '. No se grabó nada.');

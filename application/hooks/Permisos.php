@@ -101,6 +101,7 @@ class Permisos
 	public function verificar()
 	{
 		if (is_cli()) return;
+		register_shutdown_function(array($this, 'registrar500'));   // v1.80.0
 		ob_start();
 		header('X-Content-Type-Options: nosniff');
 		header('X-Frame-Options: SAMEORIGIN');
@@ -190,11 +191,37 @@ class Permisos
 		$this->negar($CI, 403, 'En el equipo de garzones solo se toman pedidos de las mesas.');
 	}
 
+	/** v1.80.0: lo que el controlador respondió (para registrar500). */
+	private static $cuerpo = '';
+
+	/**
+	 * v1.80.0 (pedido del usuario: logs de lo que no se puede saber): al terminar, una respuesta 500 o más que no dejó
+	 * ningún error en el registro (un catch que la convirtió en mensaje) queda anotada con el mensaje que recibió la
+	 * pantalla. Con MY_Log, la línea lleva la empresa, el usuario y la ruta.
+	 */
+	public function registrar500()
+	{
+		$codigo = (int)http_response_code();
+		if ($codigo < 500 || !class_exists('MY_Log', false) || MY_Log::$errores > 0) return;
+		$cuerpo = self::$cuerpo;
+		if ($cuerpo === '' && ob_get_level()) $cuerpo = (string)ob_get_contents();
+		$CI = function_exists('get_instance') ? get_instance() : null;
+		if ($cuerpo === '' && $CI && isset($CI->output)) $cuerpo = (string)$CI->output->get_output();
+		$msg = '';
+		$j = json_decode(trim($cuerpo), true);
+		if (is_array($j)) {
+			foreach (array('error', 'mensaje', 'message', 'detalle') as $k) if (!empty($j[$k]) && is_string($j[$k])) { $msg = $j[$k]; break; }
+		}
+		if ($msg === '') $msg = trim(preg_replace('/\s+/', ' ', strip_tags(preg_replace('#<(script|style)\b.*?</\1>#is', ' ', $cuerpo))));
+		log_message('error', 'Respuesta ' . $codigo . ' sin otro detalle en el registro: ' . ($msg !== '' ? mb_substr($msg, 0, 300) : '(sin mensaje)'));
+	}
+
 	/** Manda como JSON lo que el controlador imprimió con echo, si no fijó otro tipo (hook post_controller). */
 	public function cerrar()
 	{
 		if (is_cli() || !ob_get_level()) return;
 		$cuerpo = ob_get_contents();
+		self::$cuerpo = is_string($cuerpo) ? mb_substr($cuerpo, 0, 4000) : '';
 		if (!headers_sent() && $cuerpo !== false && $cuerpo !== '') {
 			$tieneTipo = false;
 			foreach (headers_list() as $h) if (stripos($h, 'content-type:') === 0) { $tieneTipo = true; break; }

@@ -77,6 +77,9 @@ if (!function_exists('cfg_opciones')) {
                             <button class="tablink" onclick="openTab(event, 'respaldos')"><i class="fa fa-database"></i>Respaldos</button>
                             <button class="tablink" onclick="openTab(event, 'migraciones')"><i class="fa fa-code-fork"></i>Migraciones</button>
                             <?php endif; ?>
+                            <?php if (!empty($es_superusuario)) : /* v1.80.0: solo el superusuario (rol 1 de la intranet) */ ?>
+                            <button class="tablink" id="tabRegistrosBtn" onclick="openTab(event, 'registros')"><i class="fa fa-list-alt"></i>Registros</button>
+                            <?php endif; ?>
                         </div>
 
                         <!-- novalidate: un campo inválido en una pestaña oculta impedía guardar sin mostrar nada -->
@@ -1055,6 +1058,33 @@ Gerencia, administradores y los roles con \"Ver todas las sucursales\" (Privileg
                                 </div>
                             </div>
                             <?php endif; ?>
+                            <?php if (!empty($es_superusuario)) : ?>
+                            <!-- v1.80.0 (pedido del usuario): registro del servidor (application/logs), solo el superusuario. Configuraciones::registros -->
+                            <div id="registros" class="tab">
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <div class="config-card">
+                                            <div class="panel-heading emp-cabecera">
+                                                <h3 class="panel-title"><i class="fa fa-list-alt"></i>Registros del servidor <?php cfg_info("Lo que el sistema anota cuando algo falla: el error, la hora y, desde la versión 1.80.0, la empresa, el usuario, la pantalla y la IP.\nSirve para saber qué pasó cuando una pantalla solo dice \"error\".\nSe ven todas las empresas de este servidor: con \"Solo esta empresa\" se filtra la actual.\nSolo lo ve el superusuario (rol 1 de la intranet)."); ?></h3>
+                                                <div>
+                                                    <button type="button" class="btn btn-default btn-sm" id="btnRecargarRegistros"><i class="fa fa-refresh"></i> Actualizar</button>
+                                                </div>
+                                            </div>
+                                            <div class="panel-body">
+                                                <div class="reg-filtros">
+                                                    <label>Día <select class="form-control" id="regFecha"></select></label>
+                                                    <label>Mostrar <select class="form-control" id="regNivel"><option value="ERROR">Solo errores</option><option value="todos">Todo</option></select></label>
+                                                    <label>Empresa <select class="form-control" id="regEmpresa"><option value="todas">Todas</option><option value="esta">Solo esta empresa</option></select></label>
+                                                    <label class="reg-buscar">Buscar <input type="search" class="form-control" id="regBuscar" placeholder="Texto, usuario, pantalla…" maxlength="100"></label>
+                                                </div>
+                                                <p class="emp-nota" id="regNota"></p>
+                                                <div id="regLista" class="reg-lista"><div class="emp-vacio"><i class="fa fa-spinner fa-spin"></i> Cargando…</div></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <?php endif; ?>
                             <div class="modal-footer t-config-footer">
                                 <button type="button" onclick="location.reload();" class="btn btn-default">Cancelar</button>
                                 <button type="submit" form="configForm" class="btn btn-primary"><i class="fa fa-check"></i> Grabar</button>
@@ -1167,6 +1197,19 @@ Gerencia, administradores y los roles con \"Ver todas las sucursales\" (Privileg
     .cmd-todos .btn { margin-top: 0; }
     .cmd-todos .cmd-sub { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--t-texto-tenue); }
     #cuerpoComandas select.form-control { height: 32px; padding: 4px 8px; max-width: 240px; }
+    /* v1.80.0: Configuraciones > Registros */
+    .reg-filtros { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 10px; }
+    .reg-filtros label { display: flex; flex-direction: column; gap: 4px; margin: 0; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .3px; color: var(--t-texto-suave); }
+    .reg-filtros .form-control { height: 34px; min-width: 150px; text-transform: none; letter-spacing: 0; font-weight: 400; }
+    .reg-filtros .reg-buscar { flex: 1 1 220px; }
+    .reg-lista { display: flex; flex-direction: column; gap: 8px; }
+    .reg-item { border: 1px solid var(--t-borde); border-left: 4px solid #d97706; border-radius: 8px; padding: 8px 12px; background: #fff; }
+    .reg-item.error { border-left-color: #b91c1c; }
+    .reg-item.debug, .reg-item.info { border-left-color: #94a3b8; }
+    .reg-cabeza { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 12px; color: var(--t-texto-suave); margin-bottom: 4px; }
+    .reg-cabeza b { color: var(--t-texto); }
+    .reg-chip { border: 1px solid var(--t-borde); border-radius: 10px; padding: 0 8px; background: var(--t-fondo-alt); color: var(--t-texto); }
+    .reg-item pre { margin: 0; white-space: pre-wrap; word-break: break-word; font-size: 12px; background: transparent; border: 0; padding: 0; max-height: 220px; overflow: auto; color: #000; }
     /* 04-12-2026: Configuraciones > Migraciones */
     .mig-resumen { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
     .mig-dato { flex: 1 1 135px; border: 1px solid var(--t-borde); border-radius: 8px; padding: 10px 12px; background: var(--t-fondo-alt); }

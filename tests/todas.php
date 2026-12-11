@@ -11,6 +11,7 @@ $base = $argv[1] ?? 'http://localhost:8001/index.php';
 $copia = ($argv[2] ?? '') === 'COPIA';
 $pruebas = array(
 	'totales_test.php' => array(),                       // cálculo de totales (no necesita la web)
+	'registros_limpieza_test.php' => array(),            // v1.80.1: el registro se borra a los 30 días y tiene tope por día (no necesita la web)
 	'humo_test.php' => array($base),                     // todas las pantallas y consultas sin errores
 	'consultas_sesion_test.php' => array($base),         // consultas con "?" y sesión vencida
 	'caja_js_test.php' => array($base),                  // la Caja dividida completa y el JavaScript de cada pantalla
@@ -22,6 +23,7 @@ $pruebas = array(
 );
 if ($copia) {
 	$pruebas['venta_caja_test.php'] = array($base, 'COPIA');   // abrir, cobrar, anular y cerrar (graba)
+	$pruebas['registros_test.php'] = array($base);   // v1.80.0: Configuraciones > Registros y empresa/usuario/ruta en cada error (PRUEBA_PSQL)
 	$pruebas['stock_bajo_test.php'] = array($base, 'COPIA');   // aviso de stock bajo de la Caja (crea un insumo)
 	$pruebas['doble_comanda_test.php'] = array($base, 'COPIA');   // un producto en dos impresoras y el agregado en la suya
 	$pruebas['privilegios_test.php'] = array($base, 'COPIA');   // lo nuevo con un rol que no es gerencia (ver el archivo)

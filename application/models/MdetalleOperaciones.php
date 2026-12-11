@@ -219,6 +219,7 @@ class MdetalleOperaciones extends CI_Model
             $db->trans_commit();
             return array('ok' => true, 'id_venta' => (int)$idVenta, 'pago' => (string)$pago->nombre_fpago, 'nueva' => (string)$nueva->nombre_fpago);
         } catch (Exception $e) {
+            log_message('error', 'MdetalleOperaciones: ' . $e->getMessage() . ' en ' . basename($e->getFile()) . ':' . $e->getLine());   // v1.80.0
             $db->trans_rollback();
             return array('error' => $e->getMessage());
         }
