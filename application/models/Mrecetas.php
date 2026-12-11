@@ -135,19 +135,6 @@ class Mrecetas extends CI_Model
 		return array('insumos' => $insumos, 'preparacion' => $preparacion);
 	}
 
-	public function grabarReceta($id, $data)
-	{
-		$this->load->helper('tenant'); $this->db = get_tenant_db($this);
-		if ($id) {
-			$this->db->where('id_receta', $id);
-			$this->db->update('receta', $data);
-			return $id;
-		} else {
-			$this->db->insert('receta', $data);
-			return $this->db->query("SELECT CURRVAL('receta_id_receta_seq'::regclass) as id_receta")->row()->id_receta;
-		}
-	}
-
 	/**
 	 * Guarda la receta y reemplaza sus insumos en una sola transacción. Antes se marcaban los insumos anteriores como no
 	 * vigentes y después se insertaban los nuevos, sin transacción: si un insumo fallaba la receta quedaba sin insumos.
@@ -291,11 +278,5 @@ class Mrecetas extends CI_Model
 			$consulta = $this->db->query("SELECT CURRVAL('seccion_id_seccion_seq'::regclass) as id_seccion");
 		}
 		return $consulta->result();
-	}
-
-	// Convierte la lista '1,2,3' en un array de enteros para usar con IN ?
-	private function listaIds($lista)
-	{
-		return array_map('intval', array_filter(is_array($lista) ? $lista : explode(',', (string)$lista), 'strlen'));
 	}
 }

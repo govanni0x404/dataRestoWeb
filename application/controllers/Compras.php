@@ -118,16 +118,6 @@ class Compras extends CI_Controller
     return array('bodegasCompra' => $lista, 'idBodegaCompra' => $defecto, 'sucursalCompra' => nombre_sucursal_base($db, sucursal_trabajo($db)));
   }
 
-  /** La cabecera recién creada sin ninguna línea se borra (quedaba como compra vacía cuando fallaba el detalle). */
-  private function borrarCompraVacia($db, $idCompra)
-  {
-    if ((int)$idCompra <= 0) return;
-    if ($db->query('SELECT 1 FROM detalle_compra WHERE id_compra = ? LIMIT 1', array((int)$idCompra))->row()) return;
-    $nivel = error_reporting(0);
-    $db->query('DELETE FROM compra WHERE id_compra = ?', array((int)$idCompra));
-    error_reporting($nivel);
-  }
-
   public function ListadoTipoDeDocumento()
   {
     if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
