@@ -8,6 +8,8 @@
 $h = function ($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); };
 $base = base_url();
 $aviso = isset($aviso) ? (string)$aviso : '';
+// v1.79.0: abierta desde el menú (Garzones): sin equipo vinculado; "Volver al menú" devuelve la sesión de quien la abrió
+$menu = isset($menu) ? (string)$menu : '';
 ?><!DOCTYPE html>
 <html lang="es-CL" translate="no">
 <head>
@@ -83,6 +85,8 @@ $aviso = isset($aviso) ? (string)$aviso : '';
 		.gp-ajustes { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; font-size: 12px; font-family: inherit;
 			color: rgba(255, 255, 255, .8); background: transparent; border: 1px solid rgba(255, 255, 255, .2); cursor: pointer; }
 		.gp-ajustes:hover { color: #fff; background: rgba(255, 255, 255, .1); }
+		.gp-menu { font-size: 15px; padding: 10px 20px; text-decoration: none; color: #fff; background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .35); }
+		.gp-menu:hover, .gp-menu:focus { color: #fff; text-decoration: none; background: rgba(255, 255, 255, .24); }
 
 		.gp-version { position: fixed; left: 0; right: 0; bottom: 14px; text-align: center; color: rgba(255, 255, 255, .85); font-size: 13px; z-index: 1; }
 
@@ -130,7 +134,7 @@ $aviso = isset($aviso) ? (string)$aviso : '';
 			<div class="gp-local"><?php echo $h($empresa !== '' ? $empresa : 'Equipo de garzones'); ?></div>
 			<div class="gp-chips">
 				<?php if ($sucursal !== '') : ?><span class="gp-chip"><i class="fa fa-map-marker" aria-hidden="true"></i><?php echo $h($sucursal); ?></span><?php endif; ?>
-				<span class="gp-chip"><i class="fa fa-tablet" aria-hidden="true"></i><?php echo $h($equipo); ?></span>
+				<span class="gp-chip"><i class="fa fa-<?php echo $menu !== '' ? 'user' : 'tablet'; ?>" aria-hidden="true"></i><?php echo $h($equipo); ?></span>
 			</div>
 		</div>
 		<div class="gp-reloj" id="gpReloj" aria-hidden="true">--:--</div>
@@ -147,7 +151,11 @@ $aviso = isset($aviso) ? (string)$aviso : '';
 			<button type="button" class="gp-accion" id="gpBorrar" aria-label="Borrar el último número"><i class="fa fa-long-arrow-left" aria-hidden="true"></i></button>
 		</div>
 		<div class="gp-pie">
+			<?php if ($menu !== '') : ?>
+			<a class="gp-ajustes gp-menu" id="gpVolverMenu" href="<?php echo $h($menu); ?>"><i class="fa fa-th-large" aria-hidden="true"></i> Volver al menú</a>
+			<?php else : ?>
 			<button type="button" class="gp-ajustes" id="gpDesvincular"><i class="fa fa-cog" aria-hidden="true"></i> Dejar de usar este equipo</button>
+			<?php endif; ?>
 		</div>
 	</main>
 
@@ -258,7 +266,7 @@ $aviso = isset($aviso) ? (string)$aviso : '';
 
 		// Dejar de usar el equipo para garzones (clave de administrador)
 		var modal = $('gpModal'), mm = $('gpModalMensaje');
-		$('gpDesvincular').addEventListener('click', function () {
+		if ($('gpDesvincular')) $('gpDesvincular').addEventListener('click', function () {
 			mm.textContent = '';
 			$('gpClave').value = '';
 			modal.hidden = false;

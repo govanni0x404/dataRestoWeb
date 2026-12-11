@@ -2170,6 +2170,8 @@ class Caja extends CI_Controller
 			'sucursal' => $suc > 0 && isset($nombres[$suc]) && count($nombres) > 1 ? $nombres[$suc] : '',
 			'volver_pin' => garzon_config($db)['volver_pin'],
 			'salir' => base_url() . 'index.php/Garzon/salir',
+			// v1.79.0: abierto desde el menú: "Salir" devuelve la sesión de quien lo abrió y vuelve al menú
+			'menu' => $this->session->userdata('garzon_desde_menu') ? base_url() . 'index.php/Garzon/volverMenu' : '',
 		);
 	}
 

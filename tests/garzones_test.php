@@ -301,6 +301,54 @@ revisar('conserva su nombre', uno("SELECT nombre FROM equipo_garzon_web WHERE id
 list($c, $html) = abrirPagina(BASE . '/Garzon');
 revisar('y muestra otra vez la pantalla del PIN', strpos($html, 'id="gpTeclado"') !== false, "código $c");
 sql("UPDATE equipo_garzon_web SET vigente = false WHERE id_equipo_garzon = $idEquipo");
+
+echo "Garzones desde el menú (v1.79.0: sin equipo vinculado y sin cerrar la sesión):\n";
+entrar();   // administrador, sin cookie de equipo
+list($c, $html) = abrirPagina(BASE . '/Dashboard');
+revisar('el menú tiene Garzones', strpos($html, 'index.php/Garzon/menu') !== false, "código $c");
+sql('UPDATE configuracion SET usar_garzones_web = false');
+list($c, $html) = abrirPagina(BASE . '/Dashboard');
+revisar('con el módulo apagado no aparece', strpos($html, 'index.php/Garzon/menu') === false);
+list($c) = abrirPagina(BASE . '/Garzon/menu');
+revisar('y no abre', $c === 409, "código $c");
+sql('UPDATE configuracion SET usar_garzones_web = true');
+list($c, , $loc) = abrirPagina(BASE . '/Garzon/menu');
+revisar('Garzones lleva a la pantalla del PIN', strpos($loc, 'Garzon') !== false, "código $c Location $loc");
+list($c, $html) = abrirPagina(BASE . '/Garzon');
+revisar('se ve el PIN con "Volver al menú" (sin el engranaje)', $c === 200 && strpos($html, 'id="gpVolverMenu"') !== false && strpos($html, 'id="gpDesvincular"') === false, "código $c");
+preg_match('/TOKEN = "([a-f0-9]+)"/', $html, $m);
+list($c, $b) = pedir(BASE . '/Garzon/entrar', array('pin' => '0000', 'token' => $m[1] ?? ''), false);
+revisar('PIN equivocado: no entra', $c >= 400);
+list($c, $b) = pedir(BASE . '/Garzon/entrar', array('pin' => '4821', 'token' => $m[1] ?? ''), false);
+revisar('PIN correcto: entra', $c === 200 && !empty(json($b)['ok']), "código $c $b");
+list($c, $html) = abrirPagina(BASE . '/Caja');
+revisar('abre las mesas en modo garzón, con "Volver al menú"', $c === 200 && strpos($html, "classList.add('modo-garzon')") !== false && strpos($html, 'Garzon/volverMenu') !== false, "código $c");
+preg_match('/csrf-web" content="([a-f0-9]+)"/', $html, $t);
+$GLOBALS['__token'] = $t[1] ?? '';
+list($c, $b) = pedir(BASE . '/Caja/estado');
+revisar('es el garzón (no el administrador)', $c === 200 && strpos($b, '"garzon":true') !== false, "código $c");
+list($c) = pedir(BASE . '/Configuraciones/equiposGarzon');
+revisar('el garzón no puede usar lo del administrador', $c === 403, "código $c");
+list($c, , $loc) = abrirPagina(BASE . '/Garzon/salir');
+list($c, $html) = abrirPagina(BASE . '/Garzon');
+revisar('después de enviar (salir) vuelve al PIN, no al menú', strpos($html, 'id="gpVolverMenu"') !== false);
+list($c, , $loc) = abrirPagina(BASE . '/Garzon/volverMenu');
+revisar('"Volver al menú" lleva al Dashboard', strpos($loc, 'Dashboard') !== false, "Location $loc");
+list($c, $html) = abrirPagina(BASE . '/Configuraciones');
+revisar('con la sesión del administrador intacta', $c === 200 && strpos($html, 'cardGarzones') !== false && strpos($html, 'modo-garzon') === false, "código $c");
+// Desde el modo garzón, el botón de la barra también vuelve al menú
+abrirPagina(BASE . '/Garzon/menu');
+list(, $html) = abrirPagina(BASE . '/Garzon');
+preg_match('/TOKEN = "([a-f0-9]+)"/', $html, $m);
+pedir(BASE . '/Garzon/entrar', array('pin' => '4821', 'token' => $m[1] ?? ''), false);
+list($c, , $loc) = abrirPagina(BASE . '/Garzon/volverMenu');
+list($c, $html) = abrirPagina(BASE . '/Configuraciones');
+revisar('"Volver al menú" desde las mesas devuelve al administrador', $c === 200 && strpos($html, 'cardGarzones') !== false, "código $c");
+entrar(2);   // rol sin el permiso Garzones del menú
+list($c) = abrirPagina(BASE . '/Garzon/menu');
+revisar('un rol sin el permiso Garzones no lo abre', $c === 403, "código $c");
+entrar();
+
 // Limpieza: la mesa de la prueba queda libre
 sql("UPDATE detalle_cotizacion SET esanulado = true WHERE id_cotizacion = $cot");
 sql("UPDATE cotizacion SET pagado = true WHERE id_cotizacion = $cot");

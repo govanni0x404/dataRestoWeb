@@ -1044,6 +1044,12 @@
                         <?php
                         $__showDashboard = menu_visible('Dashboard');
                         $__showCaja = menu_visible('Caja');
+                        // v1.79.0: Garzones (PIN de garzón en este mismo equipo, sin cerrar la sesión): con el módulo encendido
+                        $__showModoGarzon = false;
+                        if (menu_visible('Garzon')) {
+                            $this->load->helper(array('garzones', 'tenant'));
+                            try { $__dbGz = get_tenant_db($this); $__showModoGarzon = garzon_columnas($__dbGz) && garzon_config($__dbGz)['activo']; } catch (Throwable $e) { $__showModoGarzon = false; }
+                        }
                         // v1.29.0: cocina y reservas, con permiso Y encendidas en Configuraciones
                         $__showCocina = menu_visible('Cocina') && opcion_config_activa(get_instance(), 'usar_cocina_web');
                         $__showReservas = menu_visible('Reservas') && opcion_config_activa(get_instance(), 'usar_reservas_web');
@@ -1136,6 +1142,9 @@
 
                             <?php if ($__showCaja) : ?>
                                 <li><a href="<?php echo base_url() ?>index.php/Caja"><i class="fa fa-shopping-cart"></i> Caja</a></li>
+                            <?php endif; ?>
+                            <?php if ($__showModoGarzon) : ?>
+                                <li><a href="<?php echo base_url() ?>index.php/Garzon/menu" title="Tomar pedidos con el PIN de garzón en este equipo"><i class="fa fa-id-badge"></i> Garzones</a></li>
                             <?php endif; ?>
                             <?php if ($__showCocina) : ?>
                                 <li><a href="<?php echo base_url() ?>index.php/Cocina"><i class="fa fa-fire"></i> Cocina</a></li>
@@ -1704,8 +1713,9 @@
                     <small class="garzon-rol"><i class="fa fa-user" aria-hidden="true"></i> Garzón<?php echo $modo_garzon['sucursal'] !== '' ? ' · <i class="fa fa-map-marker" aria-hidden="true"></i> ' . htmlspecialchars($modo_garzon['sucursal'], ENT_QUOTES, 'UTF-8') : ''; ?></small></span>
                 </div>
                 <div class="garzon-reloj" aria-hidden="true"><span id="garzonHora">--:--</span><small id="garzonFecha"></small></div>
-                <a class="garzon-barra-salir" id="btnSalirGarzon" href="<?php echo htmlspecialchars($modo_garzon['salir'], ENT_QUOTES, 'UTF-8'); ?>">
-                    <i class="fa fa-sign-out" aria-hidden="true"></i> Salir
+                <?php $__gzMenu = !empty($modo_garzon['menu']); /* v1.79.0: abierto desde el menú: vuelve al menú */ ?>
+                <a class="garzon-barra-salir" id="btnSalirGarzon" href="<?php echo htmlspecialchars($__gzMenu ? $modo_garzon['menu'] : $modo_garzon['salir'], ENT_QUOTES, 'UTF-8'); ?>"<?php echo $__gzMenu ? ' title="Sale del modo garzón y vuelve al menú"' : ''; ?>>
+                    <i class="fa fa-<?php echo $__gzMenu ? 'th-large' : 'sign-out'; ?>" aria-hidden="true"></i> <?php echo $__gzMenu ? 'Volver al menú' : 'Salir'; ?>
                 </a>
             </div>
             <script>

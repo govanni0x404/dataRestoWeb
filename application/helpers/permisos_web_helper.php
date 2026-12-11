@@ -24,6 +24,7 @@ function permisos_web_catalogo()
 		'Menú principal' => array(
 			'Dashboard' => 'Dashboard',
 			'Caja' => 'Caja',
+			'Garzon' => 'Garzones (tomar pedidos con PIN desde el menú)',   // v1.79.0
 			'Productos' => 'Carta',
 			'Insumos' => 'Insumos',
 			'Recetas' => 'Recetas',

@@ -167,8 +167,14 @@ class Permisos
 	{
 		$CI->load->helper(array('garzones', 'tenant'));
 		$db = get_tenant_db($CI);
-		$c = garzon_cookie_leer();
-		$equipo = $c && (int)$c['id'] === (int)$CI->session->userdata('id_equipo_garzon') ? garzon_equipo($db, $c['id'], $c['llave']) : null;
+		// v1.79.0: abierto desde el menú (Garzones): no hay equipo vinculado; basta la sesión guardada de quien lo abrió
+		$previa = $CI->session->userdata('garzon_menu_previa');
+		if ($CI->session->userdata('garzon_desde_menu') && is_array($previa) && !empty($previa['nombre_usuario'])) {
+			$equipo = true;
+		} else {
+			$c = garzon_cookie_leer();
+			$equipo = $c && (int)$c['id'] === (int)$CI->session->userdata('id_equipo_garzon') ? garzon_equipo($db, $c['id'], $c['llave']) : null;
+		}
 		if (!$equipo || !garzon_config($db)['activo']) {
 			$CI->session->sess_destroy();
 			$this->negar($CI, 401, 'El equipo ya no está activo para garzones. Vuelve a ingresar.');

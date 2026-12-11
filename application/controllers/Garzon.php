@@ -8,6 +8,11 @@ defined('BASEPATH') or exit('No direct script access allowed');
  *   POST index.php/Garzon/entrar        {pin, token}: entra a la Caja en modo garzón (solo mesas y pedidos)
  *   GET  index.php/Garzon/salir         cierra la sesión del garzón y vuelve al PIN
  *   POST index.php/Garzon/desvincular   {clave, token}: con la clave de administrador, el equipo deja de ser de garzones
+ *   GET  index.php/Garzon/menu          v1.79.0: desde el menú (Garzones): guarda la sesión de quien lo abre y muestra el PIN
+ *   GET  index.php/Garzon/volverMenu    v1.79.0: devuelve esa sesión y vuelve al menú (no se cierra la sesión)
+ *
+ * Desde el menú no hace falta equipo vinculado: la empresa y la sucursal son las de la sesión guardada
+ * ('garzon_menu_previa'). Mientras el garzón trabaja, la sesión es la suya (solo mesas, sin cobrar), igual que en el equipo.
  *
  * No pasa por la intranet: el equipo sabe su empresa por la cookie que dejó Configuraciones (helpers/garzones_helper.php)
  * y el PIN se busca en usuario.pin_garzon_web de esa base. Es público en hooks/Permisos.php; se protege con la llave del
@@ -25,6 +30,21 @@ class Garzon extends CI_Controller
 	{
 		if (garzon_sesion($this) && $this->session->userdata('nombre_usuario')) {
 			redirect(base_url() . 'index.php/Caja');
+			return;
+		}
+		$previa = $this->previa();
+		if ($previa) {
+			$e = $this->desdeMenu($previa);
+			if (!$e['ok']) { $this->volverMenu(); return; }
+			$token = bin2hex(random_bytes(16));
+			$this->session->set_userdata('garzon_pin_token', $token);
+			$this->load->view('login/garzon_pin.php', array(
+				'token' => $token,
+				'equipo' => 'Abierto por ' . (string)$previa['nombre_usuario'],
+				'sucursal' => $e['sucursal'],
+				'empresa' => $this->nombreEmpresa($e['db']),
+				'menu' => base_url() . 'index.php/Garzon/volverMenu',
+			));
 			return;
 		}
 		$e = $this->equipoActual();
@@ -49,12 +69,13 @@ class Garzon extends CI_Controller
 	{
 		$this->responder(function () {
 			if ($this->input->method() !== 'post') throw new Exception('Método no permitido', 405);
-			$e = $this->equipoActual();
+			$previa = $this->previa();
+			$e = $previa ? $this->desdeMenu($previa) : $this->equipoActual();
 			if (!$e['ok']) throw new Exception($this->textoMotivo($e['motivo']), 409);
 			$this->exigirToken();
 			$db = $e['db'];
 			$this->load->library('Limite_intentos');
-			$conteo = 'garzon_pin|' . $e['con'] . '|' . (int)$e['equipo']->id_equipo_garzon;
+			$conteo = 'garzon_pin|' . $e['con'] . '|' . ($previa ? 'menu' . (int)$previa['id_usuario'] : (int)$e['equipo']->id_equipo_garzon);
 			$this->limite_intentos->revisar($conteo);
 			$pin = trim((string)$this->input->post('pin'));
 			$u = null;
@@ -83,7 +104,10 @@ class Garzon extends CI_Controller
 			// Solo lo que usan la Caja y las mesas (ver helpers/sucursal_empresa_helper.php y models/Mcaja.php)
 			$this->session->unset_userdata(array('csrf_web', 'garzon_pin_token', 'caja_comandas', 'caja_lista_autorizada', 'is_logued_in',
 				'correo_acceso', 'lista_conexiones', 'autoriza_cambio_conexion', 'nombre_rol_web'));
+			// v1.79.0: desde el menú, la sesión queda solo con la guardada (nada de quien la abrió queda a la vista del garzón)
+			if ($previa) $this->limpiarSesion(array('garzon_menu_previa' => $previa));
 			$this->session->set_userdata(array(
+				'garzon_desde_menu' => (bool)$previa,
 				'modo_garzon' => true,
 				'id_equipo_garzon' => (int)$e['equipo']->id_equipo_garzon,
 				'nombre_conexion' => $e['con'],
@@ -96,10 +120,12 @@ class Garzon extends CI_Controller
 				'id_sucursal_trabajo' => $idSuc,
 				'id_software' => RESTO_ID_SOFTWARE,
 			));
-			$db->query('UPDATE equipo_garzon_web SET ultimo_uso = now() WHERE id_equipo_garzon = ?', array((int)$e['equipo']->id_equipo_garzon));
-			// La cookie del equipo dura 400 días desde el último uso
-			garzon_cookie_poner($e['con'], (int)$e['equipo']->id_equipo_garzon, $e['llave']);
-			log_message('info', 'Garzón: entró ' . $u->nombre_usuario . ' (usuario ' . (int)$u->id_usuario . ') en el equipo ' . (int)$e['equipo']->id_equipo_garzon);
+			if (!$previa) {
+				$db->query('UPDATE equipo_garzon_web SET ultimo_uso = now() WHERE id_equipo_garzon = ?', array((int)$e['equipo']->id_equipo_garzon));
+				// La cookie del equipo dura 400 días desde el último uso
+				garzon_cookie_poner($e['con'], (int)$e['equipo']->id_equipo_garzon, $e['llave']);
+			}
+			log_message('info', 'Garzón: entró ' . $u->nombre_usuario . ' (usuario ' . (int)$u->id_usuario . ') ' . ($previa ? 'desde el menú de ' . $previa['nombre_usuario'] : 'en el equipo ' . (int)$e['equipo']->id_equipo_garzon));
 			return array('ok' => true, 'ir' => base_url() . 'index.php/Caja');
 		});
 	}
@@ -107,8 +133,78 @@ class Garzon extends CI_Controller
 	/** Cierra la sesión del garzón (el equipo sigue siendo de garzones) y vuelve a la pantalla del PIN. */
 	public function salir()
 	{
-		$this->session->sess_destroy();
+		// v1.79.0: desde el menú, el garzón sale al PIN y la sesión guardada sigue esperando ("Volver al menú")
+		$previa = $this->previa();
+		if ($previa) $this->limpiarSesion(array('garzon_menu_previa' => $previa));
+		else $this->session->sess_destroy();
 		redirect(base_url() . 'index.php/Garzon');
+	}
+
+	/**
+	 * v1.79.0 (pedido del usuario): Garzones en el menú. Quien tiene una sesión normal (y el permiso Garzones del menú) abre
+	 * el PIN en su mismo equipo sin vincularlo; su sesión se guarda y vuelve con "Volver al menú" o "Salir" del garzón.
+	 */
+	public function menu()
+	{
+		if (garzon_sesion($this)) { redirect(base_url() . 'index.php/Caja'); return; }
+		if ($this->previa()) { redirect(base_url() . 'index.php/Garzon'); return; }
+		if (strlen((string)$this->session->userdata('nombre_usuario')) === 0) { redirect(base_url() . 'index.php/Login'); return; }
+		$this->load->helper(array('permisos_web', 'tenant'));
+		if (!permiso_web($this, 'Garzon')) show_error('Tu rol no tiene acceso a Garzones', 403, 'Sin acceso');
+		$db = get_tenant_db($this);
+		if (!garzon_columnas($db) || !garzon_config($db)['activo']) {
+			show_error('El módulo de garzones está apagado. Enciéndelo en Configuraciones > Garzones.', 409, 'Garzones');
+		}
+		$previa = array();
+		foreach ($this->session->userdata() as $k => $v) if (strpos((string)$k, '__ci') !== 0) $previa[$k] = $v;
+		$this->session->set_userdata('garzon_menu_previa', $previa);
+		redirect(base_url() . 'index.php/Garzon');
+	}
+
+	/** v1.79.0: devuelve la sesión guardada al abrir Garzones desde el menú y vuelve al menú. */
+	public function volverMenu()
+	{
+		$previa = $this->previa();
+		if (!$previa) {
+			redirect(base_url() . 'index.php/' . (garzon_sesion($this) ? 'Garzon/salir' : 'Login'));
+			return;
+		}
+		$this->limpiarSesion($previa);
+		$this->session->sess_regenerate(TRUE);
+		redirect(base_url() . 'index.php/Dashboard');
+	}
+
+	/** v1.79.0: sesión guardada al abrir Garzones desde el menú (o null). */
+	private function previa()
+	{
+		$p = $this->session->userdata('garzon_menu_previa');
+		return is_array($p) && !empty($p['nombre_usuario']) && !empty($p['nombre_conexion']) ? $p : null;
+	}
+
+	/** v1.79.0: deja en la sesión solo $datos (sin tocar las marcas internas de CodeIgniter). */
+	private function limpiarSesion($datos)
+	{
+		$quitar = array();
+		foreach (array_keys($this->session->userdata()) as $k) if (strpos((string)$k, '__ci') !== 0 && !array_key_exists($k, $datos)) $quitar[] = $k;
+		if ($quitar) $this->session->unset_userdata($quitar);
+		$this->session->set_userdata($datos);
+	}
+
+	/** v1.79.0: lo mismo que equipoActual, para el PIN abierto desde el menú: la empresa y sucursal de la sesión guardada. */
+	private function desdeMenu($previa)
+	{
+		$this->load->library('ConexionesTenant');
+		$db = $this->conexionestenant->conectar((string)$previa['db_server'], (string)$previa['bd_name'], array('db_debug' => FALSE));
+		if (!$db || !$db->conn_id) return array('ok' => false, 'motivo' => 'sin_base');
+		if (!garzon_columnas($db)) return array('ok' => false, 'motivo' => 'sin_modulo');
+		if (!garzon_config($db)['activo']) return array('ok' => false, 'motivo' => 'apagado');
+		$idSuc = (int)(isset($previa['id_sucursal_trabajo']) ? $previa['id_sucursal_trabajo'] : 0);
+		$this->load->helper('sucursal_empresa');
+		$nombres = sucursales_base($db);
+		return array('ok' => true, 'db' => $db, 'con' => (string)$previa['nombre_conexion'],
+			'par' => array('srv' => (string)$previa['db_server'], 'bd' => (string)$previa['bd_name']),
+			'equipo' => (object)array('id_equipo_garzon' => 0, 'nombre' => '', 'id_sucursal' => $idSuc),
+			'sucursal' => isset($nombres[$idSuc]) && count($nombres) > 1 ? $nombres[$idSuc] : '', 'llave' => '');
 	}
 
 	/**

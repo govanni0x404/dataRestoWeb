@@ -489,12 +489,14 @@
 		$('#btnSalirGarzon').on('click', function (e) {
 			if (!GARZON) return;
 			e.preventDefault();
-			if (!(mesa && pendientesMesa().length)) { salirGarzon(); return; }
+			// v1.79.0: abierto desde el menú, este botón vuelve al menú (devuelve la sesión de quien lo abrió)
+			var ir = GARZON.menu ? function () { location.replace(GARZON.menu); } : salirGarzon;
+			if (!(mesa && pendientesMesa().length)) { ir(); return; }
 			swal({ title: '¿Salir sin enviar?', text: 'Hay productos que no enviaste a ' + nombreMesa(mesa.id_mesa) + ': se perderán.', type: 'warning',
 				showCancelButton: true, confirmButtonText: 'Salir', cancelButtonText: 'Quedarme' }, function (ok) {
 				if (!ok) return;
 				auditarOmitidos('salir_mesa');
-				setTimeout(salirGarzon, 300);
+				setTimeout(ir, 300);
 			});
 		});
 
