@@ -47,6 +47,29 @@ class Mcaja extends CI_Model
 
 	// ====================== Lectura ======================
 
+	/**
+	 * v1.81.3 (pedido del usuario: "que imprima desde la app cuando tenga la caja abierta, no importa si no está en la caja
+	 * o está en el login"): alguna caja de la Caja web abierta en esta base (de cualquier usuario); null si no hay.
+	 */
+	public function cajaWebAbierta()
+	{
+		$db = $this->conexion();
+		$this->load->helper('sucursal_empresa');
+		return $this->q($db, "SELECT c.id_caja, c.id_usuario FROM caja c
+			WHERE c.cerrada IS NOT TRUE AND c.nombre_computador = ?" . caja_abierta_filtro_sql($db, 'c') . "
+			ORDER BY c.id_caja DESC LIMIT 1", array(self::COMPUTADOR))->row();
+	}
+
+	/** v1.81.3: Configuraciones > "Imprimir las comandas de la app de garzones" encendida (consulta liviana). */
+	public function comandasAppActivas()
+	{
+		$db = $this->conexion();
+		$c = $this->columnas($db, array('configuracion'));
+		if (!isset($c['configuracion']['imprimir_comandas_app'])) return false;
+		$r = $this->q($db, 'SELECT (imprimir_comandas_app IS TRUE) AS ok FROM configuracion LIMIT 1')->row();
+		return $r && ($r->ok === 't' || $r->ok === true);
+	}
+
 	public function cajaAbierta($idUsuario)
 	{
 		$db = $this->conexion();

@@ -653,10 +653,13 @@ class Caja extends CI_Controller
 	public function comandasApp()
 	{
 		$this->ejecutar(function () {
-			$this->cajaRequerida();
+			// v1.81.3: basta con que haya una caja web abierta en el local (de cualquier usuario), no la de quien mira
+			if ($this->esGarzon()) return array('comandas' => array(), 'precuentas' => array());
+			$caja = $this->Mcaja->cajaWebAbierta();
+			if (!$caja) return array('comandas' => array(), 'precuentas' => array(), 'sin_caja' => true);
 			$res = array();
 			foreach ($this->Mcaja->tomarComandasApp() as $p) {
-				$id = $this->guardarComanda($p['lineas'], array('id_mesa' => $p['id_mesa'], 'atiende' => $p['garzon'],
+				$id = $this->guardarComanda($p['lineas'], array('id_mesa' => $p['id_mesa'], 'atiende' => $p['garzon'], 'caja' => (int)$caja->id_caja,
 					'observacion' => 'Pedido de la app' . ($p['garzon'] !== '' ? ' - ' . $p['garzon'] : '')));
 				if ($id) $res[] = array('comanda_id' => $id, 'id_mesa' => $p['id_mesa'], 'mesa' => $this->Mcaja->etiquetaMesa($p['id_mesa']));
 			}
@@ -665,6 +668,167 @@ class Caja extends CI_Controller
 			foreach ($this->Mcaja->tomarPrecuentasApp() as $idMesa) $pre[] = array('id_mesa' => $idMesa, 'mesa' => $this->Mcaja->etiquetaMesa($idMesa));
 			return array('comandas' => $res, 'precuentas' => $pre);
 		}, true);
+	}
+
+	/**
+	 * v1.81.3 (pedido del usuario: "que imprima desde la app cuando tenga la caja abierta, no importa si no está en la caja
+	 * o está en el login"): comandas y precuentas de la app impresas por el servidor (con el agente de Windows del local
+	 * conectado van a su cola; si no, directo a la impresora). La llaman las demás pantallas de la web cada 3 s
+	 * (menuTop.php) y la consola sin nadie conectado (trabajarApp). Solo con una caja web abierta y la opción encendida.
+	 */
+	public function comandasAppServidor()
+	{
+		$this->ejecutar(function () {
+			if ($this->esGarzon()) return array('comandas' => array(), 'precuentas' => array());
+			return $this->imprimirAppServidor((bool)$this->input->post('local'));
+		}, true);
+	}
+
+	/**
+	 * v1.81.4 (usuario: desde otra pantalla salía "BARRA: El destino no tiene una ruta ni una IP y puerto válidos"): sin
+	 * un agente conectado a la cola del servidor, el servidor no llega a las impresoras del local. Entonces, si la pantalla
+	 * tiene el agente de su equipo (local = true, localhost:5050, como la Caja), se le devuelven las comandas y la
+	 * precuenta armadas y las imprime ella. La consola (sin pantalla) en ese caso no toma nada: quedan esperando.
+	 */
+	private function imprimirAppServidor($local = false)
+	{
+		$res = array('comandas' => array(), 'precuentas' => array());
+		if (!$this->Mcaja->comandasAppActivas()) return $res + array('apagada' => true);
+		$caja = $this->Mcaja->cajaWebAbierta();
+		if (!$caja) return $res + array('sin_caja' => true);
+		$this->load->model('Mcola_impresion');
+		$this->Mcola_impresion->conectar(null, false);
+		$conAgente = $this->Mcola_impresion->hayAgenteActivo();
+		if (!$conAgente && !$local) return $res + array('sin_agente' => true);
+		$enEquipo = !$conAgente;
+		foreach ($this->Mcaja->tomarComandasApp() as $p) {
+			$mesa = $this->Mcaja->etiquetaMesa($p['id_mesa']);
+			$id = $this->guardarComanda($p['lineas'], array('id_mesa' => $p['id_mesa'], 'atiende' => $p['garzon'], 'caja' => (int)$caja->id_caja,
+				'observacion' => 'Pedido de la app' . ($p['garzon'] !== '' ? ' - ' . $p['garzon'] : '')));
+			if (!$id) continue;
+			if ($enEquipo) {
+				$c = $this->datosComanda(false, true, $id);
+				$res['comandas'][] = array('mesa' => $mesa, 'local' => true, 'comanda_id' => $id, 'grupos' => $c ? $this->gruposLocales($c) : array());
+				continue;
+			}
+			try {
+				$imp = $this->imprimirComandaServidor($id);
+			} catch (Throwable $e) {
+				$imp = array(array('destino' => '', 'ok' => false, 'detalle' => $e->getMessage()));
+			}
+			foreach ($imp as $x) {
+				if (empty($x['ok'])) log_message('error', 'Comanda de la app (' . $mesa . ') sin imprimir en ' . $x['destino'] . ': ' . $x['detalle']);
+			}
+			$res['comandas'][] = array('mesa' => $mesa, 'impresion' => $imp);
+		}
+		foreach ($this->Mcaja->tomarPrecuentasApp() as $idMesa) {
+			$mesa = $this->Mcaja->etiquetaMesa($idMesa);
+			try {
+				$r = $this->precuentaServidor($idMesa, $enEquipo);
+				if (!empty($r['local'])) {
+					$res['precuentas'][] = array('mesa' => $mesa, 'local' => true, 'destino' => $r['destino'], 'operaciones' => $r['operaciones']);
+					continue;
+				}
+				list($ok, $detalle) = array(!empty($r['ok']), (string)$r['detalle']);
+			} catch (Throwable $e) {
+				list($ok, $detalle) = array(false, $e->getMessage());
+			}
+			if (!$ok) log_message('error', 'Precuenta de la app (' . $mesa . ') sin imprimir: ' . $detalle);
+			$res['precuentas'][] = array('mesa' => $mesa, 'ok' => (bool)$ok, 'detalle' => $detalle);
+		}
+		return $res;
+	}
+
+	/**
+	 * v1.81.3: precuenta de la mesa sin descuento, en la impresora de la caja, como la del equipo de garzones: por la cola
+	 * del agente o directo; con $enEquipo devuelve las operaciones para el agente del equipo de la pantalla.
+	 */
+	private function precuentaServidor($idMesa, $enEquipo = false)
+	{
+		$d = $this->Mcaja->precuentaMesa((int)$idMesa);
+		if (!$d) throw new Exception('La mesa no tiene un pedido abierto', 404);
+		$d['descuento'] = 0;
+		$destino = $this->Mcaja->destinoCaja();
+		if (!$destino) throw new Exception('No hay impresora de la caja elegida en Configuraciones', 409);
+		$this->load->library('Ticket_impresion');
+		$antes = isset($_POST['local']) ? $_POST['local'] : null;
+		if ($enEquipo) $_POST['local'] = '1'; else unset($_POST['local']);
+		try {
+			return $this->enviarAImpresora($destino, $this->ticket_impresion->precuenta($d, $this->papelTicket()));
+		} finally {
+			if ($antes === null) unset($_POST['local']); else $_POST['local'] = $antes;
+		}
+	}
+
+	/**
+	 * v1.81.3: lo mismo sin nadie conectado (la web en el login o cerrada). Solo consola. Recorre cada $intervalo s,
+	 * durante $segundos, las empresas del diccionario de conexiones (las que han entrado en este servidor).
+	 *   php index.php Caja trabajarApp            (cron cada minuto: * * * * * cd /ruta && php index.php Caja trabajarApp)
+	 *   php index.php Caja trabajarApp 10 3       (prueba: 10 segundos)
+	 *   php index.php Caja trabajarApp 55 3 <servidor> <base>   solo esa base
+	 * Un candado evita dos procesos a la vez. Con la pantalla abierta en el local también imprime ella: cada pedido lo toma
+	 * uno solo (Mcaja::tomarComandasApp / tomarPrecuentasApp marcan en la misma transacción).
+	 */
+	public function trabajarApp($segundos = 55, $intervalo = 3, $servidor = '', $base = '')
+	{
+		if (!is_cli()) show_404();
+		$segundos = max(3, min(300, (int)$segundos));
+		$intervalo = max(1, min(30, (int)$intervalo));
+		$h = @fopen(APPPATH . 'cache/comandas_app_cli.lock', 'c');
+		if (!$h || !flock($h, LOCK_EX | LOCK_NB)) {
+			echo date('c') . " Caja/trabajarApp: ya hay otro proceso trabajando\n";
+			return;
+		}
+		$this->load->library('ConexionesTenant');
+		$bases = array();
+		foreach ($this->conexionestenant->todas() as $nombre => $par) {
+			if (!is_array($par) || empty($par['srv']) || empty($par['bd'])) continue;
+			if ($servidor !== '' && ($par['srv'] !== (string)$servidor || ($base !== '' && $par['bd'] !== (string)$base))) continue;
+			$bases[$par['srv'] . '|' . $par['bd']] = array('nombre' => (string)$nombre, 'srv' => (string)$par['srv'], 'bd' => (string)$par['bd']);
+		}
+		// Una base que aún no está en el diccionario (nadie entró desde este servidor): se usa tal cual
+		if ($servidor !== '' && $base !== '' && !$bases) $bases[$servidor . '|' . $base] = array('nombre' => 'CLI-' . $base, 'srv' => (string)$servidor, 'bd' => (string)$base);
+		$sinConexion = array();
+		$avisado = array();
+		$fin = microtime(true) + $segundos;
+		try {
+			do {
+				$inicio = microtime(true);
+				foreach ($bases as $k => $b) {
+					if (isset($sinConexion[$k])) continue;
+					// La sesión de la consola apunta a esta base: Mcaja y la impresión la usan como en la web
+					$_SESSION = array('nombre_conexion' => $b['nombre'], 'db_server' => $b['srv'], 'bd_name' => $b['bd'], 'nombre_usuario' => 'APP', 'id_usuario' => 0);
+					$this->Mcaja = new Mcaja();
+					$this->Mcaja->exigirMinimos = true;
+					try {
+						$this->load->helper('tenant');
+						$db = get_tenant_db($this);
+						if (!$db || !$db->conn_id) throw new Exception('sin conexión');
+						$r = $this->imprimirAppServidor();
+					} catch (Throwable $e) {
+						$sinConexion[$k] = true;   // no se reintenta en esta vuelta (el cron la vuelve a probar en un minuto)
+						echo date('c') . ' ' . $b['bd'] . ': ' . $e->getMessage() . "\n";
+						continue;
+					}
+					if (!empty($r['sin_agente']) && empty($avisado[$k])) {
+						$avisado[$k] = true;
+						echo date('c') . ' ' . $b['bd'] . ": sin agente de impresión conectado a la cola: lo de la app queda para la web abierta en el local\n";
+					}
+					foreach ($r['comandas'] as $c) {
+						echo date('c') . ' ' . $b['bd'] . ': comanda de la app ' . $c['mesa'] . ' -> ' . implode(', ', array_map(function ($x) { return $x['destino'] . ' ' . ($x['ok'] ? 'ok' : 'FALLÓ (' . $x['detalle'] . ')'); }, $c['impresion'])) . "\n";
+					}
+					foreach ($r['precuentas'] as $p) {
+						echo date('c') . ' ' . $b['bd'] . ': precuenta de la app ' . $p['mesa'] . ' -> ' . ($p['ok'] ? 'ok' : 'FALLÓ') . ' (' . $p['detalle'] . ")\n";
+					}
+				}
+				$dormir = $intervalo - (microtime(true) - $inicio);
+				if ($dormir > 0 && microtime(true) + $dormir < $fin) usleep((int)($dormir * 1000000));
+			} while (microtime(true) + 0.5 < $fin);
+		} finally {
+			$_SESSION = array();
+			flock($h, LOCK_UN);
+			fclose($h);
+		}
 	}
 
 	public function enviarMesa()
@@ -1791,20 +1955,26 @@ class Caja extends CI_Controller
 			$this->soltarSesion();
 			$c = $this->datosComanda(false, true);
 			if (!$c) throw new Exception('La comanda ya se imprimió o venció: vuelve a enviarla desde la mesa', 400);
-			$this->load->library('Comanda_local');
-			$dibujada = $this->Mcaja->comandaDibujada();   // v1.60.0: letra dibujada (servicio de impresión 3.0)
-			$res = array();
-			foreach ($c['grupos'] as $g) {
-				$d = $g['destino'];
-				$res[] = array(
-					'nombre' => $g['nombre'],
-					'id' => (int)$d['id'],
-					'destino' => array('nombre' => $d['nombre'], 'ip' => $d['ip'], 'puerto' => $d['puerto'], 'ruta_windows' => $d['ruta_windows'], 'sin_impresion' => !empty($d['sin_impresion'])),
-					'operaciones' => $this->comanda_local->operaciones($g, $c['venta'], $c['observacion'], $c['mesa'], $c['aviso'], $c['entrega'], $c['atiende'], $c['info'], $dibujada),
-				);
-			}
-			return array('comandas' => $res);
+			return array('comandas' => $this->gruposLocales($c));
 		}, true);
+	}
+
+	/** Grupos de una comanda (uno por destino) con las operaciones para el agente de impresión del equipo. */
+	private function gruposLocales($c)
+	{
+		$this->load->library('Comanda_local');
+		$dibujada = $this->Mcaja->comandaDibujada();   // v1.60.0: letra dibujada (servicio de impresión 3.0)
+		$res = array();
+		foreach ($c['grupos'] as $g) {
+			$d = $g['destino'];
+			$res[] = array(
+				'nombre' => $g['nombre'],
+				'id' => (int)$d['id'],
+				'destino' => array('nombre' => $d['nombre'], 'ip' => $d['ip'], 'puerto' => $d['puerto'], 'ruta_windows' => $d['ruta_windows'], 'sin_impresion' => !empty($d['sin_impresion'])),
+				'operaciones' => $this->comanda_local->operaciones($g, $c['venta'], $c['observacion'], $c['mesa'], $c['aviso'], $c['entrega'], $c['atiende'], $c['info'], $dibujada),
+			);
+		}
+		return $res;
 	}
 
 	/** La comanda salió en todos sus destinos por el agente local: se descarta (no se puede volver a mandar la misma). */

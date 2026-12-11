@@ -293,7 +293,8 @@
 		// cada producto en su destino de impresión. Con dos cajas abiertas cada pedido lo imprime una sola.
 		var buscandoComandasApp = false;
 		setInterval(function () {
-			if (GARZON || buscandoComandasApp || document.hidden || !resumen || !(catalogo && catalogo.config && catalogo.config.comandas_app)) return;
+			// v1.81.3: cada 3 s, aunque la pestaña no esté a la vista; el servidor revisa que haya una caja abierta en el local
+			if (GARZON || buscandoComandasApp || !(catalogo && catalogo.config && catalogo.config.comandas_app)) return;
 			buscandoComandasApp = true;
 			$.ajax({ url: base + 'comandasApp', type: 'POST', dataType: 'json', global: false }).done(function (r) {
 				var com = (r && r.comandas) || [];
@@ -306,7 +307,7 @@
 				});
 				if ((com.length || pre.length) && $('#mesasGrilla').is(':visible')) cargarMesas();
 			}).always(function () { buscandoComandasApp = false; });
-		}, 10000);
+		}, 3000);
 		function etiquetaTiempoMesa(minutos) {
 			var horas = Math.floor(minutos / 60), resto = minutos % 60;
 			if (!horas) return minutos + ' min';
