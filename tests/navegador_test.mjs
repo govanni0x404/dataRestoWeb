@@ -50,7 +50,7 @@ if (!m) { console.log('No pude entrar por ' + BASE + '/login/dev (código ' + c 
 await pedir(BASE + '/login/dev', { token: m[1], id_usuario: m[2] });
 
 // Pantallas: controladores con index (menos los de entrada y los de consola)
-const saltar = new Set(['Login', 'Welcome', 'Despliegue', 'Respaldo', 'ApiMovil', 'AgenteImpresion', 'ImagenImpresion']);
+const saltar = new Set(['Login', 'Garzon', 'Welcome', 'Despliegue', 'Respaldo', 'ApiMovil', 'AgenteImpresion', 'ImagenImpresion']);
 const pantallas = readdirSync(join(RAIZ, 'application', 'controllers')).filter((f) => f.endsWith('.php')).map((f) => f.slice(0, -4))
 	.filter((n) => !saltar.has(n) && /public function index\s*\(/.test(readFileSync(join(RAIZ, 'application', 'controllers', n + '.php'), 'utf8')));
 

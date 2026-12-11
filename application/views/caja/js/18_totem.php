@@ -109,7 +109,7 @@
 					+ (totem.filtro === 'hoy' ? 'Hoy no hay pedidos del tótem' + cual + '.' : 'No hay pedidos del tótem' + cual + ' pendientes.') + '</div>');
 		}
 		function totemCargar() {
-			if (totem.cargando || !resumen) return $.Deferred().resolve().promise();
+			if (GARZON || totem.cargando || !resumen) return $.Deferred().resolve().promise();
 			totem.cargando = true;
 			totem.ultima = Date.now();
 			return $.ajax({ url: base + 'totemPedidos', data: { todos: totem.filtro === 'hoy' ? 1 : 0 }, dataType: 'json', cache: false, global: false })

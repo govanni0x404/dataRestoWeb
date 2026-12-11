@@ -21,12 +21,24 @@ class Caja extends CI_Controller
 			redirect(base_url()); //redireccionar al login
 		}
 		$this->Mcaja->registrarModulo();
-		if (!$this->Mcaja->tienePermiso($this->idRol())) {
+		if (!$this->esGarzon() && !$this->Mcaja->tienePermiso($this->idRol())) {
 			show_error('Tu rol no tiene acceso a la Caja. Pide que te habiliten el módulo "Caja" en Privilegios de Usuario.', 403, 'Sin acceso');
 		}
 		$data = array(
 			'nombreUsuario' => $this->session->userdata('nombre_usuario'),
 		);
+		// v1.77.0: equipo de garzones: la misma Caja, solo con las mesas y sin nada de cobrar (ver datosGarzon y hooks/Permisos.php)
+		$garzon = $this->datosGarzon();
+		if ($garzon) {
+			$data['modo_garzon'] = $garzon;
+			$this->load->view('menuTop.php', $data);
+			$this->load->view('caja/caja.php', array('modo_garzon' => $garzon));
+			$this->load->view('menuFooter.php');
+			$this->load->view('caja/impresionLocal.php', array('impresion_local' => null));
+			$this->load->view('pagoElectronico/cliente.php');
+			$this->load->view('caja/js.php', array('modo_garzon' => $garzon));
+			return;
+		}
 		$this->load->view('menuTop.php', $data);
 		$this->load->view('caja/caja.php');
 		$this->load->view('menuFooter.php');
@@ -53,6 +65,11 @@ class Caja extends CI_Controller
 	public function estado()
 	{
 		$this->ejecutar(function () {
+			// v1.77.0: el garzón no abre caja: la pantalla parte directo en las mesas
+			if ($this->esGarzon()) {
+				$this->soltarSesion();
+				return array('caja' => array('id_caja' => 0, 'garzon' => true, 'apertura' => '', 'caja_control' => null, 'cierre_ciego' => true));
+			}
 			$caja = $this->Mcaja->cajaAbierta($this->idUsuario());
 			// 18-11-2026: con la caja abierta solo se lee: se suelta la sesión para no frenar la impresión que corre a la
 			// vez (después de cobrar se piden estado, boleta y comanda juntos). La apertura (abajo) sí escribe.
@@ -503,7 +520,7 @@ class Caja extends CI_Controller
 	public function mesas()
 	{
 		$this->ejecutar(function () {
-			$this->cajaRequerida();
+			$this->cajaRequerida(true);
 			// 18-11-2026: solo lee la sesión; se suelta para no frenar lo que corre a la vez (después de cobrar, la comanda
 			// esperaba ~3 s a que terminara la lista de mesas; medido con ?medir=1)
 			$this->soltarSesion();
@@ -522,7 +539,7 @@ class Caja extends CI_Controller
 				'mesas' => array('activo' => false, 'pedidos' => array(), 'listos' => 0));
 			$this->load->helper('permisos_web');
 			if (modulo_apagado($this, 'MonitorCocina') !== null) return $inactivo;
-			$caja = $this->cajaRequerida();
+			$caja = $this->cajaRequerida(true);
 			$suc = $this->Mcaja->sucursalCaja($caja);
 			$this->soltarSesion();
 			try {
@@ -568,7 +585,7 @@ class Caja extends CI_Controller
 	public function detalleMesa()
 	{
 		$this->ejecutar(function () {
-			$this->cajaRequerida();
+			$this->cajaRequerida(true);
 			// 18-11-2026: solo lee la sesión: abrir una mesa ya no espera a que termine la lista de mesas
 			$this->soltarSesion();
 			return $this->Mcaja->detalleMesa((int)$this->input->get('id_mesa'));
@@ -582,7 +599,7 @@ class Caja extends CI_Controller
 	public function vistaMesa()
 	{
 		$this->ejecutar(function () {
-			$this->cajaRequerida();
+			$this->cajaRequerida(true);
 			$this->soltarSesion();
 			$id = (int)$this->input->get('id_mesa');
 			$d = $this->Mcaja->detalleMesa($id, false);
@@ -615,13 +632,13 @@ class Caja extends CI_Controller
 		$this->ejecutar(function () {
 			$b = $this->cuerpoJson();
 			unset($b['desde_app']);   // marca reservada a ApiMovil/pedidoMesa
-			$r = $this->Mcaja->enviarMesa($this->cajaRequerida(), $this->idUsuario(), $b, $this->idRol());
+			$r = $this->Mcaja->enviarMesa($this->cajaRequerida(true), $this->idUsuario(), $b, $this->idRol());
 			// v1.22.1: el mensaje general de la mesa sale solo en la primera comanda después de escribirlo o cambiarlo
 			// (Mcaja::mensajeParaComanda); los productos agregados después van solo con su nota o agregado
 			$r['comanda_id'] = $this->guardarComanda($r['comanda'], array('id_mesa' => (int)($b['id_mesa'] ?? 0),
 				'observacion' => $this->observacionMesa($r['mensaje_mesa'] ?? '')));
 			unset($r['comanda']);
-			return $r;
+			return $this->comandaGarzon($r);
 		}, true);
 	}
 
@@ -630,7 +647,7 @@ class Caja extends CI_Controller
 	public function reservaLlego()
 	{
 		$this->ejecutar(function () {
-			$this->cajaRequerida();
+			$this->cajaRequerida(true);
 			return $this->Mcaja->reservaLlego((int)$this->input->post('id_mesa'), (int)$this->input->post('id_reserva'));
 		}, true);
 	}
@@ -639,7 +656,7 @@ class Caja extends CI_Controller
 	{
 		$this->ejecutar(function () {
 			$b = $this->cuerpoJson();
-			$this->cajaRequerida();
+			$this->cajaRequerida(true);
 			return $this->Mcaja->guardarMensajeMesa((int)($b['id_mesa'] ?? 0), $b['mensaje'] ?? '');
 		}, true);
 	}
@@ -724,10 +741,10 @@ class Caja extends CI_Controller
 	{
 		$this->ejecutar(function () {
 			$b = $this->cuerpoJson();
-			$r = $this->Mcaja->anularLineaMesa($this->cajaRequerida(), $this->idUsuario(), $this->idRol(), $b);
+			$r = $this->Mcaja->anularLineaMesa($this->cajaRequerida(true), $this->idUsuario(), $this->idRol(), $b);
 			$r['comanda_id'] = $this->guardarComanda($r['anuladas'] ?? array(), array('id_mesa' => (int)($b['id_mesa'] ?? 0),
 				'anulacion' => true, 'motivo' => (string)($b['motivo'] ?? '')));
-			return $r;
+			return $this->comandaGarzon($r);
 		}, true);
 	}
 
@@ -772,14 +789,14 @@ class Caja extends CI_Controller
 	public function reenviarComanda()
 	{
 		$this->ejecutar(function () {
-			$this->cajaRequerida();
+			$this->cajaRequerida(true);
 			$b = $this->cuerpoJson();
 			$idMesa = (int)($b['id_mesa'] ?? 0);
 			$ids = isset($b['ids_detalle']) && is_array($b['ids_detalle']) ? $b['ids_detalle'] : array();
 			$lineas = $this->Mcaja->comandaReenvio($idMesa, $ids);
 			if (!$lineas) throw new Exception('No hay productos enviados para volver a mandar', 400);
-			return array('comanda_id' => $this->guardarComanda($lineas, array('id_mesa' => $idMesa, 'reenvio' => true,
-				'observacion' => $this->observacionMesa($this->Mcaja->mensajeMesa($idMesa)))));
+			return $this->comandaGarzon(array('comanda_id' => $this->guardarComanda($lineas, array('id_mesa' => $idMesa, 'reenvio' => true,
+				'observacion' => $this->observacionMesa($this->Mcaja->mensajeMesa($idMesa))))));
 		}, true);
 	}
 
@@ -855,7 +872,7 @@ class Caja extends CI_Controller
 	public function liberarMesa()
 	{
 		$this->ejecutar(function () {
-			$this->cajaRequerida();
+			$this->cajaRequerida(true);
 			return $this->Mcaja->liberarMesa($this->idUsuario(), $this->idRol(), $this->cuerpoJson());
 		}, true);
 	}
@@ -1112,6 +1129,12 @@ class Caja extends CI_Controller
 	{
 		$this->ejecutar(function () {
 			$b = $this->cuerpoJson();
+			// v1.77.0: el garzón no tiene caja: lo que deja sin enviar queda en el registro del sistema, no en la auditoría de caja
+			if ($this->esGarzon()) {
+				log_message('info', 'Garzón ' . $this->session->userdata('nombre_usuario') . ': ' . (string)($b['evento'] ?? '') . ' en la mesa '
+					. (int)($b['id_mesa'] ?? 0) . ' (productos sin enviar descartados)');
+				return array('ok' => true);
+			}
 			$this->load->model('Mventasespera');
 			return $this->Mventasespera->eventoPantalla($this->cajaRequerida(), $this->idUsuario(), (string)($b['evento'] ?? ''), $b);
 		}, true);
@@ -1466,9 +1489,9 @@ class Caja extends CI_Controller
 	 * Líneas de la comanda enviadas por la Caja (campo "datos", JSON), ya saneadas.
 	 * $porProducto = true (impresión local): también en venta directa cada producto va a SU destino de impresión.
 	 */
-	private function datosComanda($usar, $porProducto = false)
+	private function datosComanda($usar, $porProducto = false, $id = null)
 	{
-		$id = $this->input->post('comanda_id');
+		if ($id === null) $id = $this->input->post('comanda_id');
 		if ($id === null) $id = $this->input->get('comanda_id');
 		$datos = $this->comandaGuardada((string)$id, $usar);
 		if (!is_array($datos) || empty($datos['lineas']) || !is_array($datos['lineas'])) return null;
@@ -1671,35 +1694,44 @@ class Caja extends CI_Controller
 	public function imprimirComanda()
 	{
 		$this->ejecutar(function () {
-			$c = $this->datosComanda(false);
-			if (!$c) throw new Exception('La comanda ya se imprimió o venció: vuelve a enviarla desde la mesa', 400);
-			$this->load->library('Comanda_impresion');
-			$this->load->model('Mcola_impresion');
-			$this->Mcola_impresion->conectar(null, false);
-			// Con un agente de Windows conectado, la comanda va a la cola y la imprime el equipo que tiene la impresora;
-			// si no, el servidor intenta enviarla directo (ruta de Windows o IP y puerto)
-			$conAgente = $this->Mcola_impresion->hayAgenteActivo();
-			$res = array();
-			foreach ($c['grupos'] as $g) {
-				$bytes = $this->comanda_impresion->armar($g, $c['venta'], $c['observacion'], $c['mesa'], $c['aviso'], $c['entrega']);
-				if ($conAgente) {
-					$d = $g['destino'];
-					$ipOk = Comanda_impresion::ipPermitida(trim((string)$d['ip']), $d['puerto']);
-					$this->Mcola_impresion->encolar($g['nombre'], Mcola_impresion::nombreImpresora($d['ruta_windows']), $ipOk ? trim((string)$d['ip']) : '', $ipOk ? (int)$d['puerto'] : 0, $bytes);
-					$ok = true;
-					$detalle = 'en cola para el agente';
-				} else {
-					list($ok, $detalle) = $this->comanda_impresion->enviar($g['destino'], $bytes);
-				}
-				$res[] = array('destino' => $g['nombre'], 'ok' => $ok, 'detalle' => $detalle);
-			}
-			// Impresa en todos sus destinos: se descarta (no se puede volver a mandar la misma). Si alguno falló
-			// queda guardada para reintentar.
-			if (!in_array(false, array_column($res, 'ok'), true)) {
-				$this->comandaGuardada((string)$this->input->post('comanda_id'), true);
-			}
-			return array('comandas' => $res);
+			return array('comandas' => $this->imprimirComandaServidor((string)$this->input->post('comanda_id')));
 		}, true);
+	}
+
+	/**
+	 * Imprime una comanda guardada desde el servidor: con un agente de impresión conectado va a la cola, si no se manda
+	 * directo. v1.77.0: también la usa el equipo de garzones apenas se graba el pedido (comandaGarzon).
+	 */
+	private function imprimirComandaServidor($comandaId)
+	{
+		$c = $this->datosComanda(false, false, $comandaId);
+		if (!$c) throw new Exception('La comanda ya se imprimió o venció: vuelve a enviarla desde la mesa', 400);
+		$this->load->library('Comanda_impresion');
+		$this->load->model('Mcola_impresion');
+		$this->Mcola_impresion->conectar(null, false);
+		// Con un agente de Windows conectado, la comanda va a la cola y la imprime el equipo que tiene la impresora;
+		// si no, el servidor intenta enviarla directo (ruta de Windows o IP y puerto)
+		$conAgente = $this->Mcola_impresion->hayAgenteActivo();
+		$res = array();
+		foreach ($c['grupos'] as $g) {
+			$bytes = $this->comanda_impresion->armar($g, $c['venta'], $c['observacion'], $c['mesa'], $c['aviso'], $c['entrega']);
+			if ($conAgente) {
+				$d = $g['destino'];
+				$ipOk = Comanda_impresion::ipPermitida(trim((string)$d['ip']), $d['puerto']);
+				$this->Mcola_impresion->encolar($g['nombre'], Mcola_impresion::nombreImpresora($d['ruta_windows']), $ipOk ? trim((string)$d['ip']) : '', $ipOk ? (int)$d['puerto'] : 0, $bytes);
+				$ok = true;
+				$detalle = 'en cola para el agente';
+			} else {
+				list($ok, $detalle) = $this->comanda_impresion->enviar($g['destino'], $bytes);
+			}
+			$res[] = array('destino' => $g['nombre'], 'ok' => $ok, 'detalle' => $detalle);
+		}
+		// Impresa en todos sus destinos: se descarta (no se puede volver a mandar la misma). Si alguno falló
+		// queda guardada para reintentar.
+		if (!in_array(false, array_column($res, 'ok'), true)) {
+			$this->comandaGuardada((string)$comandaId, true);
+		}
+		return $res;
 	}
 
 	/**
@@ -2076,6 +2108,93 @@ class Caja extends CI_Controller
 		return (int)$this->session->userdata('id_usuario');
 	}
 
+	// ---------------- v1.77.0: equipo de garzones (controllers/Garzon.php, helpers/garzones_helper.php) ----------------
+
+	/** ¿Entró un garzón con su PIN? Entonces la Caja solo muestra las mesas y no cobra. */
+	private function esGarzon()
+	{
+		return (bool)$this->session->userdata('modo_garzon');
+	}
+
+	/** Lo que la pantalla necesita del garzón (null si no es garzón): nombre, sucursal y si vuelve al PIN al enviar. */
+	private function datosGarzon()
+	{
+		if (!$this->esGarzon()) return null;
+		$this->load->helper(array('garzones', 'tenant', 'sucursal_empresa'));
+		$db = get_tenant_db($this);
+		$suc = (int)$this->session->userdata('id_sucursal_trabajo');
+		$nombres = sucursales_base($db);
+		return array(
+			'nombre' => (string)$this->session->userdata('nombre_usuario'),
+			'sucursal' => $suc > 0 && isset($nombres[$suc]) && count($nombres) > 1 ? $nombres[$suc] : '',
+			'volver_pin' => garzon_config($db)['volver_pin'],
+			'salir' => base_url() . 'index.php/Garzon/salir',
+		);
+	}
+
+	/**
+	 * La precuenta de la Caja lleva la dirección de la sucursal de la caja abierta (Mcaja::empresaPrecuenta). El garzón no
+	 * tiene caja: se usa la sucursal de su equipo (empresa_sucursal, como sucursal_de_caja()). Sin dirección, la de la empresa.
+	 */
+	private function empresaSucursalGarzon($empresa)
+	{
+		$suc = (int)$this->session->userdata('id_sucursal_trabajo');
+		if (!$empresa || $suc <= 0) return $empresa;
+		$this->load->helper(array('tenant', 'sucursal_empresa'));
+		$db = get_tenant_db($this);
+		if (!sucursal_empresa_disponible($db)) return $empresa;
+		$r = $db->query("SELECT COALESCE(es.nombre_sucursal, '') AS nombre_sucursal, trim(COALESCE(es.direccion, '')) AS direccion,
+				trim(COALESCE(co.nombre_comuna, es.comuna, '')) AS comuna, trim(COALESCE(es.telefono, '')) AS telefono,
+				COALESCE(NULLIF(es.codigo_sii, 0), es.codigo_sii_manual, 0) AS codigo_sii
+			FROM empresa_sucursal es
+			LEFT JOIN comuna co ON co.id_comuna = es.id_comuna AND es.id_comuna > 0
+			WHERE es.id_sucursal_intranet = ? AND es.vigente IS NOT FALSE AND es.id_empresa = (SELECT min(id_empresa) FROM empresa)
+			ORDER BY es.id_empresa_sucursal LIMIT 1", array($suc));
+		$s = $r ? $r->row() : null;
+		if (!$s) return $empresa;
+		$s->codigo_sii = (int)$s->codigo_sii;
+		return empresa_con_sucursal($empresa, $s);
+	}
+
+	/**
+	 * El equipo de garzones no tiene agente de impresión propio: la comanda recién grabada (envío, anulación o reenvío) se
+	 * manda al tiro desde el servidor (cola del agente del local o directo), en la misma petición. Así sale aunque el
+	 * garzón vuelva al PIN apenas envía. Fuera del modo garzón devuelve $r tal cual (la pantalla la imprime como siempre).
+	 */
+	private function comandaGarzon($r)
+	{
+		if (!$this->esGarzon() || empty($r['comanda_id'])) return $r;
+		try {
+			$r['impresion'] = $this->imprimirComandaServidor((string)$r['comanda_id']);
+		} catch (Exception $e) {
+			$r['impresion'] = array(array('destino' => 'cocina', 'ok' => false, 'detalle' => $e->getMessage()));
+		}
+		$r['comanda_id'] = null;
+		return $r;
+	}
+
+	/**
+	 * v1.77.0: precuenta pedida desde el equipo de garzones. Sale en la impresora de la caja de la sucursal (la misma de la
+	 * Caja: Configuraciones > Impresora de la caja o Sucursales), por la cola del agente de impresión del local.
+	 */
+	public function precuentaGarzon()
+	{
+		$this->ejecutar(function () {
+			if (!$this->esGarzon()) throw new Exception('Solo para el equipo de garzones', 403);
+			$d = $this->Mcaja->precuentaMesa((int)$this->input->post('id_mesa'));
+			if (!$d) throw new Exception('La mesa no tiene un pedido abierto', 404);
+			$d['descuento'] = 0;
+			$d['atiende'] = (string)$this->session->userdata('nombre_usuario');
+			$d['empresa'] = $this->empresaSucursalGarzon(isset($d['empresa']) ? $d['empresa'] : null);
+			$destino = $this->Mcaja->destinoCaja();
+			if (!$destino) throw new Exception('No hay impresora de la caja elegida en Configuraciones: pídele a un administrador que la elija', 409);
+			$this->load->library('Ticket_impresion');
+			$r = $this->enviarAImpresora($destino, $this->ticket_impresion->precuenta($d, $this->papelTicket()));
+			if (!$r['ok']) throw new Exception('La precuenta no salió en ' . $destino['nombre'] . ': ' . $r['detalle'], 409);
+			return array('ok' => true, 'destino' => $destino['nombre'], 'sin_impresion' => !empty($r['sin_impresion']));
+		}, true);
+	}
+
 	private function idRol()
 	{
 		return (int)$this->session->userdata('id_rol');
@@ -2138,8 +2257,16 @@ class Caja extends CI_Controller
 		}
 	}
 
-	private function cajaRequerida()
+	/**
+	 * v1.77.0: $garzon = true en lo que también hace el garzón (mesas y pedidos): sin caja abierta devuelve null. En todo
+	 * lo demás el garzón no pasa (hooks/Permisos.php ya lo frena; esto es por si se agrega un método a la lista).
+	 */
+	private function cajaRequerida($garzon = false)
 	{
+		if ($this->esGarzon()) {
+			if ($garzon) return null;
+			throw new Exception('En el equipo de garzones solo se toman pedidos de las mesas', 403);
+		}
 		$caja = $this->Mcaja->cajaAbierta($this->idUsuario());
 		if (!$caja) throw new Exception('No tienes una caja abierta', 409);
 		return $caja;
@@ -2194,7 +2321,9 @@ class Caja extends CI_Controller
 			return $this->output->set_status_header(405)->set_output(json_encode(array('error' => 'Método no permitido')));
 		}
 		try {
-			if (!$this->Mcaja->tienePermiso($this->idRol())) {
+			// v1.77.0: el garzón entra por el módulo de garzones (lo que puede hacer lo fija hooks/Permisos.php), no por
+			// el privilegio "Caja" de su rol
+			if (!$this->esGarzon() && !$this->Mcaja->tienePermiso($this->idRol())) {
 				throw new Exception('Tu rol no tiene acceso a la Caja', 403);
 			}
 			$this->output->set_output(json_encode($accion()));

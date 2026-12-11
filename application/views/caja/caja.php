@@ -1644,7 +1644,33 @@
 		overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 	.mesa-card .kds-mesa .fa { margin-right: 3px; }
 	#modalKdsMesas .modal-dialog { width: 94%; max-width: 720px; }
+
+	/* v1.77.0: equipo de garzones (entró con PIN). La misma Caja, solo para tomar pedidos en las mesas: sin venta directa,
+	   sin cobrar, sin caja ni documentos, sin organizar ni anular mesas completas. El servidor también lo frena
+	   (hooks/Permisos.php): esto solo ordena la pantalla. */
+	body.modo-garzon #panelApertura,
+	body.modo-garzon #lnkVenta, body.modo-garzon #navDelivery, body.modo-garzon #navTotem, body.modo-garzon #navCocina,
+	body.modo-garzon .caja-tabs .caja-tab-opcion, body.modo-garzon .caja-estado,
+	body.modo-garzon #stockBajo, body.modo-garzon #pePendientes, body.modo-garzon #barraMovil,
+	body.modo-garzon #cboLista, body.modo-garzon #cboDocumento,
+	body.modo-garzon #btnCobrar, body.modo-garzon #avisoCobroParcial,
+	body.modo-garzon #panelPago .caja-tarjeta:not(.caja-resumen),
+	body.modo-garzon #opcionesEspera, body.modo-garzon #panelOpciones .caja-tarjeta:not(#opcionesMesa),
+	body.modo-garzon #btnMoverMesa, body.modo-garzon #btnCobrarParte, body.modo-garzon #btnCambiarGarzon, body.modo-garzon #btnAnularPedido,
+	body.modo-garzon #esperasBadgeSel, body.modo-garzon #dteBadgeSel,
+	body.modo-garzon #btnOrganizarMesas, body.modo-garzon #btnAnularVariasMesas, body.modo-garzon #btnAlinearMesas,
+	body.modo-garzon #btnCancelarPlano, body.modo-garzon #btnGuardarPlano, body.modo-garzon #mesasAnularBarra { display: none !important; }
+	body.modo-garzon #lnkVenta { pointer-events: none; }
+	body.modo-garzon .caja-tabs > li:first-child { display: none !important; }
+	body.modo-garzon .caja-resumen .fila.total-pagar span:first-child { font-size: 0; }
+	body.modo-garzon .caja-resumen .fila.total-pagar span:first-child::before { content: 'Total del pedido'; font-size: 15px; }
+	/* Tablet: botones de las mesas y del pedido más fáciles de tocar */
+	body.modo-garzon .caja-acciones .btn { min-height: 52px; }
+	body.modo-garzon .mesas-sectores button { min-height: 44px; }
 </style>
+<?php if (!empty($modo_garzon)) : ?>
+<script>document.body.classList.add('modo-garzon');</script>
+<?php endif; ?>
 
 <div class="row caja">
 	<div class="col-xs-12">

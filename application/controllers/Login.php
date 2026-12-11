@@ -14,8 +14,13 @@ class Login extends CI_Controller
 
 	public function index()
 	{
+		$this->load->helper('garzones');
 		if ($this->session->userdata('nombre_usuario')) {
-			redirect(base_url() . 'index.php/Dashboard');
+			// v1.77.0: el garzón solo usa la Caja (mesas y pedidos)
+			redirect(base_url() . 'index.php/' . (garzon_sesion($this) ? 'Caja' : 'Dashboard'));
+		} elseif (!$this->input->get('normal') && garzon_cookie_leer()) {
+			// v1.77.0: equipo de garzones (Configuraciones > Garzones): la pantalla del PIN. ?normal=1 = correo y clave.
+			redirect(base_url() . 'index.php/Garzon');
 		} else {
 			// v1.20.0: modo local (RESTO_CONEXION=2) = sin intranet: se entra eligiendo un usuario de la base local
 			if (RESTO_MODO_LOCAL) {
@@ -77,6 +82,7 @@ class Login extends CI_Controller
 			}
 			$partes = explode('-', $conexion);
 			$this->session->sess_regenerate(TRUE);
+			$this->session->unset_userdata(array('modo_garzon', 'id_equipo_garzon'));   // v1.77.0: ingreso normal, no de garzón
 			$this->session->set_userdata(array(
 				'nombre_conexion' => $conexion,
 				'rut_cliente' => $conexion,
@@ -147,6 +153,7 @@ class Login extends CI_Controller
 			$rutCliente = $this->formatearRut($check_user->rut, $check_user->dv);
 			// Id de sesión nuevo al entrar: una sesión creada antes del login (ej. un enlace con un id puesto por otro) no sirve
 			$this->session->sess_regenerate(TRUE);
+			$this->session->unset_userdata(array('modo_garzon', 'id_equipo_garzon'));   // v1.77.0: ingreso normal, no de garzón
 
 			// Sucursal con la que parte: la del usuario en la intranet o, si no tiene, la por defecto del cliente
 			$idSucursal = $this->sucursalInicio($check_user);

@@ -46,6 +46,7 @@
 		// Documentos y el botón Opciones (todas las cajas, también las cerradas). Sin aviso si falla: es solo un indicador.
 		var dteTotal = 0;
 		function cargarDteResumen() {
+			if (GARZON) return $.Deferred().resolve().promise();   // v1.77.0: el garzón no ve documentos
 			return $.ajax({ url: base + 'dteResumen', dataType: 'json', cache: false }).done(function (r) {
 				dteTotal = r.total || 0;
 				$('#dteBadgeVentas').text(r.caja || 0).prop('hidden', !r.caja);

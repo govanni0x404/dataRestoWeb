@@ -1000,4 +1000,58 @@
         window.addEventListener('scroll', function () { if (actual) ubicar(actual); }, true);
         window.addEventListener('resize', function () { if (actual) ubicar(actual); });
     })();
+
+    // ==================== v1.77.0: Garzones (equipos que muestran el PIN) ====================
+    (function () {
+        if (!document.getElementById('cardGarzones')) return;
+        var URL = '<?php echo base_url() ?>index.php/Configuraciones/';
+        function esc(t) { return $('<span>').text(t == null ? '' : String(t)).html(); }
+        function msg(x, def) { return (x && x.responseJSON && x.responseJSON.error) || def; }
+        function pintar(r) {
+            var $l = $('#gzEquipos').empty();
+            if (!r.equipos.length) $l.append('<span class="text-muted">Todavía no hay equipos de garzones.</span>');
+            $.each(r.equipos, function (i, e) {
+                var info = (e.sucursal ? esc(e.sucursal) + ' · ' : '') + 'Creado ' + esc(e.creado) + (e.creado_por ? ' por ' + esc(e.creado_por) : '')
+                    + (e.vigente ? (e.ultimo_uso ? ' · Último ingreso ' + esc(e.ultimo_uso) : ' · Sin ingresos') : ' · Desactivado ' + esc(e.baja));
+                var $f = $('<div class="gz-equipo">').toggleClass('inactivo', !e.vigente)
+                    .append('<div><b>' + esc(e.nombre) + '</b>' + (e.este ? ' <span class="label label-info">este equipo</span>' : '') + '<small>' + info + '</small></div>');
+                if (e.vigente) $f.append($('<button type="button" class="btn btn-default btn-sm"><i class="fa fa-ban"></i> Desactivar</button>').data('id', e.id).data('nombre', e.nombre).addClass('gz-desactivar'));
+                $l.append($f);
+            });
+            var $s = $('#gzSucursal').empty().toggle(r.sucursales.length > 0);
+            if (r.sucursales.length) {
+                $s.append('<option value="">Sucursal del equipo…</option>');
+                $.each(r.sucursales, function (i, x) { $s.append($('<option>').val(x.id).text(x.nombre)); });
+                if (r.sucursal_actual) $s.val(String(r.sucursal_actual));
+            }
+        }
+        function cargar() {
+            $.ajax({ url: URL + 'equiposGarzon', dataType: 'json', cache: false }).done(pintar).fail(function (x) {
+                $('#gzEquipos').html('<span class="text-muted">' + esc(msg(x, 'No se pudieron cargar los equipos')) + '</span>');
+            });
+        }
+        cargar();
+        $('#btnVincularGarzon').on('click', function () {
+            var $b = $(this);
+            if ($('#gzSucursal').is(':visible') && !$('#gzSucursal').val()) { swal('Falta la sucursal', 'Elige la sucursal (local) donde queda este equipo.', 'warning'); return; }
+            swal({ title: '¿Usar este equipo para garzones?', type: 'warning', showCancelButton: true, confirmButtonText: 'Sí, usarlo', cancelButtonText: 'Cancelar',
+                text: 'Tu sesión se cierra y este navegador queda mostrando solo la pantalla del PIN de los garzones.\nPara volver al ingreso normal: "Entrar con correo y clave" en esa pantalla.' }, function (ok) {
+                if (!ok) return;
+                $b.prop('disabled', true);
+                $.ajax({ url: URL + 'vincularEquipoGarzon', type: 'POST', dataType: 'json', data: { nombre: $('#gzNombre').val(), id_sucursal: $('#gzSucursal').val() || 0 } })
+                    .done(function (r) { location.href = r.ir; })
+                    .fail(function (x) { $b.prop('disabled', false); setTimeout(function () { swal('No se pudo', msg(x, 'No se pudo usar este equipo para garzones'), 'error'); }, 200); });
+            });
+        });
+        $('#gzEquipos').on('click', '.gz-desactivar', function () {
+            var id = $(this).data('id'), nombre = $(this).data('nombre');
+            swal({ title: '¿Desactivar ' + nombre + '?', text: 'Ese equipo deja de mostrar la pantalla del PIN y vuelve al ingreso normal con correo y clave.', type: 'warning',
+                showCancelButton: true, confirmButtonText: 'Desactivar', cancelButtonText: 'Cancelar' }, function (ok) {
+                if (!ok) return;
+                $.ajax({ url: URL + 'desactivarEquipoGarzon', type: 'POST', dataType: 'json', data: { id: id } })
+                    .done(function () { toastr.success('Equipo desactivado'); cargar(); })
+                    .fail(function (x) { setTimeout(function () { swal('No se pudo', msg(x, 'No se pudo desactivar'), 'error'); }, 200); });
+            });
+        });
+    })();
 </script>

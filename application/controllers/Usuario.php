@@ -159,6 +159,8 @@ class Usuario extends CI_Controller
                 return 'Esa clave no se puede usar: elige otra';
             }
         }
+        $errPin = $this->validarPin($db, $id, $data, $esNuevo);
+        if ($errPin !== '') return $errPin;
         if ($db->query('SELECT 1 FROM usuario WHERE upper(trim(nombre_usuario)) = upper(?) AND id_usuario <> ?',
             array($data['nombre_usuario'], (int)$id))->row()) {
             return 'Ya existe un usuario con ese nombre';
@@ -183,6 +185,29 @@ class Usuario extends CI_Controller
                 return 'No puede cambiar su propio rol';
             }
         }
+        return '';
+    }
+
+    /**
+     * v1.77.0: PIN de garzón (4 números) para entrar en el equipo de garzones (controllers/Garzon.php). Es aparte de la
+     * clave (la clave la usa la app de garzones del celular). Vacío en edición = se conserva el actual; "Quitar PIN" lo
+     * borra. Único en la empresa: si ya lo tiene otro usuario no se dice de quién es. Sin la migración no se toca.
+     */
+    private function validarPin($db, $id, array &$data, $esNuevo)
+    {
+        $this->load->helper('garzones');
+        if (!garzon_columnas($db)) return '';
+        $d = $this->input->post('prod');
+        $pin = trim((string)($d['pin_garzon'] ?? ''));
+        $quitar = in_array($d['quitar_pin'] ?? '', array('1', 'true', 't', true), true);
+        if ($quitar && !$esNuevo) { $data['pin_garzon_web'] = null; return ''; }
+        if ($pin === '') return '';   // nuevo sin PIN: no entra como garzón; edición: se conserva
+        if (!garzon_pin_valido($pin)) return 'El PIN de garzón debe tener exactamente 4 números';
+        if (trim((string)($d['pin_confirmar'] ?? '')) !== $pin) return 'Los PIN de garzón no coinciden';
+        if ($db->query('SELECT 1 FROM usuario WHERE pin_garzon_web = ? AND id_usuario <> ?', array($pin, (int)$id))->row()) {
+            return 'Ese PIN no se puede usar: elige otro';
+        }
+        $data['pin_garzon_web'] = $pin;
         return '';
     }
 

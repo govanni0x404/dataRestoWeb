@@ -24,7 +24,17 @@ class Permisos
 	// imagenimpresion (17-11-2026): el agente de impresión descarga la imagen del documento con una clave aleatoria
 	// apitotem (04-12-2026): el tótem (TotemOne) entra con la clave de su integración (libraries/IntegracionClaves.php)
 	// apikds (04-12-2026): estados del monitor de cocina, firmados por el KDS (libraries/Kds_resto.php)
-	private static $publicos = array('login', 'welcome', 'apimovil', 'agenteimpresion', 'imagenimpresion', 'apitotem', 'apikds');
+	// garzon (v1.77.0): pantalla del PIN del equipo de garzones; se protege con la llave del equipo (controllers/Garzon.php)
+	private static $publicos = array('login', 'welcome', 'apimovil', 'agenteimpresion', 'imagenimpresion', 'apitotem', 'apikds', 'garzon');
+
+	/**
+	 * v1.77.0: lo único que puede hacer un garzón (sesión con PIN en el equipo de garzones): ver las mesas de su sucursal y
+	 * tomar pedidos (enviar, agregar, anular un producto, mensaje de la mesa, reenviar a cocina y la precuenta). Nada de
+	 * cobrar, caja, reportes ni mantenedores, aunque su usuario sea de gerencia. Caja/<método> en minúsculas.
+	 */
+	private static $garzon = array('index', 'estado', 'catalogo', 'mantenersesion', 'mesas', 'detallemesa', 'vistamesa', 'enviarmesa',
+		'guardarmensajemesa', 'reservallego', 'anularlineamesa', 'liberarmesa', 'reenviarcomanda', 'imprimircomanda', 'precuentagarzon',
+		'kdspedidos', 'auditar');
 
 	/** Métodos públicos que actúan sobre la sesión del usuario (cambiar empresa, descargar el instalador del agente). */
 	// 19-11-2026 (auditoría): crear y revocar equipos de impresión también piden la clave anti-CSRF
@@ -107,6 +117,10 @@ class Permisos
 			$this->negar($CI, 401, 'Tu sesión expiró. Vuelve a ingresar.');
 		}
 		$this->exigirCsrf($CI);
+		if ($CI->session->userdata('modo_garzon')) {
+			$this->verificarGarzon($CI, $clase, $metodo);
+			return;
+		}
 		if (in_array($clase, self::$libres, true)) return;
 
 		// v1.65.0: tótem y monitor de cocina apagados en Configuraciones: nadie entra (tampoco gerencia) hasta encenderlos
@@ -141,6 +155,32 @@ class Permisos
 			}
 			$this->negar($CI, 403);
 		}
+	}
+
+	/**
+	 * v1.77.0: sesión de garzón. Solo la Caja en lo de las mesas ($garzon). En cada petición se revisa que el equipo siga
+	 * activo y el módulo encendido: si un administrador lo apagó o desactivó el equipo, la sesión se cierra (401) y la
+	 * pantalla vuelve al inicio, que explica el motivo.
+	 */
+	private function verificarGarzon($CI, $clase, $metodo)
+	{
+		$CI->load->helper(array('garzones', 'tenant'));
+		$db = get_tenant_db($CI);
+		$c = garzon_cookie_leer();
+		$equipo = $c && (int)$c['id'] === (int)$CI->session->userdata('id_equipo_garzon') ? garzon_equipo($db, $c['id'], $c['llave']) : null;
+		if (!$equipo || !garzon_config($db)['activo']) {
+			$CI->session->sess_destroy();
+			$this->negar($CI, 401, 'El equipo ya no está activo para garzones. Vuelve a ingresar.');
+		}
+		if ($clase === 'caja' && in_array($metodo, self::$garzon, true)) return;
+		// Una página (menú, Dashboard...): de vuelta a las mesas. Una acción: el aviso, sin hacer nada.
+		$ajax = $CI->input->is_ajax_request() || $CI->input->method() === 'post'
+			|| stripos((string)$CI->input->get_request_header('Accept'), 'application/json') !== false;
+		if (!$ajax) {
+			while (ob_get_level()) ob_end_clean();
+			redirect(base_url() . 'index.php/Caja');
+		}
+		$this->negar($CI, 403, 'En el equipo de garzones solo se toman pedidos de las mesas.');
 	}
 
 	/** Manda como JSON lo que el controlador imprimió con echo, si no fijó otro tipo (hook post_controller). */

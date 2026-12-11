@@ -14,6 +14,9 @@
 		var cobroParcial = null; // Cobro de una parte de la mesa: {id_detalle: cantidad}; null = toda la mesa
 		var cerrandoCaja = false;
 		var modoCaja = 'ambos';  // Configuraciones: 'directa' | 'mesas' | 'ambos'
+		// v1.77.0: equipo de garzones (entró con PIN): {nombre, sucursal, volver_pin, salir}; null en la Caja normal.
+		// Solo mesas y pedidos: sin cobrar, sin caja, sin venta directa (lo esconde body.modo-garzon y lo frena el servidor).
+		var GARZON = <?php echo json_encode(isset($modo_garzon) && $modo_garzon ? $modo_garzon : null, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
 		// Los avisos llevan nombres de mesas, productos y destinos escritos por usuarios: siempre como texto
 		if (window.toastr) toastr.options.escapeHtml = true;
 

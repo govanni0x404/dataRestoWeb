@@ -65,6 +65,16 @@ function cargarRoles(callback) {
                                 <label for="claveUsuario2">REPETIR CLAVE</label>
                                 <input type="password" class="form-control input-sm" maxlength='200' autocomplete="new-password" name="claveUsuario2" id="claveUsuario2" value="" placeholder="Escriba la misma clave" />
                             </div>
+                            <!-- v1.77.0: PIN para entrar en el equipo de garzones (no es la clave; nunca se muestra) -->
+                            <div class="col-md-12" id="divPinGarzon">
+                                <label for="pinGarzon" id="lblPinGarzon">PIN GARZÓN (4 números)</label>
+                                <div style="display:flex; gap:8px;">
+                                    <input type="password" class="form-control input-sm" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="new-password" id="pinGarzon" value="" placeholder="Vacío: no entra como garzón" />
+                                    <input type="password" class="form-control input-sm" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="new-password" id="pinGarzon2" value="" placeholder="Repetir PIN" aria-label="Repetir PIN" />
+                                </div>
+                                <label id="divQuitarPin" style="font-weight:normal; margin-top:4px; display:none;"><input type="checkbox" id="quitarPin"> Quitar el PIN (ya no entra como garzón)</label>
+                                <small class="text-muted" style="display:block;">Con este PIN entra en el equipo de garzones (Configuraciones &gt; Garzones). Cada usuario tiene uno distinto.</small>
+                            </div>
                             <div class="col-md-12" id="divVigente">
                                 <label for="vigente">VIGENTE *</label>
                                 <select class="form-control input-sm" name="vigente" id="vigente" requerido="si">
@@ -98,12 +108,19 @@ function cargarRoles(callback) {
 
 <script>
     var modoEdicion = false;
+    // v1.77.0: el PIN solo acepta números; "Quitar el PIN" deja los campos sin usar
+    $(document).on('input', '#pinGarzon, #pinGarzon2', function () { this.value = this.value.replace(/\D+/g, '').slice(0, 4); });
+    $(document).on('change', '#quitarPin', function () { $('#pinGarzon, #pinGarzon2').val('').prop('disabled', this.checked); });
 
     function AbrirModalNuevoUsuario() {
         modoEdicion = false;
         $('#idUsuario').val("");
         $('#nombreUsuario').val("");
         $('#claveUsuario, #claveUsuario2').val("");
+        $('#pinGarzon, #pinGarzon2').val("").prop('disabled', false);
+        $('#quitarPin').prop('checked', false);
+        $('#divQuitarPin').hide();
+        $('#lblPinGarzon').text('PIN GARZÓN (4 números)');
         $('#lblClaveUsuario').text('CLAVE USUARIO *');
         $('#claveUsuario').attr('placeholder', 'Clave Usuario');
         $('#vigente').val("true");
@@ -152,6 +169,9 @@ function cargarRoles(callback) {
     			'nombre_usuario': $('#nombreUsuario').val(),
     			'clave_usuario': $('#claveUsuario').val(),
     			'clave_confirmar': $('#claveUsuario2').val(),
+    			'pin_garzon': $('#pinGarzon').val(),
+    			'pin_confirmar': $('#pinGarzon2').val(),
+    			'quitar_pin': $('#quitarPin').is(':checked') ? '1' : '0',
     			'vigente': vigenteSeleccionado,
 				'id_rol': idRol
 			};
@@ -241,6 +261,8 @@ function cargarRoles(callback) {
                 'nombre_usuario': nombreUsuario,
                 'clave_usuario': claveUsuario,
                 'clave_confirmar': $('#claveUsuario2').val(),
+                'pin_garzon': $('#pinGarzon').val(),
+                'pin_confirmar': $('#pinGarzon2').val(),
 				'vigente': vigenteUsuario,
 				'id_rol': idRol
             };

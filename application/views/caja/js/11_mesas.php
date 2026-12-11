@@ -22,7 +22,8 @@
 				$('.caja-mesas').toggleClass('solo-pendientes', soloPendientes);
 				$('#mesasAyuda').text(soloPendientes
 					? 'La caja está en modo venta directa (Configuraciones): quedan estas mesas con pedido para cobrarlas o anularlas. No se abren mesas nuevas.'
-					: 'Toca una mesa libre para tomar el pedido, o una con pedido para agregar productos, pedir la precuenta o cobrar.');
+					: (GARZON ? 'Toca una mesa libre para tomar el pedido, o una con pedido para agregar productos o pedir la precuenta.'
+						: 'Toca una mesa libre para tomar el pedido, o una con pedido para agregar productos, pedir la precuenta o cobrar.'));
 				// Sin mesas (modo venta directa y ya se cobraron todas): de vuelta a la venta
 				if (!r.habilitado && $('#tabMesas').hasClass('active') && !drawerMesaAbierto()) $('#lnkVenta').tab('show');
 				var ocupadas = $.grep(r.mesas, function (m) { return m.estado === 'ocupada'; }).length;
@@ -254,7 +255,7 @@
 		// cada producto en su destino de impresión. Con dos cajas abiertas cada pedido lo imprime una sola.
 		var buscandoComandasApp = false;
 		setInterval(function () {
-			if (buscandoComandasApp || document.hidden || !resumen || !(catalogo && catalogo.config && catalogo.config.comandas_app)) return;
+			if (GARZON || buscandoComandasApp || document.hidden || !resumen || !(catalogo && catalogo.config && catalogo.config.comandas_app)) return;
 			buscandoComandasApp = true;
 			$.ajax({ url: base + 'comandasApp', type: 'POST', dataType: 'json', global: false }).done(function (r) {
 				var com = (r && r.comandas) || [];
@@ -302,7 +303,7 @@
 
 		// Modo Mesas: la pestaña Venta solo existe dentro de una mesa; sin mesa abierta se trabaja en la grilla
 		function aplicarModoCaja() {
-			var soloMesas = modoCaja === 'mesas';
+			var soloMesas = modoCaja === 'mesas' || !!GARZON;   // v1.77.0: el garzón solo trabaja en las mesas
 			// Las mesas se trabajan en su drawer: en modo solo mesas la pestaña Venta no se muestra nunca
 			// 18-11-2026: salvo tomando o cobrando un delivery, que usa la pantalla de la venta directa
 			$('#lnkVenta').parent().toggle(!soloMesas || !!modoDelivery);
@@ -685,6 +686,7 @@
 				// 19-11-2026: el mensaje viaja solo en el primer envío (mesa sin pedido); después se guarda con su botón
 				observacion: mesa.id_cotizacion ? '' : (mesa.mensaje || '') }).done(function (r) {
 				if (imprimeComanda()) imprimirComandaBloqueando(r.comanda_id, 'Comanda');
+				var impresa = avisoImpresionGarzon(r.impresion, 'Comanda');   // v1.77.0: en el equipo de garzones la mandó el servidor
 				// Se conserva lo que se agregó mientras se enviaba
 				carro = $.grep(carro, function (l) { return !l.enviada && $.inArray(l, enviadas) < 0; });
 				aplicarDetalleMesa(r.detalle);
@@ -695,6 +697,11 @@
 				if (pendientesMesa().length) { toastr.info('Quedan productos agregados sin enviar'); return; }
 				limpiarVenta();
 				$('#lnkMesas').tab('show');
+				// v1.77.0: Configuraciones > Garzones > Volver al PIN después de enviar. Si la comanda no salió, se queda para reenviarla.
+				if (GARZON && GARZON.volver_pin && impresa) {
+					bloquearImpresion('Pedido enviado. Volviendo a la pantalla del PIN…');
+					setTimeout(salirGarzon, 1500);
+				}
 			}).fail(function (x) {
 				error(x);
 				enviando = false;
@@ -848,6 +855,7 @@
 				return postJson('anularLineaMesa', { id_mesa: idMesa, id_detalle: lineas[0].id_detalle, cantidad: lineas[0].cantidad, motivo: motivo, autorizacion: aut });
 			}, function (r) {
 				cargarMesas();
+				avisoImpresionGarzon(r.impresion, 'Anulación');
 				imprimirComandaBloqueando(r.comanda_id, 'Anulación');
 				if (r.liberada) { toastr.info(nombreMesa(idMesa) + ' quedó libre'); limpiarVenta(); $('#lnkMesas').tab('show'); return; }
 				aplicarDetalleMesa(r.detalle);

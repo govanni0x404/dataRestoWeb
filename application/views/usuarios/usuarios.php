@@ -65,6 +65,7 @@
                                     <th class="text text-center">ID</th>
                                     <th class="text text-left">NOMBRE USUARIO</th>
                                     <th class="text text-left">ROL</th>
+                                    <th class="text text-center">PIN GARZÓN</th>
                                     <th class="text text-center">VIGENTE</th>
                                 </tr>
                             </thead>

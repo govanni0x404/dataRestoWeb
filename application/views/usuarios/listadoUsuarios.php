@@ -120,6 +120,11 @@ function ListadoDeUsuarios() {
                 }
             },
             {
+                mData: "tiene_pin",
+                className: "text-center",
+                render: function(data) { return data ? '<span class="label label-info">SÍ</span>' : '—'; }
+            },
+            {
                 mData: "vigente",
                 className: "text-center",
                 render: function(data) {
@@ -154,6 +159,11 @@ function ListadoDeUsuarios() {
         $("#nombreUsuario").val(rowData[0].nombre_usuario);
         // 14-11-2026: la clave no viaja al navegador; vacía = se conserva la actual
         $("#claveUsuario, #claveUsuario2").val('');
+        // v1.77.0: el PIN tampoco viaja; vacío = se conserva el actual
+        $('#pinGarzon, #pinGarzon2').val('').prop('disabled', false);
+        $('#quitarPin').prop('checked', false);
+        $('#divQuitarPin').toggle(!!rowData[0].tiene_pin);
+        $('#lblPinGarzon').text(rowData[0].tiene_pin ? 'NUEVO PIN GARZÓN (vacío: se conserva el actual)' : 'PIN GARZÓN (4 números)');
         $('#lblClaveUsuario').text('NUEVA CLAVE (dejar vacío para no cambiarla)');
         $('#claveUsuario').attr('placeholder', 'Dejar vacío para no cambiarla');
         

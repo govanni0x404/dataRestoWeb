@@ -13,7 +13,7 @@
 			$('.caja-venta .caja-panel').removeClass('activo desde-izq')
 				.filter('[data-panel="' + nombre + '"]').addClass('activo').toggleClass('desde-izq', nombre === 'pago');
 			if (nombre === 'favoritos') renderFavoritos();
-			if (nombre === 'opciones' && resumen) cargarEsperas(true);   // cantidad de ventas en espera al día
+			if (nombre === 'opciones' && resumen && !GARZON) cargarEsperas(true);   // cantidad de ventas en espera al día
 			aplicarFavMesa();
 		}
 		// Mesa sin pedido: el panel lateral se ve solo mientras Favoritos está abierto (★ de la barra de búsqueda). Al agregar un

@@ -358,6 +358,66 @@ class Ticket_impresion
 		return $b . $izq . "\n\n\n\n\x1dVB\x00";
 	}
 
+	/**
+	 * v1.77.0: precuenta de mesa en ESC/POS, para mandarla por la cola del agente de impresión a la impresora de la caja
+	 * desde el equipo de garzones (que no tiene agente propio). Mismo contenido que Ticket_local::precuenta() y que la
+	 * vista caja/precuenta.php, sin la división en partes (el garzón no divide la cuenta).
+	 * $d = Mcaja::precuentaMesa() + descuento.
+	 */
+	public function precuenta($d, $papel = 80)
+	{
+		$W = $papel == 58 ? 32 : 42;
+		$centro = "\x1ba\x01"; $izq = "\x1ba\x00"; $normal = "\x1d!\x00\x1bE\x00"; $neg = "\x1bE\x01"; $doble = "\x1d!\x11"; $alto = "\x1d!\x01";
+		$m = function ($n) { return '$' . number_format((float)$n, 0, ',', '.'); };
+		$cant = function ($n) { return rtrim(rtrim(number_format((float)$n, 3, ',', ''), '0'), ','); };
+		$linea = str_repeat('-', $W) . "\n";
+		$e = isset($d['empresa']) ? $d['empresa'] : null;
+		$lineas = isset($d['lineas']) ? $d['lineas'] : array();
+		$subtotal = (int)array_sum(array_column($lineas, 'bruto'));
+		$descuento = min($subtotal, max(0, (int)(isset($d['descuento']) ? $d['descuento'] : 0)));
+		$total = $subtotal - $descuento;
+		$porPropina = (float)(isset($d['por_propina']) ? $d['por_propina'] : 0);
+		$propina = $porPropina > 0 ? (int)round($total * $porPropina / 100) : 0;
+
+		$b = "\x1b@\x1bt\x13" . $normal . $centro;
+		if ($e) {
+			$b .= $neg . $alto . $this->lineas(mb_strtoupper($e->nombre_fantasia ?: $e->razon_social), $W) . $normal;
+			if (!empty($e->direccion_empresa)) $b .= $this->lineas($e->direccion_empresa, $W);
+		}
+		$b .= $linea . $neg . $this->t('PRECUENTA') . $normal . "\n";
+		$b .= $doble . $this->lineas(mb_strtoupper((string)$d['nombre_mesa']), (int)floor($W / 2)) . $normal;
+		$b .= $linea . $izq;
+		if (!empty($d['desde'])) $b .= $this->t('Llegada: ' . $d['desde']) . "\n";
+		$b .= $this->t('Emitida: ' . date('d/m/Y H:i')) . "\n";
+		if (!empty($d['atiende'])) $b .= $this->lineas('Atiende: ' . $d['atiende'], $W);
+		$b .= $linea;
+		foreach ($lineas as $l) {
+			// Producto elegido de un menú o promo: debajo, con precio solo si tiene costo adicional
+			if (!empty($l['es_detalle_menu'])) {
+				$t = '   + ' . ($cant($l['cantidad']) !== '1' ? $cant($l['cantidad']) . ' ' : '') . $l['nombre'];
+				$b .= (int)$l['bruto'] !== 0 ? $this->fila($t, $m($l['bruto']), $W) : $this->lineas($t, $W);
+				continue;
+			}
+			$b .= $this->fila($cant($l['cantidad']) . ' x ' . $l['nombre'], $m($l['bruto']), $W);
+			if (isset($l['agregado']) && $l['agregado'] !== '') $b .= $this->lineas('   + ' . $l['agregado'], $W);
+		}
+		if (!empty($d['mensaje'])) $b .= $linea . $neg . $this->lineas('MENSAJE DE LA MESA: ' . $d['mensaje'], $W) . $normal;
+		$b .= $linea;
+		if ($descuento) {
+			$b .= $this->fila('Subtotal', $m($subtotal), $W);
+			$b .= $this->fila('Descuento', '-' . $m($descuento), $W);
+		}
+		$b .= $neg . $alto . $this->fila('TOTAL', $m($total), $W) . $normal;
+		if ($propina) {
+			$b .= $this->fila('Propina sugerida (' . rtrim(rtrim(number_format($porPropina, 2, ',', ''), '0'), ',') . '%)', $m($propina), $W);
+			$b .= $neg . $this->fila('TOTAL CON PROPINA', $m($total + $propina), $W) . $normal;
+		}
+		$b .= "\n" . $centro;
+		if (!isset($d['con_propina']) || $d['con_propina']) $b .= $this->t('La propina es voluntaria.') . "\n";
+		$b .= $this->t('Este documento no es valido como boleta.') . "\n";
+		return $b . $izq . "\n\n\n\n\x1dVB\x00";
+	}
+
 	/** Pulso para abrir la gaveta de dinero conectada a la impresora (ESC p, pin 2 y luego pin 5). */
 	public static function gaveta()
 	{

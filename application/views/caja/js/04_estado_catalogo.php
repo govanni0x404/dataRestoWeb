@@ -2,6 +2,7 @@
 		function cargarEstado() {
 			return get('estado').done(function (r) {
 				resumen = r.caja;
+				if (resumen && resumen.garzon) { iniciarGarzon(); return; }
 				$('body').toggleClass('caja-sin-abrir', !resumen);   // fondo con foto mientras se pide abrir la caja
 				if (!resumen) {
 					$('#panelCaja').hide();
@@ -29,6 +30,21 @@
 				if (!esperasIniciadas) iniciarEsperas();   // ventas en espera (ver más abajo)
 				cargarDteResumen();   // v1.61.1: indicador de documentos pendientes de envío al SII
 			});
+		}
+
+		// v1.77.0: equipo de garzones. Sin caja que abrir: directo a las mesas, con la carta para tomar pedidos.
+		// No se piden ventas en espera, documentos, pagos ni stock (son de la caja).
+		function iniciarGarzon() {
+			$('body').removeClass('caja-sin-abrir').addClass('modo-garzon');
+			$('#panelApertura').hide();
+			$('#panelCaja').show();
+			// El panel "Pagar" de la mesa aquí es el resumen del pedido (sin cobrar)
+			$('.caja-panel-selector [data-panel="pago"]').html('<i class="fa fa-list-alt"></i> Pedido');
+			$('#mesasAyuda').text('Toca una mesa libre para tomar el pedido, o una con pedido para agregar productos o pedir la precuenta.');
+			aplicarModoCaja();
+			cargarMesas().always(function () { if (!$('#tabMesas').hasClass('active')) $('#lnkMesas').tab('show'); });
+			ajustarAltoVenta();
+			if (!catalogo) cargarCatalogo(0);
 		}
 
 		// Herramientas > Control de cajas: al abrir se elige empresa, sucursal y una de sus cajas que no esté en uso

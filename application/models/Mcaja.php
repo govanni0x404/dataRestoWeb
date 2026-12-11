@@ -6529,7 +6529,8 @@ class Mcaja extends CI_Model
 			// v1.24.0: anular un menú anula también lo elegido en él (en la misma proporción)
 			$this->partirSeleccion($db, $anuladas, (int)$cot->id_cotizacion, array(
 				'vigente' => false, 'esanulado' => true, 'motivo_anulacion' => mb_substr($motivo, 0, 100), 'hora_anulacion' => date('Y-m-d H:i:s'),
-				'id_caja' => (int)$caja->id_caja, 'id_cajero' => (int)$idUsuario,
+				// v1.77.0: el garzón anula sin caja abierta (caja 0, como los pedidos de la app de garzones)
+				'id_caja' => $caja ? (int)$caja->id_caja : 0, 'id_cajero' => (int)$idUsuario,
 			));
 			kardex_contexto($db, 'anulacion_comanda', $idUsuario, $cot->id_cotizacion);
 			$this->moverStockComanda($db, $anuladas, -1);

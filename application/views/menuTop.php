@@ -610,6 +610,8 @@
     <div class="wrapper resto-layout">
         <!-- main header -->
         <header class="main-header">
+        <?php if (!empty($modo_garzon)) : /* v1.77.0: equipo de garzones: sin menú (la barra va arriba del contenido) */ ?>
+        <?php else : ?>
             <!-- top navigation -->
             <nav class="navbar top-nav">
                 <div class="container">
@@ -1122,7 +1124,8 @@
                         $__showIntegraciones = ($__isAdmin || menu_visible('Integraciones')) && modulo_apagado(get_instance(), 'Integraciones') === null;   // 04-12-2026; v1.65.0: casilla en Configuraciones
                         $__showMonitorCocina = ($__isAdmin || menu_visible('MonitorCocina')) && modulo_apagado(get_instance(), 'MonitorCocina') === null;   // 04-12-2026; v1.65.0: casilla en Configuraciones
                         // v1.74.1: Mesas y Apariencia de mesas pasan al grupo Mesas (debajo de Lista de Precios)
-                        $__showGrupoMesas = $__showRecintosGrupo || $__showMesas || $__showAparienciaMesas;
+                        $__showGarzones = menu_visible('Garzones');   // v1.77.1: garzones y su PIN
+                        $__showGrupoMesas = $__showRecintosGrupo || $__showMesas || $__showAparienciaMesas || $__showGarzones;
                         $__showHerramientas = $__showPrivilegiosUsuario || $__showControlCaja || $__showIntegraciones || $__showMonitorCocina;
 
                         ?>
@@ -1187,6 +1190,9 @@
                                         <?php endif; ?>
                                         <?php if ($__showAparienciaMesas) : ?>
                                             <li><a href="<?php echo site_url('AparienciaMesas') ?>"><i class="fa fa-paint-brush" aria-hidden="true"></i>Apariencia de mesas</a></li>
+                                        <?php endif; ?>
+                                        <?php if ($__showGarzones) : ?>
+                                            <li><a href="<?php echo site_url('Garzones') ?>"><i class="fa fa-users" aria-hidden="true"></i>Garzones</a></li>
                                         <?php endif; ?>
                                     </ul>
                                 </li>
@@ -1680,11 +1686,34 @@
                 });
             </script>
 
+        <?php endif; /* v1.77.0: fin de la barra del garzón */ ?>
         </header> <!-- /. main header -->
 
 
         <!-- /.content-wrapper -->
         <div class="content-wrapper">
+        <?php if (!empty($modo_garzon)) : /* v1.77.0: equipo de garzones: quién atiende y Salir, arriba y a todo el ancho */ ?>
+            <div class="garzon-barra" role="banner" aria-label="Equipo de garzones">
+                <div class="garzon-barra-quien">
+                    <i class="fa fa-user-circle" aria-hidden="true"></i>
+                    <span><b><?php echo htmlspecialchars($modo_garzon['nombre'], ENT_QUOTES, 'UTF-8'); ?></b>
+                    <small>Garzón<?php echo $modo_garzon['sucursal'] !== '' ? ' · ' . htmlspecialchars($modo_garzon['sucursal'], ENT_QUOTES, 'UTF-8') : ''; ?></small></span>
+                </div>
+                <a class="btn btn-default garzon-barra-salir" id="btnSalirGarzon" href="<?php echo htmlspecialchars($modo_garzon['salir'], ENT_QUOTES, 'UTF-8'); ?>">
+                    <i class="fa fa-sign-out" aria-hidden="true"></i> Salir
+                </a>
+            </div>
+            <style>
+                html body .resto-layout > .main-header { display: none !important; }
+                html body .content-wrapper, html body .main-footer { margin-left: 0 !important; padding-left: 0 !important; width: auto !important; left: 0 !important; }
+                .garzon-barra { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px;
+                    background: #fff; color: #000; border-bottom: 1px solid #e3e3e3; position: sticky; top: 0; z-index: 1030; }
+                .garzon-barra-quien { display: flex; align-items: center; gap: 10px; font-size: 17px; }
+                .garzon-barra-quien .fa { font-size: 32px; }
+                .garzon-barra-quien small { display: block; font-size: 13px; }
+                .garzon-barra-salir { min-height: 46px; min-width: 116px; font-size: 16px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+            </style>
+        <?php endif; ?>
             <div class="container">
                 <!-- main content -->
                 <div class="content">

@@ -33,7 +33,7 @@ entrar();
 $pantallas = array();
 foreach (glob($raiz . '/application/controllers/*.php') as $archivo) {
 	$ctrl = basename($archivo, '.php');
-	if (in_array($ctrl, array('Login', 'Welcome', 'Despliegue', 'Respaldo', 'ApiMovil', 'AgenteImpresion', 'ImagenImpresion'), true)) continue;   // Despliegue y Respaldo: solo consola
+	if (in_array($ctrl, array('Login', 'Garzon', 'Welcome', 'Despliegue', 'Respaldo', 'ApiMovil', 'AgenteImpresion', 'ImagenImpresion'), true)) continue;   // Despliegue y Respaldo: solo consola; Garzon: entrada con PIN (garzones_test.php)
 	if (preg_match('/public function index\s*\(/', file_get_contents($archivo))) $pantallas[] = $ctrl;
 }
 $tmp = tempnam(sys_get_temp_dir(), 'js');

@@ -162,6 +162,37 @@ if (!function_exists('cfg_opciones')) {
                                         </div>
                                         <?php endif; ?>
 
+                                        <?php if (array_key_exists('usar_garzones_web', $config)) :
+                                            $__gz = function ($k, $porDefecto) use ($config) { $v = $config[$k] ?? null; return $v === null ? $porDefecto : in_array($v, array(true, 't', 1, '1'), true); }; ?>
+                                        <!-- v1.77.0: módulo de garzones (migración 20261215100000, controllers/Garzon.php) -->
+                                        <div class="config-card" id="cardGarzones">
+                                            <div class="panel-heading">
+                                                <h3 class="panel-title"><i class="fa fa-users"></i>Garzones</h3>
+                                            </div>
+                                            <div class="panel-body">
+                                                <div class="cfg-fila"><label><input type="checkbox" name="usar_garzones_web" value="1" <?php echo $__gz('usar_garzones_web', false) ? 'checked' : ''; ?>> Usar el módulo de garzones</label><?php cfg_info("Un equipo del local (tablet o celular) queda solo para los garzones: muestra una pantalla para entrar con un PIN de 4 números y después solo las mesas para tomar pedidos.\nEl garzón puede enviar pedidos, agregar o anular productos y sacar la precuenta. No puede cobrar.\nEl PIN de cada garzón se crea en Mesas > Garzones.\nApagado: los equipos de garzones muestran un aviso y nadie entra con PIN."); ?></div>
+                                                <div class="cfg-fila"><label><input type="checkbox" name="garzon_volver_pin_web" value="1" <?php echo $__gz('garzon_volver_pin_web', true) ? 'checked' : ''; ?>> Volver al PIN después de enviar el pedido</label><?php cfg_info("Marcada: apenas el garzón envía el pedido, el equipo vuelve a la pantalla del PIN. Así el siguiente garzón no usa la sesión del anterior.\nSin marcar: el garzón sigue dentro hasta que presiona Salir."); ?></div>
+                                                <div class="form-group gz-equipos">
+                                                    <label class="cfg-titulo">Equipos de garzones <?php cfg_info("Para dejar un equipo solo para garzones: entra en ese equipo con tu correo y clave, abre esta pantalla y presiona \"Usar este equipo para garzones\".\nTu sesión se cierra y el equipo queda mostrando la pantalla del PIN.\nDesactivar: el equipo vuelve al ingreso normal con correo y clave."); ?></label>
+                                                    <div id="gzEquipos" class="gz-lista"><span class="text-muted">Cargando…</span></div>
+                                                    <div class="gz-vincular">
+                                                        <input type="text" class="form-control" id="gzNombre" maxlength="60" placeholder="Nombre del equipo (ej. Tablet salón)" aria-label="Nombre del equipo">
+                                                        <select class="form-control" id="gzSucursal" aria-label="Sucursal del equipo" style="display:none"></select>
+                                                        <button type="button" class="btn btn-primary" id="btnVincularGarzon"><i class="fa fa-tablet"></i> Usar este equipo para garzones</button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <style>
+                                            .gz-lista { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+                                            .gz-equipo { display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 1px solid #e3e3e3; border-radius: 8px; padding: 8px 10px; }
+                                            .gz-equipo small { display: block; color: #000; opacity: .75; }
+                                            .gz-equipo.inactivo { opacity: .6; }
+                                            .gz-vincular { display: flex; flex-wrap: wrap; gap: 8px; }
+                                            .gz-vincular .form-control { flex: 1 1 180px; width: auto; }
+                                        </style>
+                                        <?php endif; ?>
+
                                         <?php if (array_key_exists('sushi_por_pieza_web', $config)) :
                                             $__sushi = function ($k) use ($config) { return in_array($config[$k] ?? null, array(true, 't', 1, '1'), true); }; ?>
                                         <!-- v1.32.0: promos de sushi (migración 20261123110000) -->

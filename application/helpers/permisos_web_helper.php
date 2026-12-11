@@ -43,6 +43,7 @@ function permisos_web_catalogo()
 			'Recintos' => 'Recintos',
 			'MesasPorRecinto' => 'Mesas por recinto',
 			'TipoMesa' => 'Tipos de mesa',
+			'Garzones' => 'Garzones (PIN del equipo de garzones)',   // v1.77.1
 		),
 		'Mantención' => array(
 			'Agregados' => 'Agregados',
@@ -106,7 +107,7 @@ function permisos_web_catalogo()
 function permisos_web_sensibles()
 {
 	// v1.75.0: canaldeventa (oculto del menú y de Privilegios): fuera del catálogo, solo gerencia entra escribiendo la dirección
-	return array('usuario', 'privilegiosusuario', 'configuraciones', 'controlcaja', 'pagoelectronico', 'aparienciamesas', 'integraciones', 'monitorcocina', 'canaldeventa');
+	return array('usuario', 'privilegiosusuario', 'configuraciones', 'controlcaja', 'pagoelectronico', 'aparienciamesas', 'integraciones', 'monitorcocina', 'canaldeventa', 'garzones');
 }
 
 /** nombre en minúsculas => true, de todos los módulos del catálogo. */

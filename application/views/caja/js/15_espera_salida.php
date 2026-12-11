@@ -85,6 +85,7 @@
 
 		// ---- lista de ventas en espera ----
 		function cargarEsperas(silencioso) {
+			if (GARZON) return $.Deferred().resolve().promise();   // v1.77.0: el garzón no tiene ventas en espera
 			return $.ajax({ url: base + 'esperas', dataType: 'json', cache: false, global: false }).done(function (r) {
 				esperasDisponible = !!r.disponible;
 				esperas = r.esperas || [];
@@ -379,6 +380,7 @@
 		$('#modalSalida').on('hidden.bs.modal', function () { if (!saliendo) destinoSalida = null; });
 		// Enlaces que salen de la Caja (menú lateral, perfil, cerrar sesión): se revisan antes que el resto de los manejadores
 		document.addEventListener('click', function (ev) {
+			if (GARZON) return;   // v1.77.0: el garzón sale con su botón Salir (más abajo)
 			if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
 			var a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
 			if (!a || (a.target && a.target !== '_self') || a.hasAttribute('download')) return;
@@ -482,6 +484,19 @@
 				if (n) toastr.warning('Hay ' + n + ' venta(s) en espera pendientes: para cerrar la caja primero cárgalas y cóbralas, o anúlalas (Opciones > Ventas en espera).', '', { timeOut: 10000 });
 			});
 		}
+
+		// v1.77.0: Salir del garzón (barra de arriba). Con productos sin enviar a la mesa, primero se pregunta.
+		$('#btnSalirGarzon').on('click', function (e) {
+			if (!GARZON) return;
+			e.preventDefault();
+			if (!(mesa && pendientesMesa().length)) { salirGarzon(); return; }
+			swal({ title: '¿Salir sin enviar?', text: 'Hay productos que no enviaste a ' + nombreMesa(mesa.id_mesa) + ': se perderán.', type: 'warning',
+				showCancelButton: true, confirmButtonText: 'Salir', cancelButtonText: 'Quedarme' }, function (ok) {
+				if (!ok) return;
+				auditarOmitidos('salir_mesa');
+				setTimeout(salirGarzon, 300);
+			});
+		});
 
 		// La sesión no vence mientras la Caja está abierta (ventas, mesas y pedidos): ver restoSesion en menuTop
 		if (window.restoSesion) restoSesion.mantener(base + 'mantenerSesion');

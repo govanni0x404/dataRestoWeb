@@ -17,8 +17,11 @@ class Musuarios extends CI_Model
     
     // Verificar si existe la tabla rol, si no, usar solo usuario
     // 14-11-2026: la clave NO se lee ni se manda al navegador (antes el listado traía la clave de todos)
+    // v1.77.0: del PIN de garzón solo se dice si tiene (nunca se manda el PIN)
+    $this->load->helper('garzones');
+    $conPin = garzon_columnas($this->db) ? '(u.pin_garzon_web IS NOT NULL)' : 'false';
     $q = "SELECT u.id_usuario, u.nombre_usuario, u.esadmin, 
-                 u.esgarzon, u.id_rol, u.vigente
+                 u.esgarzon, u.id_rol, u.vigente, $conPin AS tiene_pin
           FROM usuario u
           ORDER BY u.id_usuario ASC";
 
@@ -35,6 +38,7 @@ class Musuarios extends CI_Model
           "es_garzon" => $key->esgarzon,
           "id_rol" => $key->id_rol,
           "vigente" => $key->vigente,
+          "tiene_pin" => $key->tiene_pin === true || $key->tiene_pin === 't',
         ));
       }
       
@@ -141,6 +145,7 @@ class Musuarios extends CI_Model
   private function mensajeError($msg)
   {
       if (stripos($msg, 'usuario_clave_key') !== false) return 'Esa clave no se puede usar: elige otra';
+      if (stripos($msg, 'ux_usuario_pin_garzon_web') !== false) return 'Ese PIN no se puede usar: elige otro';
       if (stripos($msg, 'usuario_nombre_usuario_key') !== false) return 'Ya existe un usuario con ese nombre';
       return 'No se pudo grabar el usuario';
   }

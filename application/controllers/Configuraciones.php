@@ -174,6 +174,8 @@ class Configuraciones extends CI_Controller {
             'mesas_anular_varias_web',   // v1.33.0: Mesas > Anular varias mesas
             'agregados_extra_web',       // v1.35.0: agregados extra con costo (migración 20261124140000)
             'agregados_categorias_web',  // v1.35.0: categorías de agregados
+            'usar_garzones_web',         // v1.77.0: módulo de garzones (migración 20261215100000)
+            'garzon_volver_pin_web',     // v1.77.0: el equipo de garzones vuelve al PIN después de enviar el pedido
             'acepta',
             'acierto'
         ];
@@ -758,6 +760,91 @@ class Configuraciones extends CI_Controller {
     }
 
     /** Responde JSON; los errores salen como {error} con su código HTTP. */
+    // ==================== GARZONES (v1.77.0, ver controllers/Garzon.php y helpers/garzones_helper.php) ====================
+    // Equipos (tablet, celular) que muestran solo la pantalla del PIN de los garzones. Solo gerencia, como guardar().
+
+    private function soloGerenciaGarzones() {
+        if ((int)$this->session->userdata('id_rol') !== 1) throw new Exception('Solo gerencia puede administrar los equipos de garzones', 403);
+        if ($this->session->userdata('modo_garzon')) throw new Exception('No disponible en el equipo de garzones', 403);
+        $this->load->helper(array('tenant', 'garzones', 'sucursal_empresa'));
+        $db = get_tenant_db($this);
+        if (!garzon_columnas($db)) throw new Exception('Falta actualizar la base (módulo de garzones). Cierra sesión y vuelve a entrar.', 409);
+        return $db;
+    }
+
+    /** Equipos de garzones (los vigentes primero) y las sucursales para elegir al vincular. */
+    public function equiposGarzon() {
+        $this->responderJson(function () {
+            $db = $this->soloGerenciaGarzones();
+            $sucursales = sucursales_base($db);
+            $cookie = garzon_cookie_leer();
+            $esteEquipo = $cookie && $cookie['con'] === (string)$this->session->userdata('nombre_conexion') ? (int)$cookie['id'] : 0;
+            $filas = $db->query("SELECT e.id_equipo_garzon AS id, e.nombre, COALESCE(e.id_sucursal_intranet, 0) AS id_sucursal, e.vigente,
+                    to_char(e.fecha_creacion, 'DD-MM-YYYY HH24:MI') AS creado, to_char(e.ultimo_uso, 'DD-MM-YYYY HH24:MI') AS ultimo_uso,
+                    to_char(e.fecha_baja, 'DD-MM-YYYY HH24:MI') AS baja, COALESCE(uc.nombre_usuario, '') AS creado_por
+                FROM equipo_garzon_web e LEFT JOIN usuario uc ON uc.id_usuario = e.id_usuario_crea
+                ORDER BY e.vigente DESC, e.id_equipo_garzon DESC LIMIT 100")->result();
+            $equipos = array();
+            foreach ($filas as $f) {
+                $vig = $f->vigente === true || $f->vigente === 't';
+                $equipos[] = array('id' => (int)$f->id, 'nombre' => $f->nombre, 'vigente' => $vig,
+                    'sucursal' => (int)$f->id_sucursal > 0 ? (isset($sucursales[(int)$f->id_sucursal]) ? $sucursales[(int)$f->id_sucursal] : 'Sucursal ' . (int)$f->id_sucursal) : '',
+                    'creado' => (string)$f->creado, 'creado_por' => (string)$f->creado_por, 'ultimo_uso' => (string)$f->ultimo_uso, 'baja' => (string)$f->baja,
+                    'este' => $vig && (int)$f->id === $esteEquipo);
+            }
+            $lista = array();
+            foreach ($sucursales as $id => $nombre) $lista[] = array('id' => (int)$id, 'nombre' => $nombre);
+            return array('equipos' => $equipos, 'sucursales' => count($lista) > 1 ? $lista : array(),
+                'sucursal_actual' => sucursal_trabajo($db), 'activo' => garzon_config($db)['activo']);
+        });
+    }
+
+    /**
+     * "Usar este equipo para garzones": registra este navegador como equipo de garzones de la sucursal elegida y le deja
+     * la llave en una cookie. La pantalla después cierra la sesión del administrador y muestra el PIN.
+     */
+    public function vincularEquipoGarzon() {
+        $this->responderJson(function () {
+            $db = $this->soloGerenciaGarzones();
+            if (!garzon_config($db)['activo']) {
+                throw new Exception('Primero marca "Usar el módulo de garzones" y presiona Guardar configuración.', 409);
+            }
+            $nombre = trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', (string)$this->input->post('nombre')));
+            if ($nombre === '') $nombre = 'Equipo de garzones';
+            $sucursales = sucursales_base($db);
+            $idSuc = (int)$this->input->post('id_sucursal');
+            if (count($sucursales) > 1) {
+                if (!isset($sucursales[$idSuc])) throw new Exception('Elige la sucursal (local) donde queda este equipo', 400);
+            } else {
+                $idSuc = count($sucursales) === 1 ? (int)key($sucursales) : 0;
+            }
+            $con = (string)$this->session->userdata('nombre_conexion');
+            if (!preg_match('/^[A-Za-z0-9_-]{1,80}$/', $con)) throw new Exception('No se reconoce la conexión de la empresa. Cierra sesión y vuelve a entrar.', 409);
+            // La pantalla del PIN no tiene sesión: busca la base de la empresa por el nombre de la conexión
+            $this->load->library('ConexionesTenant');
+            $this->conexionestenant->guardar($con, (string)$this->session->userdata('db_server'), (string)$this->session->userdata('bd_name'));
+            list($id, $llave) = garzon_equipo_crear($db, $nombre, $idSuc, (int)$this->session->userdata('id_usuario'));
+            garzon_cookie_poner($con, $id, $llave);
+            log_message('info', 'Garzones: ' . $this->session->userdata('nombre_usuario') . ' vinculó el equipo ' . $id . ' (' . $nombre . ', sucursal ' . $idSuc . ')');
+            return array('ok' => true, 'id' => $id, 'ir' => base_url() . 'index.php/Garzon/salir');
+        }, true);
+    }
+
+    /** Desactiva un equipo de garzones: su navegador vuelve al ingreso normal (con correo y clave). */
+    public function desactivarEquipoGarzon() {
+        $this->responderJson(function () {
+            $db = $this->soloGerenciaGarzones();
+            $id = (int)$this->input->post('id');
+            if (!garzon_equipo_desactivar($db, $id, (int)$this->session->userdata('id_usuario'))) {
+                throw new Exception('El equipo no existe o ya estaba desactivado', 404);
+            }
+            $cookie = garzon_cookie_leer();
+            if ($cookie && (int)$cookie['id'] === $id) garzon_cookie_borrar();
+            log_message('info', 'Garzones: ' . $this->session->userdata('nombre_usuario') . ' desactivó el equipo ' . $id);
+            return array('ok' => true);
+        }, true);
+    }
+
     private function responderJson($accion, $soloPost = false) {
         $this->output->set_content_type('application/json', 'utf-8');
         if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {

@@ -199,6 +199,7 @@
 		// 05-12-2026 (pedido de Carlos): ya no se pregunta la propina antes del pago (ventana "¿Agregar propina?"): se maneja en el
 		// mismo pago (casilla Propina y su monto, que parte con la sugerida si corresponde) y puede superar el máximo configurado.
 		function abrirPago(conFactura) {
+			if (GARZON) return;   // v1.77.0: el garzón no cobra
 			if (!validarCobro()) return;
 			// Factura: primero sus datos (giro, dirección, quién la solicita); después el pago
 			if (conFactura !== true && documentoActual().es_factura && cliente) { pedirDatosFactura(function () { abrirPago(true); }); return; }

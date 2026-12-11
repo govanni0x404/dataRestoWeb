@@ -4,6 +4,7 @@
 		// Para no tocar la impresión: se consulta sola (global: false, sin aviso de carga), unos segundos DESPUÉS de cada
 		// venta o envío a la mesa, al abrir la Caja y cada 3 minutos. Caja::stockBajo suelta la sesión al tiro.
 		(function () {
+			if (GARZON) return;   // v1.77.0: el aviso de stock bajo es para la caja
 			var $b = $('#stockBajo'), cerrada = '', ultima = '', timer = null, pidiendo = false;
 			function cantidad(n, u) {
 				var t = (Math.round(n * 100) / 100).toString().replace('.', ',');
