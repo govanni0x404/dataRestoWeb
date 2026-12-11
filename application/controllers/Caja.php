@@ -701,6 +701,13 @@ class Caja extends CI_Controller
 		$conAgente = $this->Mcola_impresion->hayAgenteActivo();
 		if (!$conAgente && !$local) return $res + array('sin_agente' => true);
 		$enEquipo = !$conAgente;
+		// v1.81.6 (usuario: "salen con el formato malo, no con el formato de imagen"): como la Caja, con el diseño de la página
+		// (imagen) salvo Configuraciones > "Imprimir en modo texto"; la firma deja subir la imagen sin esperar la sesión
+		if ($enEquipo && !empty($this->Mcaja->opciones()['documentos_navegador'])) {
+			$this->load->library('Imagen_impresion');
+			$res['imagen'] = true;
+			$res['firma'] = $this->imagen_impresion->firma();
+		}
 		foreach ($this->Mcaja->tomarComandasApp() as $p) {
 			$mesa = $this->Mcaja->etiquetaMesa($p['id_mesa']);
 			$id = $this->guardarComanda($p['lineas'], array('id_mesa' => $p['id_mesa'], 'atiende' => $p['garzon'], 'caja' => (int)$caja->id_caja,
@@ -726,7 +733,7 @@ class Caja extends CI_Controller
 			try {
 				$r = $this->precuentaServidor($idMesa, $enEquipo);
 				if (!empty($r['local'])) {
-					$res['precuentas'][] = array('mesa' => $mesa, 'local' => true, 'destino' => $r['destino'], 'operaciones' => $r['operaciones']);
+					$res['precuentas'][] = array('mesa' => $mesa, 'id_mesa' => (int)$idMesa, 'local' => true, 'destino' => $r['destino'], 'operaciones' => $r['operaciones']);
 					continue;
 				}
 				list($ok, $detalle) = array(!empty($r['ok']), (string)$r['detalle']);

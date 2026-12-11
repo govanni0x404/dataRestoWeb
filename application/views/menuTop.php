@@ -204,24 +204,54 @@
                     enviar.call(x, datos);
                 };
                 // El cliente del agente se carga la primera vez que hace falta (Configuraciones y Destinos ya lo traen)
-                var cargando = null;
-                var cliente = function () {
-                    if (window.ImpresionLocal) return Promise.resolve();
-                    if (cargando) return cargando;
-                    window.LOCAL_PRINT_CONFIG = Object.assign({}, agente, window.LOCAL_PRINT_CONFIG || {});
-                    var archivos = ['LocalPrintClient.js?v=2', 'printerJob.js?v=1', 'impresionLocal.js?v=4'];
-                    cargando = archivos.reduce(function (p, f) {
+                var scripts = function (archivos) {
+                    return archivos.reduce(function (p, f) {
                         return p.then(function () {
                             return new Promise(function (ok, mal) {
                                 var sc = document.createElement('script');
-                                sc.src = raiz + 'assets/js/impresion-local/' + f;
+                                sc.src = raiz + 'assets/js/' + f;
                                 sc.onload = ok; sc.onerror = function () { mal(new Error('no se cargó ' + f)); };
                                 document.head.appendChild(sc);
                             });
                         });
                     }, Promise.resolve());
+                };
+                var cargando = null, cargandoImagen = null;
+                var cliente = function () {
+                    if (window.ImpresionLocal && window.PrinterJob) return Promise.resolve();
+                    if (cargando) return cargando;
+                    window.LOCAL_PRINT_CONFIG = Object.assign({}, agente, window.LOCAL_PRINT_CONFIG || {});
+                    cargando = scripts(['impresion-local/LocalPrintClient.js?v=2', 'impresion-local/printerJob.js?v=1', 'impresion-local/impresionLocal.js?v=4']);
                     cargando.catch(function () { cargando = null; });
                     return cargando;
+                };
+                // v1.81.6: con el diseño de la página (como la Caja), lo que dibuja la página como imagen
+                var clienteImagen = function () {
+                    if (window.ImagenDocumento) return cliente();
+                    if (!cargandoImagen) {
+                        cargandoImagen = cliente().then(function () { return scripts(['vendor/html2canvas.min.js?v=1.4.1', 'impresion-local/imagenDocumento.js?v=8']); });
+                        cargandoImagen.catch(function () { cargandoImagen = null; });
+                    }
+                    return cargandoImagen;
+                };
+                // Imprime la página como imagen; si la imagen no se pudo hacer sale con el formato del agente (misma regla que
+                // imprimirComoImagen de la Caja: si falló la impresora o el agente, no se repite)
+                var porImagen = function (urlPagina, destino, operaciones, firma) {
+                    var porAgente = function () { return ImpresionLocal.imprimir(destino, operaciones); };
+                    if (ImpresionLocal.sinImpresion && ImpresionLocal.sinImpresion(destino)) return porAgente();
+                    var desde = 0;
+                    return clienteImagen().then(function () {
+                        return ImagenDocumento.preparar(urlPagina, { subir: raiz + 'index.php/Caja/subirImagenImpresion', subirLibre: raiz + 'index.php/ImagenImpresion/subir', firma: firma || null });
+                    }).then(function (urls) {
+                        desde = Date.now();
+                        return ImagenDocumento.enviar(urls, destino, 1);
+                    }).catch(function (e) {
+                        if (e && (e.tipo === 'tiempo' || e.tipo === 'conexion' || e.tipo === 'clave' || e.tipo === 'impresora')) throw e;
+                        if (desde && Date.now() - desde > 5000) throw e;
+                        if (e && e.tipo === 'agente' && (e.status === 502 || e.status === 503 || e.status === 504)) throw e;
+                        if (window.console) console.warn('Impresión como imagen:', e);
+                        return porAgente();
+                    });
                 };
                 var aviso = function (ok, titulo, detalle) {
                     if (!window.toastr) return;
@@ -229,12 +259,15 @@
                     else toastr.error(esc(detalle).replace(/\n/g, '<br>'), esc(titulo), { timeOut: 15000, closeButton: true });
                 };
                 // Grupos (uno por destino) uno tras otro por el agente de este equipo; si salen todos, se descarta la comanda
-                var imprimirEnEquipo = function (c) {
+                var imprimirEnEquipo = function (c, r) {
                     return cliente().then(function () {
                         var fallas = [];
                         return (c.grupos || []).reduce(function (p, g) {
                             return p.then(function () {
-                                return ImpresionLocal.imprimir(g.destino, g.operaciones).catch(function (e) { fallas.push(g.nombre + ': ' + plano(ImpresionLocal.mensaje(e))); });
+                                var envio = r.imagen
+                                    ? porImagen(raiz + 'index.php/Caja/comanda?comanda_id=' + encodeURIComponent(c.comanda_id) + '&solo=' + g.id, g.destino, g.operaciones, r.firma)
+                                    : ImpresionLocal.imprimir(g.destino, g.operaciones);
+                                return envio.catch(function (e) { fallas.push(g.nombre + ': ' + plano(ImpresionLocal.mensaje(e))); });
                             });
                         }, Promise.resolve()).then(function () {
                             if (!fallas.length) post(raiz + 'index.php/Caja/comandaImpresa', 'comanda_id=' + encodeURIComponent(c.comanda_id));
@@ -251,14 +284,18 @@
                         try { r = JSON.parse(x.responseText); } catch (e) { ocupado = false; return; }
                         var tareas = [];
                         (r && r.comandas || []).forEach(function (c) {
-                            if (c.local) { tareas.push(imprimirEnEquipo(c)); return; }
+                            if (c.local) { tareas.push(imprimirEnEquipo(c, r)); return; }
                             var mal = (c.impresion || []).filter(function (i) { return !i.ok; });
                             aviso(!mal.length, mal.length ? 'Comanda de la app ' + c.mesa + ' sin imprimir' : 'Comanda de la app impresa: ' + c.mesa,
                                 mal.map(function (i) { return i.destino + ': ' + i.detalle; }).join('\n'));
                         });
                         (r && r.precuentas || []).forEach(function (p) {
                             if (p.local) {
-                                tareas.push(cliente().then(function () { return ImpresionLocal.imprimir(p.destino, p.operaciones); })
+                                tareas.push(cliente().then(function () {
+                                    return r.imagen && p.id_mesa
+                                        ? porImagen(raiz + 'index.php/Caja/precuenta?id_mesa=' + p.id_mesa + '&descuento=0', p.destino, p.operaciones, r.firma)
+                                        : ImpresionLocal.imprimir(p.destino, p.operaciones);
+                                })
                                     .then(function () { aviso(true, 'Precuenta de la app impresa: ' + p.mesa); },
                                         function (e) { aviso(false, 'Precuenta de la app ' + p.mesa + ' sin imprimir', window.ImpresionLocal ? plano(ImpresionLocal.mensaje(e)) : e.message); }));
                                 return;
