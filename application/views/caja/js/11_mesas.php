@@ -755,8 +755,15 @@
 			postJson('enviarMesa', { id_mesa: idMesa, id_lprecio: Number($('#cboLista').val()), detalle: detalle,
 				// 19-11-2026: el mensaje viaja solo en el primer envío (mesa sin pedido); después se guarda con su botón
 				observacion: mesa.id_cotizacion ? '' : (mesa.mensaje || '') }).done(function (r) {
-				if (imprimeComanda()) imprimirComandaBloqueando(r.comanda_id, 'Comanda');
-				var impresa = avisoImpresionGarzon(r.impresion, 'Comanda');   // v1.77.0: en el equipo de garzones la mandó el servidor
+				// v1.78.1: en el equipo de garzones la comanda sale siempre: por la cola del servidor (r.impresion) o, sin agente
+				// en la cola, por el agente de este equipo (r.comanda_id), como en la Caja. Se vuelve al PIN solo si salió todo.
+				var impresa = $.Deferred();
+				if (GARZON) {
+					if (r.comanda_id) {
+						var finComanda = bloquearImpresion('Imprimiendo comanda…');
+						imprimirComanda(r.comanda_id, 'Comanda', null, function (fallas) { finComanda(); impresa.resolve(fallas === 0); });
+					} else impresa.resolve(avisoImpresionGarzon(r.impresion, 'Comanda'));
+				} else if (imprimeComanda()) imprimirComandaBloqueando(r.comanda_id, 'Comanda');
 				// Se conserva lo que se agregó mientras se enviaba
 				carro = $.grep(carro, function (l) { return !l.enviada && $.inArray(l, enviadas) < 0; });
 				aplicarDetalleMesa(r.detalle);
@@ -768,10 +775,11 @@
 				limpiarVenta();
 				$('#lnkMesas').tab('show');
 				// v1.77.0: Configuraciones > Garzones > Volver al PIN después de enviar. Si la comanda no salió, se queda para reenviarla.
-				if (GARZON && GARZON.volver_pin && impresa) {
+				if (GARZON && GARZON.volver_pin) impresa.done(function (ok) {
+					if (!ok) return;
 					bloquearImpresion('Pedido enviado. Volviendo a la pantalla del PIN…');
 					setTimeout(salirGarzon, 1500);
-				}
+				});
 			}).fail(function (x) {
 				error(x);
 				enviando = false;

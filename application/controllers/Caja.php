@@ -34,7 +34,9 @@ class Caja extends CI_Controller
 			$this->load->view('menuTop.php', $data);
 			$this->load->view('caja/caja.php', array('modo_garzon' => $garzon));
 			$this->load->view('menuFooter.php');
-			$this->load->view('caja/impresionLocal.php', array('impresion_local' => null));
+			// v1.78.1: el equipo de garzones también imprime con el agente de impresión de ese equipo (localhost:5050), como
+			// la Caja, cuando el local no tiene un agente conectado a la cola del servidor (ver comandaGarzon)
+			$this->load->view('caja/impresionLocal.php', array('impresion_local' => $this->impresionLocalVista()));
 			$this->load->view('pagoElectronico/cliente.php');
 			$this->load->view('caja/js.php', array('modo_garzon' => $garzon));
 			return;
@@ -42,6 +44,14 @@ class Caja extends CI_Controller
 		$this->load->view('menuTop.php', $data);
 		$this->load->view('caja/caja.php');
 		$this->load->view('menuFooter.php');
+		$this->load->view('caja/impresionLocal.php', array('impresion_local' => $this->impresionLocalVista()));
+		$this->load->view('pagoElectronico/cliente.php');   // 19-11-2026: cobro en la máquina POS
+		$this->load->view('caja/js.php');
+	}
+
+	/** Datos del agente de impresión del equipo para views/caja/impresionLocal.php (null = sin impresión local). */
+	private function impresionLocalVista()
+	{
 		// Impresión local (12-11-2026): con Configuraciones > Imprimir documentos en el equipo de la caja, la pantalla manda
 		// los documentos al agente de impresión del equipo. La dirección y la clave del agente solo van si está marcada.
 		$local = false;
@@ -53,13 +63,11 @@ class Caja extends CI_Controller
 			$this->load->library('Imagen_impresion');
 			$firma = $this->imagen_impresion->firma();
 		}
-		$this->load->view('caja/impresionLocal.php', array('impresion_local' => $local ? array(
+		return $local ? array(
 			'url' => (string)$this->config->item('impresion_local_url', 'impresion_local'),
 			'clave' => (string)$this->config->item('impresion_local_clave', 'impresion_local'),
 			'firma_imagen' => $firma,
-		) : null));
-		$this->load->view('pagoElectronico/cliente.php');   // 19-11-2026: cobro en la máquina POS
-		$this->load->view('caja/js.php');
+		) : null;
 	}
 
 	public function estado()
@@ -2193,6 +2201,11 @@ class Caja extends CI_Controller
 	private function comandaGarzon($r)
 	{
 		if (!$this->esGarzon() || empty($r['comanda_id'])) return $r;
+		// v1.78.1 (usuario: "desde garzones no envía las comandas; con admin en la caja sí"): sin un agente conectado a la
+		// cola del servidor, la comanda la imprime la pantalla del garzón con el agente de su equipo, igual que la Caja
+		$this->load->model('Mcola_impresion');
+		$this->Mcola_impresion->conectar(null, false);
+		if (!$this->Mcola_impresion->hayAgenteActivo()) return $r;
 		try {
 			$r['impresion'] = $this->imprimirComandaServidor((string)$r['comanda_id']);
 		} catch (Exception $e) {
@@ -2218,7 +2231,14 @@ class Caja extends CI_Controller
 			$destino = $this->Mcaja->destinoCaja();
 			if (!$destino) throw new Exception('No hay impresora de la caja elegida en Configuraciones: pídele a un administrador que la elija', 409);
 			$this->load->library('Ticket_impresion');
+			// v1.78.1: con agente en la cola del servidor, sale por la cola; si no, la pantalla (local=1) la manda al agente de su equipo
+			if ($this->input->post('local')) {
+				$this->load->model('Mcola_impresion');
+				$this->Mcola_impresion->conectar(null, false);
+				if ($this->Mcola_impresion->hayAgenteActivo()) unset($_POST['local']);
+			}
 			$r = $this->enviarAImpresora($destino, $this->ticket_impresion->precuenta($d, $this->papelTicket()));
+			if (!empty($r['local'])) return array('local' => true, 'destino' => $r['destino'], 'operaciones' => $r['operaciones']);
 			if (!$r['ok']) throw new Exception('La precuenta no salió en ' . $destino['nombre'] . ': ' . $r['detalle'], 409);
 			return array('ok' => true, 'destino' => $destino['nombre'], 'sin_impresion' => !empty($r['sin_impresion']));
 		}, true);

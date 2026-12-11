@@ -41,8 +41,8 @@
 		// no puede imprimir se avisa por qué; no se abre la impresión del navegador.
 		function textoPlano(html) { return $('<div>').html(html).text(); }
 		function impresionLocalActiva() {
-			// v1.77.0: el equipo de garzones no tiene agente propio: comandas y precuenta salen desde el servidor (cola del local)
-			if (GARZON) return false;
+			// v1.78.1: el equipo de garzones también usa el agente de su equipo. El servidor solo le pasa la comanda
+			// (comanda_id) cuando el local no tiene un agente conectado a la cola (Caja::comandaGarzon)
 			return !!(catalogo && catalogo.config && catalogo.config.impresion_local);
 		}
 		// Configuraciones > "Boletas, precuentas y comandas con el diseño de la página".
@@ -303,7 +303,7 @@
 						toastr.info('Se sigue intentando por detrás; la Caja ya se puede usar.', que + ' de ' + caidas.join(', ') + ': la impresora no respondía', { timeOut: 5000 });
 					}
 					if (i >= grupos.length) {
-						if (!liberado) listo();
+						if (!liberado) listo(fallas);   // v1.78.1: el equipo de garzones vuelve al PIN solo si salió todo
 						if (!fallas) $.ajax({ url: base + 'comandaImpresa', type: 'POST', dataType: 'json', data: { comanda_id: comandaId }, global: false });
 						return;
 					}
@@ -349,16 +349,28 @@
 			return bien;
 		}
 		// Precuenta: sale en la impresora de la caja de la sucursal, por la cola del agente de impresión (Caja::precuentaGarzon)
+		// v1.78.1: sin agente en la cola del servidor, el servidor devuelve la precuenta armada (local) y sale por el agente de este equipo
 		function precuentaGarzon(p, listo) {
-			$.ajax({ url: base + 'precuentaGarzon', type: 'POST', dataType: 'json', data: { id_mesa: p.id_mesa } })
+			$.ajax({ url: base + 'precuentaGarzon', type: 'POST', dataType: 'json', data: { id_mesa: p.id_mesa, local: window.ImpresionLocal ? 1 : 0 } })
 				.done(function (r) {
+					if (r.local) {
+						ImpresionLocal.imprimir(r.destino, r.operaciones).then(function (res) {
+							listo();
+							toastr.success('Precuenta enviada a ' + res.impresora, '', { timeOut: 3000 });
+						}, function (e) {
+							listo();
+							toastr.error(textoPlano(ImpresionLocal.mensaje(e)), 'No se imprimió la precuenta', { timeOut: 12000, closeButton: true });
+						});
+						return;
+					}
+					listo();
 					if (r.sin_impresion) toastr.info('La impresora de la caja está como "Sin impresión": la precuenta no sale en papel.', '', { timeOut: 6000 });
 					else toastr.success('Precuenta enviada a ' + r.destino, '', { timeOut: 3000 });
 				})
 				.fail(function (x) {
+					listo();
 					toastr.error((x && x.responseJSON && x.responseJSON.error) || 'No se pudo enviar la precuenta', 'Precuenta', { timeOut: 12000, closeButton: true });
-				})
-				.always(listo);
+				});
 		}
 		// Vuelve a la pantalla del PIN (Garzon/salir cierra la sesión del garzón; el equipo sigue siendo de garzones)
 		function salirGarzon() {

@@ -253,6 +253,26 @@ revisar('sin pedir clave: anula un producto enviado (sin caja abierta)', $c === 
 revisar('la anulación sale a cocina desde el servidor', is_array($r) && !empty($r['impresion']) && empty($r['comanda_id']), substr($b, 0, 300));
 revisar('queda 1 de los 2 productos', (float)uno("SELECT COALESCE(sum(cantidad), 0) FROM detalle_cotizacion WHERE id_cotizacion = $cot AND esanulado IS NOT TRUE AND eseliminado IS NOT TRUE") == 1);
 
+echo "Sin agente en la cola del servidor (v1.78.1: imprime el agente del equipo, como la Caja):\n";
+sql("UPDATE agente_impresion SET ultimo_contacto = now() - interval '1 day'");
+list($c, $r, $b) = postJson(BASE . '/Caja/enviarMesa', array('id_mesa' => $mesa, 'id_lprecio' => 1, 'observacion' => '',
+	'detalle' => array(array('id_producto' => (int)$prod['id_producto'], 'cantidad' => 1, 'agregados' => array(), 'nota' => '', 'menu' => array(), 'sushi' => null))));
+revisar('envía el pedido', $c === 200, "código $c " . substr($b, 0, 300));
+$idCom = is_array($r) ? (string)($r['comanda_id'] ?? '') : '';
+revisar('la comanda queda para la pantalla del garzón (comanda_id)', $idCom !== '' && empty($r['impresion']), substr($b, 0, 300));
+list($c, $b) = pedir(BASE . '/Caja/comandaLocal', array('comanda_id' => $idCom));
+revisar('el garzón puede pedir la comanda para su agente', $c === 200 && !empty(json($b)['comandas']), "código $c " . substr($b, 0, 200));
+list($c) = pedir(BASE . '/Caja/comanda?comanda_id=' . urlencode($idCom));
+revisar('y verla como página (para la imagen)', $c === 200, "código $c");
+list($c) = pedir(BASE . '/Caja/comandaImpresa', array('comanda_id' => $idCom));
+revisar('y avisar que salió', $c === 200, "código $c");
+list($c, $b) = pedir(BASE . '/Caja/precuentaGarzon', array('id_mesa' => $mesa, 'local' => 1));
+$rp = json($b);
+revisar('la precuenta vuelve armada para el agente del equipo', $c === 200 && !empty($rp['local']) && !empty($rp['operaciones']), "código $c " . substr($b, 0, 200));
+list($c) = pedir(BASE . '/Caja/ticketLocal', array('id_venta' => 1));
+revisar('pero sigue sin poder imprimir boletas', $c === 403, "código $c");
+sql("UPDATE agente_impresion SET ultimo_contacto = now() + interval '1 day'");
+
 list($c, , $loc) = abrirPagina(BASE . '/Garzon/salir');
 revisar('Salir vuelve a la pantalla del PIN', strpos($loc, 'Garzon') !== false, "Location $loc");
 list($c) = pedir(BASE . '/Caja/estado');
