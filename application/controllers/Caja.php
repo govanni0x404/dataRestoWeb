@@ -1868,6 +1868,53 @@ class Caja extends CI_Controller
 	}
 
 	/**
+	 * 10-12-2026 (app DataResto en React Native): imprime desde el teléfono las operaciones que entregan ticketLocal,
+	 * comandaLocal, precuentaLocal, imprimirCierre / reimprimirPagoCredito (con local=1) y gavetaVenta (con local=1), sin
+	 * el agente del equipo de la caja:
+	 *  - modo "bytes": devuelve los bytes ESC/POS en base64 (libraries/Operaciones_escpos.php) y el teléfono los manda a
+	 *    su impresora Bluetooth. Es lo mismo que imprime la Caja web.
+	 *  - modo "cola": los deja en la cola del agente de Windows del local (Mcola_impresion), igual que imprimirComanda. La
+	 *    impresora se busca de nuevo en la base por el nombre del destino (no se usa la IP que manda el teléfono); sin
+	 *    destino, la impresora de documentos de la caja.
+	 * POST JSON {operaciones: [{accion, valor}], papel: 58|80 (opcional), modo: "bytes"|"cola", destino: {nombre}}
+	 */
+	public function imprimirOperaciones()
+	{
+		$this->ejecutar(function () {
+			$b = $this->cuerpoJson();
+			$ops = isset($b['operaciones']) && is_array($b['operaciones']) ? array_values($b['operaciones']) : array();
+			if (!$ops || count($ops) > 3000) throw new Exception('No hay nada que imprimir (o son demasiadas operaciones)', 400);
+			$modo = isset($b['modo']) && $b['modo'] === 'cola' ? 'cola' : 'bytes';
+			$nombre = isset($b['destino']['nombre']) && is_scalar($b['destino']['nombre']) ? trim((string)$b['destino']['nombre']) : '';
+			$destino = $nombre !== '' ? $this->Mcaja->destinoPorNombre($nombre) : null;
+			if (!$destino && $modo === 'cola') $destino = $this->Mcaja->destinoDocumentos();
+			$this->load->library('Comanda_local');
+			$papel = isset($b['papel']) && in_array((int)$b['papel'], array(58, 80), true) ? (int)$b['papel']
+				: Comanda_local::papel($destino ? $destino : array('nombre' => $nombre));
+			$this->load->library('Operaciones_escpos');
+			$bytes = $this->operaciones_escpos->bytes($ops, $papel);
+			$omitidas = array_values(array_unique($this->operaciones_escpos->omitidas));
+			if ($modo === 'bytes') {
+				$this->soltarSesion();
+				return array('ok' => true, 'papel' => $papel, 'bytes' => base64_encode($bytes), 'omitidas' => $omitidas);
+			}
+			if (!$destino) throw new Exception('No hay impresora elegida en Configuraciones > Impresora para cierre de caja', 409);
+			if (!empty($destino['sin_impresion'])) return array('ok' => true, 'sin_impresion' => true, 'detalle' => 'destino sin impresión', 'omitidas' => $omitidas);
+			$this->load->library('Comanda_impresion');
+			$this->load->model('Mcola_impresion');
+			$this->Mcola_impresion->conectar(null, false);
+			if ($this->Mcola_impresion->hayAgenteActivo()) {
+				$ipOk = Comanda_impresion::ipPermitida(trim((string)$destino['ip']), $destino['puerto']);
+				$this->Mcola_impresion->encolar($destino['nombre'], Mcola_impresion::nombreImpresora($destino['ruta_windows']),
+					$ipOk ? trim((string)$destino['ip']) : '', $ipOk ? (int)$destino['puerto'] : 0, $bytes);
+				return array('ok' => true, 'detalle' => 'en cola para el agente (' . $destino['nombre'] . ')', 'omitidas' => $omitidas);
+			}
+			list($ok, $detalle) = $this->comanda_impresion->enviar($destino, $bytes);
+			return array('ok' => (bool)$ok, 'detalle' => $detalle, 'omitidas' => $omitidas);
+		}, true);
+	}
+
+	/**
 	 * 17-11-2026: imagen de una boleta, precuenta o comanda con el diseño de la página, dibujada por la Caja
 	 * (assets/js/impresion-local/imagenDocumento.js). Se guarda 10 minutos (libraries/Imagen_impresion.php) y se responde
 	 * la dirección donde la descarga el agente de impresión (ImagenImpresion/ver/<clave>.png, sin sesión).

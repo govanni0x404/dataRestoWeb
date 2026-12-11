@@ -696,6 +696,30 @@ El archivo viejo **no se deja en `application/migrations/`**: dos migraciones
 definiendo el mismo objeto es exactamente lo que previene la Regla 5. Sácalo de la
 carpeta (a `_respaldos/`, por ejemplo) o bórralo.
 
+### Nunca con fecha futura (10-12-2026)
+
+Tampoco se adelanta el número: una migración con fecha de mañana obliga a que todas
+las que se escriban hasta esa fecha lleven un número todavía mayor. Si alguien usa la
+hora del momento, su migración queda **por debajo** de la adelantada y no corre en
+ninguna base que ya aplicó esa.
+
+Caso real: el 10-12-2026 la carpeta ya tenía `20261211100000`, `20261212100000`,
+`20261213100000` y `20261214100000`. Una migración creada ese día con
+`20261210190000` no habría corrido en ninguna base actualizada.
+
+**Red de seguridad (`MigracionesResto::faltantes`).** Desde `20261204110000`, toda
+migración que corre queda anotada en `migracion_aplicada_resto`. Al entrar al sistema,
+se reaplica sola cualquier migración que cumpla las dos condiciones:
+
+- su número es menor o igual que la versión de la base;
+- no figura `ok` en esa bitácora.
+
+Por eso la regla 3 (idempotente) no es opcional. El panel Configuraciones > Migraciones
+y `php index.php despliegue estado` avisan cuando hay archivos con fecha futura.
+
+Mientras existan, numera la nueva por encima del último archivo, aunque eso deje el
+número "en el futuro".
+
 ---
 ---
 

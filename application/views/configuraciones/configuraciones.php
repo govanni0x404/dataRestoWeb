@@ -1028,6 +1028,7 @@ Gerencia, administradores y los roles con \"Ver todas las sucursales\" (Privileg
                                             <div class="panel-body">
                                                 <div class="mig-resumen" id="migResumen"></div>
                                                 <div id="migAdelantada" class="alert alert-warning" style="display:none"></div>
+                                                <div id="migFuturas" class="alert alert-warning" style="display:none"></div>
                                                 <div id="migAviso" class="alert" style="display:none"></div>
                                                 <!-- 04-12-2026: reaplicar migraciones (las casillas no tienen name: no viajan con Grabar) -->
                                                 <div id="migSistema" class="mig-sistema" style="display:none">

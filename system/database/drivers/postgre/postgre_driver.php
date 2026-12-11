@@ -468,6 +468,13 @@ class CI_DB_postgre_driver extends CI_DB {
 	 */
 	public function error()
 	{
+		// DataRestoWeb (10-12-2026): con PHP 8, pg_last_error() no acepta FALSE (conexión fallida) y lanzaba TypeError;
+		// en vez del aviso de la página salía un error 500. Sin conexión se devuelve el motivo en texto.
+		if ( ! $this->conn_id)
+		{
+			return array('code' => '', 'message' => 'Sin conexión a la base de datos');
+		}
+
 		return array('code' => '', 'message' => pg_last_error($this->conn_id));
 	}
 

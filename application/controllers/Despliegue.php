@@ -67,6 +67,14 @@ class Despliegue extends CI_Controller
 		$this->linea(sprintf('Migraciones %s · versión objetivo %d · %d archivo(s) en application/migrations/',
 			$simular ? '(solo revisar)' : '(aplicar)', $mig->objetivo(), count($mig->archivos())));
 
+		// 10-12-2026: archivos con fecha futura (Regla 8): una migración nueva debe numerarse por encima del último
+		$futuras = $mig->futuras();
+		if ($futuras) {
+			$ultima = end($futuras);
+			$this->linea(sprintf('AVISO: %d migración(es) con fecha futura (la última, %s). Numera las nuevas por encima de %s;'
+				. ' las que queden por debajo se reaplican solas (MigracionesResto::faltantes).', count($futuras), $ultima['archivo'], $ultima['version']));
+		}
+
 		$empresas = $this->empresas($servidor, $base);
 		if (!$empresas) {
 			$this->linea('No hay empresas que recorrer: nadie ha iniciado sesión desde este servidor todavía, o el filtro no coincide.');

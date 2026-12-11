@@ -105,21 +105,27 @@ class MigracionesResto
 	 * ok, base, version_inicial, version_final, pendientes[], aplicadas[], error, ocupada (otro proceso migrando).
 	 */
 	/**
-	 * v1.64.0: migraciones renumeradas para que corran después de 20261204100000 (antes 20261204030000 a 20261204060000).
-	 * Una base que ya tenía una versión más alta (otra copia del sistema la actualizó con los números viejos) no las
-	 * vería nunca: aplicar() las reaplica solas si no están "ok" en la bitácora. Son idempotentes (CONVENCIONES.md).
+	 * v1.64.0: las migraciones 20261204030000 a 20261204060000 se renumeraron (20261204110000 a 20261204110800) para que
+	 * corran después de 20261204100000. Desde entonces toda migración que corre queda en la bitácora de la base
+	 * (migracion_aplicada_resto).
+	 *
+	 * 10-12-2026: la reaplicación ya no es solo para esa lista. Toda migración desde DESDE_BITACORA con número menor o
+	 * igual que la versión de la base, que no figure "ok" en su bitácora, se reaplica sola (faltantes()). Cubre:
+	 *  - una base "adelantada" (otra copia del sistema o un respaldo la dejó con una versión más alta);
+	 *  - una migración nueva con número menor que una ya aplicada (por ejemplo, creada hoy cuando ya hay archivos con fecha
+	 *    futura): CI3 nunca la correría y no deja rastro (Regla 8).
+	 * Son idempotentes (CONVENCIONES.md, reglas 3 y 7): repetir una ya aplicada no cambia nada.
 	 */
-	const RENUMERADAS_V164 = array(
-		'20261204110000_integracion_web.php', '20261204110100_kds_destino_impresion_web.php', '20261204110200_kds_config_web.php',
-		'20261204110300_kds_envio_web.php', '20261204110400_numero_atencion_web.php', '20261204110500_totem_pedido_web.php',
-		'20261204110600_totem_catalogo_web.php', '20261204110700_configuracion_totem_web.php', '20261204110800_bitacora_migraciones_resto.php',
-	);
+	const DESDE_BITACORA = 20261204110000;
+
+	/** Margen para avisar de un archivo con fecha futura (segundos). */
+	const MARGEN_FUTURA = 3600;
 
 	public function aplicar($db, $origen, $simular = false)
 	{
 		$res = $this->aplicarPendientes($db, $origen, $simular);
 		if (!$res['ok'] || !empty($res['ocupada']) || !is_object($db)) return $res;
-		$huecos = $this->renumeradasFaltantes($db);
+		$huecos = $this->faltantes($db);
 		if (!$huecos) return $res;
 		if ($simular) {
 			$res['pendientes'] = array_merge($res['pendientes'], $huecos);
@@ -145,8 +151,11 @@ class MigracionesResto
 		return $res;
 	}
 
-	/** v1.64.0: las renumeradas que la base ya "pasó" (versión mayor) pero que no figuran aplicadas en su bitácora. */
-	public function renumeradasFaltantes($db)
+	/**
+	 * 10-12-2026: migraciones que la base ya "pasó" (número menor o igual que su versión, desde DESDE_BITACORA) y que no
+	 * figuran aplicadas ("ok") en su bitácora. aplicar() las reaplica en orden, la de la bitácora primero.
+	 */
+	public function faltantes($db)
 	{
 		$todos = $this->archivos();
 		$actual = (int)$this->versionActual($db);
@@ -157,12 +166,33 @@ class MigracionesResto
 			foreach ($r ? $r->result() : array() as $f) $ok[(string)$f->version] = true;
 		}
 		$faltan = array();
-		foreach (self::RENUMERADAS_V164 as $archivo) {
-			$v = array_search($archivo, $todos, true);
-			if ($v === false || (int)$v > $actual) continue;   // si no la pasó, la aplica el camino normal
+		foreach ($todos as $v => $archivo) {
+			if ((int)$v < self::DESDE_BITACORA || (int)$v > $actual) continue;   // las de más arriba las aplica el camino normal
 			if (!isset($ok[(string)$v])) $faltan[] = $archivo;
 		}
 		return $faltan;
+	}
+
+	/** Nombre anterior de faltantes() (v1.64.0). */
+	public function renumeradasFaltantes($db)
+	{
+		return $this->faltantes($db);
+	}
+
+	/**
+	 * 10-12-2026: archivos de la carpeta con fecha futura (más de una hora adelante). Una migración nueva creada hoy
+	 * quedaría con número menor que ellos y CI3 no la correría en las bases que ya los aplicaron; faltantes() la recupera,
+	 * pero el panel y la consola avisan para que la nueva se numere por encima del último archivo (Regla 8).
+	 * @return array [ ['version' => '...', 'archivo' => '...'] ]
+	 */
+	public function futuras()
+	{
+		$limite = (int)date('YmdHis', time() + self::MARGEN_FUTURA);
+		$out = array();
+		foreach ($this->archivos() as $v => $archivo) {
+			if ((int)$v > $limite) $out[] = array('version' => (string)$v, 'archivo' => $archivo);
+		}
+		return $out;
 	}
 
 	private function aplicarPendientes($db, $origen, $simular = false)
@@ -488,6 +518,9 @@ class MigracionesResto
 			// del sistema o se restauró de otra): las de aquí con número menor no se aplican solas (Regla 8)
 			'adelantada' => $actual !== null && (int)$actual > $this->objetivo,
 			'sistema' => $sistema,
+			// 10-12-2026: lo que se reaplicará solo en el próximo ingreso (faltantes) y los archivos con fecha futura
+			'faltantes' => $actual === null ? array() : $this->faltantes($db),
+			'futuras' => $this->futuras(),
 		);
 	}
 

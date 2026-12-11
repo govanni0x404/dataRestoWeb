@@ -64,3 +64,8 @@ instaladores/*.zip
 /fpdf/changelog.htm
 /fpdf/install.txt
 /fpdf/fpdf.css
+
+# v1.81.0: otros proyectos (app Android antigua y su API, con su propio git y la llave de firma .jks): no van en este repositorio
+/DataRestoAPI/
+/DataRestoApp/
+*.jks

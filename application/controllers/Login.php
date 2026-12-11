@@ -473,6 +473,7 @@ class Login extends CI_Controller
 		if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
 		ignore_user_abort(true);
 		$this->load->library('Respaldo_bd');
+		$this->respaldo_bd->limpiarRegistros();   // 10-12-2026: registros de más de 30 días (una vez al día)
 		if ($srv === '' || $bd === '' || $this->respaldo_bd->hayDeHoy($srv, $bd)) {
 			echo json_encode(array('ok' => true, 'hecho' => false));
 			return;

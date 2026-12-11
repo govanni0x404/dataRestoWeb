@@ -1341,7 +1341,10 @@ class Mcaja extends CI_Model
 			'caja_control' => isset($caja->id_control_caja) ? $this->datosControlCaja($db, (int)$caja->id_control_caja) : null,
 			'pagos_credito' => $this->totalPagosCredito($db, $idCaja),
 			'pagos_credito_otros' => $creditoOtros,
-			'apertura' => $caja->apertura,
+			// 10-12-2026: anularPagoCredito lee la caja con SELECT * (sin el alias apertura): se arma con fecha_movimiento,
+			// en el mismo formato que cajaAbierta (DD/MM/YYYY HH24:MI). Antes dejaba un aviso de PHP en el registro.
+			'apertura' => isset($caja->apertura) ? $caja->apertura
+				: (!empty($caja->fecha_movimiento) ? date('d/m/Y H:i', strtotime((string)$caja->fecha_movimiento)) : ''),
 			'fondo' => $fondo,
 			'ventas' => (int)$t->ventas,
 			'cortesias' => (int)$t->cortesias,
@@ -3487,10 +3490,15 @@ class Mcaja extends CI_Model
 		return array($lineas, $subtotal, $notas, $comanda);
 	}
 
-	/** Reintenta la emisión de un documento electrónico pendiente. */
-	public function reenviarDte($idVenta)
+	/**
+	 * Reintenta la emisión de un documento electrónico pendiente.
+	 * 10-12-2026: $db y $origen opcionales para el reintento automático de la consola (DteCli, sin sesión: pasa la base y
+	 * 'automatico'). Desde la Caja se llama como antes (base de la sesión, origen 'reenvio').
+	 */
+	public function reenviarDte($idVenta, $db = null, $origen = 'reenvio')
 	{
-		$db = $this->conexion();
+		$db = $db ?: $this->conexion();
+		$origen = $origen === 'automatico' ? 'automatico' : 'reenvio';
 		$v = $this->q($db, 'SELECT v.id_venta, COALESCE(v.folio_dte, 0) AS folio_dte, COALESCE(v.mensaje_pedido, \'\') AS mensaje_pedido,
 				COALESCE(td.cod_sii, 0) AS cod_sii, v.nombre_computador
 			FROM venta v JOIN tdocumento td ON td.id_tdocumento = v.id_tdocumento WHERE v.id_venta = ?', array((int)$idVenta))->row();
@@ -3505,7 +3513,7 @@ class Mcaja extends CI_Model
 			// Pudo emitirse mientras se esperaba
 			$f = $this->q($db, 'SELECT COALESCE(folio_dte, 0) AS f FROM venta WHERE id_venta = ?', array((int)$idVenta))->row();
 			if ($f && (int)$f->f > 0) throw new Exception('El documento ya fue emitido', 409);
-			$r = $this->dte()->emitir($db, (int)$idVenta, null, 'reenvio');   // v1.61.0: queda en el registro como reenvío
+			$r = $this->dte()->emitir($db, (int)$idVenta, null, $origen);   // v1.61.0: queda en el registro como reenvío (o automático)
 		} finally {
 			$this->q($db, 'SELECT pg_advisory_unlock(?, ?)', array(self::LOCK_DTE, (int)$idVenta));
 		}

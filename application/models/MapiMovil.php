@@ -71,6 +71,10 @@ class MapiMovil extends CI_Model
 			'bd_name' => $con['bd_name'],
 			// 04-12-2026: sucursal de la intranet del usuario (va en el token: pedidos sin caja abierta → monitor de cocina)
 			'id_sucursal' => isset($fila->id_sucursal) ? (int)$fila->id_sucursal : 0,
+			// 10-12-2026 (app DataResto): RUT de la empresa con puntos y guion y abreviatura del software, como en la sesión
+			// del ingreso web (rut_cliente_intranet, abreviatura_software); ApiMovil/sesion los pone en la sesión de la app
+			'rut_cliente' => $rut . '-' . $fila->dv,
+			'abreviatura' => isset($fila->abreviatura) ? (string)$fila->abreviatura : '',
 		);
 	}
 

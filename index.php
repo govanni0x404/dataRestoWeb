@@ -97,6 +97,15 @@ if (!function_exists('_resto_load_env_file')) {
 }
 // .env.php primero: su primera línea es un exit de PHP; así, si alguien lo pide por HTTP, PHP lo ejecuta y no
 // entrega nada (el servidor de desarrollo php -S no aplica .htaccess y sí entregaría un .env como texto).
+// 10-12-2026: RESTO_ENV_FILE = ruta de un archivo de variables fuera de la carpeta pública (mismo formato que .env.php).
+// Sirve para que la web (SetEnv RESTO_ENV_FILE ... en Apache) y la consola (cron de KdsCli, DteCli, despliegue y
+// respaldo: RESTO_ENV_FILE=/ruta php index.php ...) lean las mismas claves. Va primero: lo que ya está en el entorno
+// real sigue mandando, y lo que falte se completa con los archivos de la carpeta del proyecto, como antes.
+$__restoEnvFile = isset($_SERVER['RESTO_ENV_FILE']) && is_string($_SERVER['RESTO_ENV_FILE']) ? $_SERVER['RESTO_ENV_FILE'] : (string)getenv('RESTO_ENV_FILE');
+if ($__restoEnvFile !== '') {
+	_resto_load_env_file($__restoEnvFile);
+}
+unset($__restoEnvFile);
 _resto_load_env_file(__DIR__ . DIRECTORY_SEPARATOR . '.env.php');
 _resto_load_env_file(__DIR__ . DIRECTORY_SEPARATOR . '.env');
 _resto_load_env_file(__DIR__ . DIRECTORY_SEPARATOR . '.env.local');

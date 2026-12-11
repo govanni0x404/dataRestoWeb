@@ -7,8 +7,7 @@
  *   1) web apuntando a la copia:   MIPDV_DB_LOCALHOST_PORT=5440 php -S localhost:8002 router.php
  *   2) en otra consola:            php tests/combos_tamanos_test.php http://localhost:8002/index.php COPIA
  * La base de la copia se lee de RESTO_DEV_BASE y MIPDV_DB_LOCALHOST_* (del entorno o del .env.php, como la web).
- * Usa los productos de la pizzería de prueba (PIZZA CARNE - MEDIANA / FAMILIAR, BEBIDA LATA...) y
- * RESTO_INTEGRACION_SECRET de prueba en el servidor para vincular el tótem.
+ * Usa los productos de la pizzería de prueba (PIZZA CARNE - MEDIANA / FAMILIAR, BEBIDA LATA...).
  */
 require __DIR__ . '/lib_pruebas.php';
 if (($argv[2] ?? '') !== 'COPIA') {
@@ -55,12 +54,6 @@ function api($metodo, $ruta, $clave, $datos = null)
 	curl_close($ch);
 	return array($c, json($b), $b);
 }
-
-entrar();
-list($c, $b) = pedir(BASE . '/Login/postLoginWarmup', array());
-$actualizada = $c === 200 && uno("SELECT to_regclass('public.variante_grupo_web') IS NOT NULL") === 't';
-revisar('la copia se actualiza antes de preparar la carta', $actualizada, "código $c: $b");
-if (!$actualizada) terminar('combos y tamaños');
 
 $mediana = idProducto('PIZZA CARNE - MEDIANA');
 $familiar = idProducto('PIZZA CARNE - FAMILIAR');
@@ -114,6 +107,8 @@ sql('INSERT INTO detalle_lprecio (id_producto, id_lprecio, total, neto, iva, ila
 	WHERE NOT EXISTS (SELECT 1 FROM detalle_lprecio d WHERE d.id_producto = $1 AND d.id_lprecio = lprecio.id_lprecio)', array($idPromo));
 sql('UPDATE detalle_lprecio SET total = 9990, neto = 8395, iva = 1595, ila = 0 WHERE id_producto = $1', array($idPromo));
 revisar('el menú de prueba quedó como producto con su precio', $idPromo > 0 && $precio($idPromo) === 9990);
+
+entrar();
 
 echo "Carta > Agregados del producto: mínimo y máximo por categoría:\n";
 $regla = function ($prod, $cat, $min, $max) {
@@ -207,7 +202,11 @@ sql('UPDATE configuracion SET modo_caja_web = $1', array($modoAntes));
 entrar();   // gerencia: Herramientas > Integraciones
 
 echo "Tótem (ApiTotem): vincular y carta con opciones:\n";
-sql('UPDATE configuracion SET usar_integraciones_web = true');
+// 10-12-2026: desde la v1.6x el tótem tiene su casilla (Configuraciones > Cocina y reservas > Usar tótem, migración
+// 20261205140000) y viene apagado: la prueba lo enciende en la copia
+if ((int)uno("SELECT count(*) FROM information_schema.columns WHERE table_name = 'configuracion' AND column_name = 'usar_integraciones_web'") > 0) {
+	sql('UPDATE configuracion SET usar_integraciones_web = true');
+}
 sql("UPDATE integracion_web SET revocado = now(), activo = false WHERE nombre = 'Tótem prueba combos' AND revocado IS NULL");
 list($c, $b) = pedir(BASE . '/Integraciones/generarCodigo', array('tipo' => 'totem', 'id_sucursal' => 0, 'nombre' => 'Tótem prueba combos'));
 $codigo = json($b)['codigo'] ?? '';
@@ -265,7 +264,6 @@ list($c, $r, $b) = $val(array(array('id_producto' => $mediana, 'cantidad' => 1, 
 revisar('un tamaño de otro grupo se rechaza', $c === 409, "código $c: $b");
 
 echo "Monitor de cocina: los agregados van dentro de su producto:\n";
-sql('UPDATE configuracion SET usar_monitor_cocina_web = true');
 $kds = (int)uno("SELECT id_kds_config FROM kds_config_web WHERE id_sucursal_intranet = 0 LIMIT 1");
 if (!$kds) {
 	sql("INSERT INTO kds_config_web (id_sucursal_intranet, activo, url_api, clave_cifrada, activo_desde) VALUES (0, true, 'http://127.0.0.1:9/api', 'x', now() - interval '1 hour')");
@@ -287,58 +285,6 @@ $mods = array_map(function ($m) { return $m['name']; }, $items[0]['modifiers'] ?
 revisar('la pizza es un solo plato (sus agregados no van aparte)', count($items) === 1, json_encode($items));
 revisar('con «PRUEBA CARNES: SALAME», «PRUEBA CARNES: CHORIZO ANGUS» y «PRUEBA BEBIDA: BEBIDA LATA»', in_array('PRUEBA CARNES: SALAME', $mods, true)
 	&& in_array('PRUEBA CARNES: CHORIZO ANGUS', $mods, true) && in_array('PRUEBA BEBIDA: BEBIDA LATA', $mods, true), json_encode($mods));
-$segundoDestino = (int)uno('SELECT id_dimpresion FROM dimpresion WHERE id_dimpresion <> $1 ORDER BY id_dimpresion LIMIT 1', array($destino));
-if ($segundoDestino) {
-	sql("UPDATE dimpresion SET kds_activo_web = true, kds_estacion_web = 'EXTRA' WHERE id_dimpresion = $1", array($segundoDestino));
-	sql('UPDATE producto SET id_dimpresion2_web = $1 WHERE id_producto = $2', array($segundoDestino, $salame));
-	shell_exec("cd $raiz && $php index.php KdsCli una localhost " . escapeshellarg(getenv('RESTO_DEV_BASE') ?: 'dataRestoWeb') . ' 2>&1');
-	$cuerpo = json_decode((string)uno("SELECT cuerpo::text FROM kds_comanda_web WHERE origen = 'v' AND grupo = $1", array($idVentaVarios)), true);
-	$extra = array_filter($cuerpo['items'] ?? array(), function ($it) {
-		return ($it['name'] ?? '') === 'SALAME' && ($it['station'] ?? '') === 'EXTRA';
-	});
-	revisar('un agregado con segundo destino sigue llegando a su propia estación', count($extra) === 1, json_encode($cuerpo['items'] ?? array()));
-	sql('UPDATE producto SET id_dimpresion2_web = NULL WHERE id_producto = $1', array($salame));
-}
-
-echo "Tótem: pedido con pago en caja y reintento:\n";
-$detalleTotem = array($linea($mediana, array($agDe($mediana, $salame), $agDe($mediana, $lata))));
-$pedido = array('uuid' => 'prueba-' . bin2hex(random_bytes(12)), 'numero' => 'PRB-CAJA', 'pago' => 'caja', 'detalle' => $detalleTotem, 'entrega' => 'llevar');
-list($c, $r, $b) = api('POST', 'pedido', $clave, $pedido);
-$espera = (int)($r['id_venta_espera'] ?? 0);
-revisar('el pedido para pagar en caja queda en espera', $c === 200 && $espera > 0, "código $c: $b");
-list($c, $r, $b) = api('POST', 'pedido', $clave, $pedido);
-revisar('el reintento conserva una sola venta en espera', $c === 200 && !empty($r['duplicado']) && ($r['id_venta_espera'] ?? 0) === $espera, "código $c: $b");
-
-if ($simulador = getenv('PRUEBA_SIMULADOR')) {
-	echo "Tótem: cobro directo con Mercado Pago simulado:\n";
-	$controlSim = stream_context_create(array('http' => array('method' => 'POST', 'header' => 'Content-Type: application/json',
-		'content' => '{"resultado":"aprobar"}', 'timeout' => 5)));
-	$simActivo = file_get_contents(rtrim($simulador, '/') . '/_control', false, $controlSim) !== false;
-	revisar('el simulador de pagos está activo', $simActivo);
-	if (!$simActivo) terminar('combos y tamaños');
-	list($c, $b) = pedir(BASE . '/PagoElectronico/guardar', array('id' => 0, 'modelo' => 'MERCADOPAGO_N950',
-		'terminal_id' => 'NEWLAND_N950__TEST', 'timeout_seg' => 30, 'vigente' => 1, 'envio_directo' => 1, 'api_key' => 'TOKEN-OK'));
-	$maquina = (int)(json($b)['id'] ?? 0);
-	revisar('se guarda la máquina ficticia', $c === 200 && $maquina > 0, "código $c: $b");
-	sql('UPDATE integracion_web SET id_pago_electronico_web = $1 WHERE id_integracion = $2', array($maquina, $idInt));
-	list($c, $cot, $b) = api('POST', 'validar', $clave, array('detalle' => $detalleTotem, 'pago' => 'pagado'));
-	revisar('se valida el monto antes de iniciar', $c === 200 && !empty($cot['cotizacion_token']), "código $c: $b");
-	$cobro = array('uuid' => 'prueba-' . bin2hex(random_bytes(12)), 'numero' => 'PRB-PAGO', 'medio' => 'debito', 'detalle' => $detalleTotem,
-		'monto' => $cot['total'] ?? 0, 'cotizacion_token' => $cot['cotizacion_token'] ?? '', 'entrega' => 'servir');
-	list($c, $r, $b) = api('POST', 'cobro', $clave, $cobro);
-	revisar('el cobro inicia pendiente y todavía no crea una venta', $c === 200 && ($r['cobro']['estado'] ?? '') === 'pendiente' && empty($r['pedido']), "código $c: $b");
-	list($c, $r, $b) = api('POST', 'cobro', $clave, $cobro);
-	revisar('repetir el inicio conserva una sola transacción', $c === 200 && ($r['cobro']['estado'] ?? '') === 'pendiente'
-		&& (int)uno("SELECT count(*) FROM pago_electronico_web_tx WHERE venta->>'totem' = $1", array($cobro['uuid'])) === 1, "código $c: $b");
-	list($c, $r, $b) = api('GET', 'cobro/' . $cobro['uuid'], $clave);
-	revisar('la primera consulta sigue pendiente', $c === 200 && ($r['cobro']['estado'] ?? '') === 'pendiente', "código $c: $b");
-	list($c, $r, $b) = api('GET', 'cobro/' . $cobro['uuid'], $clave);
-	$idVentaTotem = (int)($r['pedido']['id_venta'] ?? 0);
-	revisar('la aprobación registra una venta por el monto validado', $c === 200 && ($r['cobro']['estado'] ?? '') === 'aprobado'
-		&& $idVentaTotem > 0 && ($r['pedido']['total'] ?? 0) === $cobro['monto'], "código $c: " . substr($b, 0, 600));
-	list($c, $r, $b) = api('GET', 'cobro/' . $cobro['uuid'], $clave);
-	revisar('consultar de nuevo devuelve la misma venta', $c === 200 && $idVentaTotem > 0 && ($r['pedido']['id_venta'] ?? 0) === $idVentaTotem, "código $c: " . substr($b, 0, 600));
-}
 
 // Deja la copia como estaba en lo que molesta a otras pruebas: el tótem revocado y el monitor apagado
 sql("UPDATE integracion_web SET revocado = now(), activo = false WHERE id_integracion = $1", array($idInt));

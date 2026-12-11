@@ -27,6 +27,37 @@ class Respaldo_bd
 	const MENSUALES = 3;
 	const EXT = '.dump';
 
+	/**
+	 * 10-12-2026: borra los registros diarios de CodeIgniter (application/logs/log-AAAA-MM-DD.php) de más de $dias días
+	 * (RESTO_LOG_DIAS en el entorno lo cambia; por defecto 30). Corre una vez al día por servidor (marca en
+	 * application/cache/limpieza_registros.txt). No toca migraciones_AAAAMM.log (historia de Configuraciones >
+	 * Migraciones) ni otros archivos. Nunca lanza. Devuelve cuántos borró.
+	 */
+	public function limpiarRegistros($dias = null)
+	{
+		try {
+			if ($dias === null) {
+				$env = getenv('RESTO_LOG_DIAS');
+				$dias = (is_string($env) && preg_match('/^\d{1,4}$/', $env)) ? (int)$env : 30;
+			}
+			$dias = max(1, (int)$dias);
+			$marca = APPPATH . 'cache/limpieza_registros.txt';
+			$hoy = date('Y-m-d');
+			if (is_file($marca) && trim((string)@file_get_contents($marca)) === $hoy) return 0;
+			@file_put_contents($marca, $hoy, LOCK_EX);
+			$limite = date('Y-m-d', strtotime('-' . $dias . ' days'));
+			$borrados = 0;
+			foreach ((array)glob(APPPATH . 'logs/log-*.php') as $f) {
+				if (preg_match('/log-(\d{4}-\d{2}-\d{2})\.php$/', (string)$f, $m) && strcmp($m[1], $limite) < 0 && @unlink($f)) $borrados++;
+			}
+			if ($borrados) log_message('info', 'Respaldo_bd: ' . $borrados . ' registro(s) de más de ' . $dias . ' días borrados');
+			return $borrados;
+		} catch (Throwable $e) {
+			log_message('error', 'Respaldo_bd: no se pudieron limpiar los registros: ' . $e->getMessage());
+			return 0;
+		}
+	}
+
 	/** Carpeta raíz de los respaldos (la crea con su protección si no existe). */
 	public function raiz()
 	{

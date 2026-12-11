@@ -24,6 +24,13 @@ defined('BASEPATH') or exit('No direct script access allowed');
  *                                                       detalle: [{id_producto, cantidad, agregados?: [id], nota?}]}
  *        uuid: lo genera la app por pedido y lo repite si reintenta (no se duplica).
  *        id_garzon + clave: quién atiende (se valida la clave del usuario); sin ellos, el usuario del login.
+ *
+ * App DataResto en React Native (10-12-2026, reemplaza a DataRestoApp + DataRestoAPI):
+ *   POST index.php/ApiMovil/sesion     (X-Api-Token) abre en el teléfono una sesión web igual a la del ingreso por la
+ *        página. Con ella la app usa los mismos endpoints de la Caja (index.php/Caja/...), con los mismos permisos
+ *        (hooks/Permisos.php) y la misma lógica (Mcaja): no hay una segunda forma de vender. Devuelve la clave anti-CSRF
+ *        (cabecera X-CSRF-Token en cada POST). Vencida la sesión (401), la app la vuelve a pedir con su token.
+ *   login en modo local (RESTO_CONEXION=2, sin intranet): usuario y clave de la base local (RESTO_DEV_BASE).
  */
 class ApiMovil extends CI_Controller
 {
@@ -56,7 +63,8 @@ class ApiMovil extends CI_Controller
 			return $this->error(400, 'Correo y clave son obligatorios');
 		}
 
-		$usuario = $this->MapiMovil->validarUsuario($correo, $clave, self::ID_SOFTWARE);
+		// 10-12-2026: en modo local (RESTO_CONEXION=2) no hay intranet: usuario y clave de la base local
+		$usuario = RESTO_MODO_LOCAL ? $this->usuarioLocal($correo, $clave) : $this->MapiMovil->validarUsuario($correo, $clave, self::ID_SOFTWARE);
 		if (!$usuario) {
 			return $this->error(401, 'Los datos introducidos son incorrectos');
 		}
@@ -73,6 +81,11 @@ class ApiMovil extends CI_Controller
 			'cid' => $usuario['id_cliente'],
 			// 04-12-2026: sucursal con que entra el garzón (los tokens anteriores no la traen: 0)
 			'suc' => isset($usuario['id_sucursal']) ? (int)$usuario['id_sucursal'] : 0,
+			// 10-12-2026 (app DataResto): lo que la sesión web necesita y la intranet entregó al ingresar (ApiMovil/sesion)
+			'rut' => isset($usuario['rut_cliente']) ? (string)$usuario['rut_cliente'] : '',
+			'abr' => isset($usuario['abreviatura']) ? (string)$usuario['abreviatura'] : '',
+			'ncl' => isset($usuario['nombre_cliente']) ? mb_substr((string)$usuario['nombre_cliente'], 0, 120) : '',
+			'cor' => mb_substr($correo, 0, 120),
 			'exp' => time() + self::DURACION_TOKEN,
 		);
 		$token = $this->firmarToken($payload);
@@ -94,6 +107,138 @@ class ApiMovil extends CI_Controller
 		$sesion = $this->requerirToken();
 		if (!$sesion) return;
 		$this->responder(array('ok' => true, 'sesion' => $sesion));
+	}
+
+	/**
+	 * 10-12-2026 (app DataResto en React Native): sesión web del teléfono a partir del token. Deja en la sesión lo mismo que
+	 * el ingreso por la página (Login::new_user / Login::dev): empresa, base (del token, firmada), usuario y rol leídos de
+	 * la base de la empresa, y la clave anti-CSRF. Las cajas de la intranet no se vuelven a pedir: la Caja usa las de
+	 * Control de cajas ya sincronizadas (cajas_intranet_sinc = 1, igual que el ingreso local). La cookie de sesión la
+	 * guarda el teléfono; la app manda X-CSRF-Token en cada POST y Accept: application/json (un 401 vuelve en JSON).
+	 */
+	public function sesion()
+	{
+		if ($this->input->method() !== 'post') {
+			return $this->error(405, 'Método no permitido');
+		}
+		$t = $this->requerirToken();
+		if (!$t) return;
+		try {
+			$this->load->library('ConexionesTenant');
+			$par = (!empty($t['srv']) && !empty($t['bd'])) ? array('srv' => $t['srv'], 'bd' => $t['bd']) : $this->conexionestenant->buscar($t['con']);
+			if (!$par) return $this->error(503, 'No se encontró la base de la empresa. Vuelve a ingresar.');
+			$db = $this->conexionestenant->conectar($par['srv'], $par['bd'], array('db_debug' => FALSE));
+			if (!$db || empty($db->conn_id)) {
+				// Sin conexión: el motivo en palabras simples (ConexionesTenant::probarBase, como el ingreso por la página)
+				$prueba = $this->conexionestenant->probarBase($par['srv'], $par['bd']);
+				log_message('error', '[APIMOVIL][SESION] motivo=' . $prueba['motivo'] . ' srv=' . $par['srv'] . ' bd=' . $par['bd']);
+				$txt = ConexionesTenant::textoMotivoBase($prueba['motivo']);
+				return $this->error(503, is_array($txt) && !empty($txt[0]) ? $txt[0] : 'No se pudo entrar a la base de la empresa');
+			}
+			$u = $db ? $db->query('SELECT id_usuario, nombre_usuario, COALESCE(id_rol, 0) AS id_rol FROM usuario
+				WHERE id_usuario = ? AND vigente IS NOT FALSE', array((int)$t['uid'])) : false;
+			$u = $u ? $u->row() : null;
+			if (!$u) return $this->error(401, 'Tu usuario ya no está vigente en la empresa. Vuelve a ingresar.');
+
+			$rut = isset($t['rut']) ? (string)$t['rut'] : '';
+			if ($rut === '' && preg_match('/^(\d{1,8})-([\dkK])$/', (string)$t['con'], $m)) {
+				$rut = ((int)$m[1] < 10000000 ? '0' : '') . number_format((int)$m[1], 0, ',', '.') . '-' . strtoupper($m[2]);
+			}
+			$nombre = trim((string)$u->nombre_usuario) !== '' ? (string)$u->nombre_usuario : (string)($t['cor'] ?? 'APP');
+			// Id de sesión nuevo (como al ingresar por la página): una cookie anterior no se reutiliza
+			$this->session->sess_regenerate(TRUE);
+			// v1.81.0: la sesión de la app no hereda un ingreso de garzón ni es superusuario (Cambiar empresa, Registros)
+			$this->session->unset_userdata(array('modo_garzon', 'id_equipo_garzon', 'garzon_desde_menu', 'garzon_menu_previa'));
+			$this->session->set_userdata(array(
+				'id_rol_intranet' => 0,
+				'nombre_conexion' => (string)$t['con'],
+				'rut_cliente' => $rut,
+				'rut_cliente_intranet' => $rut,
+				'db_server' => $par['srv'],
+				'bd_name' => $par['bd'],
+				'id_cliente' => (int)($t['cid'] ?? 0),
+				'id_sucursal' => (int)($t['suc'] ?? 0),
+				'cajas_intranet' => array(),
+				'cajas_intranet_sinc' => 1,
+				'abreviatura_software' => (string)($t['abr'] ?? '') !== '' ? (string)$t['abr'] : 'RESTO',
+				'is_logued_in' => TRUE,
+				'id_usuario' => (int)$u->id_usuario,
+				'nombre_usuario' => $nombre,
+				'nombre_cliente' => (string)($t['ncl'] ?? ''),
+				'correo_acceso' => (string)($t['cor'] ?? ''),
+				'id_software' => RESTO_ID_SOFTWARE,
+				'autoriza_cambio_conexion' => 'f',
+				'lista_conexiones' => array('nombre_conexion' => (string)$t['con']),
+				'id_rol' => (int)$u->id_rol,
+				'origen_sesion' => 'app_movil',
+			));
+			$this->load->helper(array('permisos_web', 'version'));
+			$csrf = csrf_web_token($this);
+			try {
+				$this->load->model('Mconfiguraciones');
+				$this->Mconfiguraciones->aplicar_defectos();
+			} catch (Throwable $e) {
+				log_message('error', 'ApiMovil/sesion: no se pudieron aplicar los valores por defecto: ' . $e->getMessage());
+			}
+			// Lo que este rol puede hacer (misma regla del menú y de hooks/Permisos.php)
+			$modulos = array();
+			foreach (array('Caja', 'Cliente', 'Inventario', 'InsumosPorBodega', 'DocumentosTributarios', 'CierresDeCaja') as $mod) {
+				$modulos[$mod] = (int)$u->id_rol === 1 || permiso_web($this, $mod, (int)$u->id_rol);
+			}
+			$this->responder(array(
+				'ok' => true,
+				'csrf' => $csrf,
+				'usuario' => array('id_usuario' => (int)$u->id_usuario, 'nombre_usuario' => $nombre, 'id_rol' => (int)$u->id_rol),
+				'empresa' => (string)($t['ncl'] ?? ''),
+				'conexion' => (string)$t['con'],
+				'base' => $par['bd'],
+				'id_sucursal' => (int)($t['suc'] ?? 0),
+				'modulos' => $modulos,
+				'version_web' => function_exists('app_version') ? app_version() : '',
+				'expira_token' => date('c', (int)$t['exp']),
+			));
+		} catch (Throwable $e) {
+			log_message('error', 'ApiMovil/sesion: ' . $e->getMessage() . ' en ' . basename($e->getFile()) . ':' . $e->getLine());
+			$this->error(500, 'Error interno del servidor');
+		}
+	}
+
+	/**
+	 * 10-12-2026: ingreso en modo local (RESTO_CONEXION=2, sin intranet): nombre de usuario (o correo) y clave de la tabla
+	 * usuario de la base local (RESTO_DEV_SERVIDOR / RESTO_DEV_BASE, las mismas del ingreso local de la web). Con límite de
+	 * intentos por IP. Mismo formato que MapiMovil::validarUsuario.
+	 */
+	private function usuarioLocal($correo, $clave)
+	{
+		$this->load->library('Limite_intentos');
+		$conteo = 'movil_local|' . $this->input->ip_address();
+		try {
+			$this->limite_intentos->revisar($conteo);
+		} catch (Exception $e) {
+			return array('error' => $e->getMessage(), 'status' => 429);
+		}
+		$srv = getenv('RESTO_DEV_SERVIDOR') ?: 'localhost';
+		$bd = getenv('RESTO_DEV_BASE') ?: 'dataRestoWeb';
+		$con = getenv('RESTO_DEV_CONEXION') ?: '12963592-4';
+		$this->load->library('ConexionesTenant');
+		$db = $this->conexionestenant->conectar($srv, $bd, array('db_debug' => FALSE));
+		if (!$db || !$db->conn_id) return array('error' => 'No se pudo conectar a la base local', 'status' => 503);
+		$q = $db->query('SELECT id_usuario, nombre_usuario, clave FROM usuario WHERE vigente IS NOT FALSE
+			AND upper(trim(nombre_usuario)) = upper(?) ORDER BY id_usuario LIMIT 1', array($correo));
+		$u = $q ? $q->row() : null;
+		if (!$u || (string)$u->clave === '' || !hash_equals((string)$u->clave, $clave)) {
+			$this->limite_intentos->fallo($conteo);
+			return null;
+		}
+		$this->limite_intentos->exito($conteo);
+		$this->conexionestenant->recordar($con, $srv, $bd);
+		$partes = explode('-', $con);
+		$rut = ((int)$partes[0] < 10000000 ? '0' : '') . number_format((int)$partes[0], 0, ',', '.') . '-' . ($partes[1] ?? '');
+		return array(
+			'id_usuario' => (int)$u->id_usuario, 'id_cliente' => 0, 'nombre_usuario' => (string)$u->nombre_usuario,
+			'nombre_cliente' => $bd . ' (local)', 'nombre_fantasia' => '', 'nombre_conexion' => $con,
+			'db_server' => $srv, 'bd_name' => $bd, 'id_sucursal' => 0, 'rut_cliente' => $rut, 'abreviatura' => 'RESTO',
+		);
 	}
 
 	public function catalogo()
@@ -261,15 +406,26 @@ class ApiMovil extends CI_Controller
 	 */
 	private function conMesas($sesion, $accion)
 	{
+		// 10-12-2026: la app DataResto tiene además su sesión web (ApiMovil/sesion) y el teléfono puede mandar esa cookie
+		// también aquí. Si es de la misma base y del mismo usuario del token, se usa tal cual y no se borra; si no, se arma
+		// la sesión temporal de siempre (y se destruye al terminar).
+		$destruir = true;
 		try {
 			$this->load->library('ConexionesTenant');
 			$par = (!empty($sesion['srv']) && !empty($sesion['bd'])) ? array('srv' => $sesion['srv'], 'bd' => $sesion['bd'])
 				: $this->conexionestenant->buscar($sesion['con']);
 			if (!$par) throw new Exception('No se encontró la base de la empresa', 503);
-			$this->session->set_userdata(array(
+			$previa = (string)$this->session->userdata('nombre_usuario') !== '' && (string)$this->session->userdata('origen_sesion') !== 'api_temporal';
+			if ($previa && (string)$this->session->userdata('db_server') === (string)$par['srv'] && (string)$this->session->userdata('bd_name') === (string)$par['bd']
+				&& (int)$this->session->userdata('id_usuario') === (int)$sesion['uid']) {
+				$destruir = false;
+			} elseif ($previa) {
+				throw new Exception('La sesión de este equipo es de otra empresa o usuario: vuelve a ingresar', 409);
+			} else $this->session->set_userdata(array(
 				'nombre_conexion' => $sesion['con'], 'db_server' => $par['srv'], 'bd_name' => $par['bd'],
 				'id_usuario' => (int)$sesion['uid'], 'nombre_usuario' => 'APP MOVIL',
 				'id_sucursal' => isset($sesion['suc']) ? (int)$sesion['suc'] : 0,   // 04-12-2026: Mcaja::sucursalPedido
+				'origen_sesion' => 'api_temporal',
 			));
 			$this->load->helper('tenant');
 			$db = get_tenant_db($this);
@@ -280,17 +436,17 @@ class ApiMovil extends CI_Controller
 				throw new Exception('Falta la tabla movil_sync: corre las migraciones (php index.php despliegue esquema)', 409);
 			}
 			$res = $accion($db);
-			$this->session->sess_destroy();
+			if ($destruir) $this->session->sess_destroy();
 			$this->responder(array('ok' => true) + $res);
 		} catch (AutorizacionRequerida $e) {
-			$this->session->sess_destroy();
+			if ($destruir) $this->session->sess_destroy();
 			$this->error(403, $e->getMessage() . ' (se necesita autorización de un administrador: hazlo desde la caja)');
 		} catch (Exception $e) {
-			$this->session->sess_destroy();
+			if ($destruir) $this->session->sess_destroy();
 			$code = $e->getCode() >= 400 && $e->getCode() < 600 ? $e->getCode() : 500;
 			$this->error($code, $e->getMessage());
 		} catch (Throwable $e) {
-			$this->session->sess_destroy();
+			if ($destruir) $this->session->sess_destroy();
 			log_message('error', 'ApiMovil mesas: ' . $e->getMessage() . ' en ' . basename($e->getFile()) . ':' . $e->getLine());
 			$this->error(500, 'Error interno del servidor');
 		}
@@ -393,6 +549,9 @@ class ApiMovil extends CI_Controller
 
 	private function secreto()
 	{
+		// 10-12-2026: RESTO_API_MOVIL_SECRET en el entorno (SetEnv / RESTO_ENV_FILE) manda sobre config/api_movil.php
+		$env = function_exists('_resto_env_raw') ? (string)_resto_env_raw('RESTO_API_MOVIL_SECRET', '') : (string)getenv('RESTO_API_MOVIL_SECRET');
+		if (strlen($env) >= 32) return $env;
 		$secreto = $this->config->item('api_movil_secret', 'api_movil');
 		return (is_string($secreto) && strlen($secreto) >= 32) ? $secreto : null;
 	}

@@ -775,7 +775,9 @@
         }
         function pintar(r) {
             var pend = r.pendientes || [], filas = r.filas || [];
-            var alDia = r.version_actual !== null && pend.length === 0;
+            // 10-12-2026: faltantes = número menor que la versión de la base y sin "ok" en la bitácora (se reaplican solas)
+            var falt = r.faltantes || [], fut = r.futuras || [];
+            var alDia = r.version_actual !== null && pend.length === 0 && falt.length === 0;
             var ultimoError = null;
             $.each(filas, function (i, f) { if (f.resultado === 'error') { ultimoError = f; return false; } if (f.resultado === 'ok') return false; });
 
@@ -783,7 +785,7 @@
                 dato('Base', esc(r.base || '—')) +
                 dato('Versión de la base', esc(r.version_actual === null ? 'sin tabla de versión' : version(r.version_actual)), r.version_actual || '') +
                 dato('Versión del sistema', esc(version(r.objetivo)), r.objetivo) +
-                dato('Pendientes', r.adelantada ? '<span class="emp-chip aviso">revisar</span>' : alDia ? '<span class="emp-chip ok">al día</span>' : '<span class="emp-chip aviso">' + pend.length + '</span>')
+                dato('Pendientes', r.adelantada ? '<span class="emp-chip aviso">revisar</span>' : alDia ? '<span class="emp-chip ok">al día</span>' : '<span class="emp-chip aviso">' + (pend.length + falt.length) + '</span>')
             );
 
             // 04-12-2026: base con versión más alta que la última migración del sistema
@@ -793,6 +795,20 @@
                   '(por ejemplo, las del monitor de cocina). Revisa la lista de abajo y reaplica las que falten.'
                 : '');
             pintarSistema(r.sistema || [], !!r.adelantada);
+
+            // 10-12-2026: archivos con fecha futura y migraciones que se reaplicarán solas
+            var avisos = [];
+            if (fut.length) {
+                var ultima = fut[fut.length - 1];
+                avisos.push('<b>Hay ' + fut.length + ' migración(es) con fecha futura</b> (la última: <code>' + esc(ultima.archivo) + '</code>). ' +
+                    'Una migración nueva debe llevar un número mayor que ' + esc(ultima.version) + ': con uno menor, CI3 no la corre en las bases que ya aplicaron esas (Regla 8). ' +
+                    'El sistema la reaplica sola al entrar, pero conviene numerarla bien.');
+            }
+            if (falt.length) {
+                avisos.push('<b>' + falt.length + ' migración(es) con número menor que la versión de la base no figuran aplicadas</b>: se reaplican solas en el próximo ingreso, o ahora con Aplicar pendientes. ' +
+                    $.map(falt, function (a) { return '<code>' + esc(a) + '</code>'; }).join(', '));
+            }
+            $('#migFuturas').toggle(avisos.length > 0).html(avisos.join('<br>'));
 
             var $av = $('#migAviso').removeClass('alert-danger alert-warning alert-info').hide().empty();
             if (!r.habilitadas) {
@@ -805,7 +821,7 @@
             } else if (pend.length) {
                 $av.addClass('alert-info').html('Pendientes: ' + $.map(pend, function (p) { return '<code>' + esc(p.archivo) + '</code>'; }).join(', ')).show();
             }
-            $('#btnAplicarMigraciones').prop('disabled', !r.habilitadas || !pend.length);
+            $('#btnAplicarMigraciones').prop('disabled', !r.habilitadas || !(pend.length || falt.length));
 
             var $t = $('#cuerpoMigraciones').empty();
             if (!filas.length) {

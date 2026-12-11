@@ -47,7 +47,7 @@ list($c, $html) = pedir($base . '/Dashboard');
 if (!preg_match('/csrf-web" content="([a-f0-9]+)"/', $html, $t)) { echo "Entré, pero el Dashboard no cargó (código $c)\n"; exit(1); }
 $token = $t[1];
 
-$saltar = array('Login', 'Welcome', 'Despliegue', 'ApiMovil', 'AgenteImpresion', 'ImagenImpresion', 'ImagenProducto');
+$saltar = array('Login', 'Welcome', 'Despliegue', 'DteCli', 'ApiMovil', 'AgenteImpresion', 'ImagenImpresion', 'ImagenProducto');
 $leer = '/^(listado|listar|obtener|cargar|buscar|ver|get|consultar|resumen|total|detalle|mostrar|traer|lista)/i';
 // ean13: obtenerEAN13 avanza el correlativo de códigos de barras en la base (no es solo lectura)
 $escribe = '/grabar|guardar|eliminar|borrar|anular|actualizar|crear|insert|update|delete|cerrar|abrir|cobrar|pagar|imprimir|enviar|liberar|mover|pdf|ean13/i';

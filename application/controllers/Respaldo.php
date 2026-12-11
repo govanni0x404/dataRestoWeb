@@ -37,6 +37,9 @@ class Respaldo extends CI_Controller
 
 	public function todas()
 	{
+		// 10-12-2026: de paso, los registros de más de 30 días (una vez al día)
+		$n = $this->respaldo_bd->limpiarRegistros();
+		if ($n) $this->linea('Registros viejos borrados: ' . $n);
 		$this->recorrer($this->empresas());
 	}
 

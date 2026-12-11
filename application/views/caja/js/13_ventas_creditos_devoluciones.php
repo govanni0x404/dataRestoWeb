@@ -156,7 +156,7 @@
 				else if (!enviosLista.length) $t.append('<tr><td colspan="5" class="text-center text-muted">No hay envíos registrados de este documento (los anteriores a la versión 1.61.0 no quedaron guardados)</td></tr>');
 				$.each(enviosLista, function (i, e) {
 					$t.append('<tr data-i="' + i + '"><td style="white-space:nowrap">' + esc(e.fecha) + '</td>'
-						+ '<td>' + (e.origen === 'reenvio' ? 'Reenvío' : 'Al cobrar') + '</td>'
+						+ '<td>' + (e.origen === 'reenvio' ? 'Reenvío' : e.origen === 'automatico' ? 'Reintento automático' : 'Al cobrar') + '</td>'
 						+ '<td>' + (e.ok ? '<span class="label label-success">Emitido N° ' + esc(e.folio) + '</span>' : '<span class="label label-danger">Falló</span>')
 						+ (e.http ? ' <small class="text-muted">HTTP ' + esc(e.http) + '</small>' : '') + '</td>'
 						+ '<td>' + esc(e.mensaje) + '</td>'
