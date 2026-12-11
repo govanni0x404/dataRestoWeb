@@ -1045,8 +1045,9 @@
                         $__showDashboard = menu_visible('Dashboard');
                         $__showCaja = menu_visible('Caja');
                         // v1.79.0: Garzones (PIN de garzón en este mismo equipo, sin cerrar la sesión): con el módulo encendido
+                        // v1.79.2 (pedido del usuario): oculto por ahora; para que vuelva, quitar 'false &&'
                         $__showModoGarzon = false;
-                        if (menu_visible('Garzon')) {
+                        if (false && menu_visible('Garzon')) {
                             $this->load->helper(array('garzones', 'tenant'));
                             try { $__dbGz = get_tenant_db($this); $__showModoGarzon = garzon_columnas($__dbGz) && garzon_config($__dbGz)['activo']; } catch (Throwable $e) { $__showModoGarzon = false; }
                         }
@@ -1130,7 +1131,7 @@
                         $__showIntegraciones = ($__isAdmin || menu_visible('Integraciones')) && modulo_apagado(get_instance(), 'Integraciones') === null;   // 04-12-2026; v1.65.0: casilla en Configuraciones
                         $__showMonitorCocina = ($__isAdmin || menu_visible('MonitorCocina')) && modulo_apagado(get_instance(), 'MonitorCocina') === null;   // 04-12-2026; v1.65.0: casilla en Configuraciones
                         // v1.74.1: Mesas y Apariencia de mesas pasan al grupo Mesas (debajo de Lista de Precios)
-                        $__showGarzones = menu_visible('Garzones');   // v1.77.1: garzones y su PIN
+                        $__showGarzones = false && menu_visible('Garzones');   // v1.77.1: garzones y su PIN. v1.79.2: oculto (quitar 'false &&' para que vuelva)
                         $__showGrupoMesas = $__showRecintosGrupo || $__showMesas || $__showAparienciaMesas || $__showGarzones;
                         $__showHerramientas = $__showPrivilegiosUsuario || $__showControlCaja || $__showIntegraciones || $__showMonitorCocina;
 

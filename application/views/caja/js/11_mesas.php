@@ -720,7 +720,8 @@
 		// los 60 s si el equipo se apaga) para que las demás pantallas la vean ocupada aunque no se haya enviado nada.
 		var usoMesa = 0, usoUltimo = 0;
 		function sincronizarUso(forzar) {
-			var actual = mesa && drawerMesaAbierto() ? mesa.id_mesa : 0;
+			// v1.79.2: solo con Configuraciones > Usar el módulo de garzones (apagado: no se anota nada)
+			var actual = mesa && drawerMesaAbierto() && catalogo && catalogo.config && catalogo.config.mesas_en_uso ? mesa.id_mesa : 0;
 			if (actual === usoMesa && !(forzar && actual)) return;
 			if (usoMesa && actual !== usoMesa) $.ajax({ url: base + 'mesaEnUso', type: 'POST', dataType: 'json', global: false, data: { id_mesa: usoMesa, uso: tokenUso, soltar: 1 } });
 			usoMesa = actual;

@@ -248,8 +248,53 @@ class Mconfiguraciones extends CI_Model {
         if (!$existente) {
             return false;
         }
-        $this->db->where('id_configuracion', $existente->id_configuracion);
-        return $this->db->update('configuracion', $data);
+        return $this->grabarFila('configuracion', $data, array('id_configuracion' => $existente->id_configuracion));
+    }
+
+    /** v1.79.1: campos que no se pudieron grabar en el último guardado: array('tabla.columna' => motivo de la base). */
+    public $fallas = array();
+
+    /**
+     * v1.79.1 (cliente con 500 al grabar Configuraciones; con demo sí grababa): cada base de cliente es distinta (columnas
+     * antiguas del POS con otro tipo o restricciones). Antes un solo campo rechazado hacía fallar todo con el error genérico.
+     * Ahora: se intenta todo junto; si la base lo rechaza, se graba campo por campo y lo rechazado queda en $fallas (y en el log)
+     * con el motivo de la base. $where = null: insertar.
+     */
+    private function grabarFila($tabla, $data, $where)
+    {
+        $db = $this->db;
+        $debug = $db->db_debug;
+        $db->db_debug = false;
+        try {
+            if ($where === null) $ok = $db->insert($tabla, $data);
+            else { $db->where($where); $ok = $db->update($tabla, $data); }
+            if ($ok || $where === null) {
+                if (!$ok) $this->fallas[$tabla] = $this->motivoBase($db);
+                return (bool)$ok;
+            }
+            log_message('error', "Configuraciones: la base rechazó grabar $tabla junta (" . $this->motivoBase($db) . '); se graba campo por campo');
+            $alguno = false;
+            foreach ($data as $col => $valor) {
+                $db->where($where);
+                if ($db->update($tabla, array($col => $valor))) { $alguno = true; continue; }
+                $motivo = $this->motivoBase($db);
+                $this->fallas[$tabla . '.' . $col] = $motivo;
+                log_message('error', "Configuraciones: no se grabó $tabla.$col = " . var_export($valor, true) . ": $motivo");
+            }
+            return $alguno;
+        } finally {
+            $db->db_debug = $debug;
+        }
+    }
+
+    private function motivoBase($db)
+    {
+        $e = $db->error();
+        $m = trim(preg_replace('/\s+/', ' ', (string)(isset($e['message']) ? $e['message'] : '')));
+        $m = preg_replace('/^ERROR:\s*/i', '', $m);
+        // Sin "Failing row contains (...)": trae todos los valores de la fila (claves guardadas incluidas)
+        $m = trim(preg_replace('/\s*DETAIL:\s*Failing row contains.*$/is', '', $m));
+        return mb_substr($m !== '' ? $m : 'la base no lo aceptó', 0, 300);
     }
 
     /**
@@ -306,10 +351,9 @@ class Mconfiguraciones extends CI_Model {
         }
         $existente = $this->db->select('id_empresa')->get('empresa')->row();
         if (!$existente) {
-            return $this->db->insert('empresa', $data);
+            return $this->grabarFila('empresa', $data, null);
         }
-        $this->db->where('id_empresa', $existente->id_empresa);
-        return $this->db->update('empresa', $data);
+        return $this->grabarFila('empresa', $data, array('id_empresa' => $existente->id_empresa));
     }
 }
 ?>

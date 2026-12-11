@@ -390,6 +390,16 @@ class Configuraciones extends CI_Controller {
         $ok_empresa = $this->Mconfiguraciones->update_empresa($update_empresa);
 
         header('Content-Type: application/json');
+        // v1.79.1: lo que la base de este cliente rechazó se dice campo por campo (lo demás quedó grabado)
+        $fallas = $this->Mconfiguraciones->fallas;
+        if ($fallas) {
+            $lineas = array();
+            foreach ($fallas as $campo => $motivo) $lineas[] = '<b>' . html_escape($campo) . '</b>: ' . html_escape($motivo);
+            echo json_encode(['status' => ($ok_config || $ok_empresa) ? 'parcial' : 'error',
+                'mensaje' => (($ok_config || $ok_empresa) ? 'Se grabó lo demás, pero la base de esta empresa no aceptó:' : 'La base de esta empresa no aceptó:')
+                    . '<br>' . implode('<br>', $lineas) . '<br>Envía este mensaje a soporte.']);
+            return;
+        }
         // La configuración debe quedar guardada; empresa puede venir sin cambios
         $ok = $ok_config && ($ok_empresa || empty($update_empresa));
         echo json_encode(['status' => $ok ? 'success' : 'error']);

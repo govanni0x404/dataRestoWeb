@@ -229,8 +229,12 @@
                     if (response.status === 'success') {
                         showAppAlert('success', 'Configuración guardada exitosamente');
                         location.reload();
+                    } else if (response.status === 'parcial') {
+                        // v1.79.1: quedó grabado todo menos lo que la base de esta empresa rechazó (queda a la vista hasta cerrarlo)
+                        showAppAlert('warning', response.mensaje, { duration: 0 });
+                        $submitBtn.prop('disabled', false).text('Grabar');
                     } else {
-                        showAppAlert('error', response.mensaje || 'Error al guardar la configuración');
+                        showAppAlert('error', response.mensaje || 'Error al guardar la configuración', response.mensaje ? { duration: 0 } : {});
                         $submitBtn.prop('disabled', false).text('Grabar');
                     }
                 },

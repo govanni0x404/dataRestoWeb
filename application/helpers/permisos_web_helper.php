@@ -24,7 +24,7 @@ function permisos_web_catalogo()
 		'Menú principal' => array(
 			'Dashboard' => 'Dashboard',
 			'Caja' => 'Caja',
-			'Garzon' => 'Garzones (tomar pedidos con PIN desde el menú)',   // v1.79.0
+			// 'Garzon' => 'Garzones (tomar pedidos con PIN desde el menú)',   // v1.79.0. v1.79.2: oculto por ahora (ver menuTop)
 			'Productos' => 'Carta',
 			'Insumos' => 'Insumos',
 			'Recetas' => 'Recetas',
@@ -44,7 +44,7 @@ function permisos_web_catalogo()
 			'Recintos' => 'Recintos',
 			'MesasPorRecinto' => 'Mesas por recinto',
 			'TipoMesa' => 'Tipos de mesa',
-			'Garzones' => 'Garzones (PIN del equipo de garzones)',   // v1.77.1
+			// 'Garzones' => 'Garzones (PIN del equipo de garzones)',   // v1.77.1. v1.79.2: oculto por ahora (ver menuTop)
 		),
 		'Mantención' => array(
 			'Agregados' => 'Agregados',
@@ -108,7 +108,7 @@ function permisos_web_catalogo()
 function permisos_web_sensibles()
 {
 	// v1.75.0: canaldeventa (oculto del menú y de Privilegios): fuera del catálogo, solo gerencia entra escribiendo la dirección
-	return array('usuario', 'privilegiosusuario', 'configuraciones', 'controlcaja', 'pagoelectronico', 'aparienciamesas', 'integraciones', 'monitorcocina', 'canaldeventa', 'garzones');
+	return array('usuario', 'privilegiosusuario', 'configuraciones', 'controlcaja', 'pagoelectronico', 'aparienciamesas', 'integraciones', 'monitorcocina', 'canaldeventa', 'garzones', 'garzon');   // v1.79.2: garzones y garzon ocultos: solo gerencia
 }
 
 /** nombre en minúsculas => true, de todos los módulos del catálogo. */

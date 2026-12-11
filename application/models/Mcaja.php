@@ -5386,8 +5386,11 @@ class Mcaja extends CI_Model
 
 	private function hayEnUso($db)
 	{
-		$c = $this->columnas($db, array('mesa_en_uso_web'));
-		return isset($c['mesa_en_uso_web']['hasta']);
+		// v1.79.2: solo con Configuraciones > Usar el módulo de garzones (una consulta corta: las mesas se piden cada 5 s)
+		$c = $this->columnas($db, array('mesa_en_uso_web', 'configuracion'));
+		if (!isset($c['mesa_en_uso_web']['hasta'], $c['configuracion']['usar_garzones_web'])) return false;
+		$f = $this->q($db, 'SELECT (usar_garzones_web IS TRUE) AS ok FROM configuracion LIMIT 1')->row();
+		return $f && ($f->ok === 't' || $f->ok === true);
 	}
 
 	/** id_mesa => nombre de quien la tiene abierta en OTRA pantalla (la de $clave no cuenta). */
@@ -6857,6 +6860,9 @@ class Mcaja extends CI_Model
 			'imprimir_numero_atencion_web' => 'imprimir_numero_atencion',
 			// v1.61.0: no cerrar la caja con documentos pendientes de envío al SII (migración 20261202150000; sin la columna = se cierra igual)
 			'cierre_sin_dte_pendiente_web' => 'cierre_sin_dte',
+			// v1.79.2 (pedido del usuario: "deja lo de garzones apagado todo"): la mesa "En uso" va con el módulo de garzones
+			// (migración 20261215100000; sin la columna = apagada)
+			'usar_garzones_web' => 'mesas_en_uso',
 		);
 		// Opciones de texto (impresora del cierre, impresora de documentos, papel 58/80)
 		$textos = array(

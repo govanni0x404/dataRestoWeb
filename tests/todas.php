@@ -48,6 +48,7 @@ if ($copia) {
 	if (getenv('PRUEBA_PSQL')) $pruebas['totem_monitor_v165_test.php'] = array($base, 'COPIA');   // v1.65.0: casillas del tótem y del monitor; consultas de costos con privilegios
 	if (getenv('PRUEBA_PSQL')) $pruebas['usuario_datamaule_test.php'] = array($base, 'COPIA');   // v1.65.2: solo DATAMAULE toca el usuario DATAMAULE
 	if (getenv('PRUEBA_PSQL')) $pruebas['garzones_test.php'] = array($base, 'COPIA');   // v1.77.0: equipo de garzones: PIN, mesas, pedidos y precuenta sin cobrar
+	if (getenv('PRUEBA_PSQL')) $pruebas['configuraciones_grabar_test.php'] = array($base, 'COPIA');   // v1.79.1: base que rechaza un campo al grabar Configuraciones
 	if (getenv('PRUEBA_PSQL')) $pruebas['creditos_test.php'] = array($base, 'COPIA');   // v1.66.17 y v1.67.0: créditos de clientes: tope, pago, anulación de ventas y de pagos, devolución, plazo y un mes completo sin diferencias
 	// v1.65.4: necesita la web levantada con MIPDV_SMTP_HOST=127.0.0.1 MIPDV_SMTP_PORT=2526 (ver el comentario de correo_test.php)
 	if (getenv('PRUEBA_PSQL') && getenv('PRUEBA_CORREO')) $pruebas['correo_test.php'] = array($base, 'COPIA');

@@ -305,7 +305,9 @@ sql("UPDATE equipo_garzon_web SET vigente = false WHERE id_equipo_garzon = $idEq
 echo "Garzones desde el menú (v1.79.0: sin equipo vinculado y sin cerrar la sesión):\n";
 entrar();   // administrador, sin cookie de equipo
 list($c, $html) = abrirPagina(BASE . '/Dashboard');
-revisar('el menú tiene Garzones', strpos($html, 'index.php/Garzon/menu') !== false, "código $c");
+// v1.79.2 (pedido del usuario): los accesos Garzones y Mesas > Garzones quedan ocultos por ahora (se entra escribiendo la dirección)
+revisar('el menú no muestra Garzones (oculto por ahora)', $c === 200 && strpos($html, 'index.php/Garzon/menu') === false, "código $c");
+revisar('ni Mesas > Garzones', strpos($html, 'index.php/Garzones') === false);
 sql('UPDATE configuracion SET usar_garzones_web = false');
 list($c, $html) = abrirPagina(BASE . '/Dashboard');
 revisar('con el módulo apagado no aparece', strpos($html, 'index.php/Garzon/menu') === false);
@@ -344,6 +346,23 @@ pedir(BASE . '/Garzon/entrar', array('pin' => '4821', 'token' => $m[1] ?? ''), f
 list($c, , $loc) = abrirPagina(BASE . '/Garzon/volverMenu');
 list($c, $html) = abrirPagina(BASE . '/Configuraciones');
 revisar('"Volver al menú" desde las mesas devuelve al administrador', $c === 200 && strpos($html, 'cardGarzones') !== false, "código $c");
+echo "Módulo apagado: la mesa \"En uso\" tampoco funciona (v1.79.2):\n";
+list(, $html) = abrirPagina(BASE . '/Caja');
+preg_match('/csrf-web" content="([a-f0-9]+)"/', $html, $t);
+$GLOBALS['__token'] = $t[1] ?? '';
+sql('UPDATE configuracion SET usar_garzones_web = false');
+sql('DELETE FROM mesa_en_uso_web');
+list($c, $b) = pedir(BASE . '/Caja/mesaEnUso', array('id_mesa' => $mesaUso, 'uso' => str_repeat('c', 32), 'soltar' => 0));
+revisar('no anota la mesa', (int)uno('SELECT count(*) FROM mesa_en_uso_web') === 0, "código $c $b");
+sql("INSERT INTO mesa_en_uso_web (id_mesa, id_usuario, nombre, clave, hasta) VALUES ($mesaUso, 1, 'OTRO', repeat('d', 32), now() + interval '1 minute')");
+$enUsoApagado = null;
+foreach ((json(pedir(BASE . '/Caja/mesas?uso=' . str_repeat('c', 32))[1])['mesas'] ?? array()) as $m) if ((int)$m['id_mesa'] === $mesaUso) $enUsoApagado = $m['en_uso'] ?? '';
+revisar('ni la muestra en uso', $enUsoApagado === '', var_export($enUsoApagado, true));
+list(, $b) = pedir(BASE . '/Caja/catalogo?id_lprecio=1');
+revisar('la Caja recibe mesas_en_uso apagado', (json($b)['config']['mesas_en_uso'] ?? null) === false, substr($b, 0, 80));
+sql('DELETE FROM mesa_en_uso_web');
+sql('UPDATE configuracion SET usar_garzones_web = true');
+
 entrar(2);   // rol sin el permiso Garzones del menú
 list($c) = abrirPagina(BASE . '/Garzon/menu');
 revisar('un rol sin el permiso Garzones no lo abre', $c === 403, "código $c");
