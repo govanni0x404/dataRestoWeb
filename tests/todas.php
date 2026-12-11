@@ -58,7 +58,8 @@ if ($copia) {
 	if (getenv('PRUEBA_SIMULADOR') && getenv('PRUEBA_PSQL')) $pruebas['pago_directo_test.php'] = array($base, 'COPIA');
 	if (getenv('PRUEBA_COMBOS')) $pruebas['combos_tamanos_test.php'] = array($base, 'COPIA');   // necesita la carta de la pizzería de prueba
 	$pruebas['precuenta_app_test.php'] = array($base, 'COPIA');
-	$pruebas['comandas_app_servidor_test.php'] = array($base, 'COPIA');   // v1.81.3: comandas y precuentas de la app impresas por el servidor con la caja abierta (PRUEBA_PSQL, PRUEBA_SRV, PRUEBA_BD)   // v1.81.1: precuentas de la app antigua (API2) impresas por la Caja web (PRUEBA_PSQL)
+	$pruebas['comandas_app_servidor_test.php'] = array($base, 'COPIA');
+	$pruebas['mesa_venta_directa_test.php'] = array($base, 'COPIA');   // v1.81.5: la venta directa exige la mesa de venta directa; comprobante al anular (PRUEBA_PSQL)   // v1.81.3: comandas y precuentas de la app impresas por el servidor con la caja abierta (PRUEBA_PSQL, PRUEBA_SRV, PRUEBA_BD)   // v1.81.1: precuentas de la app antigua (API2) impresas por la Caja web (PRUEBA_PSQL)
 	$pruebas['api_movil_test.php'] = array($base, 'COPIA');   // 10-12-2026: API de la app DataResto (token, sesión web, impresión Bluetooth / agente)
 	if (is_file(__DIR__ . '/cocina_reservas_test.php')) $pruebas['cocina_reservas_test.php'] = array($base, 'COPIA');   // pantalla de cocina y reservas (rama de prueba)
 }

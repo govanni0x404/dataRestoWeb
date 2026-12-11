@@ -268,6 +268,20 @@ class Configuraciones extends CI_Controller {
                 $update_config[$f] = intval($post[$f]);
             }
         }
+        // v1.81.5: la mesa de venta directa debe existir (la Caja no vende directo sin ella)
+        if (isset($update_config['id_mesa_venta_directa'])) {
+            $idMesaVd = (int)$update_config['id_mesa_venta_directa'];
+            $this->load->helper('tenant');
+            $dbVd = get_tenant_db($this);
+            $malVd = null;
+            if ($idMesaVd <= 0) $malVd = 'La mesa de venta directa debe ser el número de una mesa: sin ella la Caja no puede hacer ventas directas.';
+            elseif (!$dbVd->query('SELECT 1 FROM mesa WHERE id_mesa = ?', array($idMesaVd))->row()) $malVd = 'La mesa de venta directa ' . $idMesaVd . ' no existe: escribe el número de una mesa que exista.';
+            if ($malVd !== null) {
+                header('Content-Type: application/json');
+                echo json_encode(['status' => 'error', 'mensaje' => $malVd . ' No se grabó ningún cambio.']);
+                return;
+            }
+        }
         // v1.30.3: descuento máximo entre 0 (no se permite descuento) y 100 (sin límite)
         if (isset($update_config['por_maximodescuento'])) $update_config['por_maximodescuento'] = max(0, min(100, $update_config['por_maximodescuento']));
         foreach (array('agregados_max_extras_web', 'agregados_max_categoria_web') as $f) {

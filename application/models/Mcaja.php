@@ -2796,6 +2796,12 @@ class Mcaja extends CI_Model
 		if (!$idMesa && !$esDelivery && !$esTotem && $this->modoCaja($db) === 'mesas') {
 			throw new Exception('Este local vende solo por mesas: abre una mesa para cobrar (deja una libre para la venta rápida)', 409);
 		}
+		// v1.81.5 (pedido del usuario): la venta directa de la Caja deja su pedido en la mesa de venta directa
+		// (registrarPedidoDirecto); sin una mesa válida en Configuraciones no se vende
+		if (!$idMesa && !$esDelivery && !$esTotem) {
+			$falta = $this->faltaMesaVentaDirecta($db);
+			if ($falta !== null) throw new Exception($falta, 409);
+		}
 		$cotMesa = null;
 		$cotCobro = null;
 		$parcial = null;
@@ -5969,6 +5975,23 @@ class Mcaja extends CI_Model
 	 * - Las líneas van impresas: el trigger f_manejo_stock_menu no descuenta (el stock ya salió con la venta).
 	 * - Va en un SAVEPOINT: si este registro fallara, la venta se cobra igual y el error queda en el log.
 	 */
+	/**
+	 * v1.81.5: null si Configuraciones > Mesa de venta directa apunta a una mesa que existe; si no, el aviso para la Caja.
+	 * Sin la columna (base antigua) no se exige, como antes.
+	 */
+	public function faltaMesaVentaDirecta($db = null)
+	{
+		$db = $db ?: $this->conexion();
+		$cfg = $this->columnas($db, array('configuracion'));
+		if (!isset($cfg['configuracion']['id_mesa_venta_directa'])) return null;
+		$r = $this->q($db, 'SELECT COALESCE(c.id_mesa_venta_directa, 0) AS id, (m.id_mesa IS NOT NULL) AS existe
+			FROM configuracion c LEFT JOIN mesa m ON m.id_mesa = c.id_mesa_venta_directa LIMIT 1')->row();
+		$id = $r ? (int)$r->id : 0;
+		if ($id <= 0) return 'Falta la mesa de venta directa: elígela en Configuraciones > Otros del restaurante > Mesa de venta directa y vuelve a cobrar.';
+		if (!($r->existe === 't' || $r->existe === true)) return 'La mesa de venta directa (' . $id . ') no existe: corrígela en Configuraciones > Otros del restaurante > Mesa de venta directa y vuelve a cobrar.';
+		return null;
+	}
+
 	private function registrarPedidoDirecto($db, $cols, $config, $lineas, $ahora, $v)
 	{
 		if (!isset($cols['cotizacion'], $cols['detalle_cotizacion']) || !$lineas) return 0;
