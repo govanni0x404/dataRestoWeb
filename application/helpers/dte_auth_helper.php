@@ -92,6 +92,24 @@ if (!function_exists('dte_auth_tipo')) {
 	}
 }
 
+if (!function_exists('dte_columna_texto')) {
+	/**
+	 * v1.79.3: ¿configuracion.$columna es de texto? En algunas bases de clientes tipo_auth_dte ya existía como número
+	 * (la creó otro sistema antes de la migración 20261111100000, que no la cambia): ahí la web no la graba (se usa basic
+	 * al leer, como siempre) para no romper a ese sistema ni fallar al grabar Configuraciones.
+	 */
+	function dte_columna_texto($db, $columna)
+	{
+		try {
+			$q = $db->query("SELECT data_type FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'configuracion' AND column_name = ?", array((string)$columna));
+			$r = ($q !== false && is_object($q)) ? $q->row() : null;
+			return $r && in_array($r->data_type, array('character varying', 'text', 'character'), true);
+		} catch (Throwable $e) {
+			return false;
+		}
+	}
+}
+
 if (!function_exists('dte_auth_columnas_listas')) {
 	/** true si la base ya tiene las columnas de la migración 20261111100000. */
 	function dte_auth_columnas_listas($db)

@@ -28,6 +28,8 @@ class Configuraciones extends CI_Controller {
             'columnas' => dte_auth_columnas_listas($tenantDb),
             'clave_cifrado' => dte_auth_clave_cifrado() !== '',
             'etiquetas' => dte_auth_etiquetas(),
+            // v1.79.3: en esta base la columna es de otro sistema (número): no se cambia desde la web
+            'tipo_editable' => dte_columna_texto($tenantDb, 'tipo_auth_dte'),
         );
         unset($data['config']['token_dte_enc']);
         // 19-11-2026: la clave de la API del programa de pago no se muestra; solo si hay una guardada
@@ -324,12 +326,16 @@ class Configuraciones extends CI_Controller {
             $update_config['acepta'] = ($post['proveedor_dte'] == '1') ? true : false;
             $update_config['acierto'] = ($post['proveedor_dte'] == '2') ? true : false;
             // 11-11-2026: la emisión de la caja web lee proveedor_dte (1 = datamaule.cl, 2 = Cloud Apps / nubika)
-            $update_config['proveedor_dte'] = ($post['proveedor_dte'] == '1') ? 'datamaule' : 'acierto';
+            $this->load->helper(array('tenant', 'dte_auth'));
+            // v1.79.3: solo si la columna es de texto (mismo resguardo que tipo_auth_dte)
+            if (dte_columna_texto(get_tenant_db($this), 'proveedor_dte')) $update_config['proveedor_dte'] = ($post['proveedor_dte'] == '1') ? 'datamaule' : 'acierto';
         }
 
         // Tipo de autenticación ante el proveedor DTE y API Key (helpers/dte_auth_helper.php)
         $this->load->helper(array('tenant', 'dte_auth'));
-        if (isset($post['tipo_auth_dte']) && in_array($post['tipo_auth_dte'], dte_auth_tipos_validos(), true)) {
+        $dbDte = get_tenant_db($this);
+        // v1.79.3: solo si la columna es de texto (en una base de cliente era número y fallaba todo el guardado)
+        if (isset($post['tipo_auth_dte']) && in_array($post['tipo_auth_dte'], dte_auth_tipos_validos(), true) && dte_columna_texto($dbDte, 'tipo_auth_dte')) {
             $update_config['tipo_auth_dte'] = $post['tipo_auth_dte'];
         }
         $tokenNuevo = isset($post['token_dte']) ? trim(str_replace(array("\r", "\n"), '', (string)$post['token_dte'])) : '';

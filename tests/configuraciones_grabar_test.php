@@ -32,6 +32,22 @@ list($c, $b) = pedir(BASE . '/Configuraciones/guardar', array('minutos_bloqueo_r
 revisar('graba normal', $c === 200 && (json($b)['status'] ?? '') === 'success', "código $c $b");
 revisar('con el valor nuevo', uno('SELECT minutos_bloqueo_reserva_web FROM configuracion LIMIT 1') === '8');
 
+echo "tipo_auth_dte como número (base de cliente donde la columna es de otro sistema, v1.79.3):\n";
+$tipoAntes = uno('SELECT data_type FROM information_schema.columns WHERE table_name = \'configuracion\' AND column_name = \'tipo_auth_dte\'');
+$valorAntes = uno('SELECT tipo_auth_dte FROM configuracion LIMIT 1');
+uno('ALTER TABLE configuracion ALTER COLUMN tipo_auth_dte TYPE integer USING NULL');
+uno('UPDATE configuracion SET tipo_auth_dte = 2');
+list($c, $b) = pedir(BASE . '/Configuraciones/guardar', array('tipo_auth_dte' => 'basic', 'minutos_bloqueo_reserva_web' => '9'));
+revisar('graba sin aviso de error', $c === 200 && (json($b)['status'] ?? '') === 'success', "código $c $b");
+revisar('no toca la columna del otro sistema', uno('SELECT tipo_auth_dte FROM configuracion LIMIT 1') === '2');
+revisar('y lo demás se grabó', uno('SELECT minutos_bloqueo_reserva_web FROM configuracion LIMIT 1') === '9');
+list($c, $html) = abrirPagina(BASE . '/Configuraciones');
+revisar('la pantalla lo explica y no deja cambiarlo', $c === 200 && strpos($html, 'la usa otro sistema') !== false && preg_match('/id="cboTipoAuthDte"[^>]*disabled/', $html), "código $c");
+uno('ALTER TABLE configuracion ALTER COLUMN tipo_auth_dte TYPE ' . ($tipoAntes === 'character varying' ? 'varchar(10)' : 'varchar(10)') . ' USING NULL');
+uno('UPDATE configuracion SET tipo_auth_dte = ' . ($valorAntes === '' ? 'NULL' : "'" . str_replace("'", '', $valorAntes) . "'"));
+list($c, $html) = abrirPagina(BASE . '/Configuraciones');
+revisar('con la columna de texto se puede elegir como siempre', $c === 200 && !preg_match('/id="cboTipoAuthDte"[^>]*disabled/', $html) && strpos($html, 'la usa otro sistema') === false);
+
 uno('ALTER TABLE configuracion DROP CONSTRAINT prueba_bodega_merma');
 uno("UPDATE configuracion SET minutos_bloqueo_reserva_web = " . ($antes === '' ? 'NULL' : (int)$antes) . ", id_bodega_merma_inventario = " . ((int)$bodega ?: 'NULL'));
 terminar('grabar configuraciones');

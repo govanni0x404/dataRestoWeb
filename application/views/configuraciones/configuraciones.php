@@ -846,11 +846,15 @@ Gerencia, administradores y los roles con \"Ver todas las sucursales\" (Privileg
                                                 <?php $tipoAuthDte = $dte_auth['tipo'] ?? 'basic'; $tokenDte = $dte_auth['token'] ?? array('tiene' => false, 'last4' => ''); ?>
                                                 <div class="form-group">
                                                     <label class="cfg-titulo">Tipo de autenticación <?php cfg_info("Cómo se envía la credencial al proveedor.\nCon datamaule.cl la credencial es la API Key de la empresa (Administración → Empresas → Integración Ventas); X-API-Key es lo recomendado."); ?></label>
-                                                    <select class="form-control" name="tipo_auth_dte" id="cboTipoAuthDte">
+                                                    <?php $tipoAuthEditable = !isset($dte_auth['tipo_editable']) || $dte_auth['tipo_editable']; /* v1.79.3 */ ?>
+                                                    <select class="form-control" name="tipo_auth_dte" id="cboTipoAuthDte"<?php echo $tipoAuthEditable ? '' : ' disabled'; ?>>
                                                         <?php foreach (($dte_auth['etiquetas'] ?? array('basic' => 'Basic (usuario y contraseña)')) as $valor => $texto) : ?>
                                                             <option value="<?php echo $valor; ?>" <?php echo $valor === $tipoAuthDte ? 'selected' : ''; ?>><?php echo htmlspecialchars($texto, ENT_QUOTES); ?></option>
                                                         <?php endforeach; ?>
                                                     </select>
+                                                    <?php if (!$tipoAuthEditable) : ?>
+                                                        <p class="help-block text-warning"><i class="fa fa-exclamation-triangle"></i> En esta base la columna del tipo de autenticación la usa otro sistema (es un número): la web emite con Basic (usuario y contraseña) y no la cambia.</p>
+                                                    <?php endif; ?>
                                                     <?php if (empty($dte_auth['columnas'])) : ?>
                                                         <p class="help-block text-warning"><i class="fa fa-exclamation-triangle"></i> Esta base aún no tiene las columnas de la migración 20261111100000: se aplica al entrar al sistema. Mientras tanto se emite con Cloud Apps y Basic, como antes.</p>
                                                     <?php endif; ?>
