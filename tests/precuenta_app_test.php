@@ -62,7 +62,9 @@ revisar('la precuenta de la mesa se arma (la que imprime la pantalla)', $c === 2
 
 // Una precuenta vieja (más de 3 horas) no sale al encender la opción
 sql("SELECT add_precuenta_api($cot, 1, 0)");
-sql("UPDATE precuenta SET fecha_movimiento = now() - interval '5 hours' WHERE id_cotizacion = $cot AND impreso IS NOT TRUE");
+// Un día atrás (no 5 horas): la columna no tiene zona horaria y psql y la web pueden trabajar en zonas distintas (UTC en
+// el PostgreSQL 10 de Docker, Chile en la web después de la Cocina): con 5 horas la diferencia de 3 la dejaba "nueva"
+sql("UPDATE precuenta SET fecha_movimiento = now() - interval '1 day' WHERE id_cotizacion = $cot AND impreso IS NOT TRUE");
 list(, $r) = comandasApp();
 revisar('una precuenta de hace más de 3 horas no sale', empty($r['precuentas']), json_encode($r));
 
