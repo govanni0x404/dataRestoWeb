@@ -57,6 +57,7 @@ if ($copia) {
 	// v1.55.0: envío directo a Mercado Pago / TUU, con el simulador (ver el comentario de pago_directo_test.php)
 	if (getenv('PRUEBA_SIMULADOR') && getenv('PRUEBA_PSQL')) $pruebas['pago_directo_test.php'] = array($base, 'COPIA');
 	if (getenv('PRUEBA_COMBOS')) $pruebas['combos_tamanos_test.php'] = array($base, 'COPIA');   // necesita la carta de la pizzería de prueba
+	$pruebas['precuenta_app_test.php'] = array($base, 'COPIA');   // v1.81.1: precuentas de la app antigua (API2) impresas por la Caja web (PRUEBA_PSQL)
 	$pruebas['api_movil_test.php'] = array($base, 'COPIA');   // 10-12-2026: API de la app DataResto (token, sesión web, impresión Bluetooth / agente)
 	if (is_file(__DIR__ . '/cocina_reservas_test.php')) $pruebas['cocina_reservas_test.php'] = array($base, 'COPIA');   // pantalla de cocina y reservas (rama de prueba)
 }

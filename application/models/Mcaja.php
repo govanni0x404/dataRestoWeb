@@ -6214,6 +6214,58 @@ class Mcaja extends CI_Model
 		return array_values($porMesa);
 	}
 
+	/**
+	 * v1.81.1 (pedido del usuario: "desde la API antigua no funciona el imprimir precuenta"): la API2 (generarPrecuenta.php
+	 * -> add_precuenta_api) solo anota la precuenta en la tabla precuenta (impreso = false) y la imprimía el POS de
+	 * escritorio. En un local que trabaja solo con la web no salía. Con la misma opción de las comandas de la app
+	 * (Configuraciones > "Imprimir las comandas de la app de garzones", solo locales sin POS) la Caja web las toma: las marca
+	 * impresas en la misma transacción (con dos cajas abiertas cada una la toma una sola) y devuelve las mesas; la pantalla
+	 * imprime la precuenta igual que su botón Precuenta (misma impresora y diseño). Solo las de las últimas 3 horas de
+	 * pedidos abiertos; varias de la misma mesa en la misma pasada salen una vez.
+	 */
+	public function tomarPrecuentasApp()
+	{
+		$db = $this->conexion();
+		$config = $this->configuracion($db);
+		if (!$this->tieneMesas($db) || !$config['comandas_app']) return array();
+		$cols = $this->columnas($db, array('precuenta', 'cotizacion'));
+		if (!isset($cols['precuenta']['id_cotizacion'], $cols['precuenta']['impreso'])) return array();
+		$fecha = isset($cols['precuenta']['fecha_movimiento']) ? "AND pr.fecha_movimiento > now() - interval '3 hours'" : '';
+		$this->load->helper('sucursal_empresa');
+		$sucPedido = sucursal_filtro_sql($db, sucursal_pedido_sql($db, 'c', 'rs'));
+		$joinSuc = $sucPedido !== '' ? 'LEFT JOIN mesa ms ON ms.id_mesa = c.id_mesa LEFT JOIN recinto rs ON rs.id_recinto = ms.id_recinto' : '';
+		$db->trans_begin();
+		try {
+			$this->q($db, 'SET LOCAL TIME ZONE ' . $db->escape(self::TZ));
+			$rows = $this->q($db, "SELECT pr.id_precuenta, c.id_cotizacion, c.id_mesa
+				FROM precuenta pr
+				JOIN cotizacion c ON c.id_cotizacion = pr.id_cotizacion
+				$joinSuc
+				WHERE pr.impreso IS NOT TRUE AND c.id_mesa > 0
+					AND c.pagado IS NOT TRUE AND c.vigente IS NOT FALSE AND c.esanulado IS NOT TRUE AND c.eseliminado IS NOT TRUE
+					$fecha$sucPedido
+				ORDER BY pr.id_precuenta
+				LIMIT 50
+				FOR UPDATE OF pr SKIP LOCKED")->result();
+			if (!$rows) {
+				$db->trans_rollback();
+				return array();
+			}
+			$this->q($db, 'UPDATE precuenta SET impreso = true WHERE id_precuenta ' . $this->sqlEn(array_map(function ($r) { return (int)$r->id_precuenta; }, $rows)));
+			$cots = array_values(array_unique(array_map(function ($r) { return (int)$r->id_cotizacion; }, $rows)));
+			if (isset($cols['cotizacion']['precuenta_impresa'])) {
+				$this->q($db, 'UPDATE cotizacion SET precuenta_impresa = true WHERE id_cotizacion ' . $this->sqlEn($cots));
+			}
+			$db->trans_commit();
+		} catch (Throwable $e) {
+			$db->trans_rollback();
+			throw $e;
+		}
+		$mesas = array();
+		foreach ($rows as $r) $mesas[(int)$r->id_mesa] = true;
+		return array_keys($mesas);
+	}
+
 	private function recalcularCotizacion($db, $idCot)
 	{
 		$suma = (int)array_sum(array_column($this->lineasDeCotizacion($db, $idCot), 'bruto'));

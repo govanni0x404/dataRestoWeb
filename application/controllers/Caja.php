@@ -660,7 +660,10 @@ class Caja extends CI_Controller
 					'observacion' => 'Pedido de la app' . ($p['garzon'] !== '' ? ' - ' . $p['garzon'] : '')));
 				if ($id) $res[] = array('comanda_id' => $id, 'id_mesa' => $p['id_mesa'], 'mesa' => $this->Mcaja->etiquetaMesa($p['id_mesa']));
 			}
-			return array('comandas' => $res);
+			// v1.81.1: precuentas pedidas desde la app antigua (API2 generarPrecuenta): la pantalla las imprime como su botón
+			$pre = array();
+			foreach ($this->Mcaja->tomarPrecuentasApp() as $idMesa) $pre[] = array('id_mesa' => $idMesa, 'mesa' => $this->Mcaja->etiquetaMesa($idMesa));
+			return array('comandas' => $res, 'precuentas' => $pre);
 		}, true);
 	}
 

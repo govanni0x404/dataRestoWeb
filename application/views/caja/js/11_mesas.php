@@ -298,7 +298,13 @@
 			$.ajax({ url: base + 'comandasApp', type: 'POST', dataType: 'json', global: false }).done(function (r) {
 				var com = (r && r.comandas) || [];
 				$.each(com, function (i, c) { imprimirComanda(c.comanda_id, 'Comanda app ' + (c.mesa || ('mesa ' + c.id_mesa))); });
-				if (com.length && $('#mesasGrilla').is(':visible')) cargarMesas();
+				// v1.81.1: precuentas pedidas desde la app antigua: igual que el botón Precuenta de la Caja (sin descuento)
+				var pre = (r && r.precuentas) || [];
+				$.each(pre, function (i, p) {
+					toastr.info('Precuenta pedida desde la app: ' + (p.mesa || ('mesa ' + p.id_mesa)), '', { timeOut: 4000 });
+					imprimirPrecuenta({ id_mesa: p.id_mesa, descuento: 0 }, base + 'precuenta?id_mesa=' + p.id_mesa + '&descuento=0');
+				});
+				if ((com.length || pre.length) && $('#mesasGrilla').is(':visible')) cargarMesas();
 			}).always(function () { buscandoComandasApp = false; });
 		}, 10000);
 		function etiquetaTiempoMesa(minutos) {
