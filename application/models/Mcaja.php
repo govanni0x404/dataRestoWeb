@@ -6174,14 +6174,25 @@ class Mcaja extends CI_Model
 		$db->trans_begin();
 		try {
 			$this->q($db, 'SET LOCAL TIME ZONE ' . $db->escape(self::TZ));
+			// v1.81.2: la app 3.0 (API2) graba promos y agregados como la web (es_promo_web / es_detalle_promo_web con
+			// id_detalle_promo_padre_web, es_con_agregados_web / es_agregado_web): se leen para armar la comanda igual que la Caja
+			$cd = $cols['detalle_cotizacion'];
+			$promo = isset($cd['es_promo_web'], $cd['es_detalle_promo_web'], $cd['id_detalle_promo_padre_web']);
+			$agWeb = isset($cd['es_agregado_web'], $cd['es_con_agregados_web']);
+			$extra = ($promo ? ", (d.es_promo_web IS TRUE) AS promo_padre, (d.es_detalle_promo_web IS TRUE) AS promo_hijo, d.id_detalle_promo_padre_web AS id_padre,
+					COALESCE(pp.nombre_producto, '') AS promo_nombre, COALESCE(dp.cantidad, 1) AS promo_cantidad, COALESCE(dp.mensaje, '') AS promo_nota"
+					: ", false AS promo_padre, false AS promo_hijo, NULL AS id_padre, '' AS promo_nombre, 1 AS promo_cantidad, '' AS promo_nota")
+				. ($agWeb ? ', (d.es_agregado_web IS TRUE) AS ag_web, (d.es_con_agregados_web IS TRUE) AS con_ag' : ', false AS ag_web, false AS con_ag');
+			$joinPromo = $promo ? 'LEFT JOIN detalle_cotizacion dp ON dp.id_detalle_cotizacion = d.id_detalle_promo_padre_web LEFT JOIN producto pp ON pp.id_producto = dp.id_producto' : '';
 			$rows = $this->q($db, "SELECT d.id_detalle_cotizacion, d.id_producto, d.cantidad, COALESCE(d.mensaje, '') AS nota,
 					COALESCE(p.nombre_producto, 'Producto ' || d.id_producto) AS nombre, pa.nombre_producto AS agregado,
-					c.id_mesa, c.id_cotizacion, COALESCE(u.nombre_usuario, '') AS garzon
+					c.id_mesa, c.id_cotizacion, COALESCE(u.nombre_usuario, '') AS garzon$extra
 				FROM detalle_cotizacion d
 				JOIN cotizacion c ON c.id_cotizacion = d.id_cotizacion
 				LEFT JOIN producto p ON p.id_producto = d.id_producto
 				LEFT JOIN producto pa ON pa.id_producto = d.id_agregado AND d.id_agregado > 0
 				LEFT JOIN usuario u ON u.id_usuario = c.id_usuario
+				$joinPromo
 				$joinSuc
 				WHERE d.desde_android IS TRUE AND $pendiente
 					AND d.vigente IS NOT FALSE AND d.esanulado IS NOT TRUE AND d.eseliminado IS NOT TRUE
@@ -6202,14 +6213,32 @@ class Mcaja extends CI_Model
 			$db->trans_rollback();
 			throw $e;
 		}
+		$si = function ($v) { return $v === true || $v === 't'; };
+		// Promos con al menos un producto en esta tanda: su cabecera no sale sola (sale como título de sus productos)
+		$conHijos = array();
+		foreach ($rows as $r) if ($si($r->promo_hijo) && (int)$r->id_padre > 0) $conHijos[(int)$r->id_padre] = true;
 		$porMesa = array();
+		$ultimoConAg = array();   // por pedido: índice de la última línea "con agregados" (sus agregados web van debajo)
 		foreach ($rows as $r) {
 			$k = (int)$r->id_cotizacion;
 			if (!isset($porMesa[$k])) $porMesa[$k] = array('id_mesa' => (int)$r->id_mesa, 'garzon' => trim((string)$r->garzon), 'lineas' => array());
-			$porMesa[$k]['lineas'][] = array(
-				'id_producto' => (int)$r->id_producto, 'nombre' => $r->nombre, 'cantidad' => (float)$r->cantidad,
+			if ($si($r->promo_padre) && isset($conHijos[(int)$r->id_detalle_cotizacion])) continue;
+			$nombreAg = function () use ($r) { return $r->nombre . (trim((string)$r->nota) !== '' ? ' » ' . trim((string)$r->nota) : ''); };
+			if ($si($r->ag_web) && isset($ultimoConAg[$k])) {
+				$porMesa[$k]['lineas'][$ultimoConAg[$k]]['agregados'][] = $nombreAg();
+				continue;
+			}
+			$l = array(
+				'id_producto' => (int)$r->id_producto, 'nombre' => $si($r->ag_web) ? '+ ' . $r->nombre : $r->nombre, 'cantidad' => (float)$r->cantidad,
 				'agregados' => $r->agregado !== null && $r->agregado !== '' ? array($r->agregado) : array(), 'nota' => $r->nota,
 			);
+			// Producto de una promo: en cada impresora sale "1 x PROMO" y sus productos debajo (Caja::datosComanda)
+			if ($si($r->promo_hijo) && trim((string)$r->promo_nombre) !== '') {
+				$l += array('promo' => $r->promo_nombre, 'promo_grupo' => 'app' . (int)$r->id_padre, 'promo_cantidad' => (float)$r->promo_cantidad, 'promo_nota' => (string)$r->promo_nota);
+			}
+			$porMesa[$k]['lineas'][] = $l;
+			if ($si($r->con_ag)) $ultimoConAg[$k] = count($porMesa[$k]['lineas']) - 1;
+			elseif (!$si($r->ag_web)) unset($ultimoConAg[$k]);
 		}
 		return array_values($porMesa);
 	}

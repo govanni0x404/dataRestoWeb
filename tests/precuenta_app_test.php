@@ -1,6 +1,6 @@
 <?php
 /**
- * Prueba v1.81.1 (pedido del usuario: "desde la API antigua no funciona el imprimir precuenta"): la app antigua (API2,
+ * Prueba v1.81.1 y v1.81.2 (pedido del usuario: "desde la API antigua no funciona el imprimir precuenta"): la app antigua (API2,
  * generarPrecuenta.php -> add_precuenta_api) deja la precuenta en la tabla precuenta (impreso = false). Con
  * Configuraciones > "Imprimir las comandas de la app de garzones" la Caja web la toma (Caja/comandasApp devuelve la mesa
  * en "precuentas"), la marca impresa y no la vuelve a dar. Apagada, no la toca (la imprime el POS de escritorio).
@@ -66,8 +66,37 @@ sql("UPDATE precuenta SET fecha_movimiento = now() - interval '5 hours' WHERE id
 list(, $r) = comandasApp();
 revisar('una precuenta de hace más de 3 horas no sale', empty($r['precuentas']), json_encode($r));
 
+// v1.81.2: comandas de la app 3.0 (API2 graba promos y agregados como la web). Mismas columnas que recibirNuevaCotizacion.php,
+// con imprimir = 0 (impreso = true, sin fecha_hora_impresion): salen solo con "También los pedidos marcados sin imprimir"
+$p1 = (int)$prod['id_producto'];
+$ins = function ($extra) use ($cot, $p1) {
+	$f = array_merge(array('id_cotizacion' => $cot, 'id_producto' => $p1, 'cantidad' => 1, 'bruto_un' => 1000, 'total_bruto' => 1000, 'subtotal' => 1000,
+		'neto' => 840, 'iva' => 160, 'mensaje' => "''", 'desde_android' => 'true', 'impreso' => 'true', 'descuento' => 0, 'descuento_porcentual' => 0,
+		'fecha_movimiento' => 'now()'), $extra);
+	return (int)sql('INSERT INTO detalle_cotizacion (' . implode(', ', array_keys($f)) . ') VALUES (' . implode(', ', $f) . ') RETURNING id_detalle_cotizacion');
+};
+sql("UPDATE configuracion SET imprimir_comandas_app = true, imprimir_comandas_app_forzar = NULL");
+$padre = $ins(array('es_promo_web' => 'true'));
+$ins(array('es_detalle_promo_web' => 'true', 'id_detalle_promo_padre_web' => $padre, 'cantidad' => 2, 'mensaje' => "'sin mayo'"));
+$ins(array('es_con_agregados_web' => 'true'));
+$ins(array('es_agregado_web' => 'true', 'mensaje' => "'bien cocido'"));
+list(, $r) = comandasApp();
+revisar('imprimir = 0: sin "También los marcados sin imprimir" no sale', empty($r['comandas']), json_encode($r));
+sql("UPDATE configuracion SET imprimir_comandas_app_forzar = true");
+list(, $r) = comandasApp();
+$com = $r['comandas'] ?? array();
+revisar('con esa opción sale una comanda de la mesa', count($com) === 1 && (int)$com[0]['id_mesa'] === $mesa, json_encode($r));
+list(, $h) = pedir(BASE . '/Caja/comanda?comanda_id=' . urlencode($com[0]['comanda_id'] ?? ''));
+$t = trim(preg_replace('/\s+/', ' ', html_entity_decode(strip_tags(preg_replace('#<(script|style)\b.*?</\1>#is', '', $h)))));
+$n = $prod['nombre'];
+revisar('la promo sale como título y su producto debajo', preg_match('/1 x ' . preg_quote($n, '/') . ' \+ 2 ' . preg_quote($n, '/') . '/u', $t) === 1, mb_substr($t, 0, 400));
+revisar('el agregado sale pegado a su producto, con su nota', mb_stripos($t, '+ ' . $n . ' » bien cocido') !== false || mb_stripos($t, '+ ' . $n . ' » BIEN COCIDO') !== false, mb_substr($t, 0, 400));
+revisar('sale 1 producto por la promo y 1 con agregado (no 4 sueltos)', preg_match('/TOTAL: 2 productos/u', $t) === 1, mb_substr($t, 0, 400));
+list(, $r) = comandasApp();
+revisar('la comanda no sale dos veces', empty($r['comandas']), json_encode($r));
+
 // Limpieza: opción como venía, anular el pedido de prueba
 sql("UPDATE precuenta SET impreso = true WHERE id_cotizacion = $cot");
-sql("UPDATE configuracion SET imprimir_comandas_app = NULL");
+sql("UPDATE configuracion SET imprimir_comandas_app = NULL, imprimir_comandas_app_forzar = NULL");
 list($c) = postJson(BASE . '/Caja/anularPedidoMesa', array('id_mesa' => $mesa, 'motivo' => 'prueba'));
 terminar('precuenta de la app');
