@@ -188,6 +188,8 @@ if (!function_exists('cfg_opciones')) {
                                             .gz-equipo { display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 1px solid #e3e3e3; border-radius: 8px; padding: 8px 10px; }
                                             .gz-equipo small { display: block; color: #000; opacity: .75; }
                                             .gz-equipo.inactivo { opacity: .6; }
+                                            .gz-equipo[hidden] { display: none !important; }
+                                            .gz-ver-inactivos { align-self: flex-start; padding-left: 0; color: #3d6b20; }
                                             .gz-vincular { display: flex; flex-wrap: wrap; gap: 8px; }
                                             .gz-vincular .form-control { flex: 1 1 180px; width: auto; }
                                         </style>

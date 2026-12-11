@@ -1009,15 +1009,24 @@
         function msg(x, def) { return (x && x.responseJSON && x.responseJSON.error) || def; }
         function pintar(r) {
             var $l = $('#gzEquipos').empty();
-            if (!r.equipos.length) $l.append('<span class="text-muted">Todavía no hay equipos de garzones.</span>');
-            $.each(r.equipos, function (i, e) {
+            // v1.78.3: arriba solo los activos; los desactivados, plegados (quedan como historial)
+            var activos = $.grep(r.equipos, function (e) { return e.vigente; }), inactivos = $.grep(r.equipos, function (e) { return !e.vigente; });
+            if (!activos.length) $l.append('<span class="text-muted">Ningún equipo activo para garzones.</span>');
+            var anterior = $.grep(inactivos, function (e) { return e.anterior; })[0];
+            if (anterior && !$('#gzNombre').val()) $('#gzNombre').attr('placeholder', anterior.nombre + ' (este equipo, se vuelve a activar)');
+            $.each(activos.concat(inactivos), function (i, e) {
                 var info = (e.sucursal ? esc(e.sucursal) + ' · ' : '') + 'Creado ' + esc(e.creado) + (e.creado_por ? ' por ' + esc(e.creado_por) : '')
                     + (e.vigente ? (e.ultimo_uso ? ' · Último ingreso ' + esc(e.ultimo_uso) : ' · Sin ingresos') : ' · Desactivado ' + esc(e.baja));
                 var $f = $('<div class="gz-equipo">').toggleClass('inactivo', !e.vigente)
-                    .append('<div><b>' + esc(e.nombre) + '</b>' + (e.este ? ' <span class="label label-info">este equipo</span>' : '') + '<small>' + info + '</small></div>');
+                    .append('<div><b>' + esc(e.nombre) + '</b>' + (e.este || e.anterior ? ' <span class="label label-info">este equipo</span>' : '') + '<small>' + info + '</small></div>');
                 if (e.vigente) $f.append($('<button type="button" class="btn btn-default btn-sm"><i class="fa fa-ban"></i> Desactivar</button>').data('id', e.id).data('nombre', e.nombre).addClass('gz-desactivar'));
+                if (!e.vigente) $f.addClass('gz-historial').prop('hidden', !gzVerInactivos);
                 $l.append($f);
             });
+            if (inactivos.length) {
+                $l.append($('<button type="button" class="btn btn-link btn-sm gz-ver-inactivos">')
+                    .html('<i class="fa fa-' + (gzVerInactivos ? 'chevron-up' : 'chevron-down') + '"></i> ' + (gzVerInactivos ? 'Ocultar' : 'Ver') + ' desactivados (' + inactivos.length + ')'));
+            }
             var $s = $('#gzSucursal').empty().toggle(r.sucursales.length > 0);
             if (r.sucursales.length) {
                 $s.append('<option value="">Sucursal del equipo…</option>');
@@ -1025,6 +1034,12 @@
                 if (r.sucursal_actual) $s.val(String(r.sucursal_actual));
             }
         }
+        var gzVerInactivos = false;
+        $('#gzEquipos').on('click', '.gz-ver-inactivos', function () {
+            gzVerInactivos = !gzVerInactivos;
+            $('#gzEquipos .gz-historial').prop('hidden', !gzVerInactivos);
+            $(this).html('<i class="fa fa-' + (gzVerInactivos ? 'chevron-up' : 'chevron-down') + '"></i> ' + (gzVerInactivos ? 'Ocultar' : 'Ver') + ' desactivados (' + $('#gzEquipos .gz-historial').length + ')');
+        });
         function cargar() {
             $.ajax({ url: URL + 'equiposGarzon', dataType: 'json', cache: false }).done(pintar).fail(function (x) {
                 $('#gzEquipos').html('<span class="text-muted">' + esc(msg(x, 'No se pudieron cargar los equipos')) + '</span>');
@@ -1035,7 +1050,7 @@
             var $b = $(this);
             if ($('#gzSucursal').is(':visible') && !$('#gzSucursal').val()) { swal('Falta la sucursal', 'Elige la sucursal (local) donde queda este equipo.', 'warning'); return; }
             swal({ title: '¿Usar este equipo para garzones?', type: 'warning', showCancelButton: true, confirmButtonText: 'Sí, usarlo', cancelButtonText: 'Cancelar',
-                text: 'Tu sesión se cierra y este navegador queda mostrando solo la pantalla del PIN de los garzones.\nPara volver al ingreso normal: "Entrar con correo y clave" en esa pantalla.' }, function (ok) {
+                text: 'Tu sesión se cierra y este navegador queda mostrando solo la pantalla del PIN de los garzones.\nPara volver al ingreso normal: el botón del engranaje en esa pantalla, con la clave de administrador.' }, function (ok) {
                 if (!ok) return;
                 $b.prop('disabled', true);
                 $.ajax({ url: URL + 'vincularEquipoGarzon', type: 'POST', dataType: 'json', data: { nombre: $('#gzNombre').val(), id_sucursal: $('#gzSucursal').val() || 0 } })

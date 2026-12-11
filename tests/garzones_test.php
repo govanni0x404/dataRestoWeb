@@ -286,6 +286,21 @@ echo "Equipo desactivado:\n";
 sql("UPDATE equipo_garzon_web SET vigente = false WHERE id_equipo_garzon = $idEquipo");
 list($c, $html, $loc) = abrirPagina(BASE . '/Garzon');
 revisar('el equipo desactivado ya no muestra el PIN', strpos($html, 'id="gpTeclado"') === false && ($loc !== '' || strpos($html, 'Login') !== false), "código $c $loc");
+
+echo "Volver a usar el mismo equipo (v1.78.3: se reactiva, no se crea otro):\n";
+$ant = array_values(array_filter(file($GLOBALS['__cookies']), function ($l) { return strpos($l, 'resto_equipo_garzon_ant') !== false; }));
+revisar('el navegador recuerda su equipo anterior', count($ant) === 1);
+entrar();   // borra las cookies: se devuelve la del equipo anterior
+file_put_contents($GLOBALS['__cookies'], implode('', $ant), FILE_APPEND);
+$antes = (int)uno('SELECT count(*) FROM equipo_garzon_web');
+list($c, $b) = pedir(BASE . '/Configuraciones/vincularEquipoGarzon', array('nombre' => '', 'id_sucursal' => $idSuc));
+$r = json($b);
+revisar('se reactiva el mismo equipo', $c === 200 && (int)($r['id'] ?? 0) === $idEquipo && !empty($r['reactivado']), "código $c $b");
+revisar('no se agrega otro a la lista', (int)uno('SELECT count(*) FROM equipo_garzon_web') === $antes);
+revisar('conserva su nombre', uno("SELECT nombre FROM equipo_garzon_web WHERE id_equipo_garzon = $idEquipo") === 'Tablet prueba');
+list($c, $html) = abrirPagina(BASE . '/Garzon');
+revisar('y muestra otra vez la pantalla del PIN', strpos($html, 'id="gpTeclado"') !== false, "código $c");
+sql("UPDATE equipo_garzon_web SET vigente = false WHERE id_equipo_garzon = $idEquipo");
 // Limpieza: la mesa de la prueba queda libre
 sql("UPDATE detalle_cotizacion SET esanulado = true WHERE id_cotizacion = $cot");
 sql("UPDATE cotizacion SET pagado = true WHERE id_cotizacion = $cot");

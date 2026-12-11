@@ -779,6 +779,7 @@ class Configuraciones extends CI_Controller {
             $sucursales = sucursales_base($db);
             $cookie = garzon_cookie_leer();
             $esteEquipo = $cookie && $cookie['con'] === (string)$this->session->userdata('nombre_conexion') ? (int)$cookie['id'] : 0;
+            $anterior = garzon_cookie_anterior((string)$this->session->userdata('nombre_conexion'));   // v1.78.3
             $filas = $db->query("SELECT e.id_equipo_garzon AS id, e.nombre, COALESCE(e.id_sucursal_intranet, 0) AS id_sucursal, e.vigente,
                     to_char(e.fecha_creacion, 'DD-MM-YYYY HH24:MI') AS creado, to_char(e.ultimo_uso, 'DD-MM-YYYY HH24:MI') AS ultimo_uso,
                     to_char(e.fecha_baja, 'DD-MM-YYYY HH24:MI') AS baja, COALESCE(uc.nombre_usuario, '') AS creado_por
@@ -790,7 +791,7 @@ class Configuraciones extends CI_Controller {
                 $equipos[] = array('id' => (int)$f->id, 'nombre' => $f->nombre, 'vigente' => $vig,
                     'sucursal' => (int)$f->id_sucursal > 0 ? (isset($sucursales[(int)$f->id_sucursal]) ? $sucursales[(int)$f->id_sucursal] : 'Sucursal ' . (int)$f->id_sucursal) : '',
                     'creado' => (string)$f->creado, 'creado_por' => (string)$f->creado_por, 'ultimo_uso' => (string)$f->ultimo_uso, 'baja' => (string)$f->baja,
-                    'este' => $vig && (int)$f->id === $esteEquipo);
+                    'este' => $vig && (int)$f->id === $esteEquipo, 'anterior' => !$vig && (int)$f->id === $anterior);
             }
             $lista = array();
             foreach ($sucursales as $id => $nombre) $lista[] = array('id' => (int)$id, 'nombre' => $nombre);
@@ -810,7 +811,6 @@ class Configuraciones extends CI_Controller {
                 throw new Exception('Primero marca "Usar el módulo de garzones" y presiona Guardar configuración.', 409);
             }
             $nombre = trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', (string)$this->input->post('nombre')));
-            if ($nombre === '') $nombre = 'Equipo de garzones';
             $sucursales = sucursales_base($db);
             $idSuc = (int)$this->input->post('id_sucursal');
             if (count($sucursales) > 1) {
@@ -823,10 +823,12 @@ class Configuraciones extends CI_Controller {
             // La pantalla del PIN no tiene sesión: busca la base de la empresa por el nombre de la conexión
             $this->load->library('ConexionesTenant');
             $this->conexionestenant->guardar($con, (string)$this->session->userdata('db_server'), (string)$this->session->userdata('bd_name'));
-            list($id, $llave) = garzon_equipo_crear($db, $nombre, $idSuc, (int)$this->session->userdata('id_usuario'));
+            // v1.78.3: si este navegador ya fue equipo de garzones (y se desvinculó), se reactiva ese mismo equipo
+            $usado = garzon_equipo_reactivar($db, garzon_cookie_anterior($con), $nombre, $idSuc, (int)$this->session->userdata('id_usuario'));
+            list($id, $llave) = $usado ?: garzon_equipo_crear($db, $nombre !== '' ? $nombre : 'Equipo de garzones', $idSuc, (int)$this->session->userdata('id_usuario'));
             garzon_cookie_poner($con, $id, $llave);
-            log_message('info', 'Garzones: ' . $this->session->userdata('nombre_usuario') . ' vinculó el equipo ' . $id . ' (' . $nombre . ', sucursal ' . $idSuc . ')');
-            return array('ok' => true, 'id' => $id, 'ir' => base_url() . 'index.php/Garzon/salir');
+            log_message('info', 'Garzones: ' . $this->session->userdata('nombre_usuario') . ($usado ? ' reactivó' : ' vinculó') . ' el equipo ' . $id . ' (' . $nombre . ', sucursal ' . $idSuc . ')');
+            return array('ok' => true, 'id' => $id, 'reactivado' => (bool)$usado, 'ir' => base_url() . 'index.php/Garzon/salir');
         }, true);
     }
 

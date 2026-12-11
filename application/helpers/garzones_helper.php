@@ -15,7 +15,10 @@ defined('BASEPATH') or exit('No direct script access allowed');
  */
 
 const GARZON_COOKIE = 'resto_equipo_garzon';
-const GARZON_COOKIE_DIAS = 400;   // los navegadores no guardan una cookie por más tiempo; se renueva en cada uso
+const GARZON_COOKIE_DIAS = 400;
+// v1.78.3: equipo que este navegador tuvo antes de desvincularse ("con.id", sin la llave): al volver a usarlo para
+// garzones se reactiva esa misma fila en vez de crear otra (pedido del usuario: la lista se llenaba de desactivados)
+const GARZON_COOKIE_ANTERIOR = 'resto_equipo_garzon_ant';   // los navegadores no guardan una cookie por más tiempo; se renueva en cada uso
 
 /** ¿La sesión actual es la de un garzón (entró con PIN en el equipo de garzones)? */
 function garzon_sesion($CI = null)
@@ -73,6 +76,12 @@ function garzon_cookie_poner($con, $id, $llave)
 
 function garzon_cookie_borrar()
 {
+	$c = garzon_cookie_leer();
+	if ($c) {
+		$seguro = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https');
+		setcookie(GARZON_COOKIE_ANTERIOR, $c['con'] . '.' . (int)$c['id'], array('expires' => time() + GARZON_COOKIE_DIAS * 86400, 'path' => '/',
+			'secure' => $seguro, 'httponly' => true, 'samesite' => 'Lax'));
+	}
 	setcookie(GARZON_COOKIE, '', array('expires' => time() - 3600, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax'));
 	unset($_COOKIE[GARZON_COOKIE]);
 }
@@ -103,6 +112,30 @@ function garzon_equipo_crear($db, $nombre, $idSucursal, $idUsuario)
 	$f = $r ? $r->row() : null;
 	if (!$f) throw new Exception('No se pudo registrar el equipo', 500);
 	return array((int)$f->id_equipo_garzon, $llave);
+}
+
+/** v1.78.3: id del equipo que tuvo este navegador en la empresa $con (0 = ninguno). */
+function garzon_cookie_anterior($con)
+{
+	$v = isset($_COOKIE[GARZON_COOKIE_ANTERIOR]) ? (string)$_COOKIE[GARZON_COOKIE_ANTERIOR] : '';
+	if (!preg_match('/^([A-Za-z0-9_-]{1,80})\.(\d{1,9})$/', $v, $m) || $m[1] !== (string)$con) return 0;
+	return (int)$m[2];
+}
+
+/**
+ * v1.78.3: vuelve a activar el equipo desactivado $id con una llave nueva (la anterior ya no sirve), su sucursal y su
+ * nombre ('' = el que tenía). Devuelve array(id, llave) o null si no existe o sigue activo (no se le quita a otro navegador).
+ */
+function garzon_equipo_reactivar($db, $id, $nombre, $idSucursal, $idUsuario)
+{
+	if ((int)$id <= 0) return null;
+	$llave = bin2hex(random_bytes(32));
+	$r = $db->query("UPDATE equipo_garzon_web SET vigente = true, llave_hash = ?, nombre = COALESCE(NULLIF(?, ''), nombre), id_sucursal_intranet = ?,
+			id_usuario_crea = ?, fecha_creacion = now(), fecha_baja = NULL, id_usuario_baja = NULL
+		WHERE id_equipo_garzon = ? AND vigente IS FALSE RETURNING id_equipo_garzon",
+		array(hash('sha256', $llave), mb_substr((string)$nombre, 0, 60), (int)$idSucursal > 0 ? (int)$idSucursal : null, (int)$idUsuario ?: null, (int)$id));
+	$f = $r ? $r->row() : null;
+	return $f ? array((int)$f->id_equipo_garzon, $llave) : null;
 }
 
 /** Desactiva el equipo (queda en la lista como "Desactivado"; su navegador vuelve al ingreso normal). */
