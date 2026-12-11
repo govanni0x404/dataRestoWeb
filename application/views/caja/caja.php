@@ -1021,6 +1021,14 @@
 	}
 	.caja-mesas:not(.color-critica-personalizado) .mesa-card.ocupada.critica { border-color: #96291c; }
 	.caja-mesas:not(.color-bloqueada-personalizado) .mesa-card.bloqueada { color: var(--t-oscuro-texto-suave, #7a6a5e); border-color: #d9d2c9; }
+	/* v1.78.0: mesa abierta en otra pantalla (Caja o equipo de garzones), aún sin nada enviado: verde azulado */
+	.caja-mesas .mesa-card.libre.en-uso, .mesas-leyenda i.en-uso { background-color: #0f766e !important; color: #fff !important; border-color: #0b5f59 !important; }
+	.mesa-card.en-uso .estado .fa { animation: mesa-en-uso 1.2s ease-in-out infinite; }
+	@keyframes mesa-en-uso { 50% { opacity: .35; } }
+	.mesa-card .en-uso-etq { position: absolute; left: 50%; top: -10px; transform: translateX(-50%); max-width: calc(100% - 12px); padding: 1px 8px;
+		border-radius: 10px; background: #0f766e; color: #fff; font-size: 11px; font-weight: 700; line-height: 16px; white-space: nowrap;
+		overflow: hidden; text-overflow: ellipsis; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); pointer-events: none; }
+	@media (prefers-reduced-motion: reduce) { .mesa-card.en-uso .estado .fa { animation: none; } }
 
 	/* ===== Drawer de mesa ===== */
 	.mesa-drawer-fondo { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 1036; background: rgba(42, 29, 23, .38);
@@ -1667,6 +1675,46 @@
 	/* Tablet: botones de las mesas y del pedido más fáciles de tocar */
 	body.modo-garzon .caja-acciones .btn { min-height: 52px; }
 	body.modo-garzon .mesas-sectores button { min-height: 44px; }
+
+	/* v1.78.0: diseño del equipo de garzones (pedido del usuario: "se ve muy vacío") */
+	body.modo-garzon .caja-barra { display: none !important; }
+	body.modo-garzon .content-wrapper { background: #eef2ea; }
+	body.modo-garzon .gz-resumen { display: grid !important; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin: 4px 0 16px; }
+	body.modo-garzon .gz-resumen[hidden] { display: none !important; }
+	.gz-resumen button { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 16px; border: 1px solid #dfe6d8; background: #fff;
+		color: #1f3a14; text-align: left; cursor: pointer; box-shadow: 0 2px 8px rgba(31, 58, 20, .07); transition: transform .12s, box-shadow .12s, background .12s; }
+	.gz-resumen button:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(31, 58, 20, .12); }
+	.gz-resumen button:focus-visible { outline: 3px solid #568c30; outline-offset: 2px; }
+	.gz-resumen button > .fa { flex: 0 0 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 19px;
+		background: #eef6e8; color: #3d6b20; }
+	.gz-resumen button[data-filtro="libres"] > .fa { background: #f3f4f6; color: #4b5563; }
+	.gz-resumen button[data-filtro="pedido"] > .fa { background: #dbeafe; color: #1d4ed8; }
+	.gz-resumen button[data-filtro="mias"] > .fa { background: #fef3c7; color: #b45309; }
+	.gz-resumen button[data-filtro="uso"] > .fa { background: #ccfbf1; color: #0f766e; }
+	.gz-resumen button span { display: flex; flex-direction: column; font-size: 13px; font-weight: 600; line-height: 1.15; }
+	.gz-resumen button b { font-size: 26px; font-weight: 800; }
+	.gz-resumen button.activo { background: linear-gradient(135deg, #3d6b20, #568c30); color: #fff; border-color: #3d6b20; box-shadow: 0 6px 18px rgba(61, 107, 32, .35); }
+	.gz-resumen button.activo > .fa { background: rgba(255, 255, 255, .2); color: #fff; }
+	body.modo-garzon .caja-mesas { border-radius: 18px; box-shadow: 0 4px 18px rgba(31, 58, 20, .08); }
+	body.modo-garzon #mesasGrilla { min-height: max(340px, calc(100vh - 430px)); }
+	body.modo-garzon .mesa-card.gz-atenuada { opacity: .22; filter: grayscale(.6); }
+	body.modo-garzon .mesa-card.mia { box-shadow: 0 0 0 3px #f59e0b, 0 6px 16px rgba(0, 0, 0, .18); }
+	body.modo-garzon .mesa-card.mia::after { content: '\f005'; font-family: FontAwesome; position: absolute; top: 6px; right: 8px; font-size: 13px; color: #fbbf24;
+		text-shadow: 0 1px 2px rgba(0, 0, 0, .45); }
+	/* Pie: solo la versión, al centro */
+	body.modo-garzon .main-footer { background: transparent; border: 0; }
+	body.modo-garzon .main-footer .container { font-size: 0; text-align: center; }
+	body.modo-garzon .main-footer .container > *:not(.t-version-pie) { display: none; }
+	body.modo-garzon .main-footer .t-version-pie { float: none !important; display: inline-block; font-size: 13px; }
+	@media (max-width: 900px) {
+		body.modo-garzon .gz-resumen { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+	}
+	@media (max-width: 560px) {
+		body.modo-garzon .gz-resumen { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+		.gz-resumen button { padding: 10px; gap: 8px; }
+		.gz-resumen button > .fa { flex-basis: 36px; height: 36px; font-size: 16px; }
+		.gz-resumen button b { font-size: 21px; }
+	}
 </style>
 <?php if (!empty($modo_garzon)) : ?>
 <script>document.body.classList.add('modo-garzon');</script>
@@ -1960,6 +2008,14 @@
 
 				<!-- ===================== MESAS ===================== -->
 				<div class="tab-pane fade" id="tabMesas">
+					<!-- v1.78.0: resumen del equipo de garzones (solo con PIN): cuántas mesas hay de cada tipo; al tocar, resalta esas -->
+					<div class="gz-resumen" id="gzResumen" role="group" aria-label="Ver mesas" hidden>
+						<button type="button" data-filtro="todas" class="activo" aria-pressed="true"><i class="fa fa-th-large" aria-hidden="true"></i><span><b id="gzNumTodas">0</b>Todas</span></button>
+						<button type="button" data-filtro="libres" aria-pressed="false"><i class="fa fa-circle-o" aria-hidden="true"></i><span><b id="gzNumLibres">0</b>Libres</span></button>
+						<button type="button" data-filtro="pedido" aria-pressed="false"><i class="fa fa-cutlery" aria-hidden="true"></i><span><b id="gzNumPedido">0</b>Con pedido</span></button>
+						<button type="button" data-filtro="mias" aria-pressed="false"><i class="fa fa-star" aria-hidden="true"></i><span><b id="gzNumMias">0</b>Mis mesas</span></button>
+						<button type="button" data-filtro="uso" aria-pressed="false"><i class="fa fa-pencil" aria-hidden="true"></i><span><b id="gzNumUso">0</b>En uso</span></button>
+					</div>
 					<div class="caja-tarjeta caja-mesas">
 						<div class="mesas-barra">
 							<div class="mesas-sectores" id="mesasSectores"></div>
@@ -1985,6 +2041,7 @@
 							<span><i class="demora"></i> <span id="leyendaMesaDemora">Desde 1 hora</span></span>
 							<span><i class="critica"></i> <span id="leyendaMesaCritica">Desde 2 horas</span></span>
 							<span><i class="bloqueada"></i> Bloqueada</span>
+							<span class="leyenda-en-uso" style="display:none" title="Abierta en otro equipo, todavía sin nada enviado"><i class="en-uso"></i> En uso</span>
 							<span class="leyenda-reserva" style="display:none" title="Mesa libre bloqueada por una reserva (Reservas)"><i class="reservada"></i> Reservada</span>
 							<span class="leyenda-prox-reserva" style="display:none" title="La mesa tiene una reserva más tarde hoy; todavía no se bloquea"><i class="prox-reserva"></i> Reserva hoy</span>
 							<span class="text-muted" id="mesasAyuda">Toca una mesa libre para tomar el pedido, o una con pedido para agregar productos, pedir la precuenta o cobrar.</span>

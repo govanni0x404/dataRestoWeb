@@ -1692,26 +1692,55 @@
 
         <!-- /.content-wrapper -->
         <div class="content-wrapper">
-        <?php if (!empty($modo_garzon)) : /* v1.77.0: equipo de garzones: quién atiende y Salir, arriba y a todo el ancho */ ?>
+        <?php if (!empty($modo_garzon)) : /* v1.77.0: equipo de garzones: quién atiende y Salir, arriba y a todo el ancho. v1.78.0: diseño nuevo */
+            $__gzNombre = (string)$modo_garzon['nombre'];
+            $__gzPartes = preg_split('/\s+/u', trim($__gzNombre), -1, PREG_SPLIT_NO_EMPTY);
+            $__gzIni = mb_strtoupper(mb_substr($__gzPartes[0] ?? '?', 0, 1) . (isset($__gzPartes[1]) ? mb_substr($__gzPartes[1], 0, 1) : ''), 'UTF-8'); ?>
             <div class="garzon-barra" role="banner" aria-label="Equipo de garzones">
                 <div class="garzon-barra-quien">
-                    <i class="fa fa-user-circle" aria-hidden="true"></i>
-                    <span><b><?php echo htmlspecialchars($modo_garzon['nombre'], ENT_QUOTES, 'UTF-8'); ?></b>
-                    <small>Garzón<?php echo $modo_garzon['sucursal'] !== '' ? ' · ' . htmlspecialchars($modo_garzon['sucursal'], ENT_QUOTES, 'UTF-8') : ''; ?></small></span>
+                    <span class="garzon-avatar" aria-hidden="true"><?php echo htmlspecialchars($__gzIni, ENT_QUOTES, 'UTF-8'); ?></span>
+                    <span><small id="garzonSaludo">Hola</small>
+                    <b><?php echo htmlspecialchars($__gzNombre, ENT_QUOTES, 'UTF-8'); ?></b>
+                    <small class="garzon-rol"><i class="fa fa-user" aria-hidden="true"></i> Garzón<?php echo $modo_garzon['sucursal'] !== '' ? ' · <i class="fa fa-map-marker" aria-hidden="true"></i> ' . htmlspecialchars($modo_garzon['sucursal'], ENT_QUOTES, 'UTF-8') : ''; ?></small></span>
                 </div>
-                <a class="btn btn-default garzon-barra-salir" id="btnSalirGarzon" href="<?php echo htmlspecialchars($modo_garzon['salir'], ENT_QUOTES, 'UTF-8'); ?>">
+                <div class="garzon-reloj" aria-hidden="true"><span id="garzonHora">--:--</span><small id="garzonFecha"></small></div>
+                <a class="garzon-barra-salir" id="btnSalirGarzon" href="<?php echo htmlspecialchars($modo_garzon['salir'], ENT_QUOTES, 'UTF-8'); ?>">
                     <i class="fa fa-sign-out" aria-hidden="true"></i> Salir
                 </a>
             </div>
+            <script>
+                (function () {
+                    var D = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'], M = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+                    function dos(n) { return (n < 10 ? '0' : '') + n; }
+                    function pintar() {
+                        var d = new Date(), h = d.getHours();
+                        document.getElementById('garzonHora').textContent = dos(h) + ':' + dos(d.getMinutes());
+                        document.getElementById('garzonFecha').textContent = D[d.getDay()] + ' ' + d.getDate() + ' ' + M[d.getMonth()];
+                        document.getElementById('garzonSaludo').textContent = h >= 5 && h < 12 ? 'Buenos días' : (h >= 12 && h < 20 ? 'Buenas tardes' : 'Buenas noches');
+                    }
+                    pintar(); setInterval(pintar, 15000);
+                })();
+            </script>
             <style>
                 html body .resto-layout > .main-header { display: none !important; }
                 html body .content-wrapper, html body .main-footer { margin-left: 0 !important; padding-left: 0 !important; width: auto !important; left: 0 !important; }
-                .garzon-barra { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px;
-                    background: #fff; color: #000; border-bottom: 1px solid #e3e3e3; position: sticky; top: 0; z-index: 1030; }
-                .garzon-barra-quien { display: flex; align-items: center; gap: 10px; font-size: 17px; }
-                .garzon-barra-quien .fa { font-size: 32px; }
-                .garzon-barra-quien small { display: block; font-size: 13px; }
-                .garzon-barra-salir { min-height: 46px; min-width: 116px; font-size: 16px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+                .garzon-barra { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 22px; color: #fff;
+                    background: linear-gradient(120deg, #1f3a14, #3d6b20 55%, #568c30); box-shadow: 0 4px 18px rgba(31, 58, 20, .35);
+                    position: sticky; top: 0; z-index: 1030; }
+                .garzon-barra-quien { display: flex; align-items: center; gap: 12px; min-width: 0; }
+                .garzon-barra-quien > span:last-child { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
+                .garzon-barra-quien b { font-size: 19px; letter-spacing: .3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+                .garzon-barra-quien small { font-size: 12px; opacity: .9; }
+                .garzon-avatar { flex: 0 0 50px; height: 50px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+                    font-size: 19px; font-weight: 800; background: rgba(255, 255, 255, .18); border: 2px solid rgba(255, 255, 255, .55); }
+                .garzon-reloj { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
+                .garzon-reloj span { font-size: 26px; font-weight: 300; font-variant-numeric: tabular-nums; }
+                .garzon-reloj small { font-size: 12px; opacity: .9; }
+                .garzon-barra-salir { min-height: 46px; min-width: 116px; padding: 0 18px; border-radius: 12px; font-size: 16px; font-weight: 700; color: #1f3a14;
+                    background: #fff; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; box-shadow: 0 2px 8px rgba(0, 0, 0, .2); }
+                .garzon-barra-salir:hover, .garzon-barra-salir:focus { color: #1f3a14; background: #eef6e8; text-decoration: none; }
+                .garzon-barra-salir:focus-visible { outline: 3px solid #a6dc7c; outline-offset: 2px; }
+                @media (max-width: 640px) { .garzon-reloj { display: none; } .garzon-barra { padding: 10px 12px; } .garzon-avatar { flex-basis: 42px; height: 42px; font-size: 16px; } }
             </style>
         <?php endif; ?>
             <div class="container">

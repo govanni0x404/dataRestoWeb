@@ -33,7 +33,7 @@ class Permisos
 	 * cobrar, caja, reportes ni mantenedores, aunque su usuario sea de gerencia. Caja/<método> en minúsculas.
 	 */
 	private static $garzon = array('index', 'estado', 'catalogo', 'mantenersesion', 'mesas', 'detallemesa', 'vistamesa', 'enviarmesa',
-		'guardarmensajemesa', 'reservallego', 'anularlineamesa', 'liberarmesa', 'reenviarcomanda', 'imprimircomanda', 'precuentagarzon',
+		'guardarmensajemesa', 'reservallego', 'anularlineamesa', 'liberarmesa', 'reenviarcomanda', 'imprimircomanda', 'precuentagarzon', 'mesaenuso',
 		'kdspedidos', 'auditar');
 
 	/** Métodos públicos que actúan sobre la sesión del usuario (cambiar empresa, descargar el instalador del agente). */

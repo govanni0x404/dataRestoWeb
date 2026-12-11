@@ -205,6 +205,29 @@ foreach ((json($b)['mesas'] ?? array()) as $m) if ((int)$m['id_mesa'] === $mesa)
 revisar('la mesa queda ocupada', $ocupada);
 echo '  (comanda: ' . json_encode($r['impresion'] ?? null, JSON_UNESCAPED_UNICODE) . ")\n";
 
+echo "Mesa en uso (abierta en otra pantalla, sin nada enviado):\n";
+$mesaUso = 0;
+foreach ((json(pedir(BASE . '/Caja/mesas')[1])['mesas'] ?? array()) as $m) if ($m['estado'] === 'libre' && empty($m['con_pedido']) && (int)$m['id_mesa'] !== $mesa) { $mesaUso = (int)$m['id_mesa']; break; }
+revisar('hay otra mesa libre', $mesaUso > 0);
+$tokA = str_repeat('a', 32); $tokB = str_repeat('b', 32);
+list($c, $b) = pedir(BASE . '/Caja/mesaEnUso', array('id_mesa' => $mesaUso, 'uso' => $tokA, 'soltar' => 0));
+revisar('la pantalla A anota la mesa', $c === 200 && (json($b)['en_uso'] ?? 'x') === '', "código $c $b");
+$verUso = function ($tok) use ($mesaUso) {
+	foreach ((json(pedir(BASE . '/Caja/mesas?uso=' . $tok)[1])['mesas'] ?? array()) as $m) if ((int)$m['id_mesa'] === $mesaUso) return $m['en_uso'] ?? '';
+	return null;
+};
+revisar('otra pantalla la ve "en uso" con el nombre del garzón', $verUso($tokB) === 'GARZON PRUEBA', var_export($verUso($tokB), true));
+revisar('la misma pantalla no la ve en uso', $verUso($tokA) === '');
+list($c, $b) = pedir(BASE . '/Caja/mesaEnUso', array('id_mesa' => $mesaUso, 'uso' => $tokB, 'soltar' => 0));
+revisar('la pantalla B no le quita la mesa a la A (se le avisa quién la tiene)', $c === 200 && (json($b)['en_uso'] ?? '') === 'GARZON PRUEBA', "código $c $b");
+sql("UPDATE mesa_en_uso_web SET hasta = now() - interval '1 second' WHERE id_mesa = $mesaUso");
+revisar('vencida (equipo apagado) ya no sale en uso', $verUso($tokB) === '');
+pedir(BASE . '/Caja/mesaEnUso', array('id_mesa' => $mesaUso, 'uso' => $tokA, 'soltar' => 0));
+pedir(BASE . '/Caja/mesaEnUso', array('id_mesa' => $mesaUso, 'uso' => $tokA, 'soltar' => 1));
+revisar('al cerrar la mesa se suelta al tiro', $verUso($tokB) === '');
+list($c) = pedir(BASE . '/Caja/mesaEnUso', array('id_mesa' => $mesaUso, 'uso' => 'malo', 'soltar' => 0));
+revisar('una clave con otra forma se rechaza', $c === 400, "código $c");
+
 if ($idSuc) sql("UPDATE empresa_sucursal SET direccion = 'CALLE GARZON 123' WHERE id_sucursal_intranet = $idSuc");
 list($c, $b) = pedir(BASE . '/Caja/precuentaGarzon', array('id_mesa' => $mesa));
 $rp = json($b);

@@ -524,8 +524,37 @@ class Caja extends CI_Controller
 			// 18-11-2026: solo lee la sesión; se suelta para no frenar lo que corre a la vez (después de cobrar, la comanda
 			// esperaba ~3 s a que terminara la lista de mesas; medido con ?medir=1)
 			$this->soltarSesion();
-			return $this->Mcaja->mesas();
+			$r = $this->Mcaja->mesas();
+			// v1.78.0: mesas abiertas en otra pantalla (Caja o equipo de garzones), aunque no tengan nada enviado
+			if (!empty($r['mesas'])) {
+				$uso = $this->Mcaja->mesasEnUso($this->claveUso((string)$this->input->get('uso')));
+				foreach ($r['mesas'] as $i => $m) if (isset($uso[$m['id_mesa']])) $r['mesas'][$i]['en_uso'] = $uso[$m['id_mesa']] !== '' ? $uso[$m['id_mesa']] : 'otro equipo';
+			}
+			return $r;
 		});
+	}
+
+	/** v1.78.0: clave al azar de la página (js: tokenUso). Vacía o con otra forma = ninguna (no coincide con nada). */
+	private function claveUso($c)
+	{
+		return preg_match('/^[a-f0-9]{32}$/', $c) ? $c : '-';
+	}
+
+	/**
+	 * v1.78.0: POST id_mesa, uso (clave de la página), soltar (1 = cerró la mesa). La pantalla la llama al abrir una mesa,
+	 * cada 20 s mientras sigue abierta y al cerrarla. Devuelve en_uso = nombre de quien ya la tenía abierta en otra pantalla.
+	 */
+	public function mesaEnUso()
+	{
+		$this->ejecutar(function () {
+			$this->cajaRequerida(true);
+			$clave = $this->claveUso((string)$this->input->post('uso'));
+			if ($clave === '-') throw new Exception('Recarga la página', 400);
+			$idUsuario = $this->idUsuario();
+			$this->soltarSesion();
+			return $this->Mcaja->marcarMesaEnUso((int)$this->input->post('id_mesa'), $clave, $idUsuario,
+				(string)$this->session->userdata('nombre_usuario'), (string)$this->input->post('soltar') === '1');
+		}, true);
 	}
 
 	/**

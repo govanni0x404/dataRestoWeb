@@ -16,6 +16,12 @@
 		var modoCaja = 'ambos';  // Configuraciones: 'directa' | 'mesas' | 'ambos'
 		// v1.77.0: equipo de garzones (entró con PIN): {nombre, sucursal, volver_pin, salir}; null en la Caja normal.
 		// Solo mesas y pedidos: sin cobrar, sin caja, sin venta directa (lo esconde body.modo-garzon y lo frena el servidor).
+		// v1.78.0: clave al azar de esta página: con ella anota en el servidor la mesa que tiene abierta (mesa "En uso")
+		var tokenUso = (function () {
+			var a = new Uint8Array(16);
+			(window.crypto || window.msCrypto).getRandomValues(a);
+			return Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+		})();
 		var GARZON = <?php echo json_encode(isset($modo_garzon) && $modo_garzon ? $modo_garzon : null, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
 		// Los avisos llevan nombres de mesas, productos y destinos escritos por usuarios: siempre como texto
 		if (window.toastr) toastr.options.escapeHtml = true;

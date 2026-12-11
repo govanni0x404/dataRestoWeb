@@ -5379,6 +5379,57 @@ class Mcaja extends CI_Model
 		return $lineas;
 	}
 
+	// ---------------- v1.78.0: mesa "En uso" (migración 20261216100000) ----------------
+	// Mientras una pantalla (Caja o equipo de garzones) tiene una mesa abierta, la anota con una clave al azar de esa página;
+	// las demás la ven "En uso" con el nombre de quien la atiende, aunque todavía no se envíe nada. Vence sola.
+	const EN_USO_SEGUNDOS = 60;
+
+	private function hayEnUso($db)
+	{
+		$c = $this->columnas($db, array('mesa_en_uso_web'));
+		return isset($c['mesa_en_uso_web']['hasta']);
+	}
+
+	/** id_mesa => nombre de quien la tiene abierta en OTRA pantalla (la de $clave no cuenta). */
+	public function mesasEnUso($clave)
+	{
+		$db = $this->conexion();
+		if (!$this->hayEnUso($db)) return array();
+		$res = array();
+		foreach ($this->q($db, 'SELECT id_mesa, nombre FROM mesa_en_uso_web WHERE hasta > now() AND clave <> ?', array((string)$clave))->result() as $f) {
+			$res[(int)$f->id_mesa] = trim((string)$f->nombre);
+		}
+		return $res;
+	}
+
+	/**
+	 * Anota (o renueva) la mesa como abierta en esta pantalla. Si otra pantalla ya la tiene y no venció, se respeta la
+	 * anotación de esa y se devuelve su nombre en 'en_uso' (las dos pueden agregar productos: es un aviso, no un bloqueo).
+	 * $soltar: quita la anotación de esta pantalla (cerró la mesa o salió).
+	 */
+	public function marcarMesaEnUso($idMesa, $clave, $idUsuario, $nombre, $soltar)
+	{
+		$db = $this->conexion();
+		if (!$this->hayEnUso($db)) return array('ok' => true, 'disponible' => false);
+		$idMesa = (int)$idMesa;
+		if ($soltar) {
+			$this->q($db, 'DELETE FROM mesa_en_uso_web WHERE clave = ?' . ($idMesa > 0 ? ' AND id_mesa = ' . $idMesa : ''), array($clave));
+			return array('ok' => true);
+		}
+		if ($idMesa <= 0 || !$this->q($db, 'SELECT 1 FROM mesa WHERE id_mesa = ? AND vigente IS NOT FALSE', array($idMesa))->row()) {
+			throw new Exception('La mesa ya no existe. Recarga la página.', 404);
+		}
+		// Una pantalla atiende una mesa a la vez: se suelta la anterior
+		$this->q($db, 'DELETE FROM mesa_en_uso_web WHERE clave = ? AND id_mesa <> ?', array($clave, $idMesa));
+		$this->q($db, "INSERT INTO mesa_en_uso_web (id_mesa, id_usuario, nombre, clave, hasta)
+				VALUES (?, ?, ?, ?, now() + interval '" . self::EN_USO_SEGUNDOS . " seconds')
+			ON CONFLICT (id_mesa) DO UPDATE SET id_usuario = EXCLUDED.id_usuario, nombre = EXCLUDED.nombre, clave = EXCLUDED.clave, hasta = EXCLUDED.hasta
+				WHERE mesa_en_uso_web.clave = EXCLUDED.clave OR mesa_en_uso_web.hasta <= now()",
+			array($idMesa, (int)$idUsuario, mb_substr(trim((string)$nombre), 0, 60), $clave));
+		$f = $this->q($db, 'SELECT nombre, clave FROM mesa_en_uso_web WHERE id_mesa = ?', array($idMesa))->row();
+		return array('ok' => true, 'en_uso' => $f && $f->clave !== $clave ? trim((string)$f->nombre) : '');
+	}
+
 	/** Mesas vigentes con su estado (libre, ocupada o bloqueada), agrupables por recinto. */
 	public function mesas()
 	{

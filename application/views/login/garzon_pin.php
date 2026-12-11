@@ -73,7 +73,7 @@ $aviso = isset($aviso) ? (string)$aviso : '';
 			transition: background .12s, transform .08s, box-shadow .12s;
 		}
 		.gp-teclado button:hover { background: rgba(255, 255, 255, .2); }
-		.gp-teclado button:active, .gp-teclado button.pulsado { background: rgba(166, 220, 124, .45); transform: scale(.93); box-shadow: 0 0 0 6px rgba(166, 220, 124, .18); }
+		.gp-teclado button:active { background: rgba(166, 220, 124, .45); transform: scale(.93); box-shadow: 0 0 0 6px rgba(166, 220, 124, .18); }
 		.gp-teclado button:focus-visible { outline: 3px solid var(--verde-claro); outline-offset: 3px; }
 		.gp-teclado button:disabled { opacity: .45; cursor: default; }
 		.gp-teclado .gp-accion { background: transparent; border-color: transparent; font-size: 22px; }
@@ -241,7 +241,6 @@ $aviso = isset($aviso) ? (string)$aviso : '';
 			pin = todo ? '' : pin.slice(0, -1);
 			pintar();
 		}
-		function marcar(b) { b.classList.add('pulsado'); setTimeout(function () { b.classList.remove('pulsado'); }, 120); }
 		$('gpTeclado').addEventListener('click', function (e) {
 			var b = e.target.closest('button');
 			if (!b || b.disabled) return;
@@ -251,12 +250,9 @@ $aviso = isset($aviso) ? (string)$aviso : '';
 		});
 		document.addEventListener('keydown', function (e) {
 			if (!$('gpModal').hidden) { if (e.key === 'Escape') $('gpModal').hidden = true; return; }
-			if (/^[0-9]$/.test(e.key)) {
-				e.preventDefault();
-				var b = $('gpTeclado').querySelector('[data-n="' + e.key + '"]');
-				if (b) marcar(b);
-				tecla(e.key);
-			} else if (e.key === 'Backspace') { e.preventDefault(); marcar($('gpBorrar')); borrar(false); }
+			// v1.78.0 (pedido del usuario): con el teclado no se ilumina la tecla en pantalla (alguien mirando vería el PIN)
+			if (/^[0-9]$/.test(e.key)) { e.preventDefault(); tecla(e.key); }
+			else if (e.key === 'Backspace') { e.preventDefault(); borrar(false); }
 			else if (e.key === 'Escape' || e.key === 'Delete') { e.preventDefault(); borrar(true); }
 		});
 

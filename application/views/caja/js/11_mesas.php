@@ -11,7 +11,7 @@
 
 		// Sin aviso de carga (global: false): la grilla se refresca sola y no debe bloquear la pantalla
 		function cargarMesas() {
-			return $.ajax({ url: base + 'mesas', dataType: 'json', global: false }).done(function (r) {
+			return $.ajax({ url: base + 'mesas', data: { uso: tokenUso }, dataType: 'json', global: false }).done(function (r) {
 				// Configuraciones > Modo de la caja web cambió con la caja abierta: se aplica al tiro, salvo que haya una venta
 				// o una mesa a medio armar (se aplica en la próxima revisión, cuando ya no la haya)
 				if (r.modo && r.modo !== modoCaja && !hayVentaEnCurso() && !drawerMesaAbierto()) { modoCaja = r.modo; aplicarModoCaja(); }
@@ -32,6 +32,7 @@
 				mesasLista = r.mesas;
 				if (r.apariencia) aplicarAparienciaMesas(r.apariencia);
 				$('.leyenda-reserva').toggle($.grep(r.mesas, function (m) { return !!m.reserva; }).length > 0);   // v1.29.0
+				$('.leyenda-en-uso').toggle($.grep(r.mesas, function (m) { return !!m.en_uso; }).length > 0);   // v1.78.0
 				$('.leyenda-prox-reserva').toggle($.grep(r.mesas, function (m) { return !!m.prox_reserva && !m.reserva; }).length > 0);   // v1.54.0
 				sectoresLista = r.sectores || [];
 				pintarFiltroTipoMesa(r.tipos_mesa || []);
@@ -132,9 +133,19 @@
 						.attr('title', 'Bloqueada por reserva: ' + m.reserva.nombre + ' a las ' + m.reserva.hora + ' (' + m.reserva.personas + ')')
 						.append($('<div class="estado">').append('<i class="fa fa-calendar-check-o" aria-hidden="true"></i>', document.createTextNode('Reservada ' + m.reserva.hora)))
 						.append($('<div class="atiende">').text(m.reserva.nombre + ' · ' + m.reserva.personas + ' pers.'));
+				} else if (m.en_uso && m.estado === 'libre') {
+					// v1.78.0: abierta en otra pantalla, todavía sin nada enviado
+					$c.append($('<div class="estado">').append('<i class="fa fa-pencil" aria-hidden="true"></i> ', document.createTextNode('Tomando pedido')))
+						.append($('<div class="atiende">').text(m.en_uso));
 				} else {
 					$c.append($('<div class="estado">').text(m.estado === 'libre' ? 'Libre' : 'Bloqueada'));
 				}
+				// v1.78.0: mesa abierta en otra pantalla (Caja o equipo de garzones)
+				if (m.en_uso) {
+					$c.addClass('en-uso').attr('data-en-uso', m.en_uso).attr('title', m.en_uso + ' tiene esta mesa abierta en otro equipo');
+					if (m.con_pedido) $c.append($('<div class="en-uso-etq">').append('<i class="fa fa-pencil" aria-hidden="true"></i> ', document.createTextNode(m.en_uso)));
+				}
+				if (GARZON && m.con_pedido && m.atiende && m.atiende.toUpperCase() === String(GARZON.nombre).toUpperCase()) $c.addClass('mia');
 				// v1.54.0: reserva más tarde hoy (todavía no bloquea la mesa): etiqueta para que se vea desde temprano
 				if (m.prox_reserva && !m.reserva) {
 					var pr = m.prox_reserva, txtPr = 'Reserva ' + pr.hora + ': ' + pr.nombre + ' (' + pr.personas + ' pers.)';
@@ -145,8 +156,35 @@
 				$g.append($c);
 			});
 			ajustarAltoPlano(todas);
+			resumenGarzon(lista);
 			kdsPintarMesas();   // 05-12-2026: estado de cocina (monitor de cocina) en cada mesa con pedido (js/17_monitor_cocina.php)
 		}
+		// v1.78.0: resumen del equipo de garzones (cuántas de cada tipo) y resaltar las del filtro elegido (las demás se atenúan;
+		// no se esconden para que el plano siga igual que el salón)
+		var gzFiltro = 'todas';
+		function gzCumple(m, f) {
+			if (f === 'libres') return m.estado === 'libre' && !m.con_pedido && !m.en_uso && !m.reserva;
+			if (f === 'pedido') return !!m.con_pedido;
+			if (f === 'mias') return !!(m.con_pedido && m.atiende && GARZON && m.atiende.toUpperCase() === String(GARZON.nombre).toUpperCase());
+			if (f === 'uso') return !!m.en_uso;
+			return true;
+		}
+		function resumenGarzon(lista) {
+			if (!GARZON) return;
+			$('#gzResumen').prop('hidden', false);
+			$.each({ Todas: 'todas', Libres: 'libres', Pedido: 'pedido', Mias: 'mias', Uso: 'uso' }, function (id, f) {
+				$('#gzNum' + id).text($.grep(lista, function (m) { return gzCumple(m, f); }).length);
+			});
+			$('#mesasGrilla .mesa-card').each(function () {
+				var id = Number($(this).attr('data-id')), m = $.grep(lista, function (x) { return x.id_mesa === id; })[0];
+				$(this).toggleClass('gz-atenuada', !!m && gzFiltro !== 'todas' && !gzCumple(m, gzFiltro));
+			});
+		}
+		$('#gzResumen').on('click', 'button', function () {
+			gzFiltro = $(this).attr('data-filtro');
+			$('#gzResumen button').each(function () { var on = $(this).attr('data-filtro') === gzFiltro; $(this).toggleClass('activo', on).attr('aria-pressed', on ? 'true' : 'false'); });
+			renderMesas();
+		});
 		function renombrarMesa(id) {
 			var m = $.grep(mesasLista, function (x) { return x.id_mesa === id; })[0];
 			if (!m) return;
@@ -658,13 +696,45 @@
 				return;
 			}
 			if (mesa && mesa.id_mesa === id) { abrirDrawerMesa(); return; }
-			if (mesa && pendientesMesa().length) {
-				swal({ title: 'Hay productos sin enviar', text: 'Se perderán los que no enviaste a ' + nombreMesa(mesa.id_mesa) + '.', type: 'warning', showCancelButton: true, confirmButtonText: 'Continuar', cancelButtonText: 'Cancelar' },
-					function (ok) { if (ok) abrirMesa(id, true); });
+			var seguir = function () {
+				if (mesa && pendientesMesa().length) {
+					swal({ title: 'Hay productos sin enviar', text: 'Se perderán los que no enviaste a ' + nombreMesa(mesa.id_mesa) + '.', type: 'warning', showCancelButton: true, confirmButtonText: 'Continuar', cancelButtonText: 'Cancelar' },
+						function (ok) { if (ok) abrirMesa(id, true); });
+					return;
+				}
+				// La venta directa en curso se guarda aparte y vuelve al cerrar la mesa (ver guardarVentaDirecta)
+				abrirMesa(id, !!mesa);
+			};
+			// v1.78.0: otra pantalla la tiene abierta: se avisa antes (no se bloquea; lo que envíen los dos va al mismo pedido)
+			var enUso = $(this).attr('data-en-uso');
+			if (enUso) {
+				swal({ title: nombreMesa(id) + ' está en uso', type: 'warning', showCancelButton: true, confirmButtonText: 'Abrir igual', cancelButtonText: 'Cancelar',
+					text: enUso + ' la tiene abierta en otro equipo' + ($(this).hasClass('con-pedido') ? ' y puede estar agregando productos.' : ' y está tomando el pedido.')
+						+ '\n¿Abrirla igual? Lo que envíen los dos se suma al mismo pedido.' }, function (ok) { if (ok) setTimeout(seguir, 250); });
 				return;
 			}
-			// La venta directa en curso se guarda aparte y vuelve al cerrar la mesa (ver guardarVentaDirecta)
-			abrirMesa(id, !!mesa);
+			seguir();
+		});
+
+		// v1.78.0: mesa "En uso". Mientras esta pantalla tiene una mesa abierta, la anota en el servidor (cada 20 s; vence a
+		// los 60 s si el equipo se apaga) para que las demás pantallas la vean ocupada aunque no se haya enviado nada.
+		var usoMesa = 0, usoUltimo = 0;
+		function sincronizarUso(forzar) {
+			var actual = mesa && drawerMesaAbierto() ? mesa.id_mesa : 0;
+			if (actual === usoMesa && !(forzar && actual)) return;
+			if (usoMesa && actual !== usoMesa) $.ajax({ url: base + 'mesaEnUso', type: 'POST', dataType: 'json', global: false, data: { id_mesa: usoMesa, uso: tokenUso, soltar: 1 } });
+			usoMesa = actual;
+			if (!actual) return;
+			usoUltimo = Date.now();
+			$.ajax({ url: base + 'mesaEnUso', type: 'POST', dataType: 'json', global: false, data: { id_mesa: actual, uso: tokenUso, soltar: 0 } });
+		}
+		setInterval(function () { sincronizarUso(Date.now() - usoUltimo > 18000); }, 2000);
+		// Al cerrar la pestaña o salir (Salir del garzón): se suelta al tiro (sendBeacon no espera la respuesta)
+		window.addEventListener('pagehide', function () {
+			if (!usoMesa || !navigator.sendBeacon) return;
+			var f = new FormData(), t = $('meta[name="csrf-web"]').attr('content') || '';
+			f.append('id_mesa', usoMesa); f.append('uso', tokenUso); f.append('soltar', '1'); f.append('csrf_web', t);
+			navigator.sendBeacon(base + 'mesaEnUso', f);
 		});
 		$('#btnSalirMesa').on('click', function () {
 			var salir = function () { limpiarVenta(); $('#lnkMesas').tab('show'); };
