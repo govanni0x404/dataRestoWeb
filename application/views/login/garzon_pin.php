@@ -3,7 +3,7 @@
  * v1.77.0: pantalla del PIN del equipo de garzones (controllers/Garzon.php). Sin jQuery ni fuentes externas: carga al tiro
  * en una tablet. Con $aviso solo muestra el motivo (equipo desactivado, módulo apagado...) y el botón al ingreso normal.
  * v1.77.1 (pedido del usuario): diseño nuevo (panel de vidrio, reloj, saludo, teclado redondo) y sin el enlace "Entrar con
- * correo y clave": desde el PIN solo se sale con "Dejar de usar este equipo" (clave de administrador).
+ * correo y clave": desde el PIN solo se sale manteniendo presionado el ícono 3 s (v1.83.1) y con la clave de administrador.
  */
 $h = function ($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); };
 $base = base_url();
@@ -115,6 +115,9 @@ $menu = isset($menu) ? (string)$menu : '';
 			.gp-logo { width: 52px; height: 52px; font-size: 22px; }
 		}
 		@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+		/* v1.83.1: el ícono es el acceso escondido para dejar de usar el equipo (mantenerlo presionado 3 s) */
+		#gpLogoAcceso { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+		#gpLogoAcceso.gp-presionando { transition: transform 3s linear; transform: scale(.85); }
 	</style>
 </head>
 <body>
@@ -130,7 +133,7 @@ $menu = isset($menu) ? (string)$menu : '';
 <?php else : ?>
 	<main class="gp-caja" aria-labelledby="gpTitulo">
 		<div class="gp-cabeza">
-			<div class="gp-logo"><i class="fa fa-cutlery" aria-hidden="true"></i></div>
+			<div class="gp-logo"<?php echo $menu === '' ? ' id="gpLogoAcceso"' : ''; ?>><i class="fa fa-cutlery" aria-hidden="true"></i></div>
 			<div class="gp-local"><?php echo $h($empresa !== '' ? $empresa : 'Equipo de garzones'); ?></div>
 			<div class="gp-chips">
 				<?php if ($sucursal !== '') : ?><span class="gp-chip"><i class="fa fa-map-marker" aria-hidden="true"></i><?php echo $h($sucursal); ?></span><?php endif; ?>
@@ -153,9 +156,10 @@ $menu = isset($menu) ? (string)$menu : '';
 		<div class="gp-pie">
 			<?php if ($menu !== '') : ?>
 			<a class="gp-ajustes gp-menu" id="gpVolverMenu" href="<?php echo $h($menu); ?>"><i class="fa fa-th-large" aria-hidden="true"></i> Volver al menú</a>
-			<?php else : ?>
-			<button type="button" class="gp-ajustes" id="gpDesvincular"><i class="fa fa-cog" aria-hidden="true"></i> Dejar de usar este equipo</button>
 			<?php endif; ?>
+			<?php /* v1.83.1 (pedido del usuario): ya no hay botón visible "Dejar de usar este equipo" (cualquiera lo presionaba).
+				Acceso escondido: mantener presionado el ícono del restaurante 3 segundos; igual pide la clave de administrador.
+				También se puede desactivar el equipo desde Configuraciones > Garzones en otro computador. */ ?>
 		</div>
 	</main>
 
@@ -266,12 +270,25 @@ $menu = isset($menu) ? (string)$menu : '';
 
 		// Dejar de usar el equipo para garzones (clave de administrador)
 		var modal = $('gpModal'), mm = $('gpModalMensaje');
-		if ($('gpDesvincular')) $('gpDesvincular').addEventListener('click', function () {
+		function abrirDesvincular() {
 			mm.textContent = '';
 			$('gpClave').value = '';
 			modal.hidden = false;
 			setTimeout(function () { $('gpClave').focus(); }, 50);
-		});
+		}
+		// v1.83.1: acceso escondido, mantener presionado el ícono 3 segundos (con dedo o mouse). Soltar antes lo cancela.
+		var logo = $('gpLogoAcceso'), espera = null;
+		function soltar() { clearTimeout(espera); espera = null; if (logo) logo.classList.remove('gp-presionando'); }
+		if (logo) {
+			logo.addEventListener('pointerdown', function (e) {
+				if (e.button > 0) return;
+				soltar();
+				logo.classList.add('gp-presionando');
+				espera = setTimeout(function () { soltar(); abrirDesvincular(); }, 3000);
+			});
+			['pointerup', 'pointerleave', 'pointercancel'].forEach(function (t) { logo.addEventListener(t, soltar); });
+			logo.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+		}
 		$('gpCancelar').addEventListener('click', function () { modal.hidden = true; });
 		modal.addEventListener('click', function (e) { if (e.target === modal) modal.hidden = true; });
 		$('gpFormDesvincular').addEventListener('submit', function (e) {

@@ -24,7 +24,7 @@ function permisos_web_catalogo()
 		'Menú principal' => array(
 			'Dashboard' => 'Dashboard',
 			'Caja' => 'Caja',
-			// 'Garzon' => 'Garzones (tomar pedidos con PIN desde el menú)',   // v1.79.0. v1.79.2: oculto por ahora (ver menuTop)
+			'Garzon' => 'Garzones (tomar pedidos con PIN desde el menú)',   // v1.79.0 (oculto en v1.79.2, vuelve en v1.83.0)
 			'Productos' => 'Carta',
 			'Insumos' => 'Insumos',
 			'Recetas' => 'Recetas',
@@ -44,7 +44,7 @@ function permisos_web_catalogo()
 			'Recintos' => 'Recintos',
 			'MesasPorRecinto' => 'Mesas por recinto',
 			'TipoMesa' => 'Tipos de mesa',
-			// 'Garzones' => 'Garzones (PIN del equipo de garzones)',   // v1.77.1. v1.79.2: oculto por ahora (ver menuTop)
+			'Garzones' => 'Garzones (PIN del equipo de garzones)',   // v1.77.1 (oculto en v1.79.2, vuelve en v1.83.0)
 		),
 		'Mantención' => array(
 			'Agregados' => 'Agregados',

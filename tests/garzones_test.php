@@ -131,6 +131,9 @@ list($c, , $loc) = abrirPagina(BASE . '/Login');
 revisar('el ingreso normal lleva a la pantalla del PIN', strpos($loc, 'Garzon') !== false, "código $c Location $loc");
 list($c, $html) = abrirPagina(BASE . '/Garzon');
 revisar('se ve el teclado del PIN y la versión', $c === 200 && strpos($html, 'id="gpTeclado"') !== false && preg_match('/Versión 1\.\d+\.\d+/', $html), "código $c");
+// v1.83.1 (pedido del usuario): sin botón "Dejar de usar este equipo" a la vista; se abre manteniendo presionado el ícono 3 s
+revisar('no hay botón a la vista para dejar de usar el equipo', strpos($html, 'id="gpDesvincular"') === false && strpos($html, 'class="gp-ajustes"') === false);
+revisar('el ícono del restaurante es el acceso escondido (con la clave de administrador)', strpos($html, 'id="gpLogoAcceso"') !== false && strpos($html, 'id="gpFormDesvincular"') !== false);
 revisar('sin el enlace "Entrar con correo y clave"', strpos($html, 'Entrar con correo y clave') === false);
 preg_match('/TOKEN = "([a-f0-9]+)"/', $html, $m);
 $tok = $m[1] ?? '';
@@ -305,9 +308,9 @@ sql("UPDATE equipo_garzon_web SET vigente = false WHERE id_equipo_garzon = $idEq
 echo "Garzones desde el menú (v1.79.0: sin equipo vinculado y sin cerrar la sesión):\n";
 entrar();   // administrador, sin cookie de equipo
 list($c, $html) = abrirPagina(BASE . '/Dashboard');
-// v1.79.2 (pedido del usuario): los accesos Garzones y Mesas > Garzones quedan ocultos por ahora (se entra escribiendo la dirección)
-revisar('el menú no muestra Garzones (oculto por ahora)', $c === 200 && strpos($html, 'index.php/Garzon/menu') === false, "código $c");
-revisar('ni Mesas > Garzones', strpos($html, 'index.php/Garzones') === false);
+// v1.83.0 (pedido del usuario): los accesos Garzones y Mesas > Garzones vuelven a estar a la vista (ocultos en v1.79.2)
+revisar('con el módulo encendido el menú muestra Garzones', $c === 200 && strpos($html, 'index.php/Garzon/menu') !== false, "código $c");
+revisar('y Mesas > Garzones', strpos($html, 'index.php/Garzones') !== false);
 sql('UPDATE configuracion SET usar_garzones_web = false');
 list($c, $html) = abrirPagina(BASE . '/Dashboard');
 revisar('con el módulo apagado no aparece', strpos($html, 'index.php/Garzon/menu') === false);
@@ -317,7 +320,7 @@ sql('UPDATE configuracion SET usar_garzones_web = true');
 list($c, , $loc) = abrirPagina(BASE . '/Garzon/menu');
 revisar('Garzones lleva a la pantalla del PIN', strpos($loc, 'Garzon') !== false, "código $c Location $loc");
 list($c, $html) = abrirPagina(BASE . '/Garzon');
-revisar('se ve el PIN con "Volver al menú" (sin el engranaje)', $c === 200 && strpos($html, 'id="gpVolverMenu"') !== false && strpos($html, 'id="gpDesvincular"') === false, "código $c");
+revisar('se ve el PIN con "Volver al menú" (sin el engranaje)', $c === 200 && strpos($html, 'id="gpVolverMenu"') !== false && strpos($html, 'id="gpDesvincular"') === false && strpos($html, 'id="gpLogoAcceso"') === false, "código $c");
 preg_match('/TOKEN = "([a-f0-9]+)"/', $html, $m);
 list($c, $b) = pedir(BASE . '/Garzon/entrar', array('pin' => '0000', 'token' => $m[1] ?? ''), false);
 revisar('PIN equivocado: no entra', $c >= 400);
