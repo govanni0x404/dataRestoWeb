@@ -486,7 +486,17 @@
                 <p class="login-subtitle">Bienvenido de nuevo</p>
             </div>
 
-            <?php if ($this->input->get('sesion') === 'expirada' && !$this->session->flashdata('usuario_incorrecto')): ?>
+            <?php
+            // v1.84.0: Configuraciones > Un usuario en un solo equipo. Por qué no se pudo entrar o por qué se cerró la sesión
+            $this->load->helper('sesion_unica');
+            $__avisoSesion = sesion_unica_aviso_leer();
+            if ($__avisoSesion !== ''): ?>
+                <div class="error-message">
+                    <i class="fa fa-desktop"></i>
+                    <span><?php echo htmlspecialchars($__avisoSesion, ENT_QUOTES, 'UTF-8'); ?></span>
+                </div>
+            <?php endif; ?>
+            <?php if ($__avisoSesion === '' && $this->input->get('sesion') === 'expirada' && !$this->session->flashdata('usuario_incorrecto')): ?>
                 <div class="error-message">
                     <i class="fa fa-clock-o"></i>
                     <span>Tu sesión expiró por inactividad. Vuelve a ingresar.</span>

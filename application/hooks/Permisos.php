@@ -44,7 +44,7 @@ class Permisos
 		'agenteimpresion/crear' => true, 'agenteimpresion/revocar' => true, 'agenteimpresion/sucursal' => true);
 
 	/** Cualquier usuario con sesión (trabaja solo sobre el propio usuario). */
-	private static $libres = array('perfildeusuario', 'sucursaltrabajo');   // 05-12-2026: SucursalTrabajo valida por su cuenta quién elige
+	private static $libres = array('perfildeusuario', 'sucursaltrabajo', 'sesion');   // v1.84.0: Sesion/latido (sesión única)   // 05-12-2026: SucursalTrabajo valida por su cuenta quién elige
 
 	/** Solo gerencia o un rol autorizado explícitamente en Privilegios de Usuario. */
 	// pagoelectronico (19-11-2026): tiene la clave del programa de pago de las cajas
@@ -119,6 +119,7 @@ class Permisos
 			$this->negar($CI, 401, 'Tu sesión expiró. Vuelve a ingresar.');
 		}
 		$this->exigirCsrf($CI);
+		$this->sesionUnica($CI);
 		if ($CI->session->userdata('modo_garzon')) {
 			$this->verificarGarzon($CI, $clase, $metodo);
 			return;
@@ -262,6 +263,31 @@ class Permisos
 			return;
 		}
 		$this->negar($CI, 403, 'La página quedó desactualizada. Recárgala (F5) y vuelve a intentarlo.');
+	}
+
+	/**
+	 * v1.84.0 (pedido del usuario): Configuraciones > Un usuario en un solo equipo (helpers/sesion_unica_helper.php).
+	 * Si otro equipo tiene este usuario, se cierra esta sesión y el ingreso dice por qué.
+	 */
+	private function sesionUnica($CI)
+	{
+		$CI->load->helper(array('sesion_unica', 'tenant'));
+		try {
+			$db = get_tenant_db($CI);
+			$debug = $db->db_debug;
+			$db->db_debug = false;
+			$motivo = sesion_unica_revisar($CI, $db);
+			$db->db_debug = $debug;
+		} catch (Throwable $e) {
+			// Si la revisión falla (base sin responder), no se deja a nadie afuera por esto: lo dirá la propia pantalla
+			log_message('error', 'Permisos::sesionUnica: ' . $e->getMessage());
+			return;
+		}
+		if ($motivo === null) return;
+		log_message('info', 'Sesión única: ' . $motivo['codigo'] . ' usuario ' . (int)$CI->session->userdata('id_usuario') . ' (' . $CI->session->userdata('nombre_usuario') . ')');
+		$CI->session->sess_destroy();
+		sesion_unica_avisar($motivo['mensaje']);
+		$this->negar($CI, 401, $motivo['mensaje']);
 	}
 
 	private function negar($CI, $codigo, $mensaje = null)

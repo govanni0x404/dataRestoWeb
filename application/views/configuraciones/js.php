@@ -1070,7 +1070,7 @@
             var $b = $(this);
             if ($('#gzSucursal').is(':visible') && !$('#gzSucursal').val()) { swal('Falta la sucursal', 'Elige la sucursal (local) donde queda este equipo.', 'warning'); return; }
             swal({ title: '¿Usar este equipo para garzones?', type: 'warning', showCancelButton: true, confirmButtonText: 'Sí, usarlo', cancelButtonText: 'Cancelar',
-                text: 'Tu sesión se cierra y este navegador queda mostrando solo la pantalla del PIN de los garzones.\nPara volver al ingreso normal: el botón del engranaje en esa pantalla, con la clave de administrador.' }, function (ok) {
+                text: 'Tu sesión se cierra y este navegador queda mostrando solo la pantalla del PIN de los garzones.\nPara volver al ingreso normal: en esa pantalla mantén presionado 3 segundos el ícono del restaurante y escribe la clave de administrador.' }, function (ok) {
                 if (!ok) return;
                 $b.prop('disabled', true);
                 $.ajax({ url: URL + 'vincularEquipoGarzon', type: 'POST', dataType: 'json', data: { nombre: $('#gzNombre').val(), id_sucursal: $('#gzSucursal').val() || 0 } })
@@ -1086,6 +1086,41 @@
                 $.ajax({ url: URL + 'desactivarEquipoGarzon', type: 'POST', dataType: 'json', data: { id: id } })
                     .done(function () { toastr.success('Equipo desactivado'); cargar(); })
                     .fail(function (x) { setTimeout(function () { swal('No se pudo', msg(x, 'No se pudo desactivar'), 'error'); }, 200); });
+            });
+        });
+    })();
+
+    // ==================== v1.84.0: Sesiones (un usuario en un solo equipo) ====================
+    (function () {
+        if (!document.getElementById('suSesiones')) return;
+        var URL = '<?php echo base_url() ?>index.php/Configuraciones/';
+        function esc(t) { return $('<span>').text(t == null ? '' : String(t)).html(); }
+        function msg(x, def) { return (x && x.responseJSON && x.responseJSON.error) || def; }
+        function pintar(r) {
+            var $l = $('#suSesiones').empty();
+            if (!r.activo) { $l.append('<span class="text-muted">La opción está apagada: no se anotan las sesiones.</span>'); return; }
+            if (!r.sesiones.length) { $l.append('<span class="text-muted">No hay usuarios abiertos ahora.</span>'); return; }
+            $.each(r.sesiones, function (i, s) {
+                $l.append('<div class="gz-equipo"><div><b>' + esc(s.nombre) + '</b>' + (s.este ? ' <span class="label label-success">Este equipo</span>' : '')
+                    + '<small>' + esc(s.equipo || 'Equipo') + (s.ip ? ' · ' + esc(s.ip) : '') + ' · desde ' + esc(s.desde) + ' · última señal ' + esc(s.senal) + '</small></div>'
+                    + (s.este ? '' : '<button type="button" class="btn btn-default btn-sm su-cerrar" data-id="' + s.id_usuario + '" data-nombre="' + esc(s.nombre) + '"><i class="fa fa-sign-out"></i> Cerrar</button>')
+                    + '</div>');
+            });
+        }
+        function cargar() {
+            $.ajax({ url: URL + 'sesionesAbiertas', dataType: 'json', cache: false }).done(pintar).fail(function (x) {
+                $('#suSesiones').html('<span class="text-muted">' + esc(msg(x, 'No se pudieron cargar las sesiones')) + '</span>');
+            });
+        }
+        cargar();
+        $('#suSesiones').on('click', '.su-cerrar', function () {
+            var id = $(this).data('id'), nombre = $(this).data('nombre');
+            swal({ title: '¿Cerrar la sesión de ' + nombre + '?', text: 'El equipo donde está abierto sale con un aviso y lo que no haya guardado se pierde. Después puede entrar en otro equipo.',
+                type: 'warning', showCancelButton: true, confirmButtonText: 'Cerrar sesión', cancelButtonText: 'Cancelar' }, function (ok) {
+                if (!ok) return;
+                $.ajax({ url: URL + 'cerrarSesionUsuario', type: 'POST', dataType: 'json', data: { id_usuario: id } })
+                    .done(function () { toastr.success('Sesión cerrada'); cargar(); })
+                    .fail(function (x) { setTimeout(function () { swal('No se pudo', msg(x, 'No se pudo cerrar la sesión'), 'error'); }, 200); });
             });
         });
     })();

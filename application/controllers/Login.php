@@ -120,6 +120,10 @@ class Login extends CI_Controller
 			. 'button{display:block;width:100%;margin:6px 0;padding:10px;text-align:left;cursor:pointer}'
 			. '.aviso{background:#fff3cd;padding:10px;border-radius:6px}</style></head><body>'
 			. '<h2>Login de desarrollo</h2><p class="aviso">Solo local. Base: <b>' . $h($srv . ' / ' . $bd) . '</b>. Elige un usuario:</p>';
+		// v1.84.0: aviso de Configuraciones > Un usuario en un solo equipo (también aquí, para probarlo en local)
+		$this->load->helper('sesion_unica');
+		$avisoSesion = sesion_unica_aviso_leer();
+		if ($avisoSesion !== '') echo '<p class="aviso" id="avisoSesionUnica" style="background:#f8d7da">' . $h($avisoSesion) . '</p>';
 		foreach ($usuarios as $u) {
 			echo '<form method="post"><input type="hidden" name="token" value="' . $h($token) . '">'
 				. '<input type="hidden" name="id_usuario" value="' . (int)$u->id_usuario . '">'
@@ -486,6 +490,9 @@ class Login extends CI_Controller
 
 	public function logout_ci()
 	{
+		// v1.84.0: con Configuraciones > Un usuario en un solo equipo, el usuario queda libre para entrar en otro equipo
+		$this->load->helper('sesion_unica');
+		sesion_unica_soltar($this);
 		$this->session->unset_userdata('nombre_usuario');
 		$this->session->sess_destroy();
 		redirect(base_url());

@@ -174,6 +174,20 @@
             }, 240000);
             <?php endif; ?>
 
+            // v1.84.0 (pedido del usuario): Configuraciones > Un usuario en un solo equipo. Una señal por minuto mientras la
+            // página está abierta: así el usuario sigue tomado en este equipo (sin señales 5 minutos, queda libre). Si otro
+            // equipo lo tiene o gerencia cerró la sesión, responde 401 y se va al ingreso, que explica por qué.
+            <?php if ($this->session->userdata('is_logued_in') && !$this->session->userdata('modo_garzon') && opcion_config_activa($this, 'una_sesion_usuario_web')): ?>
+            setInterval(function () {
+                if (document.hidden && Date.now() - ultimaActividad() > DURACION) return;
+                var x = new XMLHttpRequest();
+                abrir.call(x, 'GET', <?php echo json_encode(base_url() . 'index.php/Sesion/latido') ?> + '?_=' + Date.now(), true);
+                x.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+                x.addEventListener('loadend', function () { if (x.status === 401) expirar('el usuario está en otro equipo'); });
+                enviar.call(x);
+            }, 60000);
+            <?php endif; ?>
+
             <?php
             // v1.81.3 (pedido del usuario: "que imprima desde la app cuando tenga la caja abierta, no importa si no está en la
             // caja"): en las demás pantallas (la Caja pregunta por su cuenta) se piden cada 3 s las comandas y precuentas de la
