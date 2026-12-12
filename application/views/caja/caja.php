@@ -2254,7 +2254,7 @@
 									<div class="cierre-cifras">
 										<div><small>Fondo inicial</small><b id="cierreFondo">$0</b><em>con el que se abrió</em></div>
 										<div><small>Documentos</small><b id="cierreDocs">0</b><em>emitidos en el turno</em></div>
-										<div><small>Propinas</small><b id="cierrePropinas">$0</b><em>se pagan desde la caja</em></div>
+										<div><small>Propinas</small><b id="cierrePropinas">$0</b><em id="cierrePropinasNota">se pagan desde la caja</em></div>
 									</div>
 									<div id="resumenCierre"></div>
 								</div>
@@ -2270,7 +2270,7 @@
 										<div class="cierre-paso-num">1</div>
 										<div class="cierre-paso-cuerpo">
 											<label for="efectivoContado">Efectivo contado <span class="text-danger" title="Obligatorio">*</span></label>
-											<p class="cierre-nota">Todo el efectivo de la gaveta, con el fondo inicial y después de pagar las propinas.</p>
+											<p class="cierre-nota">Todo el efectivo de la gaveta, con el fondo inicial y después de pagar las propinas<span id="cierrePropinasEfectivo" style="display:none"> en efectivo (las de tarjeta se pagan aparte)</span>.</p>
 											<div class="input-group input-group-lg">
 												<span class="input-group-addon">$</span>
 												<input type="number" min="0" step="1" class="form-control" id="efectivoContado" placeholder="0" inputmode="numeric">

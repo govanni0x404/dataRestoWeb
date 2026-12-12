@@ -2495,7 +2495,7 @@ class Caja extends CI_Controller
 	private function resumenVisible($res)
 	{
 		if ($this->esGerencia() || !is_array($res)) return $res;
-		foreach (array('efectivo_esperado', 'efectivo_ventas', 'propinas_efectivo', 'ventas') as $k) unset($res[$k]);
+		foreach (array('efectivo_esperado', 'efectivo_ventas', 'propinas_efectivo', 'ventas', 'propinas_desde_caja', 'propinas_aparte') as $k) unset($res[$k]);
 		if (!empty($res['por_forma_pago']) && is_array($res['por_forma_pago'])) {
 			foreach ($res['por_forma_pago'] as $i => $f) {
 				if (!empty($f['efectivo'])) { $res['por_forma_pago'][$i]['monto'] = null; $res['por_forma_pago'][$i]['propina'] = null; }

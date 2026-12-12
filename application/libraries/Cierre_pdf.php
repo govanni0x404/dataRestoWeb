@@ -183,7 +183,9 @@ class Cierre_pdf
 		$this->seccion('CUADRE DEL EFECTIVO');
 		$filas = array(array('Fondo inicial', self::plata($r['fondo'])), array('+ Ventas en efectivo', self::plata($r['efectivo_ventas'])));
 		if ($r['propinas_efectivo']) $filas[] = array('+ Propinas pagadas en efectivo', self::plata($r['propinas_efectivo']));
-		if ($r['propinas']) $filas[] = array('- Propinas entregadas a los garzones', self::plata(-$r['propinas']));
+		// v1.85.0: con la opción desmarcada, del efectivo solo salen las propinas en efectivo (las de tarjeta se pagan aparte)
+		$propinasCaja = isset($r['propinas_desde_caja']) ? (int)$r['propinas_desde_caja'] : (int)$r['propinas'];
+		if ($propinasCaja) $filas[] = array('- Propinas entregadas a los garzones' . (!empty($r['propinas_aparte']) ? ' (en efectivo)' : ''), self::plata(-$propinasCaja));
 		if ($r['ingresos']) $filas[] = array('+ Ingresos de dinero', self::plata($r['ingresos']));
 		if ($r['egresos']) $filas[] = array('- Retiros de dinero', self::plata(-$r['egresos']));
 		$filas[] = array('= EFECTIVO ESPERADO EN CAJA', self::plata($r['efectivo_esperado']), 'B');
@@ -196,6 +198,7 @@ class Cierre_pdf
 			if ($efContado !== null) $filas[] = array('= EFECTIVO CONTADO', self::plata($efContado), 'B');
 		}
 		$this->pares($filas);
+		if (!empty($r['propinas_aparte'])) $this->nota('Las propinas pagadas con tarjeta (' . self::plata($r['propinas_aparte']) . ') no salen de la caja: el local las paga aparte.');
 
 		// ---- Ventas por documento ----
 		if (!empty($det['documentos'])) {

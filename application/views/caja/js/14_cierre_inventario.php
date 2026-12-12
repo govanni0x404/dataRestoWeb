@@ -11,6 +11,10 @@
 				$('#cierreFondo').text(fmt(r.fondo));
 				$('#cierreDocs').text(r.cantidad_ventas);
 				$('#cierrePropinas').text(fmt(r.propinas));
+				// v1.85.0: Configuraciones > "Las propinas con tarjeta se pagan en efectivo desde la caja" desmarcada
+				var tarjetaAparte = r.propinas_tarjeta_caja === false;
+				$('#cierrePropinasNota').text(tarjetaAparte ? 'de caja solo las de efectivo' : 'se pagan desde la caja');
+				$('#cierrePropinasEfectivo').toggle(tarjetaAparte);
 				function fila(nombre, valor, opc) {
 					opc = opc || {};
 					var cero = !Number(opc.numero !== undefined ? opc.numero : valor);

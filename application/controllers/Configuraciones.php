@@ -160,6 +160,7 @@ class Configuraciones extends CI_Controller {
             // 18-11-2026: impresion_local_caja y documentos_en_navegador ya no se graban: siempre encendidas (Mcaja::configuracion)
             'delivery_habilitado',    // 18-11-2026: pestaña Delivery en la Caja (migración 20261118100000)
             'usar_propina_web',       // v1.23.0: sin propina en nada (migración 20261120140000)
+            'propinas_tarjeta_desde_caja',   // v1.85.0: las propinas con tarjeta salen del efectivo de la caja (migración 20261218100000)
             'propina_mesas_web',      // v1.23.0: propina al cobrar mesas
             'usar_comision_web',      // v1.24.1: comisión en el precio de los productos (migración 20261120160000)
             'agrupar_productos_web',  // v1.24.8: agrupar productos iguales en la Caja (migración 20261120170000)

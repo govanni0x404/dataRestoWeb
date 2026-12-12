@@ -1289,6 +1289,20 @@ class Mcaja extends CI_Model
 	}
 
 	/** Lo que el sistema espera en la caja, por forma de pago. */
+	/**
+	 * v1.85.0: ¿las propinas con tarjeta salen del efectivo de esta caja? La caja abierta sigue Configuraciones; la cerrada,
+	 * la regla con que se cerró (caja.propinas_tarjeta_desde_caja; vacía en cajas anteriores = sí, como era entonces).
+	 */
+	private function propinasTarjetaDesdeCaja($db, $idCaja, $config)
+	{
+		$cols = $this->columnas($db, array('caja'));
+		if (isset($cols['caja']['propinas_tarjeta_desde_caja'])) {
+			$c = $this->q($db, 'SELECT cerrada, propinas_tarjeta_desde_caja AS regla FROM caja WHERE id_caja = ?', array((int)$idCaja))->row();
+			if ($c && ($c->cerrada === 't' || $c->cerrada === true)) return $c->regla === null || $c->regla === 't' || $c->regla === true;
+		}
+		return !empty($config['propinas_tarjeta_caja']);
+	}
+
 	public function resumenCaja($caja)
 	{
 		$db = $this->conexion();
@@ -1358,6 +1372,8 @@ class Mcaja extends CI_Model
 		}
 
 		$fondo = (int)$caja->fondo_fijo_anterior ?: (int)$caja->fondo_fijo;
+		$tarjetaDesdeCaja = $this->propinasTarjetaDesdeCaja($db, $idCaja, $config);
+		$propinasDesdeCaja = $tarjetaDesdeCaja ? $propinas : min($propinas, $efectivoPropinas);
 		return array(
 			'id_caja' => $idCaja,
 			// Caja de Control de cajas con que se abrió (nombre, lista y bodega), o null
@@ -1382,8 +1398,13 @@ class Mcaja extends CI_Model
 			'creditos' => $creditos,
 			'propinas_efectivo' => $efectivoPropinas,
 			'efectivo_ventas' => $efectivoVentas,
-			// Las propinas (de cualquier forma de pago) se pagan a los garzones en efectivo desde la caja
-			'efectivo_esperado' => $fondo + $efectivoVentas + $efectivoPropinas - $propinas + (int)$m->ingresos - (int)$m->egresos,
+			// Las propinas se pagan a los garzones en efectivo desde la caja. v1.85.0: con Configuraciones > "Las propinas con
+			// tarjeta se pagan en efectivo desde la caja" desmarcada, solo salen las pagadas en efectivo; las de tarjeta
+			// (y otras formas) se pagan aparte y no se descuentan del efectivo
+			'propinas_tarjeta_caja' => $tarjetaDesdeCaja,
+			'propinas_desde_caja' => $propinasDesdeCaja,
+			'propinas_aparte' => $propinas - $propinasDesdeCaja,
+			'efectivo_esperado' => $fondo + $efectivoVentas + $efectivoPropinas - $propinasDesdeCaja + (int)$m->ingresos - (int)$m->egresos,
 			'por_forma_pago' => $porFpago,
 		);
 	}
@@ -3751,7 +3772,8 @@ class Mcaja extends CI_Model
 				if ($f['efectivo']) { $rendido[$f['id_fpago']] = $entregado; break; }
 			}
 		}
-		$suma = $res['ventas'] + $res['ingresos'] - $res['egresos'] + $res['pagos_credito_otros'];
+		// v1.85.0: las propinas que no salen de la caja (tarjeta, con la opción desmarcada) siguen en los comprobantes rendidos
+		$suma = $res['ventas'] + $res['ingresos'] - $res['egresos'] + $res['pagos_credito_otros'] + $res['propinas_aparte'];
 		$diferencia = array_sum($rendido) + ($fondoSiguiente - $fondo) - $suma;
 		// Efectivo cobrado (con propina) y lo que queda tras pagar todas las propinas, como el POS
 		$efectivoVenta = $res['efectivo_ventas'] + $res['propinas_efectivo'];
@@ -3779,6 +3801,7 @@ class Mcaja extends CI_Model
 				'fondo_fijo' => $fondoSiguiente,
 				'monto_entregado' => $entregado,
 				'efectivo_entregado' => $entregado,
+				'propinas_tarjeta_desde_caja' => (bool)$res['propinas_tarjeta_caja'],   // v1.85.0: la regla con que se cerró
 				'ventas' => $res['ventas'],
 				'ventas_local' => $res['ventas'],
 				'total_sistema' => $res['ventas'],
@@ -6999,6 +7022,8 @@ class Mcaja extends CI_Model
 			// v1.79.2 (pedido del usuario: "deja lo de garzones apagado todo"): la mesa "En uso" va con el módulo de garzones
 			// (migración 20261215100000; sin la columna = apagada)
 			'usar_garzones_web' => 'mesas_en_uso',
+			// v1.85.0: propinas con tarjeta pagadas en efectivo desde la caja (migración 20261218100000; sin la columna = sí, como antes)
+			'propinas_tarjeta_desde_caja' => 'propinas_tarjeta_caja',
 		);
 		// Opciones de texto (impresora del cierre, impresora de documentos, papel 58/80)
 		$textos = array(
@@ -7008,7 +7033,8 @@ class Mcaja extends CI_Model
 		);
 		// Si la base no tiene la columna, se mantiene lo que la caja hacía antes de existir la opción
 		$siFalta = array('inventario_cierre', 'llenar_no_efectivo', 'cierre_detallado', 'cierre_ingresos', 'cierre_creditos',
-			'cierre_cortesias', 'cierre_anulaciones', 'retiro_fondo', 'imprimir_documento', 'usar_propina', 'propina_mesas', 'agrupar_productos');
+			'cierre_cortesias', 'cierre_anulaciones', 'retiro_fondo', 'imprimir_documento', 'usar_propina', 'propina_mesas', 'agrupar_productos',
+			'propinas_tarjeta_caja');
 		$config = array_fill_keys(array_values($mapa), 0) + array_fill_keys(array_values($flags), false)
 			+ array_fill_keys(array_values($textos), '');
 		// Compatibilidad con pestañas de Caja anteriores: el bloqueo ahora siempre está activo.
