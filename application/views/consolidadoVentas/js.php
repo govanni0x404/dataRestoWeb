@@ -104,12 +104,14 @@
 	}
 
 	function commaSeparateNumber(val) {
-		if (val > 0) {
-			while (/(\d+)(\d{3})/.test(val.toString())) {
-				val = val.toString().replace(/(\d+)(\d{3})/, '$1' + ',' + '$2');
-			}
-			return val;
-		}
+	    // v1.81.9 (usuario: la nota de crédito salía "$undefined" en el Dashboard): también cero y negativos; antes solo
+	    // los mayores que cero y el resto devolvía undefined
+	    if (val === null || val === undefined || val === '') val = 0;
+	    val = val.toString();
+	    while (/(\d+)(\d{3})/.test(val)) {
+	        val = val.replace(/(\d+)(\d{3})/, '$1' + ',' + '$2');
+	    }
+	    return val;
 	}
 
 	function resumenDetalleConsolidadoVentas(desde, hasta) {

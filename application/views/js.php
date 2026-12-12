@@ -327,12 +327,14 @@
     // });
 
     function commaSeparateNumber(val) {
-        if (val > 0) {
-            while (/(\d+)(\d{3})/.test(val.toString())) {
-                val = val.toString().replace(/(\d+)(\d{3})/, '$1' + ',' + '$2');
-            }
-            return val;
+        // v1.81.9 (usuario: la nota de crédito salía "$undefined" en el Dashboard): también cero y negativos; antes solo
+        // los mayores que cero y el resto devolvía undefined
+        if (val === null || val === undefined || val === '') val = 0;
+        val = val.toString();
+        while (/(\d+)(\d{3})/.test(val)) {
+            val = val.replace(/(\d+)(\d{3})/, '$1' + ',' + '$2');
         }
+        return val;
     }
 
     function empresa() {
@@ -910,7 +912,8 @@
                 } else {
                     //tbl += "<td class='text-right ocultarNetoTdocumento' style= 'height:10px'>$" + commaSeparateNumber(v.neto) + "</td>";
                     //tbl += "<td class='text-right ocultarIvaTdocumento' style= 'height:10px'>$" + commaSeparateNumber(v.iva) + "</td>";
-                    tbl += "<td class='text-center' style= 'height:10px'>$" + commaSeparateNumber(v.total) + "</td>";
+                    // v1.81.9: la nota de crédito resta (total negativo): -$15,980
+                    tbl += "<td class='text-center' style= 'height:10px'>" + (parseInt(v.total) < 0 ? '-$' + commaSeparateNumber(-parseInt(v.total)) : '$' + commaSeparateNumber(v.total)) + "</td>";
                     //totalNeto += parseInt(v.neto);
                     //totalIva += parseInt(v.iva);
                     total += parseInt(v.total);
