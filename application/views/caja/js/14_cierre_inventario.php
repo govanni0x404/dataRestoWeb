@@ -6,32 +6,44 @@
 				var r = resumen;
 				// Cierre ciego: no se muestra nada que permita saber cuánto efectivo debería haber (total de ventas, lo cobrado
 				// en efectivo ni el efectivo esperado). El cajero cuenta y escribe lo que hay; la diferencia se calcula al cerrar.
-				var filas = [
-					['Fondo inicial', r.fondo],
-					['Ventas', r.cantidad_ventas + ' documento' + (r.cantidad_ventas === 1 ? '' : 's'), true],
-					['Devoluciones (' + r.cantidad_devoluciones + ')', -r.devoluciones],
-					['Descuentos otorgados', r.descuentos],
-					['Cortesías', r.cortesias],
-					['Propinas (se pagan a los garzones desde la caja)', r.propinas],
-					['Ventas anuladas', r.anuladas, true],
-					['Pagos de créditos recibidos', r.pagos_credito || 0],
-					['Ingresos de caja' + (r.pagos_credito ? ' (incluye los pagos de crédito en efectivo)' : ''), r.ingresos],
-					['Retiros de caja', -r.egresos]
-				];
-				var html = '';
-				$.each(filas, function (i, f) {
-					html += '<tr><td>' + esc(f[0]) + '</td><td class="caja-num">' + (f[2] ? f[1] : fmt(f[1])) + '</td></tr>';
-				});
-				html += '<tr><th colspan="2">Recaudado por forma de pago</th></tr>';
+				// v1.82.0 (pedido del usuario): diseño más limpio. Arriba las 3 cifras clave; abajo grupos cortos con los ceros en
+				// gris; si un grupo no tuvo nada, una sola línea lo dice.
+				$('#cierreFondo').text(fmt(r.fondo));
+				$('#cierreDocs').text(r.cantidad_ventas);
+				$('#cierrePropinas').text(fmt(r.propinas));
+				function fila(nombre, valor, opc) {
+					opc = opc || {};
+					var cero = !Number(opc.numero !== undefined ? opc.numero : valor);
+					var monto = opc.texto !== undefined ? opc.texto : (opc.resta && !cero ? '-' + fmt(Math.abs(valor)) : fmt(valor));
+					return '<div class="cierre-fila' + (cero ? ' cero' : '') + (opc.resta && !cero ? ' resta' : '') + '"><span>' + esc(nombre)
+						+ (opc.nota ? '<small class="cierre-nota-fila">' + esc(opc.nota) + '</small>' : '') + '</span><b>' + monto + '</b></div>';
+				}
+				function grupo(titulo, filas, vacio) {
+					var hay = $.grep(filas, function (f) { return f.indexOf('cierre-fila cero') < 0; }).length;
+					return '<div class="cierre-grupo"><h5>' + esc(titulo) + '</h5>' + (hay ? filas.join('') : '<div class="cierre-vacio">' + esc(vacio) + '</div>') + '</div>';
+				}
+				var html = grupo('Ajustes a la venta', [
+					fila('Devoluciones' + (r.cantidad_devoluciones ? ' (' + r.cantidad_devoluciones + ')' : ''), r.devoluciones, { resta: true }),
+					fila('Descuentos otorgados', r.descuentos),
+					fila('Cortesías', r.cortesias),
+					fila('Ventas anuladas', r.anuladas, { texto: String(r.anuladas) })
+				], 'Sin devoluciones, descuentos, cortesías ni anulaciones');
+				html += grupo('Entradas y salidas de dinero', [
+					fila('Pagos de créditos recibidos', r.pagos_credito || 0),
+					fila('Ingresos de caja', r.ingresos, { nota: r.pagos_credito ? 'Incluye los pagos de crédito en efectivo' : '' }),
+					fila('Retiros de caja', r.egresos, { resta: true })
+				], 'Sin ingresos, retiros ni pagos de créditos');
+				var formas = [];
 				$.each(r.por_forma_pago, function (i, f) {
-					if (f.efectivo) { html += '<tr><td>' + esc(f.nombre) + '</td><td class="caja-num text-muted">Se cuenta en caja</td></tr>'; return; }
+					if (f.efectivo) { formas.push(fila(f.nombre, 0, { numero: 1, texto: '<span class="cierre-tenue">Se cuenta en caja</span>' })); return; }
 					// 19-11-2026: lo fiado lo pone el sistema (no hay comprobantes que contar)
-					if (f.credito) { html += '<tr><td>' + esc(f.nombre) + ' (a crédito, lo pone el sistema)</td><td class="caja-num">' + fmt(f.monto + f.propina) + '</td></tr>'; return; }
+					if (f.credito) { formas.push(fila(f.nombre, f.monto + f.propina, { numero: 1, nota: 'A crédito, lo pone el sistema' })); return; }
 					// Si Configuraciones no rellena las formas no efectivo, tampoco se muestra su monto: el cajero lo declara abajo
-					if (!f.cortesia && catalogo && catalogo.config.llenar_no_efectivo === false) { html += '<tr><td>' + esc(f.nombre) + '</td><td class="caja-num text-muted">Se declara abajo</td></tr>'; return; }
-					html += '<tr><td>' + esc(f.nombre) + (f.cortesia ? ' (no se rinde)' : '') + '</td><td class="caja-num">' + fmt(f.monto)
-						+ (f.propina ? ' <small class="text-muted">+ ' + fmt(f.propina) + ' propina</small>' : '') + '</td></tr>';
+					if (!f.cortesia && catalogo && catalogo.config.llenar_no_efectivo === false) { formas.push(fila(f.nombre, 0, { numero: 1, texto: '<span class="cierre-tenue">Se declara al lado</span>' })); return; }
+					formas.push(fila(f.nombre, f.monto, { numero: 1, nota: f.cortesia ? 'No se rinde' : '',
+						texto: fmt(f.monto) + (f.propina ? ' <small>+ ' + fmt(f.propina) + ' propina</small>' : '') }));
 				});
+				html += grupo('Recaudado por forma de pago', formas, 'Todavía no hay pagos en este turno');
 				$('#resumenCierre').html(html);
 
 				var $d = $('#declaradoOtros').empty();
@@ -39,9 +51,11 @@
 					if (f.efectivo || f.cortesia || f.credito) return;
 					// Configuraciones > Llenar forma de pago no efectivo: marcada, viene con lo del sistema; si no, el cajero lo escribe
 					var llenar = !catalogo || catalogo.config.llenar_no_efectivo !== false;
-					$d.append('<div class="form-group"><label>' + esc(f.nombre) + ' (vouchers / comprobantes' + (f.propina ? ', con propina' : '') + ')</label>'
-						+ '<input type="number" step="1" class="form-control declarado" data-id="' + f.id_fpago + '" value="' + (llenar ? (f.monto + f.propina) : '') + '" placeholder="Escribe el total de los comprobantes"></div>');
+					$d.append('<div class="cierre-comprobante"><span>' + esc(f.nombre) + (f.propina ? '<small>Con propina</small>' : '') + '</span>'
+						+ '<div class="input-group"><span class="input-group-addon">$</span><input type="number" step="1" class="form-control declarado" data-id="' + f.id_fpago
+						+ '" value="' + (llenar ? (f.monto + f.propina) : '') + '" placeholder="0" inputmode="numeric" aria-label="' + esc(f.nombre) + '"></div></div>');
 				});
+				$('#pasoComprobantes').prop('hidden', !$d.children().length);
 				$('#efectivoContado').val('');   // lo escribe el cajero (cierre ciego)
 				calcularDiferencia();
 				setTimeout(function () { $('#efectivoContado').focus(); }, 200);
@@ -122,9 +136,7 @@
 				$b.prop('disabled', false);
 			}, function () { $b.prop('disabled', false); });
 		});
-		$('#btnInformeX').on('click', function () {
-			if (resumen) imprimirCierre(resumen.id_caja);
-		});
+		// v1.82.0 (pedido del usuario): se quitó el botón "Informe X" del cierre; el comprobante de cierre se imprime al cerrar
 		$('#tabCierre').on('input', 'input', calcularDiferencia);
 
 		// ---------------- inventario de insumos al cierre ----------------

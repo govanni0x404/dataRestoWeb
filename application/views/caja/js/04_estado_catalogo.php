@@ -18,8 +18,6 @@
 				$('#panelApertura').hide();
 				$('#panelCaja').show();
 				cargarPagoElectronico();   // 19-11-2026: máquina POS de la caja y cobros sin terminar
-				// Cierre ciego: el informe X de la caja abierta (muestra el efectivo en caja) es solo para gerencia
-				$('#btnInformeX').toggle(!resumen.cierre_ciego);
 				cargarMesas();
 				ajustarAltoVenta();
 				var cc = resumen.caja_control;

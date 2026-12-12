@@ -487,28 +487,51 @@
 	#tablaMovimientos tbody td.caja-num:nth-child(3) { color: var(--t-enlace, var(--t-primario, #B4432E)); }
 	#tablaMovimientos tbody td.caja-num:nth-child(4) { color: var(--t-peligro, #C9372C); }
 
-	/* Pestaña Cierre */
-	.cierre-tabla { margin: 0; }
-	.cierre-tabla td { padding: 9px 4px !important; color: var(--t-texto, #3A2A22); border-top-color: var(--t-borde-suave, #F0E8DD) !important; }
-	.cierre-tabla td:last-child { text-align: right; white-space: nowrap; font-weight: 700; color: var(--t-texto-fuerte, #2A1D17); }
-	.cierre-tabla tr:first-child td { border-top: 0; }
-	.cierre-tabla th[colspan] { padding: 16px 4px 6px !important; font-size: 12px; color: var(--t-texto-suave, #7A6A5E); text-transform: uppercase; letter-spacing: .3px; font-weight: 700;
-		background: none !important; border-top: 0 !important; border-bottom: 1px solid var(--t-borde-suave, #F0E8DD) !important; }
-	.cierre-tabla tr.info td { background: var(--t-primario-suave, #FBEEE8) !important; border-top: 1px solid var(--t-primario-borde, #EFD2C6) !important; color: var(--t-texto, #3A2A22); font-size: 15px; }
-	.cierre-tabla tr.info td:last-child b { color: var(--t-enlace, var(--t-primario, #B4432E)); font-size: 18px; }
-	.cierre-tabla tr.info td:first-child { border-radius: 8px 0 0 8px; padding-left: 12px !important; }
-	.cierre-tabla tr.info td:last-child { border-radius: 0 8px 8px 0; padding-right: 12px !important; }
-	.caja-cierre-form .form-control-static { padding-top: 4px; }
-	.caja-cierre-form #declaradoOtros { border-top: 1px dashed var(--t-borde, #EADFD2); padding-top: 12px; margin-bottom: 4px; }
-	.caja-cierre-form #declaradoOtros:empty { display: none; }
+	/* Pestaña Cierre. v1.82.0 (pedido del usuario: "más claro, lindo y limpio"): cifras clave arriba, grupos cortos, los ceros
+	   en gris para que resalte lo que tiene movimiento, y a la derecha los pasos para contar y cerrar. */
+	.cierre-cifras { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 18px; }
+	.cierre-cifras > div { background: var(--t-fondo-alt, #FBF8F3); border: 1px solid var(--t-borde, #EADFD2); border-radius: 12px; padding: 12px 14px; min-width: 0; }
+	.cierre-cifras small { display: block; font-size: 11px; font-weight: 700; color: var(--t-texto-suave, #7A6A5E); text-transform: uppercase; letter-spacing: .3px; }
+	.cierre-cifras b { display: block; margin-top: 2px; font-size: 22px; font-weight: 800; color: var(--t-texto-fuerte, #2A1D17); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.cierre-cifras em { display: block; font-style: normal; font-size: 11px; color: var(--t-texto-tenue, #A89A8C); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.cierre-grupo + .cierre-grupo { margin-top: 16px; }
+	.cierre-grupo h5 { margin: 0 0 4px; font-size: 12px; font-weight: 700; color: var(--t-texto-suave, #7A6A5E); text-transform: uppercase; letter-spacing: .3px; }
+	.cierre-fila { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 2px; border-bottom: 1px solid var(--t-borde-suave, #F0E8DD); font-size: 14px; color: var(--t-texto, #3A2A22); }
+	.cierre-fila:last-child { border-bottom: 0; }
+	.cierre-fila > b { white-space: nowrap; font-weight: 700; color: var(--t-texto-fuerte, #2A1D17); }
+	.cierre-fila > b small { font-weight: 600; color: var(--t-texto-tenue, #A89A8C); }
+	.cierre-fila.cero, .cierre-fila.cero > b { color: var(--t-texto-tenue, #A89A8C); font-weight: 400; }
+	.cierre-fila.resta > b { color: var(--t-peligro, #C9372C); }
+	.cierre-fila .cierre-nota-fila { display: block; font-size: 11px; color: var(--t-texto-tenue, #A89A8C); }
+	.cierre-fila .cierre-tenue { font-weight: 600; color: var(--t-texto-tenue, #A89A8C); }
+	.cierre-vacio { padding: 8px 2px; font-size: 13px; color: var(--t-texto-tenue, #A89A8C); }
+	.caja-cierre-form .cierre-paso { display: flex; gap: 12px; padding-bottom: 16px; margin-bottom: 16px; border-bottom: 1px dashed var(--t-borde, #EADFD2); }
+	.caja-cierre-form .cierre-paso-num { flex: 0 0 28px; height: 28px; border-radius: 50%; background: var(--t-primario, #558B2F); color: #fff; font-weight: 800; font-size: 14px;
+		display: flex; align-items: center; justify-content: center; margin-top: 1px; }
+	.caja-cierre-form .cierre-paso-cuerpo { flex: 1; min-width: 0; }
+	.caja-cierre-form .cierre-paso-cuerpo > label { display: block; margin: 0; font-size: 15px; text-transform: none; letter-spacing: 0; color: var(--t-texto-fuerte, #2A1D17); }
+	.caja-cierre-form .cierre-nota { margin: 2px 0 10px; font-size: 12px; color: var(--t-texto-suave, #7A6A5E); }
+	.caja-cierre-form #efectivoContado { text-align: right; font-size: 24px; font-weight: 800; }
+	.caja-cierre-form .cierre-comprobante { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+	.caja-cierre-form .cierre-comprobante + .cierre-comprobante { margin-top: 8px; }
+	.caja-cierre-form .cierre-comprobante > span { font-weight: 600; color: var(--t-texto, #3A2A22); min-width: 0; }
+	.caja-cierre-form .cierre-comprobante > span small { display: block; font-weight: 400; font-size: 11px; color: var(--t-texto-tenue, #A89A8C); }
+	.caja-cierre-form .cierre-comprobante .input-group { width: 190px; flex: 0 0 190px; }
 	.caja-cierre-form .declarado { text-align: right; font-weight: 700; }
-	.cierre-kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0 16px; }
-	.cierre-kpis > div { background: var(--t-fondo-alt, #FBF8F3); border: 1px solid var(--t-borde, #EADFD2); border-radius: 10px; padding: 10px 12px; min-width: 0; }
-	.cierre-kpis small { display: block; font-size: 11px; font-weight: 700; color: var(--t-texto-suave, #7A6A5E); text-transform: uppercase; letter-spacing: .3px; }
-	.cierre-kpis b, .cierre-kpis span#lblDiferencia { display: block; font-size: 20px; font-weight: 800; color: var(--t-texto-fuerte, #2A1D17); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-	.cierre-kpis .cierre-diferencia { background: var(--t-superficie, #fff); border-width: 2px; }
-	.cierre-kpis.cierre-ciego { grid-template-columns: 1fr; }
-	.cierre-ayuda { font-size: 12px; color: var(--t-texto-tenue, #A89A8C); text-align: center; margin: 8px 0 0; }
+	.cierre-total { display: flex; justify-content: space-between; align-items: center; background: var(--t-fondo-alt, #FBF8F3); border: 1px solid var(--t-borde, #EADFD2);
+		border-radius: 12px; padding: 12px 16px; margin-bottom: 14px; }
+	.cierre-total span { font-size: 12px; font-weight: 700; color: var(--t-texto-suave, #7A6A5E); text-transform: uppercase; letter-spacing: .3px; }
+	.cierre-total b { font-size: 26px; font-weight: 800; color: var(--t-texto-fuerte, #2A1D17); }
+	.cierre-ayuda { font-size: 12px; color: var(--t-texto-tenue, #A89A8C); text-align: center; margin: 10px 0 0; }
+	@media (max-width: 480px) {
+		.cierre-cifras { gap: 6px; }
+		.cierre-cifras > div { padding: 9px 10px; }
+		.cierre-cifras small { font-size: 10px; letter-spacing: 0; }
+		.cierre-cifras b { font-size: 17px; }
+		.cierre-cifras em { display: none; }
+		.caja-cierre-form .cierre-comprobante { flex-wrap: wrap; }
+		.caja-cierre-form .cierre-comprobante .input-group { width: 100%; flex-basis: 100%; }
+	}
 
 	/* Totales con filas (devolución) */
 	.caja-totales { background: var(--t-fondo-alt, #FBF8F3); border: 1px solid var(--t-borde, #EADFD2); border-radius: 10px; padding: 8px 14px; margin-top: 10px; }
@@ -2226,37 +2249,46 @@
 							<div class="panel panel-success lobidisable">
 								<div class="panel-heading">
 									<div class="panel-title"><h4><i class="pe-7s-graph1"></i>Resumen del sistema<small class="caja-tab-ayuda">Lo que registró el sistema en este turno</small></h4></div>
-									<button class="btn btn-default btn-sm caja-btn-titulo" id="btnInformeX" title="Imprimir el resumen del turno sin cerrar la caja">
-										<i class="fa fa-print"></i> Informe X
-									</button>
 								</div>
 								<div class="panel-body">
-									<table class="table table-condensed cierre-tabla">
-										<tbody id="resumenCierre"></tbody>
-									</table>
+									<div class="cierre-cifras">
+										<div><small>Fondo inicial</small><b id="cierreFondo">$0</b><em>con el que se abrió</em></div>
+										<div><small>Documentos</small><b id="cierreDocs">0</b><em>emitidos en el turno</em></div>
+										<div><small>Propinas</small><b id="cierrePropinas">$0</b><em>se pagan desde la caja</em></div>
+									</div>
+									<div id="resumenCierre"></div>
 								</div>
 							</div>
 						</div>
 						<div class="col-md-6">
 							<div class="panel panel-success lobidisable">
 								<div class="panel-heading">
-									<div class="panel-title"><h4><i class="pe-7s-calculator"></i>Lo que hay en caja<small class="caja-tab-ayuda">Cuenta el dinero y los comprobantes antes de cerrar</small></h4></div>
+									<div class="panel-title"><h4><i class="pe-7s-calculator"></i>Lo que hay en caja<small class="caja-tab-ayuda">Cuenta el dinero y los comprobantes, y cierra</small></h4></div>
 								</div>
 								<div class="panel-body caja-cierre-form">
-									<div class="form-group">
-										<label for="efectivoContado">Efectivo contado * (incluye el fondo inicial, ya pagadas las propinas)</label>
-										<div class="input-group">
-											<span class="input-group-addon">$</span>
-											<input type="number" min="0" step="1" class="form-control input-lg" id="efectivoContado" placeholder="Cuenta el efectivo y escribe el total">
+									<div class="cierre-paso">
+										<div class="cierre-paso-num">1</div>
+										<div class="cierre-paso-cuerpo">
+											<label for="efectivoContado">Efectivo contado <span class="text-danger" title="Obligatorio">*</span></label>
+											<p class="cierre-nota">Todo el efectivo de la gaveta, con el fondo inicial y después de pagar las propinas.</p>
+											<div class="input-group input-group-lg">
+												<span class="input-group-addon">$</span>
+												<input type="number" min="0" step="1" class="form-control" id="efectivoContado" placeholder="0" inputmode="numeric">
+											</div>
 										</div>
-										<p class="help-block">Cierre ciego: el sistema no muestra cuánto efectivo debería haber. La diferencia queda registrada al cerrar.</p>
 									</div>
-									<div id="declaradoOtros"></div>
-									<div class="cierre-kpis cierre-ciego">
-										<div><small>Total declarado</small><b id="lblDeclarado">$0</b></div>
+									<div class="cierre-paso" id="pasoComprobantes" hidden>
+										<div class="cierre-paso-num">2</div>
+										<div class="cierre-paso-cuerpo">
+											<label>Comprobantes</label>
+											<p class="cierre-nota">Suma los vouchers de cada forma de pago y revisa el total.</p>
+											<div id="declaradoOtros"></div>
+										</div>
 									</div>
+									<div class="cierre-total"><span>Total declarado</span><b id="lblDeclarado">$0</b></div>
 									<button class="btn btn-danger btn-lg btn-block" id="btnCerrarCaja"><i class="fa fa-lock"></i> Cerrar caja</button>
-									<p class="cierre-ayuda">Después de cerrar no se pueden registrar más ventas en esta caja.</p>
+									<p class="cierre-ayuda"><i class="fa fa-eye-slash"></i> Cierre ciego: no se muestra cuánto efectivo debería haber; la diferencia queda registrada al cerrar.
+										Después de cerrar no se pueden registrar más ventas en esta caja.</p>
 								</div>
 							</div>
 						</div>
