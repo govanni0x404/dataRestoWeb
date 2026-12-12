@@ -123,6 +123,11 @@ if (!empty($partes) && $descuento > 0) {
 						<td><?php echo $parte === $i + 1 ? '&gt; ' : ''; ?>Parte <?php echo $i + 1 + $inicio; ?></td>
 						<td class="r"><?php echo $m($monto); ?></td>
 					</tr>
+					<?php if ($propina) : /* v1.81.8 (pedido del usuario): cada parte con su propina, como la cobra la Caja (monto de la parte x %) */
+						$propinaParte = (int)round($monto * $por_propina / 100); ?>
+						<tr class="det"><td>Propina sugerida</td><td class="r"><?php echo $m($propinaParte); ?></td></tr>
+						<tr class="det<?php echo $parte === $i + 1 ? ' b' : ''; ?>"><td>Total con propina</td><td class="r"><?php echo $m($monto + $propinaParte); ?></td></tr>
+					<?php endif; ?>
 				<?php endforeach; ?>
 			</table>
 		<?php endif; ?>

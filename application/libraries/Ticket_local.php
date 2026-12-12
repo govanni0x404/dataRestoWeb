@@ -265,6 +265,14 @@ class Ticket_local
 				if ($marca) $this->op('fontbold', true);
 				$this->fila(($marca ? '> ' : '') . 'Parte ' . ($i + 1 + $inicio), $m($mp), $W);
 				if ($marca) $this->op('fontbold', false);
+				// v1.81.8 (pedido del usuario): cada parte con su propina, como la cobra la Caja (monto de la parte x %)
+				if ($propina) {
+					$pp = (int)round($mp * $porPropina / 100);
+					$this->fila('   Propina sugerida', $m($pp), $W);
+					if ($marca) $this->op('fontbold', true);
+					$this->fila('   Total con propina', $m($mp + $pp), $W);
+					if ($marca) $this->op('fontbold', false);
+				}
 			}
 		}
 		$this->op('feed', 1);
