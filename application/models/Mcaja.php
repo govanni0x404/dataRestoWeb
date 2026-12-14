@@ -4709,11 +4709,14 @@ class Mcaja extends CI_Model
 				$idBodega = (int)$idBodega ?: $idBodegaVenta;
 				if (!isset($recetas[$idReceta])) $recetas[$idReceta] = $this->consumoInsumos($db, $idReceta, 1);
 				foreach ($recetas[$idReceta] as $insumo) {
-					if ($insumo->cantidad === null) {
-						throw new Exception('Revisa las unidades y el rendimiento de la receta de ' . $linea['nombre'], 409);
+					// v1.94.0: ahora es siempre así, y la comanda no se puede trabar por una receta incompleta. Al cobrar, una receta
+					// sin unidades o sin bodega tampoco descontaba nada: se omite igual que allí y queda en el registro.
+					if ($insumo->cantidad === null || $idBodega <= 0) {
+						log_message('error', 'Stock al enviar la comanda: no se descuenta ' . $insumo->nombre_insumo . ' de ' . $linea['nombre']
+							. ($insumo->cantidad === null ? ' (revisa las unidades y el rendimiento de la receta)' : ' (sin bodega asignada)'));
+						continue;
 					}
 					if ((float)$insumo->cantidad === 0.0) continue;
-					if ($idBodega <= 0) throw new Exception('Asigna una bodega para descontar los insumos de ' . $linea['nombre'], 409);
 					$consumo[] = array('bodega' => $idBodega, 'insumo' => (int)$insumo->id_insumo,
 						'por_unidad' => (float)$insumo->cantidad, 'nombre' => $insumo->nombre_insumo);
 				}
@@ -6103,8 +6106,10 @@ class Mcaja extends CI_Model
 		if ($this->modoCaja($db) === 'directa') throw new Exception('Este local usa la Caja en modo venta directa: las mesas están desactivadas (Configuraciones)', 409);
 		$config = $this->configuracion($db);
 		$cols = $this->columnas($db, array('cotizacion', 'detalle_cotizacion', 'detalle_venta', 'producto'));
-		// v1.52.0: Configuraciones > Inventario. Sin marcar, la línea queda sin consumo y los insumos salen al cobrar.
-		$stockAlEnviar = !empty($config['stock_al_enviar_comanda']);
+		// v1.94.0 (pedido del usuario: "que no sea una opción, que sea así"): en las mesas los insumos salen SIEMPRE al
+		// enviar la comanda (antes, Configuraciones > Inventario, v1.52.0). La venta directa sigue descontando al pagar.
+		// Sin la migración 20261130100000 (columnas stock_comanda_web), salen al cobrar, como antes.
+		$stockAlEnviar = isset($cols['detalle_cotizacion']['stock_comanda_web'], $cols['detalle_venta']['stock_comanda_web']);
 		// 05-12-2026 (multisucursal, decisión 2): lo que se descuenta AL PEDIR sale de la sucursal de quien pide (su sucursal
 		// de trabajo), no de la bodega de una caja; lo que se descuenta AL PAGAR sigue la configuración de la caja que cobra.
 		// Con una sola sucursal, como antes.
@@ -6115,9 +6120,6 @@ class Mcaja extends CI_Model
 				$config['id_sucursal_venta'] = $sucPide;
 				$config['id_bodega_venta_sucursal'] = sucursal_config($db, $sucPide)['id_bodega_venta'];
 			}
-		}
-		if ($stockAlEnviar && !isset($cols['detalle_cotizacion']['stock_comanda_web'], $cols['detalle_venta']['stock_comanda_web'])) {
-			throw new Exception('El descuento de insumos está pendiente de actualizar. Vuelve a iniciar sesión e intenta otra vez.', 503);
 		}
 		$idLprecio = !empty($p['id_lprecio']) ? (int)$p['id_lprecio'] : $config['id_lprecio_publico'];
 		$actual = $this->cotizacionDeMesa($db, $idMesa);
@@ -6988,8 +6990,7 @@ class Mcaja extends CI_Model
 			// v1.35.0: agregados extra con costo y categorías de agregados (migración 20261124140000; sin la columna = apagada)
 			'agregados_extra_web' => 'agregados_extra',
 			'agregados_categorias_web' => 'agregados_categorias',
-			// v1.52.0: insumos al enviar la comanda de la mesa (migración 20261130100000; sin la columna = al cobrar)
-			'stock_al_enviar_comanda_web' => 'stock_al_enviar_comanda',
+			// v1.94.0: stock_al_enviar_comanda_web ya no se lee: en las mesas los insumos salen siempre al enviar la comanda
 			// v1.60.0: comandas en texto con letra dibujada (migración 20261202120000; sin la columna = la comanda de texto de siempre)
 			'comanda_dibujada_web' => 'comanda_dibujada',
 			'imprimir_numero_atencion_web' => 'imprimir_numero_atencion',

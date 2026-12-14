@@ -168,7 +168,7 @@ class Configuraciones extends CI_Controller {
             'usar_reservas_web',      // v1.29.0: reservas de mesas
             'usar_integraciones_web', // v1.65.0: menú del tótem (Herramientas > Integraciones) (migración 20261205140000)
             'usar_monitor_cocina_web',  // v1.65.0: monitor de cocina (KDS) y la pestaña Comandas a cocina
-            'stock_al_enviar_comanda_web',  // v1.52.0: insumos al enviar la comanda o al cobrar (migración 20261130100000)
+            // v1.94.0: 'stock_al_enviar_comanda_web' ya no es opción (en las mesas, siempre al enviar la comanda)
             'cierre_sin_dte_pendiente_web',   // v1.61.0: no cerrar con documentos pendientes de envío al SII (migración 20261202150000)
             'produccion_sin_stock_web',  // v1.37.9: producir aunque no alcance el stock (migración 20261125100000)
             'promos_sushi_web',       // v1.36.0: botón Promos Sushi en la Carta (migración 20261124160000)
