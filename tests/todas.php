@@ -42,6 +42,7 @@ if ($copia) {
 	$pruebas['venta_directa_pedido_test.php'] = array($base, 'COPIA');   // v1.59.0: la venta directa deja su pedido (cotización) como una mesa (revisa la base con PRUEBA_PSQL)
 	$pruebas['comanda_dibujada_test.php'] = array($base, 'COPIA');   // v1.60.0: comandas en texto con letra dibujada (servicio de impresión 3.0)
 	$pruebas['cierre_mesas_test.php'] = array($base, 'COPIA');   // v1.57.0: no cerrar la caja con mesas abiertas (revisa la base con PRUEBA_PSQL)
+	$pruebas['mayusculas_test.php'] = array($base, 'COPIA');   // v1.89.0: los mantenedores guardan en mayúsculas, menos correos, claves y códigos (PRUEBA_PSQL)
 	$pruebas['mesas_sin_recinto_test.php'] = array($base, 'COPIA');   // v1.61.2: mesas sin recinto no salen en la Caja (salvo con pedido)
 	$pruebas['mesa_bloqueada_test.php'] = array($base, 'COPIA');   // v1.71.1: mesa bloqueada con pedido: Liberar quita el bloqueo y conserva el pedido
 	$pruebas['menu_id_menu_test.php'] = array($base, 'COPIA');   // v1.61.8: id_menu del menú como el POS (línea principal) y migración

@@ -340,6 +340,41 @@
             };
         })();
     </script>
+    <?php
+    // v1.89.0 (pedido del usuario: "que todo se muestre, se guarde y edite en mayúsculas" en los mantenedores). Lo que se
+    // escribe se ve en mayúsculas al tiro; la base también lo guarda así (trigger trg_mayusculas_web, migración
+    // 20261219100000), venga de donde venga. Quedan como se escriben: correos, claves, PIN, direcciones web, rutas,
+    // servidores, impresoras, códigos de barra, teléfonos y buscadores. Un campo puntual se excluye con data-mayus="no".
+    $__mantenedores = array('productos', 'insumos', 'insumosproduccion', 'subrecetas', 'recetas', 'familias', 'subfamilias',
+        'familiasinsumos', 'familiasreceta', 'cliente', 'listadodeclientes', 'proveedor', 'bodegas', 'umedida', 'listadeprecios',
+        'mesas', 'mesasporrecinto', 'recintos', 'tipomesa', 'usuario', 'usuarios', 'garzones', 'formasdepago',
+        'documentostributarios', 'impuestos', 'turnos', 'comuna', 'provincias', 'centrocosto', 'canaldeventa',
+        'destinodeimpresion', 'agregados', 'categoriasagregados', 'controlcaja');
+    if (in_array(strtolower((string)$this->router->fetch_class()), $__mantenedores, true)) : ?>
+    <script>
+        (function () {
+            var fuera = /mail|correo|clave|pass|pin|url|ruta|host|servidor|smtp|impresora|token|barra|codigo|cod_?interno|telefono|fono|celular|terminal|puerto|(^|_)ip($|_)|buscar|search|filtro/i;
+            function aplica(el) {
+                if (!el || el.readOnly || el.disabled) return false;
+                var tag = el.tagName;
+                if (tag === 'TEXTAREA') { /* sí */ }
+                else if (tag !== 'INPUT' || ['text', ''].indexOf((el.getAttribute('type') || '').toLowerCase()) < 0) return false;
+                if (el.getAttribute('data-mayus') === 'no' || el.classList.contains('select2-search__field')) return false;
+                if (el.closest && el.closest('.dataTables_filter, [data-mayus="no"]')) return false;
+                return !fuera.test([el.name, el.id, el.getAttribute('placeholder'), el.getAttribute('data-campo'), el.getAttribute('aria-label'), el.getAttribute('autocomplete')].join(' '));
+            }
+            document.addEventListener('input', function (e) {
+                var el = e.target;
+                if (e.isComposing || !aplica(el)) return;
+                var v = el.value, u = v.toLocaleUpperCase('es-CL');
+                if (v === u) return;
+                var a = el.selectionStart, b = el.selectionEnd;
+                el.value = u;
+                try { el.setSelectionRange(a, b); } catch (x) { /* algunos tipos no tienen cursor */ }
+            }, true);
+        })();
+    </script>
+    <?php endif; ?>
     <!-- The above 3 meta tags *must* come first in the head; any other head content must come *after* these tags -->
     <title>DataRestoWeb</title>
 
