@@ -7,8 +7,9 @@
  *   id_producto: uno con receta y destino de impresión (por defecto 44); id_proveedor: para probar compras (sin él se saltan);
  *   stock_al_pedir: la base tiene marcado "descontar al enviar la comanda" y la caja de S2 una bodega (prueba la decisión 2)
  *
- * La base de prueba necesita DOS sucursales vigentes de la intranet en empresa_sucursal (las trae la intranet; en una copia
- * se agregan con tests/multisucursal_datos.sql) y una caja de Control de cajas vigente en cada una. Con una sola sucursal
+ * La base de prueba necesita DOS sucursales vigentes de la intranet en empresa_sucursal (las trae la intranet) y una caja de
+ * Control de cajas vigente en cada una, además de mesas, cajeros, un insumo y un producto con receta: en una copia todo eso
+ * se carga con tests/multisucursal_datos.sql (ahí están los comandos para armar la copia y correr esta prueba). Con una sola sucursal
  * la prueba revisa que todo siga como antes (sin pestaña ni filtros) y termina.
  */
 require __DIR__ . '/lib_pruebas.php';
@@ -85,6 +86,8 @@ foreach (array(array($R1, $S1), array($R2, 0), array($R3, $S2)) as $par) {
 list($c, , $b) = post('recintoSucursal', array('id_recinto' => $R1, 'id_sucursal' => 999999));
 revisar('un recinto a una sucursal ajena se rechaza', $c === 400, "$c $b");
 
+// v1.95.1: gerencia trabaja con su caja abierta en S1 (si no la tiene, se abre aquí)
+revisar('gerencia tiene su caja abierta en S1', abrirCajaEn($S1));
 list($sec1, $mesas1, $c, $b) = sectores();
 revisar('gerencia (caja en S1): ve S1 y los sin sucursal', $c === 200 && in_array($R1, $sec1) && in_array($R2, $sec1) && !in_array($R3, $sec1), "$c " . json_encode($sec1));
 
