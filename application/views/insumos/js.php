@@ -256,6 +256,7 @@ function listarInsumos() {
             $("#stockMinimo").val(Number(rowData[0].stock_minimo_web) || 0);   // v1.27.0
             $("#obsInsumo").val(rowData[0].observaciones);
             tabsInsumos();
+            $('#modalInsumo').removeClass('ins-nuevo');   // v1.87.0: editar muestra stock, producción y recetas del insumo
             $("#tabReceta").show();
             $("#tabProd").show();
             $("#tabStocks").show();

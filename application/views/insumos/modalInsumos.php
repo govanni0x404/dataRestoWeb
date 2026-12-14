@@ -3,6 +3,10 @@
 	/* v1.34.0: equivalencia de las unidades del insumo */
 	.ins-equiv { margin: 2px 0 6px; padding: 8px 12px; border-radius: 8px; background: var(--t-primario-suave, #E8F5EC); color: var(--t-texto, #1F2937); font-size: 13px; }
 	.ins-equiv i { margin-right: 4px; color: var(--t-enlace, var(--t-primario, #15803D)); }
+	/* v1.87.0: al crear, las mismas pestañas que al editar; lo que necesita un insumo ya grabado se ve después de grabar */
+	#modalInsumo .ins-aviso-nuevo { display: none; margin: 10px 15px; padding: 10px 12px; border-radius: 8px; background: var(--t-fondo-alt, #F4F6F8); color: var(--t-texto-suave, #555); font-size: 13px; }
+	#modalInsumo.ins-nuevo .ins-aviso-nuevo { display: block; }
+	#modalInsumo.ins-nuevo .ins-solo-existente { display: none !important; }
 	.ins-equiv.aviso { background: var(--t-aviso-fondo, #FFF7E6); color: var(--t-oscuro-aviso, #7A5410); }
 	.ins-equiv.aviso i { color: var(--t-oscuro-aviso, #B7791F); }
 	/* Formularios en modales (.t-form): filas flexibles en vez de floats + <br>, etiquetas claras y móvil a una columna */
@@ -201,7 +205,8 @@
 										</div>
 									</div>
 								</fieldset>
-								<fieldset>
+								<p class="ins-aviso-nuevo"><i class="fa fa-info-circle"></i> El stock por bodega aparece después de grabar el insumo (entra con las compras o los ajustes de stock).</p>
+								<fieldset class="ins-solo-existente">
 									<div class="table-responsive" style="margin-top:10px; padding:5px;">
 										<table id="tableStockInsumo" class="display responsive" style="width: 100%">
 											<thead>
@@ -245,12 +250,13 @@
 									</div>
 									<div class="col-md-4"></div>
 									<div class="col-md-4">
-										<button type="button" class="btn btn-primary" id="btnHistoricoCompras">HISTORICO DE COMPRAS</button>
+										<button type="button" class="btn btn-primary ins-solo-existente" id="btnHistoricoCompras">HISTORICO DE COMPRAS</button>
 									</div>
 								</fieldset>
 							</div>
 							<div class="tab-pane fade" id="tabProduccion">
-								<fieldset>
+								<p class="ins-aviso-nuevo"><i class="fa fa-info-circle"></i> Graba el insumo primero. Después, al abrirlo de nuevo, aquí se crea su receta de producción y se producen.</p>
+								<fieldset class="ins-solo-existente">
 									<div class="col-md-9">
 										<label class="t-card-titulo" style="display:inline-block; border:0; margin-bottom:0;">Receta de producción</label>
 										<button type="button" class="btn btn-sm" 
@@ -266,7 +272,7 @@
 										</button>
 									</div>
 								</fieldset>
-								<fieldset>
+								<fieldset class="ins-solo-existente">
 									<div class="col-md-6">
 										<select style="width:100%;" id="cboMedReceta" nombre="cboMedReceta" class="form-control input-sm" requerido="si">
 											<option value="">--Seleccione--</option>
@@ -278,7 +284,7 @@
 										</button>
 									</div>
 								</fieldset>
-								<fieldset>
+								<fieldset class="ins-solo-existente">
 									<ul id="myTab2" class="nav nav-tabs title font">
 										<li id="tabUmStockInsumosRecetas" class="active">
 											<a href="#tabUmMedidaReceta" data-toggle="tab" id="tab8" class="text color1">VER INSUMOS</a>
@@ -322,12 +328,13 @@
 							</div>
 
 							<div class="tab-pane fade" id="tabRecetas">
-								<fieldset>
+								<p class="ins-aviso-nuevo"><i class="fa fa-info-circle"></i> Aquí se listan las recetas que usan este insumo. Un insumo nuevo todavía no está en ninguna.</p>
+								<fieldset class="ins-solo-existente">
 									<div class="col-md-12">
 										<label class="t-card-titulo">Listado de recetas que contienen este insumo</label>
 									</div>
 								</fieldset>
-								<fieldset>
+								<fieldset class="ins-solo-existente">
 									<div class="table-responsive" style="margin-top:10px; padding:5px;">
 										<table id="tableRecetasInsumo" class="display responsive" style="width: 100%">
 											<thead>
@@ -445,9 +452,12 @@
 		$("#obsInsumo").val("");
 		$("#cboMedReceta").val(0);
 		$('#ckInvCierre').prop('checked', false);   // v1.86.0: un insumo nuevo parte sin "Inventario al cierre de turno"
-		$("#tabReceta").hide();
-		$("#tabProd").hide();
-		$("#tabStocks").hide();
+		// v1.87.0 (pedido del usuario): al crear salen las mismas pestañas que al editar. Stock trae la casilla de
+		// inventario al cierre de turno; lo que depende de un insumo ya grabado (stock, producción, recetas) avisa
+		$("#tabReceta").show();
+		$("#tabProd").show();
+		$("#tabStocks").show();
+		$('#modalInsumo').addClass('ins-nuevo');
 		llenarGrupoInsumos();
 		llenarImpto();
 		llenarUnMedida();
