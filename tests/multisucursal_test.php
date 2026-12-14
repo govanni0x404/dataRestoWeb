@@ -39,7 +39,9 @@ list($c, $b) = pedir(BASE . '/SucursalTrabajo/elegir', array('id_sucursal' => 12
 revisar('una sucursal ajena se rechaza', $c === 400, "$c $b");
 list($c, $html) = pedir(BASE . '/Configuraciones');
 revisar('pestaña Sucursales visible', $c === 200 && strpos($html, "openTab(event, 'sucursales')") !== false);
-revisar('menú con la ventana de sucursal de trabajo', strpos($html, 'id="modalSucursalTrabajo"') !== false);   // v1.70.5: antes una lista (restoSucursalTrabajo)
+// v1.95.0: la sucursal se elige en la ventana Cambiar empresa (lista Sucursal); ya no hay opción Sucursal en el menú
+revisar('menú con la ventana de empresa y sucursal', strpos($html, 'id="modalCambioClienteSucursal"') !== false && strpos($html, 'id="ceSelSucursal"') !== false
+	&& strpos($html, 'id="modalSucursalTrabajo"') === false && strpos($html, 'id="restoOpcionSucursal"') === false);
 
 list($c, $b) = pedir(BASE . '/Configuraciones/multisucursal');
 $d = json($b);

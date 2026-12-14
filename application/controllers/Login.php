@@ -348,6 +348,7 @@ class Login extends CI_Controller
 				$this->session->unset_userdata(array('id_sucursal_trabajo', 'empresas_intranet_sinc', 'empresa_sesion_sinc',
 					'caja_lista_autorizada', 'caja_comandas'));
 				$this->aplicarDefectos();
+				$this->sucursalElegidaAlCambiar((int)$this->input->post('sucursal'));
 				$this->index();
 			} else {
 				if (!empty($bearerAntes['awl_bearer_access_token']) && $this->session->userdata('awl_bearer_access_token')) {
@@ -358,6 +359,85 @@ class Login extends CI_Controller
 
 
 		}
+
+	/**
+	 * v1.95.0 (pedido del usuario: "dependiendo de la empresa, abajo en otro select salen las sucursales"): la sucursal que
+	 * se eligió en la ventana Cambiar empresa queda como sucursal de trabajo en la empresa nueva, si es de esa base y el
+	 * usuario puede elegirla (las mismas reglas de SucursalTrabajo/elegir). Si no, queda la de la intranet, como antes.
+	 */
+	private function sucursalElegidaAlCambiar($idSucursal)
+	{
+		if ($idSucursal <= 0) return;
+		try {
+			$this->load->helper(array('tenant', 'sucursal_empresa'));
+			$db = get_tenant_db($this);
+			if (es_multisucursal($db) && puede_elegir_sucursal($db) && isset(sucursales_elegibles($db)[$idSucursal])) {
+				$this->session->set_userdata('id_sucursal_trabajo', $idSucursal);
+			}
+		} catch (Throwable $e) {
+			log_message('error', 'Login::relogin no pudo dejar la sucursal ' . $idSucursal . ': ' . $e->getMessage());
+		}
+	}
+
+	/**
+	 * v1.95.0: sucursales de otra empresa, para la lista "Sucursal" de la ventana Cambiar empresa (solo el superusuario).
+	 * Pide a la intranet los datos de esa empresa (como relogin), lee empresa_sucursal en su base (solo lectura) y devuelve
+	 * el acceso a la intranet de la empresa actual: la sesión no cambia. GET empresa=id_cliente.
+	 * Responde {ok, sucursales: [{id, nombre}], por_defecto, mensaje}; sin sucursales (una sola) la lista va vacía.
+	 */
+	public function sucursalesEmpresa()
+	{
+		$this->output->set_content_type('application/json');
+		$responder = function ($datos, $codigo = 200) {
+			$this->output->set_status_header($codigo)->set_output(json_encode($datos + array('ok' => false, 'sucursales' => array(), 'por_defecto' => 0, 'mensaje' => ''), JSON_UNESCAPED_UNICODE));
+		};
+		if (!$this->puedeCambiarEmpresa()) {
+			$responder(array('mensaje' => 'Solo el superusuario puede cambiar de empresa.'), 403);
+			return;
+		}
+		$idEmpresa = (int)$this->input->get('empresa');
+		if ($idEmpresa < 1) {
+			$responder(array('mensaje' => 'Elige una empresa.'), 400);
+			return;
+		}
+		// relogin_user deja en la sesión el acceso a la intranet de la otra empresa: se devuelve siempre el de esta
+		$bearerAntes = array(
+			'awl_bearer_access_token' => $this->session->userdata('awl_bearer_access_token'),
+			'awl_bearer_issued_at' => $this->session->userdata('awl_bearer_issued_at'),
+			'awl_bearer_expires_at' => $this->session->userdata('awl_bearer_expires_at'),
+		);
+		try {
+			$u = $this->Mlogin->relogin_user($idEmpresa, (string)$this->session->userdata('correo_acceso'), RESTO_ID_SOFTWARE);
+			if (!$u) {
+				$responder(array('mensaje' => 'La intranet no dio los datos de esa empresa: entrarás a la sucursal de la intranet.'));
+				return;
+			}
+			$porDefecto = $this->sucursalInicio($u);
+			$this->load->library('ConexionesTenant');
+			$con = $this->conexionestenant->resolverDesdeIntranet($this->formatearRut($u->rut, $u->dv), $porDefecto, RESTO_ID_SOFTWARE, $u->abreviatura);
+			$db = $con['ok'] && $this->conexionestenant->esValida($con['db_server'], $con['bd_name'])
+				? $this->dbmanager->conectarSinError(trim((string)$con['db_server']), trim((string)$con['bd_name'])) : null;
+			if (!$db) {
+				$responder(array('mensaje' => 'No se pudo leer la base de esa empresa: entrarás a la sucursal de la intranet.'));
+				return;
+			}
+			$this->load->helper('sucursal_empresa');
+			$db->db_debug = FALSE;
+			$lista = array();
+			$base = sucursales_base($db);
+			if (count($base) > 1) {
+				foreach ($base as $id => $nombre) $lista[] = array('id' => (int)$id, 'nombre' => (string)$nombre);
+			}
+			if (!isset($base[$porDefecto])) $porDefecto = $lista ? $lista[0]['id'] : 0;
+			$db->close();
+			$responder(array('ok' => true, 'sucursales' => $lista, 'por_defecto' => (int)$porDefecto));
+		} catch (Throwable $e) {
+			log_message('error', 'Login::sucursalesEmpresa ' . $idEmpresa . ': ' . $e->getMessage());
+			$responder(array('mensaje' => 'No se pudieron leer las sucursales: entrarás a la sucursal de la intranet.'));
+		} finally {
+			if (!empty($bearerAntes['awl_bearer_access_token'])) $this->session->set_userdata($bearerAntes);
+		}
+	}
 
 	/** v1.70.0: el cambio de empresa es solo del superusuario (rol 1, datamaule) y necesita la intranet (no en modo local). */
 	private function puedeCambiarEmpresa()

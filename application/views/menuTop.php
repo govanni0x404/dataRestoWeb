@@ -951,19 +951,18 @@
                             </a>
                             <ul class="dropdown-menu dropdown-user">
                                 <?php // v1.70.1 (pedido del usuario): Cambiar empresa en este menú, solo el superusuario (rol 1); la ventana está más abajo
-                                if (!RESTO_MODO_LOCAL && es_superusuario($this)) : /* v1.80.0: rol 1 de la intranet */ ?>
-                                    <li><a href="#" id="btnCambiarEmpresa" data-toggle="modal" data-target="#modalCambioClienteSucursal"><i class="fa fa-exchange" aria-hidden="true"></i>Cambiar empresa</a></li>
+                                // v1.95.0 (pedido del usuario: "eso sácalo de ahí, que mejor salga en el cambio de empresa"): la sucursal se
+                                // elige en la misma ventana, debajo de la empresa. Quien no es superusuario pero puede elegir sucursal ve
+                                // "Cambiar sucursal" (la misma ventana, solo con su empresa).
+                                $__ceSuper = !RESTO_MODO_LOCAL && es_superusuario($this);   /* v1.80.0: rol 1 de la intranet */
+                                $__ceSucursal = $__sucMenu && $__sucMenu['puede'];
+                                if ($__ceSuper || $__ceSucursal) : ?>
+                                    <li><a href="#" id="btnCambiarEmpresa" data-toggle="modal" data-target="#modalCambioClienteSucursal"<?php if ($__sucMenu && $__sucMenu['caja']) : ?> title="Con tu caja abierta, la Caja trabaja con la sucursal de la caja; la sucursal elegida rige los reportes"<?php endif; ?>><i class="fa fa-exchange" aria-hidden="true"></i><span class="t-menu-texto"><?php echo $__ceSuper ? 'Cambiar empresa' : 'Cambiar sucursal' ?></span></a></li>
                                 <?php endif; ?>
                                 <?php if ($this->session->userdata('id_rol') == 1 && menu_visible('Configuraciones')) : ?>
                                     <li class="active"><a href="<?php echo base_url() ?>index.php/Configuraciones"><i class="fa fa-cog" aria-hidden="true"></i>Configuraciones</a></li>
                                 <?php endif; ?>
-                                <?php // v1.70.5 (pedido del usuario): sucursal y apariencia son botones que abren su ventana (antes, listas
-                                // desplegables que no quedaban alineadas con las otras filas). Las ventanas están más abajo.
-                                if ($__sucMenu && $__sucMenu['puede']) : ?>
-                                    <li id="restoOpcionSucursal"><a href="#" data-toggle="modal" data-target="#modalSucursalTrabajo"
-                                        title="<?php echo $__sucMenu['caja'] ? 'Con tu caja abierta, la Caja trabaja con la sucursal de la caja; lo elegido aquí rige los reportes' : 'Sucursal de trabajo: lo que muestran las bodegas, compras y reportes' ?>"><i class="fa fa-map-marker" aria-hidden="true"></i><span class="t-menu-texto">Sucursal</span><small class="t-menu-valor"><?php
-                                        echo htmlspecialchars($__sucMenu['elegida'] < 0 ? 'Todas' : $__sucMenu['nombre_vista'], ENT_QUOTES, 'UTF-8') ?></small></a></li>
-                                <?php endif; ?>
+                                <?php // v1.70.5: apariencia es un botón que abre su ventana. v1.95.0: la sucursal salió de aquí (va en Cambiar empresa) ?>
                                 <li id="restoOpcionApariencia" hidden><a href="#" data-toggle="modal" data-target="#modalApariencia"><i class="fa fa-adjust" aria-hidden="true"></i><span class="t-menu-texto">Apariencia</span><small class="t-menu-valor" id="restoAparienciaValor"></small></a></li>
                                 <li><a href="<?php echo base_url() ?>index.php/Login/logout_ci"><i class="fa fa-power-off" aria-hidden="true"></i>Cerrar sesión</a></li>
                             </ul>
@@ -1049,55 +1048,14 @@
                                 .ce-muestra.sistema > span > i { background: linear-gradient(135deg, #fff 50%, #2a2420 50%); }
                                 .ce-muestra.sistema > span > i:first-child { background: linear-gradient(135deg, #b4432e 50%, #e3b04b 50%); }
                                 @media (max-width: 480px) { .ce-temas { grid-template-columns: 1fr; } .ce-tema { flex-direction: row; align-items: center; } .ce-muestra { flex: 0 0 90px; height: 56px; } .ce-tema > div { flex: 1; } }
+                                /* v1.95.0: empresa y sucursal en dos listas */
+                                .ce-select { height: 42px; border-radius: 10px; margin-bottom: 14px; font-weight: 600; }
+                                .ce-estado-linea { display: flex; gap: 8px; align-items: center; margin: -6px 0 12px; padding: 9px 12px; border-radius: 10px; font-size: 12.5px;
+                                    background: var(--t-fondo-alt, #fbf8f3); border: 1px solid var(--t-borde, #eadfd2); color: var(--t-texto-suave, #7a6a5e); }
+                                .ce-estado-linea.ce-error { border-color: color-mix(in srgb, var(--t-peligro, #c9372c) 30%, transparent);
+                                    background: color-mix(in srgb, var(--t-peligro, #c9372c) 7%, transparent); color: var(--t-peligro, #c9372c); }
                                 .ce-modal [hidden] { display: none !important; }   /* un aviso oculto no se ve aunque su estilo diga flex */
                             </style>
-                            <?php if ($__sucMenu && $__sucMenu['puede']) :
-                                // v1.70.5 (pedido del usuario): la sucursal de trabajo se elige en una ventana, como Cambiar empresa
-                                // v1.70.7 (pedido del usuario): solo las sucursales reales (sin "Mi sucursal (intranet)" ni "Todas las
-                                // sucursales"); "Actual" es la que se está viendo. La de la caja abierta lo dice debajo.
-                                $__opSuc = array();
-                                foreach ($__sucMenu['lista'] as $__idS => $__nomS) {
-                                    $__opSuc[] = array((int)$__idS, (string)$__nomS, $__sucMenu['caja'] && (int)$__idS === $__sucMenu['id_caja'] ? 'Aquí está tu caja abierta' : '', '');
-                                }
-                                $__elegidaSuc = (int)$__sucMenu['id_vista'];
-                            ?>
-                            <div class="modal fade ce-modal" id="modalSucursalTrabajo" tabindex="-1" role="dialog" aria-labelledby="stTitulo">
-                                <div class="modal-dialog" role="document">
-                                    <div class="modal-content">
-                                        <div class="ce-cab">
-                                            <div class="ce-cab-icono" aria-hidden="true"><i class="fa fa-map-marker"></i></div>
-                                            <div>
-                                                <h4 id="stTitulo">Sucursal de trabajo</h4>
-                                                <p>Lo que ves en reportes, bodegas y compras</p>
-                                            </div>
-                                            <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar"><span aria-hidden="true">&times;</span></button>
-                                        </div>
-                                        <div class="ce-cuerpo">
-                                            <?php if ($__sucMenu['caja']) : ?>
-                                                <div class="ce-aviso"><i class="fa fa-info-circle" aria-hidden="true"></i><span>Tienes tu caja abierta: la Caja sigue trabajando con la sucursal de la caja. Lo que elijas aquí rige los reportes, bodegas y compras.</span></div>
-                                            <?php endif; ?>
-                                            <span class="ce-etiqueta" id="stEtiqueta">Elige la sucursal</span>
-                                            <div class="ce-lista" id="stLista" role="radiogroup" aria-labelledby="stEtiqueta">
-                                                <?php foreach ($__opSuc as $__o) : $__sel = $__o[0] === $__elegidaSuc; ?>
-                                                    <button type="button" class="ce-empresa" role="radio" aria-checked="<?php echo $__sel ? 'true' : 'false' ?>" tabindex="<?php echo $__sel ? '0' : '-1' ?>" data-id="<?php echo (int)$__o[0] ?>">
-                                                        <span class="ce-avatar" aria-hidden="true"><?php if ($__o[3] !== '') : ?><i class="fa <?php echo $__o[3] ?>"></i><?php else : ?><?php echo htmlspecialchars(mb_strtoupper(mb_substr(trim($__o[1]), 0, 1) . (preg_match('/\s(\S)/u', trim($__o[1]), $__mm) ? $__mm[1] : mb_substr(trim($__o[1]), 1, 1))), ENT_QUOTES, 'UTF-8') ?><?php endif; ?></span>
-                                                        <span class="ce-textos"><b><?php echo htmlspecialchars($__o[1], ENT_QUOTES, 'UTF-8') ?></b><?php if ($__o[2] !== '') : ?><small><?php echo htmlspecialchars($__o[2], ENT_QUOTES, 'UTF-8') ?></small><?php endif; ?></span>
-                                                        <?php if ($__sel) : ?><span class="ce-insignia">Actual</span><?php endif; ?>
-                                                        <span class="ce-marca" aria-hidden="true"><i class="fa fa-check"></i></span>
-                                                    </button>
-                                                <?php endforeach; ?>
-                                            </div>
-                                            <div class="ce-estado ce-error" id="stError" hidden></div>
-                                            <div class="ce-nota"><i class="fa fa-info-circle" aria-hidden="true"></i><span>Cada caja trabaja siempre con su propia sucursal (la de Control de cajas). Esto solo cambia lo que ves.</span></div>
-                                        </div>
-                                        <div class="ce-pie">
-                                            <button type="button" class="btn btn-default" data-dismiss="modal">Cancelar</button>
-                                            <button type="button" class="btn ce-ir" id="stUsar" data-actual="<?php echo $__elegidaSuc ?>" disabled><i class="fa fa-check"></i> Usar esta sucursal</button>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                            <?php endif; ?>
                             <?php // v1.70.5 (pedido del usuario): apariencia en una ventana con una muestra de cada tema; se aplica al tocarla ?>
                             <div class="modal fade ce-modal" id="modalApariencia" tabindex="-1" role="dialog" aria-labelledby="apTitulo">
                                 <div class="modal-dialog" role="document">
@@ -1130,21 +1088,39 @@
                                     </div>
                                 </div>
                             </div>
-                            <?php /* v1.70.0 (pedido del usuario): cambio de empresa, solo el superusuario (rol 1). Se abre desde el
-                                Dashboard (botón Cambiar empresa); la lista la da la intranet (Login/empresasCambio) al abrirla. */
-                            if (!RESTO_MODO_LOCAL && es_superusuario($this)) : /* v1.80.0: rol 1 de la intranet */ ?>
-                            <?php $__nomActual = trim((string)$this->session->userdata('nombre_cliente')); ?>
+                            <?php /* v1.70.0 (pedido del usuario): cambio de empresa, solo el superusuario (rol 1). La lista la da la
+                                intranet (Login/empresasCambio) al abrirla.
+                                v1.95.0 (pedido del usuario: "que las empresas estén en un select, porque si son varias ocuparán mucho
+                                espacio, y dependiendo de la empresa, abajo en otro select salen las sucursales"): dos listas. Las
+                                sucursales de esta empresa vienen en la página; las de otra, de Login/sucursalesEmpresa. Misma empresa y
+                                otra sucursal = SucursalTrabajo/elegir; otra empresa = Login/relogin con la sucursal elegida. */
+                            if ($__ceSuper || $__ceSucursal) : ?>
+                            <?php
+                                $__nomActual = trim((string)$this->session->userdata('nombre_cliente'));
+                                $__ceSucs = array();
+                                if ($__ceSucursal) {
+                                    foreach ($__sucMenu['lista'] as $__idS => $__nomS) {
+                                        $__ceSucs[] = array('id' => (int)$__idS, 'nombre' => (string)$__nomS,
+                                            'caja' => $__sucMenu['caja'] && (int)$__idS === $__sucMenu['id_caja']);
+                                    }
+                                }
+                                $__ceSucActual = $__sucMenu ? (int)$__sucMenu['id_vista'] : 0;
+                            ?>
                             <div class="modal fade ce-modal" id="modalCambioClienteSucursal" tabindex="-1" role="dialog" aria-labelledby="ceTitulo">
                                 <div class="modal-dialog" role="document">
                                     <div class="modal-content">
-                                        <form action="<?php echo base_url() ?>index.php/Login/relogin" method="post" id="formCambioEmpresa">
+                                        <form action="<?php echo base_url() ?>index.php/Login/relogin" method="post" id="formCambioEmpresa"
+                                            data-super="<?php echo $__ceSuper ? '1' : '0' ?>" data-id-actual="<?php echo (int)$this->session->userdata('id_cliente') ?>"
+                                            data-sucursal-actual="<?php echo $__ceSucActual ?>">
                                             <input type="hidden" name="username" value="<?php echo htmlspecialchars((string)$this->session->userdata('correo_acceso'), ENT_QUOTES, 'UTF-8') ?>">
                                             <input type="hidden" name="empresa" id="ceEmpresa" value="">
+                                            <input type="hidden" name="sucursal" id="ceSucursalForm" value="">
+                                            <script type="application/json" id="ceSucursalesActual"><?php echo json_encode($__ceSucs, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
                                             <div class="ce-cab">
                                                 <div class="ce-cab-icono" aria-hidden="true"><i class="fa fa-exchange"></i></div>
                                                 <div>
-                                                    <h4 id="ceTitulo">Cambiar empresa</h4>
-                                                    <p>Entra a otra empresa sin cerrar sesión</p>
+                                                    <h4 id="ceTitulo"><?php echo $__ceSuper ? 'Cambiar empresa' : 'Cambiar sucursal' ?></h4>
+                                                    <p><?php echo $__ceSuper ? 'Entra a otra empresa o sucursal sin cerrar sesión' : 'Lo que ves en reportes, bodegas y compras' ?></p>
                                                 </div>
                                                 <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar"><span aria-hidden="true">&times;</span></button>
                                             </div>
@@ -1154,21 +1130,27 @@
                                                     <span class="ce-avatar" id="ceAvatarActual" aria-hidden="true"></span>
                                                     <div style="min-width:0">
                                                         <b><?php echo htmlspecialchars($__nomActual !== '' ? $__nomActual : 'Empresa actual', ENT_QUOTES, 'UTF-8') ?></b>
-                                                        <small>Empresa actual</small>
+                                                        <small><?php echo $__sucMenu ? '<i class="fa fa-map-marker" aria-hidden="true"></i> ' . htmlspecialchars($__sucMenu['nombre_vista'], ENT_QUOTES, 'UTF-8') : 'Empresa actual' ?></small>
                                                     </div>
                                                     <span class="ce-insignia"><i class="fa fa-map-marker"></i> Aquí</span>
                                                 </div>
-                                                <span class="ce-etiqueta" id="ceEtiquetaLista">Elige a dónde ir</span>
-                                                <div class="ce-buscar" id="ceBuscarCaja" hidden>
-                                                    <i class="fa fa-search" aria-hidden="true"></i>
-                                                    <input type="search" class="form-control" id="ceBuscar" placeholder="Buscar empresa…" aria-label="Buscar empresa" autocomplete="off">
-                                                </div>
-                                                <div class="ce-lista" id="ceLista" role="radiogroup" aria-labelledby="ceEtiquetaLista"></div>
-                                                <div class="ce-nota"><i class="fa fa-info-circle" aria-hidden="true"></i><span>Salen las empresas donde este correo tiene acceso web a DataRestoWeb en la intranet. Al cambiar, entras a la empresa elegida y vuelves al Dashboard.</span></div>
+                                                <?php if ($__sucMenu && $__sucMenu['caja']) : ?>
+                                                    <div class="ce-aviso"><i class="fa fa-info-circle" aria-hidden="true"></i><span>Tienes tu caja abierta: la Caja sigue trabajando con la sucursal de la caja. La sucursal que elijas rige los reportes, bodegas y compras.</span></div>
+                                                <?php endif; ?>
+                                                <label class="ce-etiqueta" for="ceSelEmpresa">Empresa</label>
+                                                <select class="form-control ce-select" id="ceSelEmpresa"<?php echo $__ceSuper ? '' : ' disabled' ?>>
+                                                    <option value="<?php echo (int)$this->session->userdata('id_cliente') ?>"><?php echo htmlspecialchars($__nomActual !== '' ? $__nomActual : 'Empresa actual', ENT_QUOTES, 'UTF-8') ?> (actual)</option>
+                                                </select>
+                                                <label class="ce-etiqueta" for="ceSelSucursal">Sucursal</label>
+                                                <select class="form-control ce-select" id="ceSelSucursal"></select>
+                                                <div class="ce-estado-linea" id="ceEstado" hidden></div>
+                                                <div class="ce-nota"><i class="fa fa-info-circle" aria-hidden="true"></i><span><?php echo $__ceSuper
+                                                    ? 'Salen las empresas donde este correo tiene acceso web a DataRestoWeb en la intranet. Al cambiar de empresa vuelves al Dashboard. Cada caja trabaja siempre con su propia sucursal (la de Control de cajas).'
+                                                    : 'Cada caja trabaja siempre con su propia sucursal (la de Control de cajas). Esto solo cambia lo que ves.' ?></span></div>
                                             </div>
                                             <div class="ce-pie">
                                                 <button type="button" class="btn btn-default" data-dismiss="modal">Cancelar</button>
-                                                <button type="submit" class="btn ce-ir" id="ceCambiar" disabled><i class="fa fa-sign-in"></i> Entrar a la empresa</button>
+                                                <button type="submit" class="btn ce-ir" id="ceCambiar" disabled><i class="fa fa-check"></i> Cambiar</button>
                                             </div>
                                         </form>
                                     </div>
@@ -1745,43 +1727,7 @@
                 if (!window.jQuery) return;
                 var $ = window.jQuery;
                 $('.ce-modal').appendTo('body');
-                // v1.70.5: ventana Sucursal de trabajo (antes, una lista en el menú): se elige una tarjeta y "Usar esta sucursal"
-                var stElegir = function ($b) {
-                    $('#stLista .ce-empresa').attr({ 'aria-checked': 'false', tabindex: '-1' });
-                    $b.attr({ 'aria-checked': 'true', tabindex: '0' });
-                    $('#stUsar').prop('disabled', String($b.data('id')) === String($('#stUsar').data('actual')));
-                };
-                var stUsar = function () {
-                    var $b = $('#stLista .ce-empresa[aria-checked="true"]'), $u = $('#stUsar');
-                    if (!$b.length || $u.prop('disabled')) return;
-                    $u.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Cambiando…');
-                    $('#stError').prop('hidden', true);
-                    fetch('<?php echo base_url() ?>index.php/SucursalTrabajo/elegir', {
-                        method: 'POST', credentials: 'same-origin',
-                        headers: { 'X-Requested-With': 'XMLHttpRequest', 'Content-Type': 'application/x-www-form-urlencoded' },
-                        body: 'id_sucursal=' + encodeURIComponent($b.data('id'))
-                    }).then(function (r) {
-                        return r.json().then(function (j) { return { ok: r.ok, j: j }; });
-                    }).then(function (x) {
-                        if (x.ok) {
-                            // v1.70.6: al recargar se avisa a qué sucursal se cambió
-                            try { sessionStorage.setItem('restoWeb.sucursalCambiada', $.trim($b.find('.ce-textos b').text())); } catch (e) {}
-                            location.reload(); return;
-                        }
-                        $u.prop('disabled', false).html('<i class="fa fa-check"></i> Usar esta sucursal');
-                        $('#stError').text((x.j && (x.j.error || x.j.mensaje)) || 'No se pudo cambiar la sucursal').prop('hidden', false);
-                    }).catch(function () {
-                        $u.prop('disabled', false).html('<i class="fa fa-check"></i> Usar esta sucursal');
-                        $('#stError').text('No se pudo cambiar la sucursal. Revisa la conexión e intenta de nuevo.').prop('hidden', false);
-                    });
-                };
-                $(document).on('show.bs.modal', '#modalSucursalTrabajo', function (ev) {
-                    if (ev.target !== this) return;
-                    var actual = String($('#stUsar').data('actual'));
-                    $('#stError').prop('hidden', true);
-                    $('#stUsar').html('<i class="fa fa-check"></i> Usar esta sucursal');
-                    stElegir($('#stLista .ce-empresa').filter(function () { return String($(this).data('id')) === actual; }).first());
-                });
+                // v1.70.6: al recargar se avisa a qué sucursal se cambió
                 try {
                     var stAviso = sessionStorage.getItem('restoWeb.sucursalCambiada');
                     if (stAviso) {
@@ -1790,92 +1736,139 @@
                         if (window.toastr) toastr.success(stMsg, 'Sucursal cambiada', { timeOut: 5000 });
                     }
                 } catch (e) {}
-                $(document).on('shown.bs.modal', '#modalSucursalTrabajo', function () { $('#stLista .ce-empresa[aria-checked="true"]').trigger('focus'); });
-                $(document).on('click', '#stLista .ce-empresa', function () { stElegir($(this)); });
-                $(document).on('dblclick', '#stLista .ce-empresa', function () { stElegir($(this)); stUsar(); });
-                $(document).on('click', '#stUsar', stUsar);
-                $(document).on('keydown', '#stLista .ce-empresa', function (e) {
-                    if (e.key === 'Enter') { e.preventDefault(); stElegir($(this)); stUsar(); return; }
-                    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-                    e.preventDefault();
-                    var $v = $('#stLista .ce-empresa'), i = $v.index(this) + (e.key === 'ArrowDown' ? 1 : -1);
-                    if (i >= 0 && i < $v.length) { stElegir($v.eq(i)); $v.eq(i).trigger('focus'); }
-                });
                 if (!document.getElementById('modalCambioClienteSucursal')) return;
-                var ceUrl = '<?php echo base_url() ?>index.php/Login/empresasCambio';
+                // v1.95.0 (pedido del usuario): empresa y sucursal en dos listas, en una sola ventana
+                var $form = $('#formCambioEmpresa'), ceSuper = $form.data('super') === 1 || $form.data('super') === '1';
+                var ceIdActual = String($form.data('id-actual')), ceSucActual = String($form.data('sucursal-actual'));
+                var ceSucsActual = []; try { ceSucsActual = JSON.parse($('#ceSucursalesActual').text() || '[]'); } catch (e) {}
+                var ceCache = {}, cePidiendo = 0;
                 var ceEsc = function (t) { return $('<div>').text(t == null ? '' : String(t)).html(); };
                 // Iniciales para el avatar: primeras letras de las dos primeras palabras ("Pizzeria Don Gaspar" -> "PD")
                 var ceIniciales = function (t) {
                     var p = String(t || '').replace(/[^0-9A-Za-zÁÉÍÓÚÑÜáéíóúñü ]+/g, ' ').trim().split(/\s+/);
                     return ((p[0] || '?').charAt(0) + (p[1] ? p[1].charAt(0) : (p[0] || '').charAt(1))).toUpperCase();
                 };
-                var ceSinTilde = function (t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); };
-                var ceEstado = function (icono, html, error, reintentar) {
-                    $('#ceLista').html('<div class="ce-estado' + (error ? ' ce-error' : '') + '"><i class="fa ' + icono + '" aria-hidden="true"></i><div>' + html + '</div>'
-                        + (reintentar ? '<button type="button" class="btn btn-default btn-sm" id="ceReintentar"><i class="fa fa-refresh"></i> Reintentar</button>' : '') + '</div>');
+                var ceAviso = function (icono, texto, error) {
+                    if (!texto) { $('#ceEstado').prop('hidden', true).empty(); return; }
+                    $('#ceEstado').toggleClass('ce-error', !!error).html('<i class="fa ' + icono + '" aria-hidden="true"></i><span>' + ceEsc(texto) + '</span>').prop('hidden', false);
                 };
-                var ceElegir = function ($b) {
-                    $('#ceLista .ce-empresa').attr({ 'aria-checked': 'false', tabindex: '-1' });
-                    $b.attr({ 'aria-checked': 'true', tabindex: '0' });
-                    $('#ceEmpresa').val($b.data('id'));
-                    $('#ceCambiar').prop('disabled', false);
+                var ceEsActual = function () { return $('#ceSelEmpresa').val() === ceIdActual; };
+                // El botón dice lo que va a pasar y solo se activa si hay un cambio
+                var ceBoton = function () {
+                    var $b = $('#ceCambiar'), suc = $('#ceSelSucursal').val() || '';
+                    if (ceEsActual()) {
+                        var cambia = suc !== '' && suc !== ceSucActual;
+                        $b.prop('disabled', !cambia).html('<i class="fa fa-map-marker"></i> Cambiar sucursal');
+                    } else {
+                        $b.prop('disabled', cePidiendo > 0 || $('#ceSelSucursal').prop('disabled') && $('#ceSelSucursal option').length === 0)
+                            .html('<i class="fa fa-sign-in"></i> Entrar a la empresa');
+                    }
                 };
-                function ceCargar() {
-                    $('#ceEmpresa').val('');
-                    $('#ceCambiar').prop('disabled', true).html('<i class="fa fa-sign-in"></i> Entrar a la empresa');
-                    $('#ceBuscarCaja').prop('hidden', true); $('#ceBuscar').val('');
-                    ceEstado('fa-spinner fa-spin', 'Buscando tus empresas en la intranet…');
-                    $.ajax({ url: ceUrl, dataType: 'json', cache: false })
+                var cePintarSucursales = function (lista, elegida, unica) {
+                    var $s = $('#ceSelSucursal').empty();
+                    if (!lista.length) {
+                        $s.append($('<option value="">').text(unica || 'Sucursal única')).prop('disabled', true);
+                    } else {
+                        // Hoy se ven todas las sucursales (gerencia): se dice así, sin marcar una como la actual
+                        if (ceEsActual() && !$.grep(lista, function (x) { return String(x.id) === ceSucActual; }).length) {
+                            $s.append($('<option value="">').text('Todas las sucursales (actual)'));
+                        }
+                        $.each(lista, function (i, x) {
+                            $s.append($('<option>').val(x.id).text(x.nombre + (x.caja ? ' (tu caja abierta)' : '')
+                                + (ceEsActual() && String(x.id) === ceSucActual ? ' (actual)' : '')));
+                        });
+                        $s.prop('disabled', lista.length < 2);
+                        if (elegida && $s.find('option[value="' + elegida + '"]').length) $s.val(String(elegida));
+                    }
+                    ceBoton();
+                };
+                var ceCargarSucursales = function () {
+                    var id = $('#ceSelEmpresa').val();
+                    ceAviso('', '');
+                    if (id === ceIdActual) { cePintarSucursales(ceSucsActual, ceSucActual); return; }
+                    if (ceCache[id]) { cePintarSucursales(ceCache[id].sucursales, ceCache[id].por_defecto); return; }
+                    $('#ceSelSucursal').empty().append('<option value="">Buscando sucursales…</option>').prop('disabled', true);
+                    var pedido = ++cePidiendo; ceBoton();
+                    $.ajax({ url: '<?php echo base_url() ?>index.php/Login/sucursalesEmpresa', data: { empresa: id }, dataType: 'json', cache: false })
                         .done(function (r) {
-                            if (!r || !r.ok) { ceEstado('fa-exclamation-triangle', ceEsc((r && r.mensaje) || 'No se pudo cargar la lista de empresas.'), true, true); return; }
-                            var otras = $.grep(r.empresas, function (e) { return !e.actual; });
-                            if (!otras.length) {
-                                ceEstado('fa-building-o', '<b>No hay otras empresas</b><br>Este correo no tiene acceso web a DataRestoWeb en otra empresa. En la intranet, crea el acceso en esa empresa (con el software de DataRestoWeb y «Permite cambio conexión»).');
+                            if (pedido !== cePidiendo || $('#ceSelEmpresa').val() !== id) return;
+                            cePidiendo = 0;
+                            if (!r || !r.ok) {
+                                cePintarSucursales([], 0, 'La de la intranet');
+                                ceAviso('fa-exclamation-triangle', (r && r.mensaje) || 'No se pudieron leer las sucursales: entrarás a la sucursal de la intranet.', true);
                                 return;
                             }
-                            var html = $.map(otras, function (e) {
-                                var t = e.titulo || e.nombre, d = e.detalle || '';
-                                return '<button type="button" class="ce-empresa" role="radio" aria-checked="false" tabindex="-1" data-id="' + (+e.id_cliente) + '" data-buscar="' + ceEsc(ceSinTilde(t + ' ' + d)) + '">'
-                                    + '<span class="ce-avatar" aria-hidden="true">' + ceEsc(ceIniciales(t)) + '</span>'
-                                    + '<span class="ce-textos"><b>' + ceEsc(t) + '</b>' + (d ? '<small>' + ceEsc(d) + '</small>' : '') + '</span>'
-                                    + '<span class="ce-marca" aria-hidden="true"><i class="fa fa-check"></i></span></button>';
-                            }).join('');
-                            $('#ceLista').html(html);
-                            $('#ceLista .ce-empresa').first().attr('tabindex', '0');
-                            if (otras.length > 5) $('#ceBuscarCaja').prop('hidden', false);
-                            setTimeout(function () { (otras.length > 5 ? $('#ceBuscar') : $('#ceLista .ce-empresa').first()).trigger('focus'); }, 200);
+                            ceCache[id] = r;
+                            cePintarSucursales(r.sucursales, r.por_defecto);
                         })
                         .fail(function (x) {
-                            var m = x.responseJSON && x.responseJSON.mensaje;
-                            ceEstado('fa-exclamation-triangle', ceEsc(m || 'No se pudo cargar la lista de empresas. Revisa la conexión e intenta de nuevo.'), true, true);
+                            if (pedido !== cePidiendo) return;
+                            cePidiendo = 0;
+                            cePintarSucursales([], 0, 'La de la intranet');
+                            ceAviso('fa-exclamation-triangle', (x.responseJSON && x.responseJSON.mensaje) || 'No se pudieron leer las sucursales: entrarás a la sucursal de la intranet.', true);
+                        });
+                };
+                function ceCargar() {
+                    cePidiendo = 0;
+                    var $e = $('#ceSelEmpresa');
+                    $e.find('option').not('[value="' + ceIdActual + '"]').remove();
+                    $e.val(ceIdActual);
+                    cePintarSucursales(ceSucsActual, ceSucActual);
+                    if (!ceSuper) return;
+                    $e.prop('disabled', true);
+                    ceAviso('fa-spinner fa-spin', 'Buscando tus empresas en la intranet…');
+                    $.ajax({ url: '<?php echo base_url() ?>index.php/Login/empresasCambio', dataType: 'json', cache: false })
+                        .done(function (r) {
+                            $e.prop('disabled', false);
+                            if (!r || !r.ok) { ceAviso('fa-exclamation-triangle', (r && r.mensaje) || 'No se pudo cargar la lista de empresas.', true); return; }
+                            var otras = $.grep(r.empresas, function (x) { return !x.actual; });
+                            if (!otras.length) { ceAviso('fa-building-o', 'No hay otras empresas: este correo no tiene acceso web a DataRestoWeb en otra empresa (se crea en la intranet, con «Permite cambio conexión»).'); return; }
+                            $.each(otras, function (i, x) {
+                                var t = x.titulo || x.nombre;
+                                $e.append($('<option>').val(x.id_cliente).text(t + (x.detalle ? ' — ' + x.detalle : '')));
+                            });
+                            ceAviso('', '');
+                        })
+                        .fail(function (x) {
+                            $e.prop('disabled', false);
+                            ceAviso('fa-exclamation-triangle', (x.responseJSON && x.responseJSON.mensaje) || 'No se pudo cargar la lista de empresas. Revisa la conexión e intenta de nuevo.', true);
                         });
                 }
                 $('#ceAvatarActual').text(ceIniciales($('#modalCambioClienteSucursal .ce-actual b').text()));
                 $(document).on('show.bs.modal', '#modalCambioClienteSucursal', function (ev) { if (ev.target === this) ceCargar(); });
-                $(document).on('click', '#ceReintentar', ceCargar);
-                $(document).on('click', '#ceLista .ce-empresa', function () { ceElegir($(this)); });
-                $(document).on('dblclick', '#ceLista .ce-empresa', function () { ceElegir($(this)); $('#formCambioEmpresa').trigger('submit'); });
-                // Flechas arriba/abajo para moverse entre las empresas (como una lista de opciones)
-                $(document).on('keydown', '#ceLista .ce-empresa', function (e) {
-                    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-                    e.preventDefault();
-                    var $v = $('#ceLista .ce-empresa:visible'), i = $v.index(this) + (e.key === 'ArrowDown' ? 1 : -1);
-                    if (i >= 0 && i < $v.length) { ceElegir($v.eq(i)); $v.eq(i).trigger('focus'); }
-                });
-                $(document).on('input', '#ceBuscar', function () {
-                    var q = ceSinTilde(this.value.trim()), n = 0;
-                    $('#ceLista .ce-empresa').each(function () { var ok = !q || String($(this).data('buscar')).indexOf(q) >= 0; $(this).toggle(ok); if (ok) n++; });
-                    $('#ceLista .ce-sin-resultado').remove();
-                    if (!n) $('#ceLista').append('<div class="ce-estado ce-sin-resultado"><i class="fa fa-search" aria-hidden="true"></i><div>Ninguna empresa coincide con «' + ceEsc(this.value.trim()) + '»</div></div>');
-                });
-                $(document).on('keydown', '#ceBuscar', function (e) {
-                    if (e.key === 'ArrowDown') { e.preventDefault(); var $p = $('#ceLista .ce-empresa:visible').first(); if ($p.length) { ceElegir($p); $p.trigger('focus'); } }
-                    if (e.key === 'Enter') { e.preventDefault(); var $u = $('#ceLista .ce-empresa:visible'); if ($u.length === 1) { ceElegir($u); $('#formCambioEmpresa').trigger('submit'); } }
-                });
+                $(document).on('change', '#ceSelEmpresa', ceCargarSucursales);
+                $(document).on('change', '#ceSelSucursal', ceBoton);
                 $(document).on('submit', '#formCambioEmpresa', function (ev) {
-                    if (!$('#ceEmpresa').val()) { ev.preventDefault(); return; }
-                    $('#ceCambiar').prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Entrando…');
-                    $('#ceLista .ce-empresa').prop('disabled', true);
+                    var $b = $('#ceCambiar');
+                    if ($b.prop('disabled')) { ev.preventDefault(); return; }
+                    var suc = $('#ceSelSucursal').val() || '';
+                    if (ceEsActual()) {
+                        // Misma empresa: solo cambia la sucursal de trabajo (sin volver a entrar)
+                        ev.preventDefault();
+                        $b.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Cambiando…');
+                        fetch('<?php echo base_url() ?>index.php/SucursalTrabajo/elegir', {
+                            method: 'POST', credentials: 'same-origin',
+                            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Content-Type': 'application/x-www-form-urlencoded' },
+                            body: 'id_sucursal=' + encodeURIComponent(suc)
+                        }).then(function (r) {
+                            return r.json().then(function (j) { return { ok: r.ok, j: j }; });
+                        }).then(function (x) {
+                            if (x.ok) {
+                                try { sessionStorage.setItem('restoWeb.sucursalCambiada', $.trim($('#ceSelSucursal option:selected').text().replace(/ \((tu caja abierta|actual)\)/g, ''))); } catch (e) {}
+                                location.reload(); return;
+                            }
+                            ceBoton();
+                            ceAviso('fa-exclamation-triangle', (x.j && (x.j.error || x.j.mensaje)) || 'No se pudo cambiar la sucursal', true);
+                        }).catch(function () {
+                            ceBoton();
+                            ceAviso('fa-exclamation-triangle', 'No se pudo cambiar la sucursal. Revisa la conexión e intenta de nuevo.', true);
+                        });
+                        return;
+                    }
+                    $('#ceEmpresa').val($('#ceSelEmpresa').val());
+                    $('#ceSucursalForm').val(suc);
+                    $b.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Entrando…');
+                    $('#ceSelEmpresa, #ceSelSucursal').prop('disabled', true);
                 });
                 });
             </script>

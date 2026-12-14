@@ -69,12 +69,12 @@ $jar2 = entrar($base, 2);
 pedir($base . '/Configuraciones/registros', $jar2, null, $cod);
 chequeo($cod === 403, 'Configuraciones/registros le responde 403 (' . $cod . ')');
 $menu = pedir($base . '/Dashboard', $jar2);
-chequeo(strpos($menu, 'id="btnCambiarEmpresa"') === false, 'no ve Cambiar empresa');
+chequeo(strpos($menu, '>Cambiar empresa<') === false, 'no ve Cambiar empresa');   // v1.95.0: con varias sucursales ve "Cambiar sucursal"
 chequeo(strpos($menu, 'id="tabRegistrosBtn"') === false, 'no ve la pestaña Registros');
 
 echo "Código\n";
 $menuTop = file_get_contents(__DIR__ . '/../application/views/menuTop.php');
-chequeo(substr_count($menuTop, "!RESTO_MODO_LOCAL && es_superusuario(\$this)") === 2, 'Cambiar empresa (menú y ventana) usa el rol de la intranet');
+chequeo(strpos($menuTop, "\$__ceSuper = !RESTO_MODO_LOCAL && es_superusuario(\$this)") !== false, 'Cambiar empresa (menú y ventana) usa el rol de la intranet');
 $login = file_get_contents(__DIR__ . '/../application/controllers/Login.php');
 chequeo(substr_count($login, "'id_rol_intranet'") === 3, 'el rol de la intranet se guarda al entrar, al cambiar de empresa y en /login/dev');
 chequeo(strpos($login, 'es_superusuario($this)') !== false, 'Login::empresasCambio también lo revisa en el servidor');
