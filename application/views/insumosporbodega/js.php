@@ -151,6 +151,8 @@
                 mData: "nombre_umedida",
                 className: "text-center"
             },
+            { mData: "costo_unitario", className: "text-center" },   // v1.92.0
+            { mData: "valor", className: "text-center", render: function (d, type, row) { return type === 'sort' || type === 'type' ? row.valor_num : d; } },
             {
                 mData: "nombre_bodega",
                 className: "text-center"
@@ -162,7 +164,11 @@
                     'Stock Total: ' + stockGeneral.column(3, {
                         page: 'current'
                     }).data().sum()
-                )
+                );
+                // v1.92.0: valor de todo lo filtrado (no solo la página que se ve)
+                var valorTotal = 0;
+                stockGeneral.rows({ search: 'applied' }).data().each(function (r) { valorTotal += Number(r.valor_num) || 0; });
+                $(stockGeneral.column(6).footer()).html('<strong>Valor total: ' + stockPesos(valorTotal) + '</strong>');
             },
             'language': {
                 // traduce la linea de abajo que quedaba en ingles
@@ -185,7 +191,7 @@
                     modifier: {
                         selected: null
                     },
-                    columns: [1, 2, 3, 4, 5]
+                    columns: [1, 2, 3, 4, 5, 6, 7]
                 }
             }, {
                 text: "Excel",
@@ -196,7 +202,7 @@
                     modifier: {
                         selected: null
                     },
-                    columns: [1, 2, 3, 4, 5]
+                    columns: [1, 2, 3, 4, 5, 6, 7]
                 }
             }]
         });
@@ -214,21 +220,29 @@
             });
     }
 
+    // v1.92.0: $12.345,67
+    function stockPesos(n) {
+        return '$' + (Number(n) || 0).toLocaleString('es-CL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
     function stockInsumos(id_insumo) {
         $.post(base_url + "index.php/InsumosPorBodega/detalleStockInsumos", {
             'id_insumo': id_insumo
         }, function (data) {
             var obj = jQuery.parseJSON(data);
-            var tbl = "", total = 0;
+            var tbl = "", total = 0, valor = 0;
             $.each(obj, function (index, v) {
                 total += Number(v.saldo) || 0;
+                valor += Number(v.valor) || 0;
                 tbl += "<tr>";
                 tbl += "<td class='text-center' style= 'height:10px'>" + escHtml(v.nombre_insumo) + "</td>";
                 tbl += "<td class='text-center' style= 'height:10px'>" + escHtml(v.saldo) + "</td>";
+                tbl += "<td class='text-center' style= 'height:10px'>" + stockPesos(v.costo_unitario) + "</td>";
+                tbl += "<td class='text-center' style= 'height:10px'>" + stockPesos(v.valor) + "</td>";
                 tbl += "<td class='text-center' style= 'height:10px'>" + escHtml(v.nombre_bodega) + "</td>";
                 tbl += "</tr>";
             });
-            tbl += "<tr><th class='text-center'>TOTAL</th><th class='text-center'>" + total + "</th><th></th></tr>";
+            tbl += "<tr><th class='text-center'>TOTAL</th><th class='text-center'>" + Math.round(total * 1000) / 1000 + "</th><th></th><th class='text-center'>" + stockPesos(valor) + "</th><th></th></tr>";
             $('#tableDetalleInsumos').html(tbl);
         })
     }

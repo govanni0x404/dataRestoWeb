@@ -10,6 +10,9 @@ $fechaActual = date('Y-m-d');
         color: #14532D !important; font-size: 13px; font-weight: 700; text-decoration: none !important; }
     .stock-ir-kardex:hover, .stock-ir-kardex:focus { background: #fff; color: #166534 !important; }
     .stock-ir-kardex i { margin-right: 4px; }
+    /* v1.92.0 (pedido del usuario: "valorizado y las columnas centradas") */
+    #tableInventarioPorBodega th, #tableInventarioPorBodega td, #modalDetalleInsumos th, #modalDetalleInsumos td { text-align: center !important; vertical-align: middle; }
+    .stock-nota-valor { font-size: 12px; color: var(--t-texto-tenue, #6b7280); margin: 4px 0 0; }
 </style>
 <div class="content-header rep-encabezado">
     <div class="header-icon">
@@ -78,10 +81,12 @@ $fechaActual = date('Y-m-d');
                         <thead>
                             <tr>
                                 <th class="hidden"></th>
-                                <th class="text text-left">Insumo</th>
+                                <th class="text text-center">Insumo</th>
                                 <th class="text text-center">Familia</th>
                                 <th class="text text-center">Saldo</th>
                                 <th class="text text-center">U. Medida</th>
+                                <th class="text text-center">Costo unit.</th>
+                                <th class="text text-center">Valor</th>
                                 <th class="text text-center">Bodega</th>
                             </tr>
                         </thead>
@@ -93,9 +98,12 @@ $fechaActual = date('Y-m-d');
                                 <th></th>
                                 <th></th>
                                 <th></th>
+                                <th></th>
+                                <th></th>
                             </tr>
                         </tfoot>
                     </table>
+                    <p class="stock-nota-valor">Valor neto (sin IVA) = saldo × costo promedio de hoy del insumo (el de sus compras). Un saldo negativo resta.</p>
                 </div>
             </div>
             <div class="modal fade modal-success" id="modalDetalleInsumos" tabindex="-1" role="dialog">
@@ -121,6 +129,8 @@ $fechaActual = date('Y-m-d');
                                             <tr>
                                                 <th class="text text-center">Nombre Insumo</th>
                                                 <th class="text text-center">Saldo</th>
+                                                <th class="text text-center">Costo unit.</th>
+                                                <th class="text text-center">Valor</th>
                                                 <th class="text text-center">Nombre Bodega</th>
                                             </tr>
                                         </thead>

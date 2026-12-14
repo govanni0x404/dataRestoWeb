@@ -24,7 +24,9 @@ class MinsumosPorBodega extends CI_Model
 
 		// Todas las bodegas: una fila por insumo con el stock total y cuántas bodegas lo tienen (el detalle por bodega
 		// se ve en el modal). Una bodega: solo sus filas.
+		// v1.92.0 (pedido del usuario: "stock por insumo valorizado"): costo neto promedio de hoy y valor = saldo x costo
 		$q = "SELECT i.id_insumo, i.nombre_insumo, u.nombre_umedida, round(sum(si.saldo)::numeric, 3) as saldo, COALESCE(gi.nombre_grupo_insumo, '') AS nombre_grupo_insumo,
+				COALESCE(i.costo_neto_ppp, 0) AS costo_unitario,
 				count(DISTINCT si.id_bodega) AS bodegas, min(b.nombre_bodega) AS nombre_bodega
 			from stock_insumo si
 			join insumo i on si.id_insumo = i.id_insumo
@@ -42,7 +44,7 @@ class MinsumosPorBodega extends CI_Model
 		if ($id_grupo_insumo > 0) {
 			$q = $q . " and i.id_grupo_insumo=" . (int)$id_grupo_insumo;
 		}
-		$q = $q . " group by i.id_insumo, i.nombre_insumo, gi.nombre_grupo_insumo, u.nombre_umedida order by i.nombre_insumo";
+		$q = $q . " group by i.id_insumo, i.nombre_insumo, gi.nombre_grupo_insumo, u.nombre_umedida, i.costo_neto_ppp order by i.nombre_insumo";
 
 		$consulta = $this->db->query($q);
 		$sampleData = $consulta->result();
@@ -59,6 +61,9 @@ class MinsumosPorBodega extends CI_Model
 					"nombre_bodega" => (int)$key->bodegas > 1 ? (int)$key->bodegas . ' bodegas' : $key->nombre_bodega,
 					"bodegas" => (int)$key->bodegas,
 					"nombre_grupo_insumo" => $key->nombre_grupo_insumo,
+					"costo_unitario" => $this->pesos($key->costo_unitario),
+					"valor" => $this->pesos((float)$key->saldo * (float)$key->costo_unitario),
+					"valor_num" => round((float)$key->saldo * (float)$key->costo_unitario, 2),
 				)
 			);
 		}
@@ -78,7 +83,8 @@ class MinsumosPorBodega extends CI_Model
 			redirect(base_url());//redireccionar al login
 		}
 		$this->load->helper('tenant'); $this->db = get_tenant_db($this);
-		$q = "SELECT i.nombre_insumo, round(si.saldo::numeric, 3) as saldo, b.nombre_bodega
+		$q = "SELECT i.nombre_insumo, round(si.saldo::numeric, 3) as saldo, b.nombre_bodega,
+				COALESCE(i.costo_neto_ppp, 0) AS costo_unitario, round((si.saldo * COALESCE(i.costo_neto_ppp, 0))::numeric, 2) AS valor
 			from stock_insumo si
 			join insumo i on si.id_insumo = i.id_insumo
 			join bodega b on si.id_bodega = b.id_bodega
@@ -87,6 +93,12 @@ class MinsumosPorBodega extends CI_Model
 
 		$query = $this->db->query($q)->result();
 		return $query;
+	}
+
+	/** v1.92.0: $12.345,67 */
+	private function pesos($n)
+	{
+		return '$' . number_format((float)$n, 2, ',', '.');
 	}
 
 }
