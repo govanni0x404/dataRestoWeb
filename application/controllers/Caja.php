@@ -1626,7 +1626,7 @@ class Caja extends CI_Controller
 	{
 		$this->ejecutar(function () {
 			$caja = $this->cajaRequerida();
-			$this->Mcaja->exigirMesasCerradas();
+			// v1.86.0 (pedido del usuario): ya no se exige cobrar o anular las mesas antes de cerrar; pasan al turno siguiente
 			// v1.61.0: con Configuraciones > Cierre de caja > "No cerrar con documentos pendientes de envío al SII"
 			$dte = $this->Mcaja->dteQueImpidenCierre($caja->id_caja);
 			if ($dte) {

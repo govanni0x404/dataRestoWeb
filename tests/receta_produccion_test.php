@@ -1,7 +1,7 @@
 <?php
 /**
  * Prueba de la v1.37.0 (pedido del usuario: revisar insumos, medidas, receta de producción y producción):
- *  - 1 KILOGRAMO = 1000 GRAMO en el insumo (la medida de receta sale sola);
+ *  - 1 KILOGRAMO = 1000 GRAMO en el insumo (v1.86.0: la medida de receta se guarda como se escribe);
  *  - la receta de producción se graba completa (rendimiento + sus insumos, cada uno en la unidad que se quiera) y dice
  *    cuánto cuesta y cuánto sale 1 unidad de lo producido; las unidades que no se pueden convertir se rechazan;
  *  - al cargarla en Producción, el rendimiento viene en la unidad de inventario (2000 GRAMO = 2 KILOGRAMO);
@@ -41,7 +41,7 @@ function grabarInsumo($datos)
 	return (int)(json($b)['id_insumo'] ?? 0);
 }
 $suf = substr((string)time(), -6) . mt_rand(1, 9);
-$kgGr = array('id_umedida_inventario' => $id['kg'], 'umedida_inventario' => 1, 'id_umedida_receta' => $id['gr'], 'umedida_receta' => 1);
+$kgGr = array('id_umedida_inventario' => $id['kg'], 'umedida_inventario' => 1, 'id_umedida_receta' => $id['gr'], 'umedida_receta' => 1000);
 $harina = grabarInsumo(array('cbarra' => 'RPH' . $suf, 'nombre_insumo' => 'HARINA RP ' . $suf, 'costo_neto_ppp' => 2000, 'costo_bruto_ppp' => 2380) + $kgGr);
 $huevo = grabarInsumo(array('cbarra' => 'RPU' . $suf, 'nombre_insumo' => 'HUEVO RP ' . $suf, 'id_umedida_inventario' => $id['un'], 'id_umedida_receta' => $id['un'],
 	'costo_neto_ppp' => 150, 'costo_bruto_ppp' => 178));

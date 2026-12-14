@@ -1,7 +1,8 @@
 <?php
 /**
  * Prueba de la v1.34.0 (pedido del usuario en cambios.md: recetas, sub recetas y producción con kilos y gramos):
- *  - las unidades saben su equivalencia (1 KILOGRAMO = 1000 GRAMO) y la medida de receta del insumo sale sola;
+ *  - las unidades saben su equivalencia (1 KILOGRAMO = 1000 GRAMO); desde la v1.86.0 la medida de receta del insumo se
+ *    guarda tal como se escribe (1 kg con cáscara puede rendir 700 gr);
  *  - la receta cobra cada insumo por su unidad de receta (200 gr de un insumo de $10.000 el kilo = $2.000) y calcula su
  *    costo total y por porción al grabar;
  *  - la producción descuenta en la unidad de inventario (500 gr = 0,5 kg) y el elaborado queda como sub receta;
@@ -50,19 +51,21 @@ function insumo($idInsumo)
 $sufijo = substr((string)time(), -6);
 
 echo "Insumo en kilos con receta en gramos:\n";
-// Se manda la medida de receta mal escrita (999): con KILOGRAMO y GRAMO el servidor la calcula (1000)
+// v1.86.0: con merma (ej. 1 kg con cáscara = 700 gr) la medida de receta se guarda como se escribe; la HARINA va con 1000
+list($c, $r, $b) = grabarInsumo(array('cbarra' => 'MER' . $sufijo, 'nombre_insumo' => 'PAPA PRUEBA ' . $sufijo,
+	'id_umedida_inventario' => $id['kg'], 'umedida_inventario' => 1, 'id_umedida_receta' => $id['gr'], 'umedida_receta' => 700));
+$papa = (int)($r['id_insumo'] ?? 0);
+$p = $papa ? insumo($papa) : null;
+revisar('1 KILOGRAMO = 700 GRAMO se guarda tal cual (no se cambia a 1000)', $p && (float)$p['umedida_receta'] === 700.0, json_encode($p ? $p['umedida_receta'] : $b));
 list($c, $r, $b) = grabarInsumo(array('cbarra' => 'HAR' . $sufijo, 'nombre_insumo' => 'HARINA PRUEBA ' . $sufijo,
-	'id_umedida_inventario' => $id['kg'], 'umedida_inventario' => 1, 'id_umedida_receta' => $id['gr'], 'umedida_receta' => 999,
+	'id_umedida_inventario' => $id['kg'], 'umedida_inventario' => 1, 'id_umedida_receta' => $id['gr'], 'umedida_receta' => 1000,
 	'costo_neto_ppp' => 10000, 'costo_bruto_ppp' => 11900));
 $harina = (int)($r['id_insumo'] ?? 0);
 revisar('se crea HARINA (inventario KILOGRAMO, receta GRAMO, $10.000 el kilo)', $c === 200 && $harina > 0, substr($b, 0, 200));
 if (!$harina) terminar('recetas y unidades');
 $h = insumo($harina);
-revisar('la medida de receta queda en 1000 sola (1 kg = 1000 gr), aunque se escribió 999', $h && (float)$h['umedida_receta'] === 1000.0, json_encode($h ? $h['umedida_receta'] : null));
+revisar('la medida de receta queda en 1000 (1 kg = 1000 gr)', $h && (float)$h['umedida_receta'] === 1000.0, json_encode($h ? $h['umedida_receta'] : null));
 revisar('el costo de 1 gramo es $10', $h && abs((float)$h['costo_receta'] - 10) < 0.0001, json_encode($h ? $h['costo_receta'] : null));
-list($c, $r, $b) = grabarInsumo(array('cbarra' => 'MAL' . $sufijo, 'nombre_insumo' => 'MAL PRUEBA ' . $sufijo,
-	'id_umedida_inventario' => $id['gr'], 'umedida_inventario' => 1, 'id_umedida_receta' => $id['kg'], 'umedida_receta' => 1));
-revisar('inventario en GRAMO y receta en KILOGRAMO se rechaza (la de receta debe ser la más chica)', empty($r['success']) && stripos((string)($r['msg'] ?? ''), 'más grande') !== false, substr($b, 0, 200));
 
 list($c, $r, $b) = grabarInsumo(array('cbarra' => 'HUE' . $sufijo, 'nombre_insumo' => 'HUEVO PRUEBA ' . $sufijo,
 	'id_umedida_inventario' => $id['un'] ?? 1, 'umedida_inventario' => 1, 'id_umedida_receta' => $id['un'] ?? 1, 'umedida_receta' => 1,

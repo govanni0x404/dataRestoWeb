@@ -436,7 +436,7 @@
 		$("#cboImptoAdicional").val(0);
 		$("#medInventario").val(0);
 		$("#cboUnMedInventario").val(0);
-		$("#medReceta").val(0);
+		$("#medReceta").val(0).removeData('propuesta');
 		$("#cboMedReceta").val(0);
 		$("#costoReceta").val(0);
 		$("#costoBruto").val(0);
@@ -444,6 +444,7 @@
 		$("#stockMinimo").val(0);
 		$("#obsInsumo").val("");
 		$("#cboMedReceta").val(0);
+		$('#ckInvCierre').prop('checked', false);   // v1.86.0: un insumo nuevo parte sin "Inventario al cierre de turno"
 		$("#tabReceta").hide();
 		$("#tabProd").hide();
 		$("#tabStocks").hide();
@@ -544,9 +545,10 @@
 		});
 	}
 
-	// v1.34.0: al elegir las unidades (o cambiar la medida de inventario), la medida de receta sale de la equivalencia
-	// de las unidades (KILOGRAMO y GRAMO: 1 = 1000). Si las unidades no se pueden convertir (ej. UNIDAD y GRAMO), se
-	// escribe a mano como siempre.
+	// v1.34.0: al elegir las unidades (o cambiar la medida de inventario), la medida de receta se propone con la
+	// equivalencia de las unidades (KILOGRAMO y GRAMO: 1 = 1000). v1.86.0 (pedido del usuario: "1 kilo no siempre son
+	// 1000 gramos, se le resta la cáscara"): solo se propone si la medida de receta está vacía o es la que se propuso antes;
+	// lo que el usuario escribe no se cambia y se guarda tal cual.
 	function calcularMedidaReceta() {
 		if (!pintarEquivalenciaInsumo.ok) { Unidades.listo(function () { pintarEquivalenciaInsumo.ok = true; calcularMedidaReceta(); }); return; }
 		var inv = $('#cboUnMedInventario').val(), rec = $('#cboUnMedReceta').val();
@@ -554,7 +556,11 @@
 		if (f !== null && Number(inv) && Number(rec)) {
 			var mInv = Number($('#medInventario').val()) || 1;
 			if (!(Number($('#medInventario').val()) > 0)) $('#medInventario').val(1);
-			$('#medReceta').val(Math.round(mInv * f * 1000) / 1000);
+			var $r = $('#medReceta'), actual = Number($r.val()) || 0, propuesta = $r.data('propuesta');
+			if (!(actual > 0) || (propuesta !== undefined && Math.abs(actual - propuesta) < 0.0005)) {
+				var nueva = Math.round(mInv * f * 1000) / 1000;
+				$r.val(nueva).data('propuesta', nueva);
+			}
 		}
 		pintarEquivalenciaInsumo();
 	}
@@ -565,11 +571,12 @@
 		var $e = $('#equivUnidadesInsumo');
 		if (!Number(inv) || !Number(rec) || !(mInv > 0) || !(mRec > 0)) { $e.prop('hidden', true); return; }
 		var nInv = $('#cboUnMedInventario option:selected').text(), nRec = $('#cboUnMedReceta option:selected').text();
-		var f = Unidades.factor(inv, rec), auto = f !== null && Math.abs(mInv * f - mRec) < 0.0005;
-		$e.prop('hidden', false).toggleClass('aviso', f !== null && !auto).html('<i class="fa ' + (f !== null && !auto ? 'fa-exclamation-triangle' : 'fa-exchange') + '"></i> '
+		var f = Unidades.factor(inv, rec), exacta = f !== null && Math.abs(mInv * f - mRec) < 0.0005;
+		// v1.86.0: si no coincide con la equivalencia (merma, cáscara) es un dato, no un error: se guarda lo escrito
+		$e.prop('hidden', false).removeClass('aviso').html('<i class="fa fa-exchange"></i> '
 			+ Unidades.fmt(mInv) + ' ' + nInv + ' = <b>' + Unidades.fmt(mRec) + ' ' + nRec + '</b>'
-			+ (f !== null && !auto ? ' · Ojo: según las unidades deberían ser ' + Unidades.fmt(mInv * f) + ' ' + nRec + '. Al grabar se corrige.'
-				: (f === null ? ' · Estas unidades no tienen equivalencia: revisa que la medida esté bien.' : ' · Calculado solo.')));
+			+ (f !== null && !exacta ? ' · Se guarda lo que escribiste (sin merma serían ' + Unidades.fmt(mInv * f) + ' ' + nRec + ').'
+				: (f === null ? ' · Estas unidades no tienen equivalencia: revisa que la medida esté bien.' : '')));
 	}
 	$(document).on('change', '#cboUnMedInventario, #cboUnMedReceta', calcularMedidaReceta)
 		.on('input', '#medInventario', calcularMedidaReceta)

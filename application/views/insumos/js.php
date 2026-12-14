@@ -245,7 +245,7 @@ function listarInsumos() {
             $("#codBarra").val(rowData[0].cbarra)
             $('#nombreInsumo').val(rowData[0].nombre_insumo);
             $("#medInventario").val(rowData[0].umedida_inventario)
-            $('#medReceta').val(rowData[0].umedida_receta);
+            $('#medReceta').val(rowData[0].umedida_receta).removeData('propuesta');   // v1.86.0: lo guardado no se reemplaza
             $("#costoReceta").val(rowData[0].costo_neto_ppp);
             $("#costoBruto").val(rowData[0].costo_bruto_ppp);
             $("#costoUltCompra").val(rowData[0].precio_ucompra);

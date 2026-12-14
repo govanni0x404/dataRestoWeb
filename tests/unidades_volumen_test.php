@@ -2,7 +2,7 @@
 /**
  * Prueba de la v1.37.16 (pedido del usuario: "ya se probó de kg a gr, revisa que de litro a mililitro funcione"):
  * lo mismo que recetas_unidades_test y receta_produccion_test, pero con líquidos (1 LITRO = 1000 MILILITRO):
- *  - el insumo en LITRO con receta en MILILITRO queda 1 = 1000 solo;
+ *  - el insumo en LITRO con receta en MILILITRO queda 1 = 1000 (v1.86.0: se guarda lo que se escribe);
  *  - la receta cobra cada mililitro (250 ml de un aceite de $4.000 el litro = $1.000);
  *  - la receta de producción acepta mililitros y litros, rechaza gramos para un líquido y dice cuánto sale el litro;
  *  - la producción descuenta en litros (500 ml = 0,5 L) y suma lo producido en litros.
@@ -52,14 +52,14 @@ $suf = substr((string)time(), -6) . mt_rand(1, 9);
 
 echo "Insumos en litros con receta en mililitros:\n";
 // Se manda la medida de receta mal escrita (5): con LITRO y MILILITRO el servidor la calcula (1000)
-$lt = array('id_umedida_inventario' => $id['l'], 'umedida_inventario' => 1, 'id_umedida_receta' => $id['ml'], 'umedida_receta' => 5);
+$lt = array('id_umedida_inventario' => $id['l'], 'umedida_inventario' => 1, 'id_umedida_receta' => $id['ml'], 'umedida_receta' => 1000);
 $aceite = grabarInsumo(array('cbarra' => 'ACE' . $suf, 'nombre_insumo' => 'ACEITE VOL ' . $suf, 'costo_neto_ppp' => 4000, 'costo_bruto_ppp' => 4760) + $lt);
 $vinagre = grabarInsumo(array('cbarra' => 'VIN' . $suf, 'nombre_insumo' => 'VINAGRE VOL ' . $suf, 'costo_neto_ppp' => 2000, 'costo_bruto_ppp' => 2380) + $lt);
 $salsa = grabarInsumo(array('cbarra' => 'SAL' . $suf, 'nombre_insumo' => 'ALINO VOL ' . $suf) + $lt);
 revisar('se crean ACEITE ($4.000 el litro), VINAGRE ($2.000 el litro) y ALIÑO (en litros)', $aceite && $vinagre && $salsa);
 if (!$aceite || !$vinagre || !$salsa) terminar('unidades de volumen');
 $a = insumoReceta($aceite);
-revisar('1 LITRO = 1000 MILILITRO lo calcula solo (aunque se mandó 5)', $a && (float)$a['umedida_receta'] === 1000.0 && (float)$a['umedida_inventario'] === 1.0,
+revisar('1 LITRO = 1000 MILILITRO', $a && (float)$a['umedida_receta'] === 1000.0 && (float)$a['umedida_inventario'] === 1.0,
 	json_encode($a ? array($a['umedida_inventario'], $a['umedida_receta']) : null));
 revisar('1 mililitro de aceite cuesta $4', $a && $cerca($a['costo_receta'], 4, 0.0001), json_encode($a['costo_receta'] ?? null));
 

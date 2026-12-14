@@ -3738,7 +3738,8 @@ class Mcaja extends CI_Model
 	public function cerrarCaja($caja, $idUsuario, $efectivoContado, $fondoSiguiente, $declarado, $inventario = array())
 	{
 		$db = $this->conexion();
-		$this->exigirMesasCerradas();
+		// v1.86.0 (pedido del usuario): la caja se cierra aunque queden mesas abiertas. La mesa queda unida a la caja recién
+		// al cobrarla (cotizacion.id_caja): si se paga en el turno siguiente, cuenta en ese turno.
 		$cols = $this->columnas($db, array('caja', 'detalle_pagocaja'));
 		// Inventario de insumos al cierre: se exige todo lo marcado en el insumo y se valida antes de tocar nada
 		$filasInventario = $this->insumosInventarioCierre();
@@ -3784,7 +3785,6 @@ class Mcaja extends CI_Model
 			$c = $this->q($db, 'SELECT cerrada FROM caja WHERE id_caja = ? FOR UPDATE', array((int)$caja->id_caja))->row();
 			if (!$c) throw new Exception('La caja no existe', 404);
 			if ($c->cerrada === 't' || $c->cerrada === true) throw new Exception('La caja ya está cerrada', 409);
-			$this->exigirMesasCerradas();
 			// 19-11-2026 (auditoría): los totales se calcularon antes de bloquear la caja. Si justo entró una venta, un pago o
 			// un movimiento (otra pestaña o equipo), no se cierra con números viejos: se pide revisar y volver a cerrar.
 			$ahoraRes = $this->resumenCaja($caja);
@@ -5608,30 +5608,6 @@ class Mcaja extends CI_Model
 			'tipos_mesa' => $tiposMesa, 'apariencia' => $apariencia);
 	}
 
-	/**
-	 * Mesas con pedido pendiente de la sucursal de trabajo. Deben cobrarse o anularse antes del cierre.
-	 */
-	public function mesasQueImpidenCierre()
-	{
-		$r = $this->mesas();
-		$nombres = array();
-		foreach ($r['mesas'] ?? array() as $m) {
-			if (!$m['con_pedido']) continue;
-			$nombres[] = $m['nombre'] !== '' ? $m['nombre'] : ($m['nombre_tipo'] !== '' ? $m['nombre_tipo'] : 'Mesa ' . $m['id_mesa']);
-		}
-		return $nombres;
-	}
-
-	/** La regla se exige también cuando el cierre se solicita directamente al modelo. */
-	public function exigirMesasCerradas()
-	{
-		$mesas = $this->mesasQueImpidenCierre();
-		if ($mesas) {
-			throw new Exception('No se puede cerrar la caja con mesas abiertas (' . implode(', ', array_slice($mesas, 0, 8))
-				. (count($mesas) > 8 ? ' y ' . (count($mesas) - 8) . ' más' : '') . '). Cóbralas o anúlalas y vuelve a cerrar.', 409);
-		}
-	}
-
 	/** Nombre visible de una mesa (ej: "Terraza 2"); sin nombre propio, el de su tipo ("Mesa D1") o "Mesa N". */
 	public function etiquetaMesa($idMesa)
 	{
@@ -7037,8 +7013,8 @@ class Mcaja extends CI_Model
 			'propinas_tarjeta_caja');
 		$config = array_fill_keys(array_values($mapa), 0) + array_fill_keys(array_values($flags), false)
 			+ array_fill_keys(array_values($textos), '');
-		// Compatibilidad con pestañas de Caja anteriores: el bloqueo ahora siempre está activo.
-		$config['cierre_sin_mesas'] = true;
+		// Compatibilidad con pestañas de Caja anteriores. v1.86.0 (pedido del usuario): ya no hay bloqueo por mesas abiertas.
+		$config['cierre_sin_mesas'] = false;
 		$config['por_iva'] = 19;
 		$existentes = array_keys(isset($cols['configuracion']) ? $cols['configuracion'] : array());
 		$sel = array_values(array_intersect(array_keys($mapa), $existentes));

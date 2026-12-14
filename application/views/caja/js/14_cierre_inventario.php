@@ -198,19 +198,9 @@
 					return;
 				}
 				cargarMesas().always(function () {
+					// v1.86.0 (pedido del usuario): la caja se cierra aunque queden mesas con pedido. Solo se avisa al confirmar:
+					// siguen abiertas y lo que se cobre en el turno siguiente cuenta en ese turno.
 					var conPedido = $.map($.grep(mesasLista || [], function (m) { return m.con_pedido; }), function (m) { return nombreMesa(m.id_mesa); });
-					// Todas las mesas con pedido deben cobrarse o anularse antes de cerrar.
-					if (conPedido.length) {
-						swal({
-							title: 'Hay mesas abiertas',
-							text: 'No se puede cerrar la caja con mesas con pedido: ' + conPedido.join(', ') + '. Cóbralas o anúlalas y vuelve a cerrar.',
-							type: 'warning',
-							showCancelButton: true,
-							confirmButtonText: 'Ver mesas',
-							cancelButtonText: 'Cerrar'
-						}, function (ok) { if (ok) setTimeout(function () { $('#lnkMesas').tab('show'); }, 150); });
-						return;
-					}
 					// v1.61.0: documentos que no tomaron folio. Con Configuraciones > Cierre de caja > "No cerrar la caja con
 					// documentos pendientes de envío al SII" no se cierra (el servidor también lo impide); sin ella, se avisa al confirmar
 					$.ajax({ url: base + 'dtePendientes', dataType: 'json', cache: false }).always(function (r) {
@@ -228,7 +218,7 @@
 							}, function (ok) { if (ok) setTimeout(function () { $('#lnkVentas').tab('show'); }, 150); });
 							return;
 						}
-						pedirInventarioCierreTras(function (inventario) { continuar(inventario, nombres); });
+						pedirInventarioCierreTras(function (inventario) { continuar(inventario, nombres, conPedido); });
 					});
 				});
 			});
@@ -279,12 +269,16 @@
 			}
 			var datos = { efectivo_contado: Math.round(Number(efectivo)) };
 			$('.declarado').each(function () { datos['declarado[' + $(this).data('id') + ']'] = Math.round(Number($(this).val()) || 0); });
-			pedirInventarioCierre(function (inventario, dtePendientes) {
+			pedirInventarioCierre(function (inventario, dtePendientes, mesasAbiertas) {
 			$.each(inventario, function (clave, cant) { datos['inventario[' + clave + ']'] = cant; });
 			var conInventario = !$.isEmptyObject(inventario);
 			swal({
 				title: '¿Cerrar la caja?',
 				text: 'Después de cerrar no podrás registrar más ventas en esta caja.'
+					// v1.86.0: las mesas abiertas no impiden el cierre; se cobran en el turno siguiente
+					+ (mesasAbiertas && mesasAbiertas.length ? (mesasAbiertas.length === 1 ? ' Queda 1 mesa abierta (' : ' Quedan ' + mesasAbiertas.length + ' mesas abiertas (')
+						+ mesasAbiertas.slice(0, 8).join(', ') + (mesasAbiertas.length > 8 ? '…' : '')
+						+ (mesasAbiertas.length === 1 ? '): sigue abierta y se cobra en el próximo turno.' : '): siguen abiertas y se cobran en el próximo turno.') : '')
 					+ (conInventario ? ' El stock de los insumos contados quedará igual a lo que ingresaste.' : '')
 					// v1.61.0: sin la opción de bloqueo, se avisa cuántos documentos quedan sin folio y dónde reenviarlos
 					+ (dtePendientes && dtePendientes.length ? (dtePendientes.length === 1 ? ' Queda 1 documento pendiente de envío al SII (' : ' Quedan ' + dtePendientes.length + ' documentos pendientes de envío al SII (')
