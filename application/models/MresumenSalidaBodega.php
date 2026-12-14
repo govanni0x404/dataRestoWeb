@@ -28,7 +28,11 @@ class MresumenSalidaBodega extends CI_Model
         $a = $this->fechaSql($hasta) . ' 23:59:59'; // Incluye hasta el final del día
 
         $this->load->helper('tenant'); $this->db = get_tenant_db($this);
-        $q = "SELECT eb.id_esbodega, b.nombre_bodega, eb.fecha, u.nombre_usuario, to_char(eb.fecha_transaccion, 'HH24:MI:SS') AS hora, eb.observaciones
+        // v1.91.0: valor del movimiento (suma de sus líneas valorizadas; vacío si es anterior a la valorización)
+        $valor = $this->db->field_exists('costo_total_web', 'detalle_esbodega')
+            ? '(SELECT sum(d.costo_total_web) FROM detalle_esbodega d WHERE d.id_esbodega = eb.id_esbodega)' : 'NULL::numeric';
+        $q = "SELECT eb.id_esbodega, b.nombre_bodega, eb.fecha, u.nombre_usuario, to_char(eb.fecha_transaccion, 'HH24:MI:SS') AS hora, eb.observaciones,
+        $valor AS valor_total
         from esbodega eb 
 		join bodega b on eb.id_bodega=b.id_bodega
 		join usuario u on eb.id_usuario=u.id_usuario
@@ -53,6 +57,8 @@ class MresumenSalidaBodega extends CI_Model
                 'fecha' => $key->fecha . ' / ' . $key->hora,
                 'nombre_usuario' => $key->nombre_usuario,
 				'observaciones' => $key->observaciones,
+                'valor_total' => $this->pesos($key->valor_total),
+                'valor_total_num' => $key->valor_total === null ? -1 : (float)$key->valor_total,
                 'btn_ver_detalle' => ('<button onclick="VerModalDetalleSalidaBodega(' . $key->id_esbodega . ')" type="submit" class="btn btn-success btn-md"><i class="fa fa-file-text"></i>VER DETALLE</button>'),
             ));
         }
@@ -73,7 +79,9 @@ class MresumenSalidaBodega extends CI_Model
         }
 
         $this->load->helper('tenant'); $this->db = get_tenant_db($this);
-        $q = "SELECT deb.id_esbodega, i.nombre_insumo, u.nombre_umedida, deb.cantidad, deb.stock_anterior, deb.nuevo_stock from detalle_esbodega deb
+        $valor = $this->db->field_exists('costo_total_web', 'detalle_esbodega')   // v1.91.0
+            ? 'deb.costo_unitario_web, deb.costo_total_web' : 'NULL::numeric AS costo_unitario_web, NULL::numeric AS costo_total_web';
+        $q = "SELECT deb.id_esbodega, i.nombre_insumo, u.nombre_umedida, deb.cantidad, deb.stock_anterior, deb.nuevo_stock, $valor from detalle_esbodega deb
 		left join insumo i on deb.id_insumo=i.id_insumo
         left join umedida u on i.id_umedida_inventario=u.id_umedida
 		where deb.id_esbodega=" . (int)$id_esbodega;
@@ -88,7 +96,10 @@ class MresumenSalidaBodega extends CI_Model
                 "nombre_umedida" => $key->nombre_umedida,
                 "cantidad" => $key->cantidad,
                 "stock_anterior" => $key->stock_anterior,
-                "nuevo_stock" => $key->nuevo_stock
+                "nuevo_stock" => $key->nuevo_stock,
+                "costo_unitario" => $this->pesos($key->costo_unitario_web),
+                "valor" => $this->pesos($key->costo_total_web),
+                "valor_num" => $key->costo_total_web === null ? 0 : (float)$key->costo_total_web,
             ));
         }
         $results = array(
@@ -102,4 +113,9 @@ class MresumenSalidaBodega extends CI_Model
     }
 
 	
+    /** v1.91.0: $12.345,67 ("Sin valor" en los movimientos anteriores a la valorización) */
+    private function pesos($n)
+    {
+        return $n === null ? 'Sin valor' : '$' . number_format((float)$n, 2, ',', '.');
+    }
 }

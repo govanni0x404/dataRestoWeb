@@ -38,7 +38,7 @@ function movimiento_bodega_grabar($db, $tipo, $idEsBodega, $idBodega, $detalle, 
 		$idInsumo = (int)($value['id_insumo'] ?? 0);
 		// Igual que antes: la pantalla manda punto decimal y la coma es separador de miles
 		$cantidad = (float)str_replace(',', '', (string)($value['cantidad'] ?? 0));
-		$ins = $idInsumo > 0 ? $db->query('SELECT nombre_insumo FROM insumo WHERE id_insumo = ?', array($idInsumo))->row() : null;
+		$ins = $idInsumo > 0 ? $db->query('SELECT nombre_insumo, COALESCE(costo_neto_ppp, 0) AS costo FROM insumo WHERE id_insumo = ?', array($idInsumo))->row() : null;
 		if (!$ins) {
 			movimiento_bodega_borrar_vacio($db, $idEsBodega);
 			return array('error' => "Línea $fila: el insumo no existe");
@@ -47,7 +47,7 @@ function movimiento_bodega_grabar($db, $tipo, $idEsBodega, $idBodega, $detalle, 
 			movimiento_bodega_borrar_vacio($db, $idEsBodega);
 			return array('error' => 'Línea ' . $fila . ' (' . trim($ins->nombre_insumo) . '): la cantidad debe ser mayor que 0');
 		}
-		$lineas[] = array('id_insumo' => $idInsumo, 'cantidad' => $cantidad, 'nombre' => trim($ins->nombre_insumo));
+		$lineas[] = array('id_insumo' => $idInsumo, 'cantidad' => $cantidad, 'nombre' => trim($ins->nombre_insumo), 'costo' => (float)$ins->costo);
 		$porInsumo[$idInsumo] = ($porInsumo[$idInsumo] ?? 0) + $cantidad;
 	}
 	if (!$lineas) {
@@ -55,6 +55,7 @@ function movimiento_bodega_grabar($db, $tipo, $idEsBodega, $idBodega, $detalle, 
 		return array('error' => 'El movimiento no tiene insumos');
 	}
 
+	$valorizar = $db->field_exists('costo_total_web', 'detalle_esbodega');   // v1.91.0 (migración 20261220100000)
 	$db->trans_begin();
 	$nivel = error_reporting(0);   // un error de la base no sale como página HTML
 	try {
@@ -94,7 +95,13 @@ function movimiento_bodega_grabar($db, $tipo, $idEsBodega, $idBodega, $detalle, 
 			$saldos[$l['id_insumo']] = $nuevo;   // el mismo insumo dos veces: la segunda parte del saldo de la primera
 			$miData = array('id_esbodega' => (int)$idEsBodega, 'id_insumo' => $l['id_insumo'], 'cantidad' => $l['cantidad'],
 				'stock_anterior' => $anterior, 'nuevo_stock' => $nuevo);
-			$res[] = $grabarLinea($miData, $miData + array('id_bodega_stock' => (int)$idBodega));
+			$stock = $miData + array('id_bodega_stock' => (int)$idBodega);
+			// v1.91.0: valorizado con el costo neto promedio del insumo en este momento (lo calcula el servidor)
+			if ($valorizar) {
+				$miData['costo_unitario_web'] = round($l['costo'], 6);
+				$miData['costo_total_web'] = round($l['cantidad'] * $l['costo'], 2);
+			}
+			$res[] = $grabarLinea($miData, $stock);
 			$e = $db->error();
 			if (!empty($e['code'])) throw new Exception('No se pudo grabar ' . $l['nombre'] . ': ' . trim(preg_replace('/^ERROR:\s*/', '', (string)$e['message'])));
 		}

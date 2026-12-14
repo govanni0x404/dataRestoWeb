@@ -84,11 +84,13 @@ $fechaActual = date('d-m-Y');
                                 <th class="text text-center">Fecha</th>
                                 <th class="text text-center">Usuario</th>
                                 <th class="text text-center">OBSERVACION</th>
+                                <th class="text text-center">VALOR</th>
                                 <th class="text text-center">Detalles</th>
                             </tr>
                         </thead>
                         <tfoot>
                             <tr>
+                                <th></th>
                                 <th></th>
                                 <th></th>
                                 <th></th>
@@ -133,6 +135,8 @@ $fechaActual = date('d-m-Y');
                                                         </th>
                                                         <th style="width:20%" class="text-center">STOCK ANTERIOR</th>
                                                         <th style="width:10%" class="text-center">NUEVO STOCK</th>
+                                                        <th style="width:10%" class="text-center">COSTO UNIT.</th>
+                                                        <th style="width:10%" class="text-center">VALOR</th>
                                                     </tr>
                                                 </thead>
                                                 <tfoot>
@@ -141,6 +145,8 @@ $fechaActual = date('d-m-Y');
                                                         <th></th>
                                                         <th></th>
                                                         <th></th>
+                                                        <th></th>
+                                                        <th class="text-right">TOTAL</th>
                                                         <th></th>
                                                     </tr>
                                                 </tfoot>

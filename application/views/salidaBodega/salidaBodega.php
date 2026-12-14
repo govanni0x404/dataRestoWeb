@@ -31,6 +31,11 @@ $fechaActual = date('Y-m-d');
     .mov-bodega .mov-fila .btn { height: 38px; padding: 0 18px; }
     .mov-bodega textarea.form-control { height: auto; }
     .mov-bodega #tableSalidaBodega { margin-bottom: 0; }
+    /* v1.91.0: valorizado */
+    .mov-bodega tr.mov-total th { font-weight: 700; border-top: 2px solid var(--t-borde-suave); }
+    /* v1.91.1 (pedido del usuario: "centra eso"): Cantidad, Costo unit., Valor y Quitar centrados (columnas 4 a 7; la 1 y la 3 van ocultas) */
+    .mov-bodega #tableSalidaBodega > * > tr > :nth-child(n+4) { text-align: center !important; vertical-align: middle; }
+    .mov-bodega .mov-nota-valor { font-size: 12px; color: var(--t-texto-tenue); margin: 8px 0 0; }
     .mov-bodega #tableSalidaBodega > thead > tr > th { background: var(--t-fondo-alt) !important; color: var(--t-texto) !important; border-color: var(--t-borde-suave) !important; }
     .mov-bodega .mov-pie { display: flex; justify-content: flex-end; margin-top: 14px; }
     .mov-bodega .mov-pie .btn { padding: 10px 22px; }
@@ -118,13 +123,22 @@ $fechaActual = date('Y-m-d');
                         <th style="width:35%" class="text-center" scope="col">Insumo</th>
                         <th style='display:none;' scope="col">Stock Anterior</th>
                         <th style="width:15%" class="text-center" scope="col">Cantidad</th>
+                        <th style="width:15%" class="text-center" scope="col">Costo unit.</th>
+                        <th style="width:15%" class="text-center" scope="col">Valor</th>
                         <th style="width:15%" class="text-center" scope="col">Quitar</th>
                     </tr>
                 </thead>
                 <tbody id="detalleSalidaBodega">
                 </tbody>
+                <tfoot>
+                    <tr class="mov-total">
+                        <th style="display:none;"></th><th class="text-right">Total valorizado</th><th style="display:none;"></th><th></th><th></th>
+                        <th class="text-center" id="mov-valor-total">$0,00</th><th></th>
+                    </tr>
+                </tfoot>
             </table>
             </div>
+            <p class="mov-nota-valor">Valor neto (sin IVA): cantidad × costo promedio del insumo, el de sus compras. Se guarda con el costo de hoy.</p>
         </fieldset>
 
         <div style="margin-top: 14px;">

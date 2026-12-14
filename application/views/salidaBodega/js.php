@@ -40,7 +40,7 @@ $('#btnValidarSalida').on('click', function() {
 function obtenerStockActualPorBodega() {
     // Limpiar antes de consultar: si el insumo no tiene stock en la bodega quedaba el valor del insumo anterior
     $('#txtStockActual').val("0");
-    $('#UmedidaInsumo').val("");
+    $('#UmedidaInsumo').val("").data('costo', 0);
     $.post(base_url + "index.php/SalidaBodega/obtenerStockActualPorBodega", {
         'id_insumo': $('#cboInsumo').val(),
         'id_bodega': $('#cboBodega').val(),
@@ -49,6 +49,7 @@ function obtenerStockActualPorBodega() {
         $.each(obj, function(index, v) { // recorro el array
             $('#txtStockActual').val(v.saldo);
             $('#UmedidaInsumo').val(v.nombre_umedida);
+            $('#UmedidaInsumo').data('costo', parseFloat(v.costo_unitario) || 0);   // v1.91.0
 
         }); //fin each
     });
@@ -102,16 +103,22 @@ function agregarProductoALaGrilla() {
         }, function(datos) {
             var obj = jQuery.parseJSON(datos); // lo convierto a un objeto a json
             $.each(obj, function(index, v) { // recorro el array
-
-                tbl = "<tr id='" + v.rnd + "'>";
+                // v1.91.0: cada fila con su propio id (antes v.rnd no venía y todas quedaban "undefined": Quitar borraba otra)
+                v.rnd = Date.now() + Math.floor(Math.random() * 1000);
+                var cant = parseFloat(String($('#CantidadNew').val()).replace(',', '.')) || 0;
+                var costo = parseFloat($('#UmedidaInsumo').data('costo')) || 0;
+                tbl = "<tr id='" + v.rnd + "' data-valor='" + (cant * costo) + "'>";
                 tbl = tbl + "<td style='display:none;'>" + v.id_insumo + "</td>";
                 tbl = tbl + "<td class='text-center' >" + v.nombre_insumo + "</td>";
                 tbl = tbl + "<td style='display:none;' class='text-right'>" + commaSeparateNumber($('#txtStockActual').val()) + "</td>";
                 tbl = tbl + "<td class='text-center'>" + commaSeparateNumber($('#CantidadNew').val()) + "</td>";
+                tbl = tbl + "<td class='text-center'>" + (costo > 0 ? movPesos(costo) + ($('#UmedidaInsumo').val() ? ' / ' + $('<i>').text($('#UmedidaInsumo').val()).html() : '') : 'Sin costo') + "</td>";
+                tbl = tbl + "<td class='text-center'>" + movPesos(cant * costo) + "</td>";
                 tbl = tbl + "<td class='text-center'><a  onclick='removeRow(" + v.rnd +
                     ")' href='#' class='btn btn-danger btn-icon'><i class='fa fa-trash-o'></i></a></td>";
                 tbl = tbl + "</tr>";
                 $('#detalleSalidaBodega').append(tbl);
+                movRecalcularTotal();
                 nuevoProducto();
 
             }); //fin each
@@ -129,6 +136,16 @@ function agregarProductoALaGrilla() {
         .always(function() {
             //alert( "finished" );
         });
+}
+
+// v1.91.0 (pedido del usuario: "la entrada y salida de bodega valorizada")
+function movPesos(n) {
+    return '$' + (Number(n) || 0).toLocaleString('es-CL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+function movRecalcularTotal() {
+    var total = 0;
+    $('#detalleSalidaBodega tr').each(function () { total += parseFloat($(this).attr('data-valor')) || 0; });
+    $('#mov-valor-total').text(movPesos(total));
 }
 
 function nuevoProducto() {
@@ -151,6 +168,7 @@ function removeRow(rnd) {
         },
         function() {
             $('#' + rnd).remove();
+            movRecalcularTotal();
         });
 }
 
@@ -233,6 +251,7 @@ function grabarSalidaBodega() {
                             image: base_url + 'assets/img/success.gif'
                         });
                         $("#detalleSalidaBodega").empty();
+                        movRecalcularTotal();
                         $("#txtObservaciones").val("");
                     },
                     error: function (xhr, status, error) {

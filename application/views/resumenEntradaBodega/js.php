@@ -256,11 +256,23 @@
                 className: "text-center"
             },
             {
+                // v1.91.0: valor del movimiento ("Sin valor" si es anterior a la valorización)
+                mData: "valor_total",
+                className: "text-center",
+                render: function (d, type, row) { return type === 'sort' || type === 'type' ? row.valor_total_num : d; }
+            },
+            {
                 mData: "btn_ver_detalle",
                 "width": "1%",
                 className: "text-center"
             },
             ],
+            // v1.91.0: suma de lo que se ve (según el filtro)
+            "footerCallback": function () {
+                var api = this.api(), total = 0;
+                api.rows({ search: 'applied' }).data().each(function (r) { var n = parseFloat(r.valor_total_num); if (n > 0) total += n; });
+                $(api.column(5).footer()).html('<strong>Total del período: ' + '$' + total.toLocaleString('es-CL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</strong>');
+            },
             'language': {
                 // traduce la linea de abajo que quedaba en ingles
                 select: {
@@ -282,7 +294,7 @@
                     modifier: {
                         selected: null
                     },
-                    columns: [0, 1, 2, 3, 4]
+                    columns: [0, 1, 2, 3, 4, 5]
                 }
             }, {
                 text: "Excel",
@@ -293,7 +305,7 @@
                     modifier: {
                         selected: null
                     },
-                    columns: [0, 1, 2, 3, 4]
+                    columns: [0, 1, 2, 3, 4, 5]
                 }
             }]
         });
@@ -347,8 +359,16 @@
             {
                 mData: "nuevo_stock",
                 className: "text-center",
-            }
+            },
+            { mData: "costo_unitario", className: "text-center" },   // v1.91.0
+            { mData: "valor", className: "text-center", render: function (d, type, row) { return type === 'sort' || type === 'type' ? row.valor_num : d; } }
             ],
+            // v1.91.0: suma de lo que se ve (según el filtro)
+            "footerCallback": function () {
+                var api = this.api(), total = 0;
+                api.rows({ search: 'applied' }).data().each(function (r) { var n = parseFloat(r.valor_num); if (n > 0) total += n; });
+                $(api.column(6).footer()).html('<strong>' + '$' + total.toLocaleString('es-CL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</strong>');
+            },
             'language': {
                 // traduce la linea de abajo que quedaba en ingles
                 select: {
@@ -370,7 +390,7 @@
                     modifier: {
                         selected: null
                     },
-                    columns: [0, 1, 2, 3, 4]
+                    columns: [0, 1, 2, 3, 4, 5, 6]
                 }
             }, {
                 text: "Excel",
@@ -381,7 +401,7 @@
                     modifier: {
                         selected: null
                     },
-                    columns: [0, 1, 2, 3, 4]
+                    columns: [0, 1, 2, 3, 4, 5, 6]
                 }
             }]
         });
