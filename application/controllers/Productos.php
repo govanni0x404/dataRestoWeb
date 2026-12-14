@@ -358,32 +358,6 @@ class Productos extends CI_Controller
 		echo json_encode(['codigo' => $codigo]);
 	}
 
-	function digitoEAN13($cod)
-	{
-		if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
-			echo json_encode(['error' => 'Sesión expirada']);
-			return;
-		}
-		$impar = 0;
-		$par = 0;
-		$cnt = 1;
-		$arr = str_split($cod);
-		foreach ($arr as $k => $v) {
-			if ($cnt % 2 == 0) {
-				$par = ($par + $v);
-			} else {
-				$impar = ($impar + $v);
-			}
-			$cnt++;
-		}
-		$par = ($par * 3);
-		$res = (floor(($par + $impar) / 10));
-		$res = ($res + 1) * 10 - ($par + $impar);
-		if (floor($res) % 10 == 0) {
-			$res = '0';
-		}
-		return $cod . $res;
-	}
 
 	public function grabarNuevaFamilia()
 	{
@@ -401,7 +375,8 @@ class Productos extends CI_Controller
 			'imprimir_en_detalle_pedido' => $d['imprimir_en_detalle_pedido'],
 			'alias' => $d['alias'],
 		);
-		$r = $this->Mproductos->grabarNuevaFamilia($id, $miData);
+		$this->load->model('Mfamilias');   // v1.95.1: la misma de Mantención > Familias (antes, una copia en Mproductos)
+		$r = $this->Mfamilias->grabarNuevaFamilia($id, $miData);
 		echo json_encode($r);
 	}
 
@@ -417,7 +392,8 @@ class Productos extends CI_Controller
 			'nombre_subfamilia' => $d['nombre_subfamilia'],
 			'id_familia' => $d['id_familia']
 		);
-		$r = $this->Mproductos->grabarNuevaSubFamilia($id, $miData);
+		$this->load->model('MsubFamilias');   // v1.95.1: la misma de Mantención > Subfamilias
+		$r = $this->MsubFamilias->grabarNuevaSubFamilia($id, $miData);
 		echo json_encode($r);
 	}
 
@@ -432,7 +408,8 @@ class Productos extends CI_Controller
 		$miData = array(
 			'nombre_bodega' => $d['nombre_bodega'],
 		);
-		$r = $this->Mproductos->grabarNuevaBodega($id, $miData);
+		$this->load->model('Mbodegas');   // v1.95.1: la misma de Mantención > Bodegas
+		$r = $this->Mbodegas->grabarNuevaBodega($id, $miData);
 		echo json_encode($r);
 	}
 

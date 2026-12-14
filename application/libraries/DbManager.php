@@ -384,33 +384,6 @@ class DbManager
     }
   }
 
-  public function registerServerConfig($serverKey, array $config)
-  {
-    $serverKey = trim((string) $serverKey);
-    if ($serverKey === '') {
-      show_error('DbManager: serverKey es obligatorio');
-    }
-
-    $normalized = $config;
-    if (!isset($normalized['dbdriver']) || trim((string) $normalized['dbdriver']) === '') {
-      $normalized['dbdriver'] = 'postgre';
-    }
-    if (!isset($normalized['pconnect'])) {
-      $normalized['pconnect'] = false;
-    }
-    if (!isset($normalized['char_set'])) {
-      $normalized['char_set'] = 'utf8';
-    }
-    if (!isset($normalized['dbcollat'])) {
-      $normalized['dbcollat'] = 'utf8_general_ci';
-    }
-    if (!isset($normalized['save_queries'])) {
-      $normalized['save_queries'] = true;
-    }
-
-    $this->servers[$serverKey] = $normalized;
-    return $serverKey;
-  }
 
   /**
    * Obtiene una conexión por servidor + base de datos.
@@ -438,32 +411,6 @@ class DbManager
     return isset($this->servers[trim((string) $servidorKey)]);
   }
 
-  /**
-   * Host y puerto de una clave de servidor. SOLO eso.
-   *
-   * Lo necesita el panel de bitacora para cruzar el registro de conexiones de la
-   * intranet --que entrega `db_ip` -- con las claves que usa miPDV, porque las
-   * credenciales estan guardadas por clave y no por IP. Sin este cruce, saber
-   * que existe la base `ferrisol_pdv` en 10.0.5.8 no alcanza para conectarse.
-   *
-   * Devuelve hostname y port, NUNCA username ni password. Mismo criterio que
-   * serverKeys(): se expone lo justo para poder preguntar, nada mas.
-   *
-   * @return array|null  ['hostname' => string, 'port' => int|null] o null si la
-   *                     clave no existe.
-   */
-  public function serverHost($servidorKey)
-  {
-    $k = trim((string) $servidorKey);
-    if (!isset($this->servers[$k])) {
-      return null;
-    }
-    $cfg = $this->servers[$k];
-    return [
-      'hostname' => isset($cfg['hostname']) ? (string) $cfg['hostname'] : '',
-      'port'     => isset($cfg['port']) && $cfg['port'] !== '' ? (int) $cfg['port'] : null,
-    ];
-  }
 
   public function get($servidorKey, $database, array $overrides = [])
   {
@@ -658,17 +605,6 @@ class DbManager
     }
   }
 
-  /**
-   * Limpia todo el pool.
-   */
-  public function closeAll()
-  {
-    foreach ($this->pool as $k => $db) {
-      if (method_exists($db, 'close'))
-        $db->close();
-      unset($this->pool[$k]);
-    }
-  }
 
   protected function buildConfig(array $srv, $database, array $overrides = [])
   {

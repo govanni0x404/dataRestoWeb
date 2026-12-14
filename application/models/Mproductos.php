@@ -322,27 +322,6 @@ class Mproductos extends CI_Model
 		return $consulta->result();
 	}
 
-	public function grabarNuevaFamilia($id, $data)
-	{
-		if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
-			redirect(base_url()); //redireccionar al login
-		}
-		$this->load->helper('tenant'); $this->db = get_tenant_db($this);
-		if ($id) {
-			$this->db->where('id_familia', $id);
-			$this->db->update('familia', $data);
-			// 16-11-2026 (QA): si no se actualizó ninguna fila el registro no existe: error (404) y no "éxito"
-			if ($this->db->affected_rows() < 1) {
-				set_status_header(404);
-				return array('error' => 'El registro ya no existe (pudo haberlo borrado otra persona). Recarga la página.');
-			}
-			$consulta = $this->db->query("select " . (int)$id . " as id_familia");
-		} else {
-			$this->db->insert('familia', $data);
-			$consulta = $this->db->query("SELECT CURRVAL('familia_id_familia_seq'::regclass) as id_familia");
-		}
-		return $consulta->result();
-	}
 
 	public function existeCodigoBarra($cbarra, $id_producto = null)
 	{
@@ -380,49 +359,7 @@ class Mproductos extends CI_Model
 		return ($row && $row->siguiente) ? (string)$row->siguiente : '1';
 	}
 
-	public function grabarNuevaSubFamilia($id, $data)
-	{
-		if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
-			redirect(base_url()); //redireccionar al login
-		}
-		$this->load->helper('tenant'); $this->db = get_tenant_db($this);
-		if ($id) {
-			$this->db->where('id_subfamilia', $id);
-			$this->db->update('subfamilia', $data);
-			// 16-11-2026 (QA): si no se actualizó ninguna fila el registro no existe: error (404) y no "éxito"
-			if ($this->db->affected_rows() < 1) {
-				set_status_header(404);
-				return array('error' => 'El registro ya no existe (pudo haberlo borrado otra persona). Recarga la página.');
-			}
-			$consulta = $this->db->query("select " . (int)$id . " as id_subfamilia");
-		} else {
-			$this->db->insert('subfamilia', $data);
-			$consulta = $this->db->query("SELECT CURRVAL('subfamilia_id_subfamilia_seq'::regclass) as id_subfamilia");
-		}
-		return $consulta->result();
-	}
 
-	public function grabarNuevaBodega($id, $data)
-	{
-		if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
-			redirect(base_url()); //redireccionar al login
-		}
-		 $this->load->helper('tenant'); $this->db = get_tenant_db($this);
-		if ($id) {
-			$this->db->where('id_bodega', $id);
-			$this->db->update('bodega', $data);
-			// 16-11-2026 (QA): si no se actualizó ninguna fila el registro no existe: error (404) y no "éxito"
-			if ($this->db->affected_rows() < 1) {
-				set_status_header(404);
-				return array('error' => 'El registro ya no existe (pudo haberlo borrado otra persona). Recarga la página.');
-			}
-			$consulta = $this->db->query("select " . (int)$id . " as id_bodega");
-		} else {
-			$this->db->insert('bodega', $data);
-			$consulta = $this->db->query("SELECT CURRVAL('bodega_id_bodega_seq'::regclass) as id_bodega");
-		}
-		return $consulta->result();
-	}
 
 	public function ListadoDeProductos(/*$id_producto*/)
 	{

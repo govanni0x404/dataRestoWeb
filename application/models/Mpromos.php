@@ -262,8 +262,8 @@ class Mpromos extends CI_Model
 		return (int)$r->id_producto;
 	}
 
-	/** El mismo precio en todas las listas, con neto, IVA e ILA (igual que Mpromosushi). */
-	private function precioEnTodasLasListas($db, $idProducto, $total)
+	/** El mismo precio en todas las listas, con neto, IVA e ILA. v1.95.1: también lo usa Mpromosushi (antes tenía una copia). */
+	public function precioEnTodasLasListas($db, $idProducto, $total)
 	{
 		$this->ok($db->query("UPDATE detalle_lprecio d SET total = x.total, neto = x.neto, iva = round(x.neto * x.piva / 100),
 				ila = x.total - x.neto - round(x.neto * x.piva / 100)

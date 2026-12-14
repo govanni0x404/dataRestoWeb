@@ -181,7 +181,8 @@ class Recetas extends CI_Controller
 			$miData = array(
 				'nombre_familia_receta' => $d['nombre_familia_receta'],
 			);
-			$r = $this->Mrecetas->grabarNuevaFamiliaReceta($id, $miData);
+			$this->load->model('MfamiliasReceta');   // v1.95.1: la misma de Familias de recetas (antes, una copia en Mrecetas)
+			$r = $this->MfamiliasReceta->grabarNuevaFamiliaReceta($id, $miData);
 			echo json_encode(array('status' => 'success', 'data' => $r));
 		} catch (Exception $e) {
 			log_message('error', 'Recetas: ' . $e->getMessage() . ' en ' . basename($e->getFile()) . ':' . $e->getLine());   // v1.80.0

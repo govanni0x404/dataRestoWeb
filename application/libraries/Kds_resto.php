@@ -1022,11 +1022,6 @@ class Kds_resto
 		return $res;
 	}
 
-	/** Olvida las columnas leídas (después de migrar en el mismo proceso). */
-	public function olvidarColumnas()
-	{
-		$this->cols = array();
-	}
 
 	private function bool($v)
 	{

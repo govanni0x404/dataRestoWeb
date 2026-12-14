@@ -173,11 +173,6 @@ class MigracionesResto
 		return $faltan;
 	}
 
-	/** Nombre anterior de faltantes() (v1.64.0). */
-	public function renumeradasFaltantes($db)
-	{
-		return $this->faltantes($db);
-	}
 
 	/**
 	 * 10-12-2026: archivos de la carpeta con fecha futura (más de una hora adelante). Una migración nueva creada hoy

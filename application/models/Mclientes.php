@@ -14,7 +14,7 @@ class Mclientes extends CI_Model
 			redirect(base_url()); //redireccionar al login
 		}
 		$this->load->helper(array('tenant', 'cliente_publico')); $this->db = get_tenant_db($this);
-    // Plazo del crédito en días (sql/credito_clientes.sql); sin la columna, 30 como valor por defecto
+    // Plazo del crédito en días (migración 20261118110000); sin la columna, 30 como valor por defecto
     $plazo = $this->db->field_exists('plazo_credito', 'cliente') ? 'COALESCE(c.plazo_credito, 30)' : '30';
     $clientePublico = cliente_publico_condicion($this->db, 'c');
     $q = "SELECT c.id_cliente, c.rut, c.dv, c.nombre_cliente, c.giro, c.direccion, co.nombre_comuna, c.telefono, lp.nombre_lprecio,

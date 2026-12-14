@@ -2363,7 +2363,7 @@ class Mcaja extends CI_Model
 
 	// ====================== Créditos de clientes (pagos en la caja) ======================
 
-	/** ¿Están las tablas de pagos de crédito (sql/credito_clientes.sql)? */
+	/** ¿Están las tablas de pagos de crédito (migración 20261118110000)? */
 	private function hayPagosCredito($db)
 	{
 		$c = $this->columnas($db, array('pago_credito_cliente', 'detalle_pago_credito', 'ctacte_cliente'));
@@ -2390,7 +2390,7 @@ class Mcaja extends CI_Model
 	private function exigirPagosCredito($db)
 	{
 		if (!$this->hayPagosCredito($db)) {
-			throw new Exception('Falta preparar la base para los pagos de crédito: corre el script sql/credito_clientes.sql', 409);
+			throw new Exception('Falta preparar la base para los pagos de crédito: cierra sesión y vuelve a entrar para que se actualice', 409);
 		}
 	}
 

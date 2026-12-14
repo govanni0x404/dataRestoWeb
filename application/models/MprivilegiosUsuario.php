@@ -1,7 +1,7 @@
 <?php
 defined('BASEPATH') or exit('No direct script access allowed');
 
-/** Permisos de la web por rol (tabla permiso_web, ver sql/permiso_web.sql). */
+/** Permisos de la web por rol (tabla permiso_web, ver migración 20261118110000). */
 class MprivilegiosUsuario extends CI_Model
 {
 	private function db()

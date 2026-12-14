@@ -6,28 +6,9 @@ class MlistaDePrecios extends CI_Model
     function __construct()
     {
         parent::__construct();
+        $this->load->model('Mproductos');   // v1.95.1: verificarColumnaExiste está en Mproductos (antes, una copia aquí)
     }
 
-    public function verificarColumnaExiste($tabla, $columna)
-    {
-        if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
-            redirect(base_url());
-        }
-
-        $this->load->helper('tenant'); $this->db = get_tenant_db($this);
-
-        $query = $this->db->query("
-			SELECT EXISTS (
-				SELECT 1 
-				FROM information_schema.columns 
-				WHERE table_name = ? 
-				AND column_name = ?
-			) as existe
-		", array($tabla, $columna));
-
-        $result = $query->row();
-        return $result->existe === 't' || $result->existe === true;
-    }
 
     public function ListadoListasDePrecios()
     {
@@ -62,7 +43,7 @@ class MlistaDePrecios extends CI_Model
         // join umedida u on p.id_umedida=u.id_umedida
         // join detalle_lprecio dl on dl.id_producto=p.id_producto
         // where p.vigente=true and p.venta_publico=true";
-        $tieneComision = $this->verificarColumnaExiste('detalle_lprecio', 'monto_comision');
+        $tieneComision = $this->Mproductos->verificarColumnaExiste('detalle_lprecio', 'monto_comision');
         $selectComision = $tieneComision ? "COALESCE(dl.monto_comision, 0) as monto_comision" : "0 as monto_comision";
 
         $q = "SELECT p.id_producto, p.cbarra, p.nombre_producto, p.id_familia, f.nombre_familia, u.nombre_umedida, dl.total, dl.por_ganancia, dl.costo, dl.por_costo, $selectComision,
@@ -154,7 +135,7 @@ class MlistaDePrecios extends CI_Model
         }
         $this->load->helper('tenant'); $this->db = get_tenant_db($this);
 
-        $tieneComision = $this->verificarColumnaExiste('detalle_lprecio', 'monto_comision');
+        $tieneComision = $this->Mproductos->verificarColumnaExiste('detalle_lprecio', 'monto_comision');
         // 16-11-2026: neto, IVA e ILA se recalculan con el precio nuevo y los impuestos del producto (antes solo cambiaba
         // el total y el neto quedaba el anterior)
         $total = (int)round((float)str_replace(',', '.', (string)($data['total'] ?? 0)));

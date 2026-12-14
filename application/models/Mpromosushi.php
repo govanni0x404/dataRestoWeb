@@ -286,7 +286,8 @@ class Mpromosushi extends CI_Model
 				$fav = in_array((string)$d['favorito'], array('1', 'true', 't'), true) ? 't' : 'f';
 				$this->ok($db->query('UPDATE producto SET favorito = ? WHERE id_producto = ?', array($fav, $id)));   // v1.72.0
 			}
-			$this->precioEnTodasLasListas($db, $id, $precio);
+			$this->load->model('Mpromos');
+			$this->Mpromos->precioEnTodasLasListas($db, $id, $precio);
 			if ($db->trans_status() === false) throw new Exception('No se pudo grabar la promo');
 			$db->trans_commit();
 		} catch (Exception $e) {
@@ -477,25 +478,6 @@ class Mpromosushi extends CI_Model
 		return (int)$r->id_producto;
 	}
 
-	/** El mismo precio en todas las listas, con neto, IVA e ILA (igual que Mproductos::grabarPrecioProducto). */
-	private function precioEnTodasLasListas($db, $idProducto, $total)
-	{
-		$this->ok($db->query("UPDATE detalle_lprecio d SET total = x.total, neto = x.neto, iva = round(x.neto * x.piva / 100),
-				ila = x.total - x.neto - round(x.neto * x.piva / 100)
-			FROM (SELECT ?::int AS total, COALESCE(iv.valor, 0) AS piva,
-					round(?::int / (1 + (COALESCE(iv.valor, 0) + COALESCE(il.valor, 0)) / 100.0)) AS neto
-				FROM producto p LEFT JOIN impuesto iv ON iv.id_impuesto = p.impto_iva LEFT JOIN impuesto il ON il.id_impuesto = p.impto_ila
-				WHERE p.id_producto = ?) x
-			WHERE d.id_producto = ?", array($total, $total, (int)$idProducto, (int)$idProducto)));
-		$this->ok($db->query("INSERT INTO detalle_lprecio (id_producto, id_lprecio, total, neto, iva, ila)
-			SELECT ?, l.id_lprecio, x.total, x.neto, round(x.neto * x.piva / 100), x.total - x.neto - round(x.neto * x.piva / 100)
-			FROM lprecio l, (SELECT ?::int AS total, COALESCE(iv.valor, 0) AS piva,
-					round(?::int / (1 + (COALESCE(iv.valor, 0) + COALESCE(il.valor, 0)) / 100.0)) AS neto
-				FROM producto p LEFT JOIN impuesto iv ON iv.id_impuesto = p.impto_iva LEFT JOIN impuesto il ON il.id_impuesto = p.impto_ila
-				WHERE p.id_producto = ?) x
-			WHERE NOT EXISTS (SELECT 1 FROM detalle_lprecio d WHERE d.id_producto = ? AND d.id_lprecio = l.id_lprecio)",
-			array((int)$idProducto, $total, $total, (int)$idProducto, (int)$idProducto)));
-	}
 
 	private function ok($r)
 	{

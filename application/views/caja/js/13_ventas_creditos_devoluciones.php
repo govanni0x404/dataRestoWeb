@@ -264,7 +264,7 @@
 			var h = '<div class="cred-resumen"><div><small>Debe</small><b>' + fmt(c.deuda) + '</b></div>'
 				+ '<div><small>Vencido</small><b' + (c.vencido ? ' style="color:#C9372C"' : '') + '>' + fmt(c.vencido) + '</b></div>'
 				+ (c.cupo > 0 ? '<div><small>Cupo disponible</small><b>' + fmt(Math.max(0, c.cupo - c.deuda)) + '</b></div>' : '') + '</div>';
-			if (!r.listo) h += '<div class="alert alert-warning">Para registrar pagos falta preparar la base: corre el script <code>sql/credito_clientes.sql</code>.</div>';
+			if (!r.listo) h += '<div class="alert alert-warning">Para registrar pagos falta actualizar la base: cierra sesión y vuelve a entrar.</div>';
 			if (!cred.pendientes.length) {
 				h += '<p class="text-muted text-center" style="margin:20px 0"><i class="fa fa-check-circle"></i> No tiene ventas a crédito pendientes.</p>';
 			} else {
@@ -290,7 +290,7 @@
 					}).join('') + '</select></div>'
 					+ '<div class="col-sm-4 form-group" id="credPagaConGrupo"><label>Paga con</label><input type="number" min="0" step="1" class="form-control" id="credPagaCon" placeholder="Monto entregado"><small class="text-muted" id="credVuelto"></small></div>'
 					+ '</div><div class="form-group"><input type="text" class="form-control" id="credObs" maxlength="200" placeholder="Observación (opcional)"></div>'
-					+ '<button class="btn btn-success btn-lg btn-block" id="btnPagarCredito" disabled' + (r.listo ? '' : ' title="Falta correr sql/credito_clientes.sql"') + '><i class="fa fa-check"></i> Registrar pago</button></div>';
+					+ '<button class="btn btn-success btn-lg btn-block" id="btnPagarCredito" disabled' + (r.listo ? '' : ' title="Falta actualizar la base: cierra sesión y vuelve a entrar"') + '><i class="fa fa-check"></i> Registrar pago</button></div>';
 			}
 			if (r.pagos && r.pagos.length) {
 				// v1.67.0: un pago anulado sale tachado con su motivo; uno vigente de una caja abierta se puede anular

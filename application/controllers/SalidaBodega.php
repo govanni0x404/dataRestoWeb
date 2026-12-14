@@ -31,7 +31,8 @@ class SalidaBodega extends CI_Controller
       $d = $this->input->post('midata');
       $idInsumo =  $this->input->post('id_insumo');
       $idBodega = $this->input->post('id_bodega');
-      echo json_encode($this->MsalidaBodega->obtenerStockActualPorBodega($idInsumo, $idBodega));
+      $this->load->model('MentradaBodega');   // v1.95.1: la misma consulta de Entrada de bodega (antes, una copia en MsalidaBodega)
+      echo json_encode($this->MentradaBodega->obtenerStockActualPorBodega($idInsumo, $idBodega));
     }
   }
 

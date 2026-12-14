@@ -72,7 +72,7 @@ flowchart LR
 | `application/views/` | Vistas PHP, fragmentos JavaScript, diálogos, tickets y correos. Los scripts de Caja se cargan desde `application/views/caja/js/`. |
 | `application/helpers/`, `application/hooks/` | Contexto de empresa, identidad, permisos, CSRF y utilidades compartidas. |
 | `application/libraries/` | Conexiones, migraciones, impresión, correo y respaldos. |
-| `application/migrations/`, `sql/` | Cambios del esquema y scripts SQL puntuales de apoyo. |
+| `application/migrations/` | Cambios del esquema (se aplican solos al entrar o con `php index.php despliegue esquema`). |
 | `application/cache/`, `application/logs/` | Diccionario local de conexiones, caché y bitácoras. |
 | `assets/`, `system/`, `fpdf/`, `application/third_party/` | Recursos del navegador, framework y librerías incluidas. |
 | `uploads/`, `backups/`, `instaladores/` | Imágenes por empresa, copias de PostgreSQL e instaladores servidos por el flujo autorizado. |
