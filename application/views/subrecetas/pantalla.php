@@ -13,7 +13,7 @@ $filaInsumo = function ($fila, $n) use ($insumos, $numeroVisible) {
 	$id = (int)$fila['id_insumo'];
 	?>
 	<div class="row subreceta-insumo">
-		<div class="col-sm-7 form-group bi-con-boton">
+		<div class="col-sm-5 form-group bi-con-boton">
 			<label for="sub-insumo-<?= $n ?>">Insumo</label>
 			<select class="form-control" name="id_insumo[]" id="sub-insumo-<?= $n ?>" required>
 				<option value="">Selecciona un insumo</option>
@@ -28,9 +28,14 @@ $filaInsumo = function ($fila, $n) use ($insumos, $numeroVisible) {
 				<i class="fa fa-th-large" aria-hidden="true"></i>
 			</button>
 		</div>
-		<div class="col-sm-3 form-group">
-			<label for="sub-cantidad-<?= $n ?>">Cantidad</label>
+		<div class="col-sm-2 form-group">
+			<label for="sub-cantidad-<?= $n ?>">Cantidad <span class="sub-unidad"></span></label>
 			<input class="form-control" name="cantidad[]" id="sub-cantidad-<?= $n ?>" type="number" inputmode="decimal" min="0.000001" max="99999999.999999" step="0.000001" value="<?= html_escape($numeroVisible($fila['cantidad'])) ?>" required>
+		</div>
+		<div class="col-sm-3 form-group">
+			<span class="sub-costo-titulo">Costo</span>
+			<output class="sub-costo" aria-live="polite">—</output>
+			<small class="sub-costo-unitario"></small>
 		</div>
 		<div class="col-sm-2 form-group subreceta-quitar">
 			<button type="button" class="btn btn-default" data-quitar-insumo>Quitar</button>
@@ -75,6 +80,16 @@ if (!empty($subreceta)) {
 	#sub-estado[hidden], #sub-error[hidden] { display: none !important; }
 	.subreceta-quitar { padding-top: 24px; }
 	.subreceta-preparacion { margin-top: 16px; }
+	/* v1.90.0 (pedido del usuario: "valoriza las subrecetas"): costo de cada insumo, total y por porción */
+	.sub-costo-titulo { display: block; font-size: 12px; color: var(--t-texto-suave); text-transform: uppercase; letter-spacing: .3px; margin-bottom: 5px; }
+	.sub-costo { display: block; font-weight: 700; font-size: 15px; padding-top: 6px; }
+	.sub-costo-unitario { display: block; color: var(--t-texto-tenue); font-size: 12px; }
+	.sub-unidad { text-transform: none; letter-spacing: 0; color: var(--t-texto-tenue); }
+	.sub-resumen-costo { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 4px; }
+	.sub-resumen-costo > div { flex: 1 1 160px; border: 1px solid var(--t-borde, #e5e7eb); border-radius: 8px; padding: 10px 12px; }
+	.sub-resumen-costo span { display: block; font-size: 12px; color: var(--t-texto-suave); text-transform: uppercase; letter-spacing: .3px; }
+	.sub-resumen-costo strong { font-size: 18px; }
+	.sub-resumen-nota { font-size: 12px; color: var(--t-texto-tenue); margin: 0 0 6px; }
 	@media (max-width: 767px) {
 		.subreceta-insumo { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; margin: 0 0 12px; }
 		.subreceta-insumo > .form-group { width: auto; min-inline-size: 0; margin: 0; padding: 0; }
@@ -124,6 +139,7 @@ if (!empty($subreceta)) {
 										<th>NOMBRE</th>
 										<th>PORCIONES QUE RINDE</th>
 										<th>INSUMOS</th>
+										<th>COSTO TOTAL</th>
 										<th>COSTO POR PORCIÓN</th>
 										<th>USADA EN RECETAS</th>
 									</tr>
@@ -169,6 +185,12 @@ if (!empty($subreceta)) {
 						<legend>Insumos</legend>
 						<div id="filas-subreceta"></div>
 						<button type="button" class="btn btn-default" id="agregar-insumo-subreceta"><i class="fa fa-plus"></i> Agregar insumo</button>
+						<div class="sub-resumen-costo" aria-live="polite">
+							<div><span>Costo total</span><strong id="sub-costo-total">$0</strong></div>
+							<div><span>Porciones que rinde</span><strong id="sub-costo-porciones">1</strong></div>
+							<div><span>Costo por porción</span><strong id="sub-costo-porcion">$0</strong></div>
+						</div>
+						<p class="sub-resumen-nota">Costo neto (sin IVA) según el costo promedio de cada insumo, que sale de sus compras. Se calcula al escribir.</p>
 					</fieldset>
 					<div class="form-group subreceta-preparacion">
 						<label for="sub-preparacion">Preparación <small>(opcional)</small></label>
@@ -209,6 +231,7 @@ if (!empty($subreceta)) {
 				{ data: 'nombre' },
 				{ data: 'rendimiento' },
 				{ data: 'insumos' },
+				{ data: 'costo_total', render: function (d, type, row) { return type === 'sort' || type === 'type' ? row.costo_total_num : escHtml(d); } },
 				{ data: 'costo_porcion', render: function (d, type, row) { return type === 'sort' || type === 'type' ? row.costo_num : escHtml(d); } },
 				{ data: 'recetas' }
 			],
@@ -228,6 +251,40 @@ if (!empty($subreceta)) {
 			var d = tabla.row(this).data();
 			if (d) abrir(d.id_subreceta);
 		});
+
+		// ---------------- costo (v1.90.0) ----------------
+		// Igual que el servidor (Mrecetas::SQL_COSTO_RECETA): 1 unidad de receta = costo neto promedio / medida de receta
+		function pesos(n) {
+			// Con 2 decimales, igual que la tabla (Subrecetas/listado)
+			return '$' + (Number(n) || 0).toLocaleString('es-CL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+		}
+		function costoUnidad(n) {
+			n = Number(n) || 0;
+			return '$' + n.toLocaleString('es-CL', { minimumFractionDigits: 2, maximumFractionDigits: n > 0 && n < 1 ? 4 : 2 });
+		}
+		function recalcularCosto() {
+			var total = 0;
+			filas.querySelectorAll('.subreceta-insumo').forEach(function (fila) {
+				var opcion = fila.querySelector('select').selectedOptions[0];
+				var cant = parseFloat(String(fila.querySelector('input[name="cantidad[]"]').value).replace(',', '.')) || 0;
+				var sale = fila.querySelector('.sub-costo'), uni = fila.querySelector('.sub-costo-unitario'), um = fila.querySelector('.sub-unidad');
+				var tiene = !!(opcion && opcion.value && opcion.hasAttribute('costoPP'));
+				var cu = tiene ? parseFloat(opcion.getAttribute('costoPP')) || 0 : 0;
+				var unidad = tiene ? String(opcion.getAttribute('umedida') || '').toLowerCase() : '';
+				um.textContent = unidad ? '(' + unidad + ')' : '';
+				if (!tiene) { sale.textContent = '—'; uni.textContent = ''; return; }
+				total += cant * cu;
+				sale.textContent = pesos(cant * cu);
+				uni.textContent = cu > 0 ? costoUnidad(cu) + ' por ' + unidad : 'Sin costo: registra una compra del insumo';
+			});
+			var porciones = parseFloat(String(form.elements.rendimiento.value).replace(',', '.')) || 0;
+			document.getElementById('sub-costo-total').textContent = pesos(total);
+			document.getElementById('sub-costo-porciones').textContent = porciones > 0 ? porciones.toLocaleString('es-CL', { maximumFractionDigits: 6 }) : '—';
+			document.getElementById('sub-costo-porcion').textContent = porciones > 0 ? pesos(total / porciones) : '—';
+		}
+		filas.addEventListener('input', recalcularCosto);
+		$(filas).on('change', 'select, input', recalcularCosto);   // select2 y el buscador de insumos avisan con jQuery
+		form.elements.rendimiento.addEventListener('input', recalcularCosto);
 
 		// ---------------- ventana ----------------
 		function habilitarBusqueda(campo) {
@@ -298,6 +355,7 @@ if (!empty($subreceta)) {
 			secuencia = 0;
 			if (datos && datos.insumos && datos.insumos.length) datos.insumos.forEach(nuevaFila);
 			else nuevaFila();
+			recalcularCosto();
 			mostrarError('');
 			mostrarEstado('');
 		}
@@ -357,11 +415,13 @@ if (!empty($subreceta)) {
 				campo.value = '';
 				$(campo).trigger('change');
 				cantidad.value = '';
+				recalcularCosto();
 				enfocarInsumo(campo);
 				return;
 			}
 			destruirSelector(campo);
 			fila.remove();
+			recalcularCosto();
 			agregar.focus();
 		});
 

@@ -19,7 +19,7 @@ class Msubrecetas extends CI_Model
 			'es_receta', i.esreceta IS TRUE,
 			'cantidad_lote', d.cantidad, 'costo_unitario', $costo) ORDER BY i.nombre_insumo, d.id_insumo) AS insumos" : '';
 		$subrecetas = $this->q($db, 'SELECT s.id_subreceta, s.nombre, s.rendimiento, rs.porciones,
-				COALESCE(c.costo, 0) / s.rendimiento AS costo_porcion,
+				COALESCE(c.costo, 0) / s.rendimiento AS costo_porcion, COALESCE(c.costo, 0) AS costo_total,
 				(SELECT count(*) FROM receta_subreceta_web v WHERE v.id_subreceta = s.id_subreceta) AS recetas' . $colInsumos . '
 			FROM subreceta_web s
 			LEFT JOIN receta_subreceta_web rs ON rs.id_subreceta = s.id_subreceta AND rs.id_receta = ?

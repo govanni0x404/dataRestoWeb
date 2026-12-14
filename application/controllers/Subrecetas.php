@@ -37,6 +37,9 @@ class Subrecetas extends CI_Controller
 				'insumos' => is_array($s['insumos'] ?? null) ? count($s['insumos']) : 0,
 				'costo_porcion' => '$' . number_format($costo, 2, ',', '.'),   // igual que la lista anterior
 				'costo_num' => round($costo, 6),
+				// v1.90.0 (pedido del usuario: "valoriza las subrecetas"): lo que cuesta preparar la subreceta completa
+				'costo_total' => '$' . number_format((float)$s['costo_total'], 2, ',', '.'),
+				'costo_total_num' => round((float)$s['costo_total'], 6),
 				'recetas' => (int)$s['recetas'],
 			);
 		}
