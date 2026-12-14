@@ -129,7 +129,236 @@ class ConexionesTenant
 		$salida['ok'] = true;
 		$salida['db_server'] = $par['db_server'];
 		$salida['bd_name'] = $par['bd_name'];
+		return self::conBasesDeSucursal($salida, $resultado, (int)$idSucursal);
+	}
+
+	// ----------------------------------------------------------------------
+	// v1.96.0 (pedido del usuario: "1 cliente con el mismo rut con una bd x con sucursal x y una bd y con una sucursal
+	// y"): una sucursal puede tener su propia base (con_sucursal distinta de la base principal del cliente). Esa base se
+	// anota en el diccionario como "<nombre_conexion>_s<id_sucursal>" para que no pise a la principal, que sigue con el
+	// nombre de siempre. Un cliente con una sola base (o con con_sucursal que apunta a la misma) no cambia en nada.
+	// ----------------------------------------------------------------------
+
+	/**
+	 * Completa la respuesta de resolverDesdeIntranet: id_sucursal_base (la sucursal con base propia a la que se entra, o
+	 * 0), bases (id_sucursal => [srv, bd] de con_sucursal), otras_bases ([{id, nombre}] sucursales del cliente que están
+	 * en otra base) y _resultado (la respuesta de la intranet, solo para esta petición: nunca va a la sesión).
+	 */
+	public static function conBasesDeSucursal(array $salida, $resultado, $idSucursal)
+	{
+		$actual = array('srv' => $salida['db_server'], 'bd' => $salida['bd_name']);
+		$salida['bases'] = self::basesDeSucursales($resultado);
+		$salida['id_sucursal_base'] = self::sucursalConBasePropia($resultado, $idSucursal, $actual);
+		$salida['otras_bases'] = self::sucursalesEnOtraBase($resultado, $actual);
+		$salida['_resultado'] = $resultado;
 		return $salida;
+	}
+
+	/**
+	 * Cambio de empresa hacia una sucursal elegida: si esa sucursal tiene su propia base (otra que la ya resuelta), la
+	 * respuesta pasa a esa base. Si no, queda igual (la sucursal se elige después dentro de la base, como antes).
+	 */
+	public function aSucursal(array $con, $idSucursal)
+	{
+		$idSucursal = (int)$idSucursal;
+		$con['decision_sucursal'] = 'sin_sucursal_elegida';
+		if (empty($con['ok']) || $idSucursal <= 0) return $con;
+		$con['decision_sucursal'] = 'cliente_de_una_base';
+		if (empty($con['bases'])) return $con;
+		$b = self::baseDeSucursal(isset($con['_resultado']) ? $con['_resultado'] : array(), $idSucursal);
+		$con['decision_sucursal'] = 'sucursal_no_es_del_cliente';
+		if (!$b || !self::sucursalDelCliente($con['_resultado'] ?? array(), $idSucursal)) {
+			self::bitacoraSucursal('elegir_sucursal', array('id_sucursal' => $idSucursal, 'decision' => $con['decision_sucursal'],
+				'base_actual' => self::textoBase(array('srv' => $con['db_server'], 'bd' => $con['bd_name'])), 'bases' => self::textoBases($con['bases'])), true);
+			return $con;
+		}
+		$con['decision_sucursal'] = 'misma_base';
+		if (self::mismaBase($b, array('srv' => $con['db_server'], 'bd' => $con['bd_name']))) return $con;
+		if (!$this->esValida($b['srv'], $b['bd'])) {
+			$con['decision_sucursal'] = 'base_no_valida';
+			self::bitacoraSucursal('elegir_sucursal', array('id_sucursal' => $idSucursal, 'decision' => 'base_no_valida',
+				'base_sucursal' => self::textoBase($b), 'detalle' => 'El servidor de esa base no está en el diccionario de DbManager (MIPDV_DB_<SERVIDOR>_*) o el nombre de la base no es válido'), true);
+			return $con;
+		}
+		$con['decision_sucursal'] = 'cambia_a_su_base';
+		$con['db_server'] = $b['srv'];
+		$con['bd_name'] = $b['bd'];
+		$con['origen'] = 'con_sucursal';
+		$con['id_sucursal_elegida'] = $idSucursal;
+		return self::conBasesDeSucursal($con, isset($con['_resultado']) ? $con['_resultado'] : array(), $idSucursal);
+	}
+
+	/**
+	 * v1.96.0 (pedido del usuario: "pon logs a esa parte ... para cuando se suba arriba saber qué da error"): una línea JSON
+	 * por evento en application/logs/base_sucursal_AAAAMM.log y la misma en el registro del servidor con la etiqueta
+	 * [BASE_SUCURSAL] (se ve en Configuraciones > Registros buscando BASE_SUCURSAL, aunque producción solo guarde errores).
+	 * Nunca lleva claves: solo la clave del servidor (localhost, aws...) y el nombre de la base.
+	 */
+	public static function bitacoraSucursal($evento, array $datos, $esError = false)
+	{
+		if (!defined('APPPATH') || !function_exists('get_instance')) return;   // prueba de lógica sin CodeIgniter
+		$fila = array('fecha' => date('Y-m-d H:i:s'), 'evento' => (string)$evento, 'resultado' => $esError ? 'ERROR' : 'ok') + $datos;
+		$json = json_encode($fila, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+		@file_put_contents(APPPATH . 'logs/base_sucursal_' . date('Ym') . '.log', $json . PHP_EOL, FILE_APPEND | LOCK_EX);
+		log_message('error', '[BASE_SUCURSAL] ' . ($esError ? 'ERROR ' : '') . $evento . ': ' . $json);
+	}
+
+	/** ¿Vale la pena registrar? El cliente tiene sucursales en más de una base (o se entró a la base propia de una). */
+	public static function esClienteVariasBases(array $con)
+	{
+		return !empty($con['otras_bases']) || !empty($con['id_sucursal_base']);
+	}
+
+	/** "localhost/cliente_y" (servidor/base) */
+	public static function textoBase($b)
+	{
+		return is_array($b) ? trim((string)($b['srv'] ?? '')) . '/' . trim((string)($b['bd'] ?? '')) : '';
+	}
+
+	/** "901=localhost/cliente_x, 902=localhost/cliente_y" */
+	public static function textoBases($bases)
+	{
+		$t = array();
+		foreach ((array)$bases as $id => $b) $t[] = $id . '=' . self::textoBase($b);
+		return implode(', ', $t);
+	}
+
+	/** Lo que se registra de una respuesta de resolverDesdeIntranet (sin la respuesta completa de la intranet). */
+	public static function resumenBases(array $con)
+	{
+		return array(
+			'origen' => (string)($con['origen'] ?? ''),
+			'base' => self::textoBase(array('srv' => $con['db_server'] ?? '', 'bd' => $con['bd_name'] ?? '')),
+			'principal' => self::textoBase(self::basePrincipal(isset($con['_resultado']) ? $con['_resultado'] : array())),
+			'bases_por_sucursal' => self::textoBases(isset($con['bases']) ? $con['bases'] : array()),
+			'id_sucursal_base' => (int)($con['id_sucursal_base'] ?? 0),
+			'otras_bases' => implode(', ', array_map(function ($o) { return $o['id'] . ' ' . $o['nombre']; }, isset($con['otras_bases']) ? $con['otras_bases'] : array())),
+		);
+	}
+
+	/** Nombre de la conexión en el diccionario: el de la intranet o, para una sucursal con base propia, "<nombre>_s<id>". */
+	public static function nombreConexion($nombre, $idSucursalBase)
+	{
+		$nombre = trim((string)$nombre);
+		return ($nombre !== '' && (int)$idSucursalBase > 0) ? $nombre . '_s' . (int)$idSucursalBase : $nombre;
+	}
+
+	/** Bloques de la respuesta de validarCliente (viene como lista de clientes o como un solo cliente). */
+	private static function bloques($resultado)
+	{
+		if (!is_array($resultado)) return array();
+		if (isset($resultado['con']) || isset($resultado['con_sucursal']) || isset($resultado['listasucursales'])) return array($resultado);
+		return array_values(array_filter($resultado, 'is_array'));
+	}
+
+	/** Valor de con / con_sucursal: viene en base64 o en texto. */
+	public static function normalizarValor($value)
+	{
+		$value = trim((string)$value);
+		if ($value === '') return '';
+		$decoded = base64_decode($value, true);
+		if ($decoded !== false && trim((string)$decoded) !== '') return trim((string)$decoded);
+		return $value;
+	}
+
+	/** id_sucursal => ['srv' => ..., 'bd' => ...] de con_sucursal (la primera base que informa cada sucursal). */
+	public static function basesDeSucursales($resultado)
+	{
+		$res = array();
+		foreach (self::bloques($resultado) as $b) {
+			foreach ((isset($b['con_sucursal']) && is_array($b['con_sucursal'])) ? $b['con_sucursal'] : array() as $k) {
+				if (!is_array($k)) continue;
+				$id = (int)($k['id_sucursal'] ?? 0);
+				$srv = self::normalizarValor($k['srv'] ?? '');
+				$bd = self::normalizarValor($k['name'] ?? '');
+				if ($id <= 0 || $srv === '' || $bd === '' || isset($res[$id])) continue;
+				$res[$id] = array('srv' => $srv, 'bd' => $bd);
+			}
+		}
+		return $res;
+	}
+
+	/** Base principal del cliente: la de `con` (la última, como _extractConnectionPayload); sin `con`, la de la sucursal de menor id. */
+	public static function basePrincipal($resultado)
+	{
+		$srv = '';
+		$bd = '';
+		foreach (self::bloques($resultado) as $b) {
+			foreach ((isset($b['con']) && is_array($b['con'])) ? $b['con'] : array() as $k) {
+				if (is_array($k) && isset($k['name'], $k['srv'])) {
+					$bd = self::normalizarValor($k['name']);
+					$srv = self::normalizarValor($k['srv']);
+				}
+			}
+		}
+		if ($srv !== '' && $bd !== '') return array('srv' => $srv, 'bd' => $bd);
+		$s = self::basesDeSucursales($resultado);
+		if (!$s) return null;
+		ksort($s);
+		return reset($s);
+	}
+
+	/**
+	 * Base de una sucursal: la suya en con_sucursal o, si no la informa, la principal del cliente. null si el cliente no
+	 * informa con_sucursal (una sola base: no hay nada que elegir).
+	 */
+	public static function baseDeSucursal($resultado, $idSucursal)
+	{
+		$bases = self::basesDeSucursales($resultado);
+		if (!$bases) return null;
+		return isset($bases[(int)$idSucursal]) ? $bases[(int)$idSucursal] : self::basePrincipal($resultado);
+	}
+
+	/** ¿La sucursal es del cliente? (está en listasucursales o en con_sucursal) */
+	public static function sucursalDelCliente($resultado, $idSucursal)
+	{
+		$idSucursal = (int)$idSucursal;
+		if ($idSucursal <= 0) return false;
+		if (isset(self::basesDeSucursales($resultado)[$idSucursal])) return true;
+		foreach (self::bloques($resultado) as $b) {
+			foreach ((isset($b['listasucursales']) && is_array($b['listasucursales'])) ? $b['listasucursales'] : array() as $x) {
+				if (is_array($x) && (int)($x['id_sucursal_cliente'] ?? ($x['id_sucursal'] ?? 0)) === $idSucursal) return true;
+			}
+		}
+		return false;
+	}
+
+	/** ¿Mismo servidor y misma base? (sin distinguir mayúsculas) */
+	public static function mismaBase($a, $b)
+	{
+		return is_array($a) && is_array($b)
+			&& strtolower(trim((string)($a['srv'] ?? ''))) === strtolower(trim((string)($b['srv'] ?? '')))
+			&& strtolower(trim((string)($a['bd'] ?? ''))) === strtolower(trim((string)($b['bd'] ?? '')));
+	}
+
+	/** La sucursal tiene base propia, se entró a esa base y no es la principal: su id. Si no, 0 (nombre de siempre). */
+	public static function sucursalConBasePropia($resultado, $idSucursal, $actual)
+	{
+		$idSucursal = (int)$idSucursal;
+		$bases = self::basesDeSucursales($resultado);
+		if ($idSucursal <= 0 || !isset($bases[$idSucursal]) || !self::mismaBase($bases[$idSucursal], $actual)) return 0;
+		$principal = self::basePrincipal($resultado);
+		return ($principal && !self::mismaBase($principal, $actual)) ? $idSucursal : 0;
+	}
+
+	/** Sucursales del cliente (listasucursales) cuya base (con_sucursal o, sin ella, la principal) es otra que $actual: [{id, nombre}]. */
+	public static function sucursalesEnOtraBase($resultado, $actual)
+	{
+		$bases = self::basesDeSucursales($resultado);
+		$lista = array();
+		if (!$bases) return $lista;
+		foreach (self::bloques($resultado) as $b) {
+			foreach ((isset($b['listasucursales']) && is_array($b['listasucursales'])) ? $b['listasucursales'] : array() as $x) {
+				$id = is_array($x) ? (int)($x['id_sucursal_cliente'] ?? ($x['id_sucursal'] ?? 0)) : 0;
+				if ($id <= 0 || isset($lista[$id])) continue;
+				$base = self::baseDeSucursal($resultado, $id);
+				if (!$base || self::mismaBase($base, $actual)) continue;
+				if (array_key_exists('vigente', $x) && in_array($x['vigente'], array(false, 0, '0', 'f', 'false'), true)) continue;
+				$nombre = trim((string)($x['nombre_sucursal'] ?? ''));
+				$lista[$id] = array('id' => $id, 'nombre' => $nombre !== '' ? $nombre : 'Sucursal ' . $id);
+			}
+		}
+		return array_values($lista);
 	}
 
 	/**
@@ -515,6 +744,13 @@ class ConexionesTenant
 			$actual = isset($dic[$nombreConexion]) ? $dic[$nombreConexion] : null;
 			if (is_array($actual) && ($actual['srv'] ?? '') === $nuevo['srv'] && ($actual['bd'] ?? '') === $nuevo['bd']) {
 				return true;   // sin cambios: no se reescribe
+			}
+			// v1.96.0: el mismo nombre pasa a otra base. Normal si la empresa se cambió de servidor; si no, son dos bases del mismo
+			// RUT pisándose (el agente de impresión, los garzones y la app de ese nombre irían a la última base que entró)
+			if (is_array($actual)) {
+				self::bitacoraSucursal('conexion_cambia_de_base', array('nombre_conexion' => $nombreConexion,
+					'antes' => self::textoBase($actual), 'ahora' => self::textoBase($nuevo),
+					'detalle' => 'Si esta empresa no se cambió de servidor, son dos bases con el mismo nombre de conexión'), true);
 			}
 			$dic[$nombreConexion] = $nuevo + array('actualizado' => date('Y-m-d H:i:s'));
 			ksort($dic);

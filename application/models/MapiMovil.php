@@ -46,8 +46,14 @@ class MapiMovil extends CI_Model
 			log_message('error', 'ApiMovil: sin base para ' . $fila->nombre_conexion . ' (' . $con['motivo'] . ')');
 			return array('error' => 'No se pudo obtener la base de datos de la empresa', 'status' => 503);
 		}
-		// Diccionario local: así los tokens ya emitidos (que solo traen nombre_conexion) siguen sirviendo
+		// Diccionario local: así los tokens ya emitidos (que solo traen nombre_conexion) siguen sirviendo.
+		// v1.96.0: un usuario de una sucursal con base propia (mismo RUT, otra base) queda como "<nombre>_s<id>" y no pisa a la principal
+		$fila->nombre_conexion = ConexionesTenant::nombreConexion($fila->nombre_conexion, $con['id_sucursal_base']);
 		$this->conexionestenant->guardar($fila->nombre_conexion, $con['db_server'], $con['bd_name']);
+		if (ConexionesTenant::esClienteVariasBases($con)) {
+			ConexionesTenant::bitacoraSucursal('ingreso_app', array('correo' => (string)$correo, 'id_sucursal_usuario' => (int)$fila->id_sucursal,
+				'nombre_conexion' => $fila->nombre_conexion) + ConexionesTenant::resumenBases($con));
+		}
 
 		// Nombre del usuario en la base de la empresa (si no, el de la intranet o el correo)
 		$nombre = isset($fila->nombre_usuario) && $fila->nombre_usuario !== '' ? $fila->nombre_usuario : $correo;

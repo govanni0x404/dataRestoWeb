@@ -175,13 +175,24 @@ class Login extends CI_Controller
 			// rechazada, base inexistente...), se explica en una vista en vez de "No se pudo completar la operación".
 			$prueba = $this->conexionestenant->probarBase($con['db_server'], $con['bd_name']);
 			if (!$prueba['ok']) {
+				if (ConexionesTenant::esClienteVariasBases($con)) {   // v1.96.0
+					ConexionesTenant::bitacoraSucursal('ingreso', array('rut' => $rutCliente, 'correo' => $username, 'id_sucursal_usuario' => $idSucursal,
+						'motivo' => $prueba['motivo'], 'detalle' => 'No se pudo abrir la base de la sucursal del usuario')
+						+ ConexionesTenant::resumenBases($con), true);
+				}
 				$this->errorIngreso($prueba, $check_user->nombre_conexion, $con['db_server'], $con['bd_name'], (string)$check_user->nombre_cliente);
 				return;
 			}
-			$this->conexionestenant->guardar($check_user->nombre_conexion, $con['db_server'], $con['bd_name']);
+			// v1.96.0: una sucursal con base propia se anota como "<nombre>_s<id>" (no pisa a la base principal del mismo RUT)
+			$nombreCon = ConexionesTenant::nombreConexion($check_user->nombre_conexion, $con['id_sucursal_base']);
+			$this->conexionestenant->guardar($nombreCon, $con['db_server'], $con['bd_name']);
+			if (ConexionesTenant::esClienteVariasBases($con)) {
+				ConexionesTenant::bitacoraSucursal('ingreso', array('rut' => $rutCliente, 'correo' => $username,
+					'id_sucursal_usuario' => $idSucursal, 'nombre_conexion' => $nombreCon) + ConexionesTenant::resumenBases($con));
+			}
 
 			$data = array(
-				'nombre_conexion' => $check_user->nombre_conexion,
+				'nombre_conexion' => $nombreCon,
 				'rut_cliente' => $rutCliente,
 				'db_server' => $con['db_server'],
 				'bd_name' => $con['bd_name'],
@@ -192,6 +203,7 @@ class Login extends CI_Controller
 				'cajas_intranet_sinc' => 0,
 				'abreviatura_software' => (string)$check_user->abreviatura,
 				'rut_cliente_intranet' => $rutCliente,
+				'sucursales_otra_base' => $con['otras_bases'],   // v1.96.0: para la ventana Cambiar empresa
 			);
 			$this->session->set_userdata($data);
 
@@ -205,7 +217,7 @@ class Login extends CI_Controller
 			if ($this->esVerdadero($check_user->autoriza_cambio_conexion)) {
 				$listaConexiones = $this->Mlogin->obtenerListaConexionesUsuario($idCliente);
 			} else {
-				$listaConexiones = array('nombre_conexion' => $check_user->nombre_conexion);
+				$listaConexiones = array('nombre_conexion' => $nombreCon);
 			}
 
 			// Usar el id_rol obtenido correctamente
@@ -214,7 +226,7 @@ class Login extends CI_Controller
 				'id_usuario' => $check_user->id_usuario_cliente,
 				'rut_cliente' => $check_user->rut . "-" . $check_user->dv,
 				'nombre_usuario' => $this->nombreUsuario($datosUsuario, $check_user, $username),
-				'nombre_conexion' => $check_user->nombre_conexion,
+				'nombre_conexion' => $nombreCon,
 				'nombre_cliente' => $check_user->nombre_cliente,
 				'correo_acceso' => $username,
 				'id_software' => $idSoftware,
@@ -274,23 +286,41 @@ class Login extends CI_Controller
 						$this->session->set_userdata($bearerAntes);
 					}
 					log_message('error', 'Login::relogin sin conexión para la empresa ' . $idEmpresa . ': ' . $con['motivo']);
+					if ((int)$this->input->post('sucursal') > 0) {   // v1.96.0
+						ConexionesTenant::bitacoraSucursal('cambio_empresa', array('rut' => $rutCliente, 'id_empresa' => $idEmpresa,
+							'id_sucursal_elegida' => (int)$this->input->post('sucursal'), 'motivo' => $con['motivo'],
+							'detalle' => 'La intranet no dio la base de la empresa elegida'), true);
+					}
 					$this->errorCambioEmpresa('No se pudo obtener la base de datos de la empresa elegida. Intenta nuevamente.');
 					return;
 				}
-				$this->conexionestenant->guardar($check_user->nombre_conexion, $con['db_server'], $con['bd_name']);
+				// v1.96.0: la sucursal elegida en la ventana tiene su propia base (mismo RUT, otra base): se entra a esa base
+				$idElegida = (int)$this->input->post('sucursal');
+				$baseAntes = ConexionesTenant::textoBase(array('srv' => $this->session->userdata('db_server'), 'bd' => $this->session->userdata('bd_name')));
+				$con = $this->conexionestenant->aSucursal($con, $idElegida);
+				if (!empty($con['id_sucursal_elegida'])) $idSucursal = (int)$con['id_sucursal_elegida'];
+				$nombreCon = ConexionesTenant::nombreConexion($check_user->nombre_conexion, $con['id_sucursal_base']);
+				$this->conexionestenant->guardar($nombreCon, $con['db_server'], $con['bd_name']);
+				// v1.96.0: se registra el cambio si el cliente tiene varias bases (o si se eligió una sucursal que pedía otra base)
+				$registrarCambio = ConexionesTenant::esClienteVariasBases($con) || ($con['decision_sucursal'] ?? '') === 'cambia_a_su_base';
+				if ($registrarCambio) {
+					ConexionesTenant::bitacoraSucursal('cambio_empresa', array('rut' => $rutCliente, 'correo' => $username, 'id_empresa' => $idEmpresa,
+						'id_sucursal_elegida' => $idElegida, 'decision' => (string)($con['decision_sucursal'] ?? ''), 'base_antes' => $baseAntes,
+						'nombre_conexion' => $nombreCon) + ConexionesTenant::resumenBases($con));
+				}
 
 				$idCliente = $con['id_cliente_intranet'] > 0 ? (int)$con['id_cliente_intranet'] : (int)$check_user->id_cliente;
 				if ($this->esVerdadero($check_user->autoriza_cambio_conexion)) {
 					$listaConexiones =$this->Mlogin->obtenerListaConexionesUsuario($idCliente);
 				}else {
-					$listaConexiones = array('nombre_conexion' =>$check_user->nombre_conexion);
+					$listaConexiones = array('nombre_conexion' => $nombreCon);
 				}
 
 				// Conexión elegida en el menú (si es una de las del usuario y el diccionario la conoce); si no, la de la intranet
-				$nombreFinal = $check_user->nombre_conexion;
+				$nombreFinal = $nombreCon;
 				$dbServer = $con['db_server'];
 				$bdName = $con['bd_name'];
-				if ($nombreConexion !== '' && $nombreConexion !== $check_user->nombre_conexion && $this->conexionPermitida($nombreConexion, $listaConexiones)) {
+				if ($nombreConexion !== '' && $nombreConexion !== $nombreCon && $this->conexionPermitida($nombreConexion, $listaConexiones)) {
 					$par = $this->conexionestenant->buscar($nombreConexion);
 					if ($par !== null) {
 						$nombreFinal = $nombreConexion;
@@ -302,6 +332,11 @@ class Login extends CI_Controller
 				// 04-12-2026: igual que new_user, se prueba la base antes de cambiar la sesión (sigue en la empresa anterior)
 				$prueba = $this->conexionestenant->probarBase($dbServer, $bdName);
 				if (!$prueba['ok']) {
+					if ($registrarCambio) {
+						ConexionesTenant::bitacoraSucursal('cambio_empresa', array('rut' => $rutCliente, 'correo' => $username, 'id_sucursal_elegida' => $idElegida,
+							'motivo' => $prueba['motivo'], 'base' => ConexionesTenant::textoBase(array('srv' => $dbServer, 'bd' => $bdName)),
+							'detalle' => 'No se pudo abrir la base elegida: se sigue en la anterior (' . $baseAntes . ')'), true);
+					}
 					if (!empty($bearerAntes['awl_bearer_access_token'])) {
 						$this->session->set_userdata($bearerAntes);
 					}
@@ -321,6 +356,7 @@ class Login extends CI_Controller
 					'cajas_intranet_sinc' => 0,
 					'abreviatura_software' => (string)$check_user->abreviatura,
 					'rut_cliente_intranet' => $rutCliente,
+					'sucursales_otra_base' => $nombreFinal === $nombreCon ? $con['otras_bases'] : array(),   // v1.96.0
 				);
 				$this->session->set_userdata($data);
 
@@ -383,7 +419,8 @@ class Login extends CI_Controller
 	 * v1.95.0: sucursales de otra empresa, para la lista "Sucursal" de la ventana Cambiar empresa (solo el superusuario).
 	 * Pide a la intranet los datos de esa empresa (como relogin), lee empresa_sucursal en su base (solo lectura) y devuelve
 	 * el acceso a la intranet de la empresa actual: la sesión no cambia. GET empresa=id_cliente.
-	 * Responde {ok, sucursales: [{id, nombre}], por_defecto, mensaje}; sin sucursales (una sola) la lista va vacía.
+	 * Responde {ok, sucursales: [{id, nombre, otra_base}], por_defecto, mensaje}; sin sucursales (una sola) la lista va vacía.
+	 * v1.96.0: otra_base = la sucursal tiene su propia base (mismo RUT): al elegirla, relogin entra a esa base.
 	 */
 	public function sucursalesEmpresa()
 	{
@@ -425,10 +462,21 @@ class Login extends CI_Controller
 			$db->db_debug = FALSE;
 			$lista = array();
 			$base = sucursales_base($db);
-			if (count($base) > 1) {
+			// v1.96.0: las sucursales del mismo RUT que están en otra base también se eligen aquí (se entra a su base)
+			$otras = isset($con['otras_bases']) ? $con['otras_bases'] : array();
+			if (count($base) > 1 || ($base && $otras)) {
 				foreach ($base as $id => $nombre) $lista[] = array('id' => (int)$id, 'nombre' => (string)$nombre);
 			}
 			if (!isset($base[$porDefecto])) $porDefecto = $lista ? $lista[0]['id'] : 0;
+			foreach ($base ? $otras : array() as $o) {
+				if (!isset($base[$o['id']])) $lista[] = array('id' => (int)$o['id'], 'nombre' => (string)$o['nombre'], 'otra_base' => true);
+			}
+			if (ConexionesTenant::esClienteVariasBases($con)) {
+				ConexionesTenant::bitacoraSucursal('lista_sucursales', array('id_empresa' => $idEmpresa, 'por_defecto' => (int)$porDefecto,
+					'sucursales_de_la_base' => implode(', ', array_keys($base)),
+					'detalle' => $base ? '' : 'La base no tiene sucursales en empresa_sucursal: las de otra base no se ofrecen')
+					+ ConexionesTenant::resumenBases($con), !$base);
+			}
 			$db->close();
 			$responder(array('ok' => true, 'sucursales' => $lista, 'por_defecto' => (int)$porDefecto));
 		} catch (Throwable $e) {

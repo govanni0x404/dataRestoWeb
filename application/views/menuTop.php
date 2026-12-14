@@ -1105,6 +1105,29 @@
                                     }
                                 }
                                 $__ceSucActual = $__sucMenu ? (int)$__sucMenu['id_vista'] : 0;
+                                // v1.96.0 (mismo RUT, una base por sucursal): el superusuario también ve las sucursales de esta empresa
+                                // que están en otra base. Elegir una vuelve a entrar (Login/relogin) en la base de esa sucursal.
+                                $__ceOtras = $__ceSuper ? (array)$this->session->userdata('sucursales_otra_base') : array();
+                                if ($__ceOtras) {
+                                    if (!$__ceSucs) {
+                                        try {
+                                            $this->load->helper(array('tenant', 'sucursal_empresa'));
+                                            $__ceBase = sucursales_base(get_tenant_db(get_instance()));
+                                        } catch (Throwable $e) { $__ceBase = array(); }
+                                        $__idSesCe = (int)$this->session->userdata('id_sucursal');
+                                        foreach ($__ceBase as $__idS => $__nomS) {
+                                            if ($__idS === $__idSesCe || count($__ceBase) === 1) {
+                                                $__ceSucs[] = array('id' => (int)$__idS, 'nombre' => (string)$__nomS, 'caja' => false);
+                                                $__ceSucActual = (int)$__idS;
+                                                break;
+                                            }
+                                        }
+                                    }
+                                    $__ceIds = array_column($__ceSucs, 'id');
+                                    if ($__ceSucs) foreach ($__ceOtras as $__o) {
+                                        if (!in_array((int)$__o['id'], $__ceIds, true)) $__ceSucs[] = array('id' => (int)$__o['id'], 'nombre' => (string)$__o['nombre'], 'caja' => false, 'otra_base' => true);
+                                    }
+                                }
                             ?>
                             <div class="modal fade ce-modal" id="modalCambioClienteSucursal" tabindex="-1" role="dialog" aria-labelledby="ceTitulo">
                                 <div class="modal-dialog" role="document">
@@ -1147,6 +1170,9 @@
                                                 <div class="ce-nota"><i class="fa fa-info-circle" aria-hidden="true"></i><span><?php echo $__ceSuper
                                                     ? 'Salen las empresas donde este correo tiene acceso web a DataRestoWeb en la intranet. Al cambiar de empresa vuelves al Dashboard. Cada caja trabaja siempre con su propia sucursal (la de Control de cajas).'
                                                     : 'Cada caja trabaja siempre con su propia sucursal (la de Control de cajas). Esto solo cambia lo que ves.' ?></span></div>
+                                                <?php if (!empty($__ceOtras)) : ?>
+                                                    <div class="ce-nota"><i class="fa fa-database" aria-hidden="true"></i><span>Una sucursal con «(otra base de datos)» es de esta misma empresa pero trabaja en su propia base: al elegirla vuelves a entrar en esa base (como al cambiar de empresa).</span></div>
+                                                <?php endif; ?>
                                             </div>
                                             <div class="ce-pie">
                                                 <button type="button" class="btn btn-default" data-dismiss="modal">Cancelar</button>
@@ -1753,10 +1779,14 @@
                     $('#ceEstado').toggleClass('ce-error', !!error).html('<i class="fa ' + icono + '" aria-hidden="true"></i><span>' + ceEsc(texto) + '</span>').prop('hidden', false);
                 };
                 var ceEsActual = function () { return $('#ceSelEmpresa').val() === ceIdActual; };
+                // v1.96.0: la sucursal elegida está en otra base del mismo RUT (se vuelve a entrar, como al cambiar de empresa)
+                var ceOtraBase = function () { return $('#ceSelSucursal option:selected').data('otra') === 1; };
                 // El botón dice lo que va a pasar y solo se activa si hay un cambio
                 var ceBoton = function () {
                     var $b = $('#ceCambiar'), suc = $('#ceSelSucursal').val() || '';
-                    if (ceEsActual()) {
+                    if (ceEsActual() && ceOtraBase()) {
+                        $b.prop('disabled', false).html('<i class="fa fa-sign-in"></i> Entrar a la sucursal');
+                    } else if (ceEsActual()) {
                         var cambia = suc !== '' && suc !== ceSucActual;
                         $b.prop('disabled', !cambia).html('<i class="fa fa-map-marker"></i> Cambiar sucursal');
                     } else {
@@ -1774,8 +1804,8 @@
                             $s.append($('<option value="">').text('Todas las sucursales (actual)'));
                         }
                         $.each(lista, function (i, x) {
-                            $s.append($('<option>').val(x.id).text(x.nombre + (x.caja ? ' (tu caja abierta)' : '')
-                                + (ceEsActual() && String(x.id) === ceSucActual ? ' (actual)' : '')));
+                            $s.append($('<option>').val(x.id).attr('data-otra', x.otra_base ? 1 : 0).text(x.nombre + (x.caja ? ' (tu caja abierta)' : '')
+                                + (ceEsActual() && String(x.id) === ceSucActual ? ' (actual)' : '') + (x.otra_base ? ' (otra base de datos)' : '')));
                         });
                         $s.prop('disabled', lista.length < 2);
                         if (elegida && $s.find('option[value="' + elegida + '"]').length) $s.val(String(elegida));
@@ -1842,7 +1872,7 @@
                     var $b = $('#ceCambiar');
                     if ($b.prop('disabled')) { ev.preventDefault(); return; }
                     var suc = $('#ceSelSucursal').val() || '';
-                    if (ceEsActual()) {
+                    if (ceEsActual() && !ceOtraBase()) {
                         // Misma empresa: solo cambia la sucursal de trabajo (sin volver a entrar)
                         ev.preventDefault();
                         $b.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Cambiando…');

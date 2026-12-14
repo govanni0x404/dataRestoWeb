@@ -291,6 +291,7 @@ El agente de cola usa su token de equipo. El agente local de las estaciones de C
 ## 8. Autenticación y permisos
 
 1. **Web en producción.** El usuario entra por `Login/new_user`. El sistema valida la identidad en intranet y resuelve su empresa. Al cambiar de empresa valida que la conexión esté entre las autorizadas. La recuperación de contraseña usa verificación y código por correo.
+   - **Una base por sucursal (v1.96.0).** Un cliente con un mismo RUT puede tener sucursales en bases distintas. La intranet lo informa en `con_sucursal`. El usuario entra a la base de su sucursal en la intranet. El diccionario de conexiones (`application/cache/conexiones_tenant.php`) anota la base principal (`con`) con el nombre de siempre. La base propia de una sucursal se anota como `<nombre_conexion>_s<id_sucursal>`. Así ninguna pisa a la otra, y el agente de impresión, los equipos de garzones y la app toman ese nombre de la sesión. En **Cambiar empresa**, el superusuario ve las sucursales del mismo RUT que están en otra base con la marca «(otra base de datos)». Al elegir una, `Login/relogin` recibe la sucursal y entra a su base (`ConexionesTenant::aSucursal`). Un cliente con una sola base, o con `con_sucursal` apuntando a la misma base, queda igual que antes. Para revisar en producción, cada evento queda en `application/logs/base_sucursal_AAAAMM.log` (una línea JSON) y en el registro del servidor con la etiqueta `[BASE_SUCURSAL]`. Se ve en **Configuraciones > Registros** buscando `BASE_SUCURSAL`. Los eventos son `ingreso`, `ingreso_app`, `cambio_empresa`, `lista_sucursales`, `elegir_sucursal` y `conexion_cambia_de_base`. Solo se anotan clientes con varias bases, sucursales elegidas en la ventana y nombres de conexión que cambian de base. Nunca se anotan claves.
 2. **Desarrollo local.** `Login/dev` permite elegir un usuario de una base local en condiciones de desarrollo o modo local. Revisa que producción use `CI_ENV=production` y `RESTO_CONEXION=1`.
 3. **Sesión web.** CodeIgniter guarda la sesión en archivos. La cookie es `RestoWeb_session`, con `HttpOnly`, `SameSite=Lax` y `Secure` en HTTPS. La expiración configurada es de 8 horas. El cliente añade el encabezado `X-CSRF-Token` a las escrituras protegidas. El hook también acepta el campo de formulario `csrf_web`.
 4. **Permisos.** Gerencia tiene `id_rol=1`. Los demás roles reciben módulos a través de `permiso_web`, con fallback a la configuración anterior cuando corresponde. Algunas consultas auxiliares se comparten con otros módulos de forma explícita. El mismo criterio de permisos se aplica en el menú y en el servidor. Operaciones sensibles, como respaldos o administrar privilegios, tienen comprobaciones adicionales.
@@ -342,6 +343,7 @@ Las copias usan el formato custom de PostgreSQL. Antes de depender de un respald
 | Decisión en el código | Motivo |
 | --- | --- |
 | Contexto de empresa para seleccionar la conexión | Mantiene las operaciones y las consultas en la base que la intranet autorizó para esa sesión. |
+| Nombre `<rut>_s<sucursal>` solo para la base propia de una sucursal (v1.96.0) | Un cliente con dos bases y el mismo RUT no se pisa en el diccionario de conexiones. Los clientes de una sola base no cambian de nombre, por lo que sus agentes de impresión y equipos de garzones siguen funcionando sin volver a configurarse. |
 | Reutilizar el esquema del POS y detectar columnas opcionales | Conserva la compatibilidad con bases existentes mientras las empresas se actualizan en momentos distintos. |
 | Migraciones por empresa con versión y bloqueo propios | Evita mezclar el historial de DataRestoWeb con el del POS. Reduce la posibilidad de aplicar el mismo cambio en paralelo. |
 | Validar permisos en el servidor y reutilizar la misma regla para el menú | Un módulo oculto en pantalla debe quedar protegido también cuando se solicita su ruta directamente. |
@@ -386,6 +388,8 @@ Las copias usan el formato custom de PostgreSQL. Antes de depender de un respald
 | `stock_bajo_test.php`, `recetas_unidades_test.php`, `unidades_volumen_test.php`, `receta_produccion_test.php` | Alerta de stock, conversiones de peso y volumen, recetas y producción. |
 | `doble_comanda_test.php`, `agregados_mesa_test.php`, `agregados_extras_categorias_test.php`, `promos_test.php`, `promo_sushi_opciones_test.php`, `cocina_reservas_test.php` | Comandas, agregados, promociones, cocina y reservas. |
 | `respaldo_test.php` | Retención, respaldo y descarga, además de imágenes de productos. |
+| `conexion_sucursal_test.php` | Mismo RUT con una base por sucursal: nombre de cada base en el diccionario, sucursales «en otra base» y a qué base entra Cambiar empresa (sin web ni base). |
+| `multisucursal_test.php` + `multisucursal_datos.sql` | Dos sucursales en una base: cajas, mesas, esperas, bodegas, reportes y usuarios por sucursal (copia con los datos del `.sql`). |
 
 ### Verificación funcional de las reglas
 

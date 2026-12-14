@@ -12,6 +12,7 @@ $copia = ($argv[2] ?? '') === 'COPIA';
 $pruebas = array(
 	'totales_test.php' => array(),                       // cálculo de totales (no necesita la web)
 	'registros_limpieza_test.php' => array(),            // v1.80.1: el registro se borra a los 30 días y tiene tope por día (no necesita la web)
+	'conexion_sucursal_test.php' => array(),             // v1.96.0: mismo RUT con una base por sucursal: nombre en el diccionario y Cambiar empresa (no necesita la web)
 	'humo_test.php' => array($base),                     // todas las pantallas y consultas sin errores
 	'consultas_sesion_test.php' => array($base),         // consultas con "?" y sesión vencida
 	'caja_js_test.php' => array($base),                  // la Caja dividida completa y el JavaScript de cada pantalla
