@@ -78,8 +78,16 @@ function entrar($idUsuario = null)
 }
 
 /** Cierra la sesión de las pruebas (borra las cookies): sirve para probar qué pasa con la sesión vencida. */
+// v1.93.0: al terminar cada prueba (también si corta con exit) se cierra su sesión: así la siguiente prueba puede entrar con
+// el mismo usuario sin que la regla "un usuario en un solo equipo" lo vea abierto en otro equipo
+register_shutdown_function(function () { if (!empty($GLOBALS['__cookies'])) salir(); });
+
 function salir()
 {
+	// v1.93.0: un usuario en un solo equipo se aplica siempre: se cierra la sesión de verdad (suelta el usuario) antes de
+	// borrar las cookies; si no, el siguiente ingreso con otro usuario de la misma prueba lo encuentra "en otro equipo"
+	clearstatcache(true, $GLOBALS['__cookies']);   // filesize() queda en caché y diría 0 aunque curl ya escribió
+	if (defined('BASE') && is_file($GLOBALS['__cookies']) && filesize($GLOBALS['__cookies']) > 0) @pedir(BASE . '/Login/logout_ci', null, false);
 	file_put_contents($GLOBALS['__cookies'], '');
 	$GLOBALS['__token'] = '';
 }

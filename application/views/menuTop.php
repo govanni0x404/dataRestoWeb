@@ -174,10 +174,10 @@
             }, 240000);
             <?php endif; ?>
 
-            // v1.84.0 (pedido del usuario): Configuraciones > Un usuario en un solo equipo. Una señal por minuto mientras la
+            // v1.84.0 (pedido del usuario): un usuario en un solo equipo (v1.93.0: siempre, menos el soporte de DATAMAULE). Una señal por minuto mientras la
             // página está abierta: así el usuario sigue tomado en este equipo (sin señales 5 minutos, queda libre). Si otro
             // equipo lo tiene o gerencia cerró la sesión, responde 401 y se va al ingreso, que explica por qué.
-            <?php if ($this->session->userdata('is_logued_in') && !$this->session->userdata('modo_garzon') && opcion_config_activa($this, 'una_sesion_usuario_web')): ?>
+            <?php if ($this->session->userdata('is_logued_in') && !$this->session->userdata('modo_garzon') && (int)$this->session->userdata('id_rol_intranet') !== 1): ?>
             setInterval(function () {
                 if (document.hidden && Date.now() - ultimaActividad() > DURACION) return;
                 var x = new XMLHttpRequest();

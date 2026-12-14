@@ -220,4 +220,76 @@ class Usuario extends CI_Controller
 
         echo json_encode($query->result());
     }
+
+    // ==================== v1.93.0: sesiones abiertas (un usuario en un solo equipo) ====================
+    // Antes en Configuraciones > Sesiones (v1.84.0). La regla se aplica siempre (helpers/sesion_unica_helper.php).
+    // Solo gerencia (esta pantalla es sensible: hooks/Permisos).
+
+    private function soloGerenciaSesiones()
+    {
+        if ((int)$this->session->userdata('id_rol') !== 1) throw new Exception('Solo gerencia puede ver y cerrar las sesiones abiertas', 403);
+        $this->load->helper(array('tenant', 'sesion_unica'));
+        $db = get_tenant_db($this);
+        $q = $db->query("SELECT count(*) AS n FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'sesion_usuario_web'");
+        if (!$q || (int)$q->row()->n === 0) throw new Exception('Falta actualizar la base (un usuario en un solo equipo). Cierra sesión y vuelve a entrar.', 409);
+        return $db;
+    }
+
+    /** Usuarios abiertos ahora (con señal en los últimos minutos), con su equipo y desde cuándo. */
+    public function sesionesAbiertas()
+    {
+        $this->responderJson(function () {
+            $db = $this->soloGerenciaSesiones();
+            $min = (int)SESION_UNICA_MINUTOS;
+            $mia = (string)$this->session->userdata('sesion_unica_clave');
+            $filas = $db->query("SELECT s.id_usuario, COALESCE(u.nombre_usuario, 'Usuario ' || s.id_usuario) AS nombre, s.equipo, s.ip, s.clave,
+                    to_char(s.inicio, 'DD-MM-YYYY HH24:MI') AS desde, to_char(s.ultima_senal, 'HH24:MI') AS senal
+                FROM sesion_usuario_web s LEFT JOIN usuario u ON u.id_usuario = s.id_usuario
+                WHERE s.ultima_senal > now() - interval '$min minutes' AND s.clave NOT LIKE 'cerrada%'
+                ORDER BY nombre")->result();
+            $lista = array();
+            foreach ($filas as $f) {
+                $lista[] = array('id_usuario' => (int)$f->id_usuario, 'nombre' => (string)$f->nombre, 'equipo' => (string)$f->equipo, 'ip' => (string)$f->ip,
+                    'desde' => (string)$f->desde, 'senal' => (string)$f->senal, 'este' => $mia !== '' && hash_equals((string)$f->clave, $mia));
+            }
+            return array('sesiones' => $lista, 'minutos' => $min);
+        });
+    }
+
+    /** Cierra la sesión de un usuario en el equipo que la tiene (sale con un aviso en su próxima acción). */
+    public function cerrarSesionUsuario()
+    {
+        $this->responderJson(function () {
+            $db = $this->soloGerenciaSesiones();
+            $id = (int)$this->input->post('id_usuario');
+            if ($id <= 0) throw new Exception('Falta el usuario', 400);
+            $f = $db->query('SELECT clave FROM sesion_usuario_web WHERE id_usuario = ?', array($id))->row();
+            $mia = (string)$this->session->userdata('sesion_unica_clave');
+            if ($f && $mia !== '' && hash_equals((string)$f->clave, $mia)) throw new Exception('Esa es tu propia sesión: para cerrarla usa Cerrar sesión.', 409);
+            // Se marca "cerrada" y vencida: el equipo que la tenía sale con un aviso; cualquier otro equipo ya puede entrar
+            $db->query("UPDATE sesion_usuario_web SET clave = 'cerrada-' || md5(random()::text), ultima_senal = now() - interval '1 day' WHERE id_usuario = ?", array($id));
+            log_message('info', 'Sesión única: ' . $this->session->userdata('nombre_usuario') . ' cerró la sesión del usuario ' . $id);
+            return array('ok' => true);
+        }, true);
+    }
+
+    private function responderJson($accion, $soloPost = false)
+    {
+        $this->output->set_content_type('application/json', 'utf-8');
+        if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
+            return $this->output->set_status_header(401)->set_output(json_encode(array('error' => 'Sesión expirada, vuelve a ingresar')));
+        }
+        if ($soloPost && $this->input->method() !== 'post') {
+            return $this->output->set_status_header(405)->set_output(json_encode(array('error' => 'Método no permitido')));
+        }
+        try {
+            $this->output->set_output(json_encode($accion()));
+        } catch (Exception $e) {
+            $code = $e->getCode() >= 400 && $e->getCode() < 600 ? $e->getCode() : 500;
+            $this->output->set_status_header($code)->set_output(json_encode(array('error' => $e->getMessage())));
+        } catch (Throwable $e) {
+            log_message('error', 'Usuario sesiones: ' . $e->getMessage() . ' en ' . basename($e->getFile()) . ':' . $e->getLine());
+            $this->output->set_status_header(500)->set_output(json_encode(array('error' => 'Error interno del servidor. Revisa el registro (log).')));
+        }
+    }
 }

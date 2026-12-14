@@ -79,6 +79,8 @@ $login = file_get_contents(__DIR__ . '/../application/controllers/Login.php');
 chequeo(substr_count($login, "'id_rol_intranet'") === 3, 'el rol de la intranet se guarda al entrar, al cambiar de empresa y en /login/dev');
 chequeo(strpos($login, 'es_superusuario($this)') !== false, 'Login::empresasCambio también lo revisa en el servidor');
 
+// v1.93.0: cierra las dos sesiones (un usuario en un solo equipo: si no, la prueba siguiente no puede entrar con el usuario 2)
+pedir($base . '/Login/logout_ci', $jar); pedir($base . '/Login/logout_ci', $jar2);
 @unlink($jar); @unlink($jar2);
 echo "\n$ok OK, $mal MAL\n";
 exit($mal ? 1 : 0);

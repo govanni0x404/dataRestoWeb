@@ -3,15 +3,16 @@ defined('BASEPATH') or exit('No direct script access allowed');
 
 /**
  * v1.84.0 (pedido del usuario: "que sea una sesión por equipo, que no pueda abrirla en otros equipos").
- * Configuraciones > Un usuario en un solo equipo (configuracion.una_sesion_usuario_web, migración 20261217100000).
+ * v1.93.0 (pedido del usuario: "no sería mejor sacarlo, que no esté en configuraciones"): ya no es opción, se aplica
+ * siempre (menos al soporte de DATAMAULE). La lista de sesiones abiertas pasó a Mantención > Usuarios.
  *
- * Con la opción encendida, el primer equipo que entra con un usuario se queda con él (tabla sesion_usuario_web, una fila
+ * El primer equipo que entra con un usuario se queda con él (tabla sesion_usuario_web, una fila
  * por usuario). Otro equipo que entre con el mismo usuario no puede: se le cierra la sesión y el ingreso explica en qué
  * equipo está abierto. El usuario queda libre:
  *  - al presionar Cerrar sesión en el equipo que lo tiene;
  *  - si ese equipo deja de dar señales SESION_UNICA_MINUTOS (se apagó o cerró el navegador; mientras una página está
  *    abierta, menuTop manda una señal cada minuto);
- *  - si gerencia la cierra en Configuraciones (el equipo que la tenía sale con un aviso en su próxima acción).
+ *  - si gerencia la cierra en Usuarios > Sesiones abiertas ahora (el equipo que la tenía sale con un aviso).
  *
  * La sesión se reconoce por una clave al azar guardada en ella (sesion_unica_clave), no por el id de sesión de PHP,
  * que CodeIgniter cambia cada 5 minutos. No aplica al modo garzón (PIN) ni al superusuario de DATAMAULE (soporte entra
@@ -21,25 +22,23 @@ defined('BASEPATH') or exit('No direct script access allowed');
 defined('SESION_UNICA_MINUTOS') OR define('SESION_UNICA_MINUTOS', 5);
 defined('SESION_UNICA_COOKIE') OR define('SESION_UNICA_COOKIE', 'resto_sesion_aviso');
 
-/** ¿La empresa de la sesión tiene la opción encendida? (consulta corta; una vez por petición) */
+/**
+ * ¿Se aplica la regla en esta empresa? v1.93.0: siempre, en cuanto existe la tabla (migración 20261217100000). La casilla
+ * configuracion.una_sesion_usuario_web ya no se usa (la columna queda, sin efecto).
+ */
 function sesion_unica_activa($db, $CI = null)
 {
 	static $cache = array();
 	$k = spl_object_hash($db);
 	if (isset($cache[$k])) return $cache[$k];
-	$cache[$k] = false;
-	// Las columnas se buscan una vez por sesión y empresa (cuando ya existen); la casilla sí se lee en cada petición
-	$conCols = $CI && $CI->session->userdata('sesion_unica_cols') === sesion_unica_empresa($CI);
-	if (!$conCols) {
-		$q = @$db->query("SELECT count(*) AS n FROM information_schema.columns WHERE table_schema = 'public'
-			AND ((table_name = 'configuracion' AND column_name = 'una_sesion_usuario_web') OR (table_name = 'sesion_usuario_web' AND column_name = 'ultima_senal'))");
-		$r = $q ? $q->row() : null;
-		if (!$r || (int)$r->n !== 2) return false;
-		if ($CI) $CI->session->set_userdata('sesion_unica_cols', sesion_unica_empresa($CI));
-	}
-	$q = @$db->query('SELECT (una_sesion_usuario_web IS TRUE) AS ok FROM configuracion LIMIT 1');
+	// La tabla se busca una vez por sesión y empresa (cuando ya existe)
+	if ($CI && $CI->session->userdata('sesion_unica_cols') === sesion_unica_empresa($CI)) return $cache[$k] = true;
+	$q = @$db->query("SELECT count(*) AS n FROM information_schema.columns WHERE table_schema = 'public'
+		AND table_name = 'sesion_usuario_web' AND column_name = 'ultima_senal'");
 	$r = $q ? $q->row() : null;
-	return $cache[$k] = ($r && ($r->ok === 't' || $r->ok === true));
+	if (!$r || (int)$r->n !== 1) return $cache[$k] = false;
+	if ($CI) $CI->session->set_userdata('sesion_unica_cols', sesion_unica_empresa($CI));
+	return $cache[$k] = true;
 }
 
 /** Navegador y sistema del equipo, para que el aviso diga dónde está abierto (ej. "Chrome en Windows"). */
@@ -105,14 +104,14 @@ function sesion_unica_revisar($CI, $db)
 	if ($fila && !empty($tomadas[$empresa])) {
 		// Este equipo lo tenía y ya no: gerencia lo cerró, o se apagó más de 5 minutos y otro equipo entró
 		if (strpos($fila->clave, 'cerrada') === 0) {
-			return array('codigo' => 'cerrada', 'mensaje' => 'Gerencia cerró tu sesión en este equipo (Configuraciones > Un usuario en un solo equipo). Vuelve a ingresar.');
+			return array('codigo' => 'cerrada', 'mensaje' => 'Gerencia cerró tu sesión en este equipo (Usuarios > Sesiones abiertas ahora). Vuelve a ingresar.');
 		}
 		return array('codigo' => 'desplazado', 'mensaje' => 'Tu usuario se abrió en otro equipo (' . ($fila->equipo !== '' ? $fila->equipo . ', ' : '') . $fila->desde
 			. ') y aquí se cerró la sesión.');
 	}
 	if ($fila && ($fila->vigente === 't' || $fila->vigente === true)) {
 		return array('codigo' => 'ocupado', 'mensaje' => 'Este usuario ya está abierto en otro equipo (' . ($fila->equipo !== '' ? $fila->equipo . ', ' : '') . $fila->desde
-			. '). Cierra la sesión en ese equipo o pide a gerencia que la cierre en Configuraciones. Si ese equipo se apagó, queda libre a los ' . $min . ' minutos.');
+			. '). Cierra la sesión en ese equipo o pide a gerencia que la cierre en Usuarios. Si ese equipo se apagó, queda libre a los ' . $min . ' minutos.');
 	}
 
 	// Libre (sin fila o la de un equipo que ya no da señales): este equipo se queda con el usuario. Si dos entran a la vez,
@@ -132,7 +131,7 @@ function sesion_unica_revisar($CI, $db)
 		$CI->session->set_userdata('sesion_unica_tomadas', $tomadas);
 		return null;
 	}
-	return array('codigo' => 'ocupado', 'mensaje' => 'Este usuario se acaba de abrir en otro equipo. Cierra la sesión allá o pide a gerencia que la cierre en Configuraciones.');
+	return array('codigo' => 'ocupado', 'mensaje' => 'Este usuario se acaba de abrir en otro equipo. Cierra la sesión allá o pide a gerencia que la cierre en Usuarios.');
 }
 
 /** Al cerrar sesión (o cambiar de empresa): suelta el usuario si esta sesión lo tenía. */
