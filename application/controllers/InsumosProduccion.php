@@ -22,6 +22,7 @@ class InsumosProduccion extends CI_Controller
 		$this->load->view('menuFooter.php');
 		$this->load->view('umedida/jsEquivalencias.php');
 		$this->load->view('insumos/recetaProduccion.php');
+		$this->load->view('produccion/modalProduccion.php');   // v1.88.0: Realizar producción, la misma ventana de Insumos
 		$this->load->view('insumos/produccionJs.php');
 	}
 

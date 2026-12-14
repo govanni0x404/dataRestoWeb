@@ -53,7 +53,7 @@
 		$('#prCuenta').text(n === 0 ? '' : (t ? lista.length + ' de ' + n : n) + (n === 1 ? ' insumo con producción' : ' insumos con producción'));
 		if (!n) {
 			$('#prLista').html('<div class="pr-vacio"><i class="fa fa-flask fa-2x"></i><br>Todavía ningún insumo tiene receta de producción.<br>'
-				+ 'Presiona <b>Nueva producción</b> para crear la primera.</div>');
+				+ 'Presiona <b>Crear receta de producción</b> para crear la primera.</div>');
 			return;
 		}
 		if (!lista.length) { $('#prLista').html('<div class="pr-vacio">No hay insumos con producción que coincidan con la búsqueda.</div>'); return; }
@@ -61,7 +61,9 @@
 			return '<section class="pr-insumo" aria-label="' + esc(ins.nombre_insumo) + '"><div class="pr-cab"><h2>' + esc(ins.nombre_insumo) + '</h2>'
 				+ '<span class="pr-dato">Stock: <b>' + num(ins.stock) + ' ' + esc(ins.unidad) + '</b></span>'
 				+ '<span class="pr-dato">Costo actual: <b>' + pesos2(ins.costo) + '</b> por ' + esc(ins.unidad || 'unidad') + '</span>'
-				+ '<span class="pr-dato">' + (ins.recetas.length === 1 ? '1 receta' : ins.recetas.length + ' recetas') + '</span></div>'
+				+ '<span class="pr-dato">' + (ins.recetas.length === 1 ? '1 receta' : ins.recetas.length + ' recetas') + '</span>'
+				+ '<button type="button" class="btn btn-primary btn-sm pr-producir" data-insumo="' + ins.id_insumo + '" data-nombre="' + esc(ins.nombre_insumo) + '">'
+				+ '<i class="fa fa-flask"></i> Producir</button></div>'
 				+ $.map(ins.recetas, function (r) { return htmlReceta(ins, r); }).join('')
 				+ '<div class="pr-pie"><button type="button" class="btn btn-default btn-sm pr-agregar" data-insumo="' + ins.id_insumo + '">'
 				+ '<i class="fa fa-plus"></i> Agregar otra receta</button></div></section>';
@@ -73,6 +75,29 @@
 		window.abrirRecetaProduccion($(this).data('insumo'), Number($(this).data('receta')));
 	}).on('click', '.pr-agregar', function () {
 		window.abrirRecetaProduccion($(this).data('insumo'), 0);
+	}).on('click', '.pr-producir', function () {
+		window.abrirCargarProduccion(Number($(this).data('insumo')), String($(this).data('nombre')));
+	});
+	// v1.88.0: después de producir se ve el stock y el costo al día
+	$(document).on('hidden.bs.modal', '#ModalRealizarProduccion', cargar);
+
+	// v1.88.0 (pedido del usuario): Realizar producción desde este módulo, con la misma ventana de Insumos
+	$('#prProducir').on('click', function () {
+		var s = $('#prProducirInsumo');
+		var con = $.map(datos.insumos, function (i) { return '<option value="' + i.id_insumo + '">' + esc(i.nombre_insumo) + '</option>'; }).join('');
+		var sin = $.map(datos.sin_produccion, function (i) { return '<option value="' + i.id + '">' + esc(i.nombre) + '</option>'; }).join('');
+		s.html('<option value="">Busca el insumo…</option>'
+			+ (con ? '<optgroup label="Con receta de producción">' + con + '</optgroup>' : '')
+			+ (sin ? '<optgroup label="Sin receta (los insumos se agregan a mano)">' + sin + '</optgroup>' : ''));
+		if ($.fn.select2) s.select2({ dropdownParent: $('#ModalProducir') });
+		s.val('').trigger('change');
+		$('#ModalProducir').modal('show');
+	});
+	$('#prProducirSeguir').on('click', function () {
+		var id = Number($('#prProducirInsumo').val());
+		if (!id) { toastr.warning('Elige el insumo que se produce'); return; }
+		var nombre = $('#prProducirInsumo option:selected').text();
+		$('#ModalProducir').one('hidden.bs.modal', function () { window.abrirCargarProduccion(id, nombre); }).modal('hide');
 	});
 	// Al cerrar el editor se ve lo que se guardó
 	$('#ModalRecetaProduccion').on('hidden.bs.modal', cargar);

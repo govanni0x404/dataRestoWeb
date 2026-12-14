@@ -52,7 +52,7 @@
 	.pr-aviso { color: #B45309; font-size: 12px; flex: 1 1 100%; }
 	.pr-pie { padding: 10px 16px; }
 	.pr-vacio { padding: 30px; text-align: center; color: var(--t-texto-suave, #6B7280); border: 1px dashed var(--t-borde, #E5E7EB); border-radius: 10px; background: #fff; }
-	#ModalNuevaProduccion .modal-header { border-top: 3px solid var(--t-primario, #15803D); }
+	#ModalNuevaProduccion .modal-header, #ModalProducir .modal-header { border-top: 3px solid var(--t-primario, #15803D); }
 	@media (max-width: 575px) {
 		.pr-barra .btn, .pr-buscar { width: 100%; max-width: none; flex-basis: 100%; }
 		.pr-tabla .pr-bodega { display: none; }
@@ -69,20 +69,43 @@
 					<input type="search" class="form-control" id="prFiltro" placeholder="Buscar insumo, receta o ingrediente" autocomplete="off">
 				</div>
 				<span class="pr-cuenta" id="prCuenta" role="status"></span>
-				<button type="button" class="btn btn-success" id="prNueva" style="margin-left:auto"><i class="fa fa-plus"></i> Nueva producción</button>
+				<?php /* v1.88.0 (pedido del usuario): "Crear receta de producción" y al lado "Realizar producción" (la misma ventana de Insumos) */ ?>
+				<button type="button" class="btn btn-primary" id="prProducir" style="margin-left:auto"><i class="fa fa-flask"></i> Realizar producción</button>
+				<button type="button" class="btn btn-success" id="prNueva"><i class="fa fa-plus"></i> Crear receta de producción</button>
 			</div>
 			<div id="prLista"><div class="pr-vacio"><i class="fa fa-spinner fa-spin"></i> Cargando…</div></div>
 		</div>
 	</div>
 </div>
 
-<!-- Nueva producción: elegir un insumo que todavía no tiene receta de producción -->
+<!-- v1.88.0: Realizar producción: elegir qué insumo se produce; después se elige la receta y la cantidad (como en Insumos) -->
+<div id="ModalProducir" class="modal fade" role="dialog" tabindex="-1" aria-labelledby="prProducirTitulo">
+	<div class="modal-dialog" style="width: 460px; max-width: calc(100vw - 24px);">
+		<div class="modal-content">
+			<div class="modal-header">
+				<button type="button" class="close" data-dismiss="modal" aria-label="Cerrar"><span aria-hidden="true">&times;</span></button>
+				<h4 class="modal-title" id="prProducirTitulo"><i class="fa fa-flask"></i> Realizar producción</h4>
+			</div>
+			<div class="modal-body">
+				<label for="prProducirInsumo">¿Qué insumo se produce?</label>
+				<select class="form-control" id="prProducirInsumo" style="width:100%"></select>
+				<p class="help-block">Con receta de producción: después eliges la receta y cuánto producir, y los insumos se cargan solos. Sin receta: los insumos se agregan a mano.</p>
+			</div>
+			<div class="modal-footer">
+				<button type="button" class="btn btn-default" data-dismiss="modal"><i class="fa fa-times"></i> Salir</button>
+				<button type="button" class="btn btn-primary" id="prProducirSeguir"><i class="fa fa-check"></i> Seguir</button>
+			</div>
+		</div>
+	</div>
+</div>
+
+<!-- Crear receta de producción: elegir un insumo que todavía no tiene receta de producción -->
 <div id="ModalNuevaProduccion" class="modal fade" role="dialog" tabindex="-1" aria-labelledby="prNuevaTitulo">
 	<div class="modal-dialog" style="width: 460px; max-width: calc(100vw - 24px);">
 		<div class="modal-content">
 			<div class="modal-header">
 				<button type="button" class="close" data-dismiss="modal" aria-label="Cerrar"><span aria-hidden="true">&times;</span></button>
-				<h4 class="modal-title" id="prNuevaTitulo"><i class="fa fa-flask"></i> Nueva producción</h4>
+				<h4 class="modal-title" id="prNuevaTitulo"><i class="fa fa-flask"></i> Crear receta de producción</h4>
 			</div>
 			<div class="modal-body">
 				<label for="prNuevaInsumo">¿Qué insumo se produce?</label>
