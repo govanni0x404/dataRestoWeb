@@ -13,11 +13,14 @@ class MsalidaBodega extends CI_Model
 			redirect(base_url()); //redireccionar al login
 		}
 		$this->load->helper('tenant'); $this->db = get_tenant_db($this);
-    $q = "SELECT round(s.saldo::numeric, 3) AS saldo, u.nombre_umedida from stock_insumo s 
-    join insumo i on s.id_insumo=i.id_insumo
-    join umedida u on i.id_umedida_inventario=u.id_umedida
-    where s.id_insumo=? and s.id_bodega=?" ;
-    $consulta = $this->db->query($q, array((int)$idInsumo, (int)$idBodega));
+    // v1.89.1 (pedido del usuario: "al seleccionar un insumo, no trae la unidad de medida"): parte del insumo, así la
+    // unidad llega aunque falte elegir la bodega o el insumo no tenga fila de stock en ella (el stock queda en 0)
+    $q = "SELECT round(COALESCE(s.saldo, 0)::numeric, 3) AS saldo, COALESCE(u.nombre_umedida, '') AS nombre_umedida
+    FROM insumo i
+    LEFT JOIN stock_insumo s ON s.id_insumo = i.id_insumo AND s.id_bodega = ?
+    LEFT JOIN umedida u ON u.id_umedida = i.id_umedida_inventario
+    WHERE i.id_insumo = ? LIMIT 1";
+    $consulta = $this->db->query($q, array((int)$idBodega, (int)$idInsumo));
     return $consulta->result();
   }
 

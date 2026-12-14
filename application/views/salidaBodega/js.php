@@ -57,6 +57,10 @@ function obtenerStockActualPorBodega() {
 $('#cboInsumo').on('change', function() {
     obtenerStockActualPorBodega();
 });
+// v1.89.1: al cambiar la bodega, el stock y la unidad del insumo ya elegido se vuelven a consultar
+$('#cboBodega').on('change', function() {
+    if ($('#cboInsumo').val() > 0) obtenerStockActualPorBodega();
+});
 
 
 function agregarProductoALaGrilla() {
