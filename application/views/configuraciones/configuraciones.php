@@ -190,31 +190,12 @@ if (!function_exists('cfg_opciones')) {
                                             .gz-lista { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
                                             .gz-equipo { display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 1px solid #e3e3e3; border-radius: 8px; padding: 8px 10px; }
                                             .gz-equipo small { display: block; color: #000; opacity: .75; }
-                                            .gz-equipo.inactivo { opacity: .6; }
-                                            .gz-equipo[hidden] { display: none !important; }
-                                            .gz-ver-inactivos { align-self: flex-start; padding-left: 0; color: #3d6b20; }
                                             .gz-vincular { display: flex; flex-wrap: wrap; gap: 8px; }
                                             .gz-vincular .form-control { flex: 1 1 180px; width: auto; }
                                         </style>
                                         <?php endif; ?>
 
-                                        <?php if (array_key_exists('una_sesion_usuario_web', $config)) : ?>
-                                        <!-- v1.84.0 (pedido del usuario): un usuario abierto en un solo equipo (migración 20261217100000, helpers/sesion_unica_helper.php) -->
-                                        <div class="config-card" id="cardSesionUnica">
-                                            <div class="panel-heading">
-                                                <h3 class="panel-title"><i class="fa fa-desktop"></i>Sesiones</h3>
-                                            </div>
-                                            <div class="panel-body">
-                                                <div class="cfg-fila"><label><input type="checkbox" name="una_sesion_usuario_web" value="1" <?php echo in_array($config['una_sesion_usuario_web'] ?? null, array(true, 't', 1, '1'), true) ? 'checked' : ''; ?>> Un usuario en un solo equipo</label><?php cfg_info("Encendida: si un usuario ya está abierto en un equipo, no puede entrar en otro. El otro equipo ve en qué equipo está abierto y desde qué hora.\nQueda libre al presionar Cerrar sesión, o a los 5 minutos si ese equipo se apaga o cierra el navegador.\nGerencia puede cerrar una sesión aquí abajo.\nNo aplica al equipo de garzones (PIN) ni al acceso de soporte de DATAMAULE.\nApagada (como antes): el mismo usuario puede estar abierto en varios equipos."); ?></div>
-                                                <?php if ((int)$this->session->userdata('id_rol') === 1) : ?>
-                                                <div class="form-group">
-                                                    <label class="cfg-titulo">Sesiones abiertas ahora <?php cfg_info("Usuarios abiertos en este momento, con su equipo (navegador y sistema) y desde qué hora.\nCerrar: ese equipo sale con un aviso y el usuario puede entrar en otro equipo.\nSolo se anotan con la opción encendida."); ?></label>
-                                                    <div id="suSesiones" class="gz-lista"><span class="text-muted">Cargando…</span></div>
-                                                </div>
-                                                <?php endif; ?>
-                                            </div>
-                                        </div>
-                                        <?php endif; ?>
+                                        <!-- v1.93.0: "Un usuario en un solo equipo" ya no es opción (siempre activa); sus sesiones abiertas están en Usuarios -->
 
                                         <?php if (array_key_exists('sushi_por_pieza_web', $config)) :
                                             $__sushi = function ($k) use ($config) { return in_array($config[$k] ?? null, array(true, 't', 1, '1'), true); }; ?>

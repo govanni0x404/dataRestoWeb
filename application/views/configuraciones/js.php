@@ -1029,24 +1029,20 @@
         function msg(x, def) { return (x && x.responseJSON && x.responseJSON.error) || def; }
         function pintar(r) {
             var $l = $('#gzEquipos').empty();
-            // v1.78.3: arriba solo los activos; los desactivados, plegados (quedan como historial)
+            // v1.78.3: arriba solo los activos. v1.93.1 (pedido del usuario: "no es necesario verlo"): los desactivados ya no se
+            // muestran (siguen en la base; si este equipo se vuelve a vincular, se reactiva el mismo)
             var activos = $.grep(r.equipos, function (e) { return e.vigente; }), inactivos = $.grep(r.equipos, function (e) { return !e.vigente; });
             if (!activos.length) $l.append('<span class="text-muted">Ningún equipo activo para garzones.</span>');
             var anterior = $.grep(inactivos, function (e) { return e.anterior; })[0];
             if (anterior && !$('#gzNombre').val()) $('#gzNombre').attr('placeholder', anterior.nombre + ' (este equipo, se vuelve a activar)');
-            $.each(activos.concat(inactivos), function (i, e) {
+            $.each(activos, function (i, e) {
                 var info = (e.sucursal ? esc(e.sucursal) + ' · ' : '') + 'Creado ' + esc(e.creado) + (e.creado_por ? ' por ' + esc(e.creado_por) : '')
                     + (e.vigente ? (e.ultimo_uso ? ' · Último ingreso ' + esc(e.ultimo_uso) : ' · Sin ingresos') : ' · Desactivado ' + esc(e.baja));
                 var $f = $('<div class="gz-equipo">').toggleClass('inactivo', !e.vigente)
                     .append('<div><b>' + esc(e.nombre) + '</b>' + (e.este || e.anterior ? ' <span class="label label-info">este equipo</span>' : '') + '<small>' + info + '</small></div>');
                 if (e.vigente) $f.append($('<button type="button" class="btn btn-default btn-sm"><i class="fa fa-ban"></i> Desactivar</button>').data('id', e.id).data('nombre', e.nombre).addClass('gz-desactivar'));
-                if (!e.vigente) $f.addClass('gz-historial').prop('hidden', !gzVerInactivos);
                 $l.append($f);
             });
-            if (inactivos.length) {
-                $l.append($('<button type="button" class="btn btn-link btn-sm gz-ver-inactivos">')
-                    .html('<i class="fa fa-' + (gzVerInactivos ? 'chevron-up' : 'chevron-down') + '"></i> ' + (gzVerInactivos ? 'Ocultar' : 'Ver') + ' desactivados (' + inactivos.length + ')'));
-            }
             var $s = $('#gzSucursal').empty().toggle(r.sucursales.length > 0);
             if (r.sucursales.length) {
                 $s.append('<option value="">Sucursal del equipo…</option>');
@@ -1054,12 +1050,6 @@
                 if (r.sucursal_actual) $s.val(String(r.sucursal_actual));
             }
         }
-        var gzVerInactivos = false;
-        $('#gzEquipos').on('click', '.gz-ver-inactivos', function () {
-            gzVerInactivos = !gzVerInactivos;
-            $('#gzEquipos .gz-historial').prop('hidden', !gzVerInactivos);
-            $(this).html('<i class="fa fa-' + (gzVerInactivos ? 'chevron-up' : 'chevron-down') + '"></i> ' + (gzVerInactivos ? 'Ocultar' : 'Ver') + ' desactivados (' + $('#gzEquipos .gz-historial').length + ')');
-        });
         function cargar() {
             $.ajax({ url: URL + 'equiposGarzon', dataType: 'json', cache: false }).done(pintar).fail(function (x) {
                 $('#gzEquipos').html('<span class="text-muted">' + esc(msg(x, 'No se pudieron cargar los equipos')) + '</span>');
@@ -1090,40 +1080,6 @@
         });
     })();
 
-    // ==================== v1.84.0: Sesiones (un usuario en un solo equipo) ====================
-    (function () {
-        if (!document.getElementById('suSesiones')) return;
-        var URL = '<?php echo base_url() ?>index.php/Configuraciones/';
-        function esc(t) { return $('<span>').text(t == null ? '' : String(t)).html(); }
-        function msg(x, def) { return (x && x.responseJSON && x.responseJSON.error) || def; }
-        function pintar(r) {
-            var $l = $('#suSesiones').empty();
-            if (!r.activo) { $l.append('<span class="text-muted">La opción está apagada: no se anotan las sesiones.</span>'); return; }
-            if (!r.sesiones.length) { $l.append('<span class="text-muted">No hay usuarios abiertos ahora.</span>'); return; }
-            $.each(r.sesiones, function (i, s) {
-                $l.append('<div class="gz-equipo"><div><b>' + esc(s.nombre) + '</b>' + (s.este ? ' <span class="label label-success">Este equipo</span>' : '')
-                    + '<small>' + esc(s.equipo || 'Equipo') + (s.ip ? ' · ' + esc(s.ip) : '') + ' · desde ' + esc(s.desde) + ' · última señal ' + esc(s.senal) + '</small></div>'
-                    + (s.este ? '' : '<button type="button" class="btn btn-default btn-sm su-cerrar" data-id="' + s.id_usuario + '" data-nombre="' + esc(s.nombre) + '"><i class="fa fa-sign-out"></i> Cerrar</button>')
-                    + '</div>');
-            });
-        }
-        function cargar() {
-            $.ajax({ url: URL + 'sesionesAbiertas', dataType: 'json', cache: false }).done(pintar).fail(function (x) {
-                $('#suSesiones').html('<span class="text-muted">' + esc(msg(x, 'No se pudieron cargar las sesiones')) + '</span>');
-            });
-        }
-        cargar();
-        $('#suSesiones').on('click', '.su-cerrar', function () {
-            var id = $(this).data('id'), nombre = $(this).data('nombre');
-            swal({ title: '¿Cerrar la sesión de ' + nombre + '?', text: 'El equipo donde está abierto sale con un aviso y lo que no haya guardado se pierde. Después puede entrar en otro equipo.',
-                type: 'warning', showCancelButton: true, confirmButtonText: 'Cerrar sesión', cancelButtonText: 'Cancelar' }, function (ok) {
-                if (!ok) return;
-                $.ajax({ url: URL + 'cerrarSesionUsuario', type: 'POST', dataType: 'json', data: { id_usuario: id } })
-                    .done(function () { toastr.success('Sesión cerrada'); cargar(); })
-                    .fail(function (x) { setTimeout(function () { swal('No se pudo', msg(x, 'No se pudo cerrar la sesión'), 'error'); }, 200); });
-            });
-        });
-    })();
 </script>
 
 <?php if (!empty($es_superusuario)) : ?>
