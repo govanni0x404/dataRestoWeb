@@ -203,6 +203,53 @@ class ConexionesTenant
 		log_message('error', '[BASE_SUCURSAL] ' . ($esError ? 'ERROR ' : '') . $evento . ': ' . $json);
 	}
 
+	/** v1.98.2: nombre de una sucursal del cliente según la intranet (listasucursales); '' si no viene. */
+	public static function nombreSucursalCliente($resultado, $idSucursal)
+	{
+		$idSucursal = (int)$idSucursal;
+		foreach (self::bloques($resultado) as $b) {
+			foreach ((isset($b['listasucursales']) && is_array($b['listasucursales'])) ? $b['listasucursales'] : array() as $x) {
+				if (is_array($x) && (int)($x['id_sucursal_cliente'] ?? ($x['id_sucursal'] ?? 0)) === $idSucursal) return trim((string)($x['nombre_sucursal'] ?? ''));
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * v1.98.2 (pedido del usuario: con dos bases del mismo RUT la ventana Cambiar empresa decía "Sucursal única"): lista de
+	 * sucursales para elegir cuando el cliente tiene sucursales en otra base. No depende de que la base tenga anotada su
+	 * propia sucursal en empresa_sucursal (una base nueva, o copiada de otra, puede no tenerla todavía):
+	 *  - las filas de esta base ($filas: [{id, nombre, ...}]) menos las que la intranet dice que están en otra base;
+	 *  - la sucursal actual ($idActual, con el nombre de la intranet) aunque la base no la tenga;
+	 *  - las de otra base ($otras: [{id, nombre}]) con otra_base = true.
+	 */
+	public static function listaConOtrasBases(array $filas, $idActual, $nombreActual, array $otras)
+	{
+		$otrasIds = array();
+		foreach ($otras as $o) $otrasIds[(int)$o['id']] = true;
+		$lista = array();
+		$ids = array();
+		foreach ($filas as $f) {
+			$id = (int)($f['id'] ?? 0);
+			if ($id <= 0 || isset($otrasIds[$id]) || isset($ids[$id])) continue;
+			$lista[] = $f;
+			$ids[$id] = true;
+		}
+		$idActual = (int)$idActual;
+		if ($idActual > 0 && !isset($ids[$idActual]) && !isset($otrasIds[$idActual])) {
+			$nombreActual = trim((string)$nombreActual);
+			array_unshift($lista, array('id' => $idActual, 'nombre' => $nombreActual !== '' ? $nombreActual : 'Sucursal ' . $idActual));
+			$ids[$idActual] = true;
+		}
+		foreach ($otras as $o) {
+			$id = (int)$o['id'];
+			if ($id <= 0 || isset($ids[$id])) continue;
+			$lista[] = array('id' => $id, 'nombre' => (string)$o['nombre'], 'otra_base' => true);
+			$ids[$id] = true;
+		}
+		return $lista;
+	}
+
 	/**
 	 * v1.98.1 (pedido del usuario: un cliente con dos bases y el mismo RUT, y los dos usuarios entraban a la misma): qué
 	 * respondió la intranet al entrar, cuando el cliente tiene más de una sucursal. Se anota aunque todo quede en una sola

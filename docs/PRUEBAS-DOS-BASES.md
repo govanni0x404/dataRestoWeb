@@ -113,3 +113,7 @@ La prueba comprueba el sistema local con respuestas ficticias de la intranet. No
 ## Regresión posterior
 
 El 15-12-2026 se repitió el escenario con la versión 1.96.2, tras restringir el cambio de sucursal al superadministrador DATAMAULE: 153 comprobaciones de integración, 12 de navegador y 33 de lógica, sin fallos. Los resultados están en [PRUEBAS-UNA-BASE-SUCURSALES.md](PRUEBAS-UNA-BASE-SUCURSALES.md#resultados-verificados).
+
+## Base copiada de la otra (v1.98.2)
+
+Al final, la prueba deja la base Y como si se hubiera creado copiando X: su `empresa_sucursal` trae la sucursal 901 y no la 902. Revisa que la ventana Cambiar empresa muestre la 902 como actual y ofrezca la 901 «(otra base de datos)», y que `Login/sucursalesEmpresa` devuelva las dos. Con el código anterior estos dos puntos fallaban («Sucursal única»). Después restaura la tabla. Resultado: 159 pruebas de integración sin fallas.

@@ -267,6 +267,25 @@ anularYCerrar('Y',$idY);
 cambiar(901);
 actual('X');
 anularYCerrar('X',$idX);
+// v1.98.2 (caso real: la base de una sucursal se creó copiando la de la otra y no tiene anotada su propia sucursal):
+// la ventana Cambiar empresa igual muestra la sucursal actual y ofrece la otra base (antes decía "Sucursal única")
+q('Y',"DROP TABLE IF EXISTS es_respaldo_prueba; CREATE TABLE es_respaldo_prueba AS SELECT * FROM empresa_sucursal");
+try {
+    q('Y',"UPDATE empresa_sucursal SET id_sucursal_intranet=901, nombre_sucursal='SUCURSAL X PRUEBA'");
+    cambiar(902);
+    list($c,$html)=menu();
+    preg_match('/<script type="application\/json" id="ceSucursalesActual">(.*?)<\/script>/s',$html,$m);
+    $lista=json($m[1]??'[]');
+    $ids=array_map(fn($x)=>[$x['id'],!empty($x['otra_base'])],$lista);
+    revisar('base Y copiada de X: la ventana muestra Y (actual) y ofrece X como otra base',$ids===[[902,false],[901,true]],json_encode($lista));
+    list($c,$b)=pedir(BASE.'/Login/sucursalesEmpresa?empresa=1251');
+    $r=json($b);
+    $ids=array_map(fn($x)=>[$x['id'],!empty($x['otra_base'])],$r['sucursales']??[]);
+    revisar('base Y copiada de X: la consulta de sucursales ofrece las dos',$c===200&&count($ids)===2&&count(array_filter($ids,fn($x)=>$x[1]))===1,$b);
+} finally {
+    q('Y',"DELETE FROM empresa_sucursal; INSERT INTO empresa_sucursal SELECT * FROM es_respaldo_prueba; DROP TABLE es_respaldo_prueba");
+}
+cambiar(901);
 $errorRegistrado = false;
 foreach (glob($entorno . '/web/application/logs/base_sucursal_*.log') as $archivo)  {
     foreach (file($archivo, FILE_IGNORE_NEW_LINES) as $linea)  {

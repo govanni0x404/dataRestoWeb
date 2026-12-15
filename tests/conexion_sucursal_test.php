@@ -139,5 +139,21 @@ $r = $cliente($A, array($cs(901, $A), $cs(902, $A)));
 $d = ConexionesTenant::diagnosticoIngreso($resolver($r, 901), 901);
 revisar('con_sucursal a la misma base: lo dice sin error', $d['error'] === false && strpos($d['detalle'], 'una sola base') !== false, json_encode($d, JSON_UNESCAPED_UNICODE));
 
+echo "v1.98.2: lista de la ventana Cambiar empresa con sucursales en otra base\n";
+$otras = array(array('id' => 932, 'nombre' => 'HELADERIA'));
+$l = ConexionesTenant::listaConOtrasBases(array(), 193, 'RESTAURANT', $otras);
+revisar('base sin su sucursal anotada: sale la actual (nombre de la intranet) y la de otra base',
+	$l === array(array('id' => 193, 'nombre' => 'RESTAURANT'), array('id' => 932, 'nombre' => 'HELADERIA', 'otra_base' => true)), json_encode($l));
+$l = ConexionesTenant::listaConOtrasBases(array(array('id' => 932, 'nombre' => 'HELADERIA', 'caja' => false)), 193, 'RESTAURANT', $otras);
+revisar('base copiada de otra (trae la sucursal de la otra base): esa sale como otra base, no como de esta',
+	array_column($l, 'id') === array(193, 932) && !empty($l[1]['otra_base']), json_encode($l));
+$l = ConexionesTenant::listaConOtrasBases(array(array('id' => 193, 'nombre' => 'RESTAURANT LOCAL', 'caja' => true)), 193, 'RESTAURANT', $otras);
+revisar('base con su sucursal: se usa la fila de la base (nombre y caja) y luego la otra base',
+	$l[0]['nombre'] === 'RESTAURANT LOCAL' && $l[0]['caja'] === true && count($l) === 2, json_encode($l));
+$l = ConexionesTenant::listaConOtrasBases(array(), 193, '', $otras);
+revisar('sin nombre de la intranet: "Sucursal 193"', $l[0]['nombre'] === 'Sucursal 193', json_encode($l));
+$r = $cliente($A, array($cs(901, $A), $cs(902, $B)));
+revisar('nombre de la sucursal según la intranet', ConexionesTenant::nombreSucursalCliente($r, 902) === 'SUCURSAL Y' && ConexionesTenant::nombreSucursalCliente($r, 5) === '');
+
 echo $fallas ? "FALLARON $fallas de $total pruebas de conexión por sucursal\n" : "OK: $total pruebas de conexión por sucursal sin fallas\n";
 exit($fallas ? 1 : 0);

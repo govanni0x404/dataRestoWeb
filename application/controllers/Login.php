@@ -211,6 +211,8 @@ class Login extends CI_Controller
 				'abreviatura_software' => (string)$check_user->abreviatura,
 				'rut_cliente_intranet' => $rutCliente,
 				'sucursales_otra_base' => $con['otras_bases'],   // v1.96.0: para la ventana Cambiar empresa
+				// v1.98.2: nombre de la sucursal según la intranet (la ventana la muestra aunque la base no la tenga anotada)
+				'nombre_sucursal_intranet' => ConexionesTenant::nombreSucursalCliente($con['_resultado'] ?? array(), $idSucursal),
 			);
 			$this->session->set_userdata($data);
 
@@ -367,6 +369,7 @@ class Login extends CI_Controller
 					'abreviatura_software' => (string)$check_user->abreviatura,
 					'rut_cliente_intranet' => $rutCliente,
 					'sucursales_otra_base' => $nombreFinal === $nombreCon ? $con['otras_bases'] : array(),   // v1.96.0
+					'nombre_sucursal_intranet' => ConexionesTenant::nombreSucursalCliente($con['_resultado'] ?? array(), $idSucursal),   // v1.98.2
 				);
 				$this->session->set_userdata($data);
 
@@ -474,17 +477,20 @@ class Login extends CI_Controller
 			$base = sucursales_base($db);
 			// v1.96.0: las sucursales del mismo RUT que están en otra base también se eligen aquí (se entra a su base)
 			$otras = isset($con['otras_bases']) ? $con['otras_bases'] : array();
-			if (count($base) > 1 || ($base && $otras)) {
-				foreach ($base as $id => $nombre) $lista[] = array('id' => (int)$id, 'nombre' => (string)$nombre);
+			$filas = array();
+			foreach ($base as $id => $nombre) $filas[] = array('id' => (int)$id, 'nombre' => (string)$nombre);
+			if ($otras) {
+				// v1.98.2: aunque esta base no tenga anotada su sucursal en empresa_sucursal (base nueva o copiada de otra)
+				$lista = ConexionesTenant::listaConOtrasBases($filas, $porDefecto,
+					ConexionesTenant::nombreSucursalCliente($con['_resultado'] ?? array(), $porDefecto), $otras);
+			} elseif (count($base) > 1) {
+				$lista = $filas;
 			}
-			if (!isset($base[$porDefecto])) $porDefecto = $lista ? $lista[0]['id'] : 0;
-			foreach ($base ? $otras : array() as $o) {
-				if (!isset($base[$o['id']])) $lista[] = array('id' => (int)$o['id'], 'nombre' => (string)$o['nombre'], 'otra_base' => true);
-			}
+			if (!in_array((int)$porDefecto, array_column($lista, 'id'), true)) $porDefecto = $lista ? $lista[0]['id'] : 0;
 			if (ConexionesTenant::esClienteVariasBases($con)) {
 				ConexionesTenant::bitacoraSucursal('lista_sucursales', array('id_empresa' => $idEmpresa, 'por_defecto' => (int)$porDefecto,
 					'sucursales_de_la_base' => implode(', ', array_keys($base)),
-					'detalle' => $base ? '' : 'La base no tiene sucursales en empresa_sucursal: las de otra base no se ofrecen')
+					'detalle' => isset($base[$porDefecto]) ? '' : 'La base no tiene anotada su sucursal en empresa_sucursal (se sincroniza en Configuraciones > Datos de la Empresa): se usa el nombre de la intranet')
 					+ ConexionesTenant::resumenBases($con), !$base);
 			}
 			$db->close();

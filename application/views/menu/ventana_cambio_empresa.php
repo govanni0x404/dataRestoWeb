@@ -22,24 +22,25 @@ if ($__ceSuper || $__ceSucursal) : ?>
     // que están en otra base. Elegir una vuelve a entrar (Login/relogin) en la base de esa sucursal.
     $__ceOtras = $__ceSuper ? (array)$this->session->userdata('sucursales_otra_base') : array();
     if ($__ceOtras) {
+        $__idSesCe = (int)$this->session->userdata('id_sucursal');
         if (!$__ceSucs) {
             try {
                 $this->load->helper(array('tenant', 'sucursal_empresa'));
                 $__ceBase = sucursales_base(get_tenant_db(get_instance()));
             } catch (Throwable $e) { $__ceBase = array(); }
-            $__idSesCe = (int)$this->session->userdata('id_sucursal');
             foreach ($__ceBase as $__idS => $__nomS) {
                 if ($__idS === $__idSesCe || count($__ceBase) === 1) {
                     $__ceSucs[] = array('id' => (int)$__idS, 'nombre' => (string)$__nomS, 'caja' => false);
-                    $__ceSucActual = (int)$__idS;
                     break;
                 }
             }
         }
-        $__ceIds = array_column($__ceSucs, 'id');
-        if ($__ceSucs) foreach ($__ceOtras as $__o) {
-            if (!in_array((int)$__o['id'], $__ceIds, true)) $__ceSucs[] = array('id' => (int)$__o['id'], 'nombre' => (string)$__o['nombre'], 'caja' => false, 'otra_base' => true);
-        }
+        // v1.98.2: la sucursal actual sale aunque esta base no la tenga anotada en empresa_sucursal (base nueva o copiada
+        // de otra; antes la lista quedaba vacía y decía "Sucursal única"), y las de otra base siempre se agregan
+        if (!class_exists('ConexionesTenant', false)) require_once APPPATH . 'libraries/ConexionesTenant.php';
+        $__ceSucs = ConexionesTenant::listaConOtrasBases($__ceSucs, $__idSesCe,
+            (string)$this->session->userdata('nombre_sucursal_intranet'), $__ceOtras);
+        if (!in_array($__ceSucActual, array_column($__ceSucs, 'id'), true)) $__ceSucActual = $__idSesCe;
     }
 ?>
 <div class="modal fade ce-modal" id="modalCambioClienteSucursal" tabindex="-1" role="dialog" aria-labelledby="ceTitulo">
