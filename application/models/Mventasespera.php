@@ -151,8 +151,8 @@ class Mventasespera extends CI_Model
 		$db = $this->db();
 		$db->trans_begin();
 		try {
-			$f = $this->q("UPDATE caja_venta_espera SET estado = 'recuperada', id_caja_cierre = ?, id_usuario_cierre = ?, fecha_cierre = ?
-				WHERE id_venta_espera = ? AND estado = 'espera'
+			$f = $this->q("UPDATE caja_venta_espera e SET estado = 'recuperada', id_caja_cierre = ?, id_usuario_cierre = ?, fecha_cierre = ?
+				WHERE id_venta_espera = ? AND estado = 'espera'" . $this->filtroSucursal((int)$caja->id_caja) . "
 				RETURNING id_venta_espera, nombre, total, unidades, datos",
 				array((int)$caja->id_caja, (int)$idUsuario, date('Y-m-d H:i:s'), (int)$id))->row();
 			if (!$f) throw new Exception('Esta venta ya no está en espera: otra caja o usuario la recuperó o la anuló.', 409);
@@ -179,8 +179,8 @@ class Mventasespera extends CI_Model
 		$db = $this->db();
 		$db->trans_begin();
 		try {
-			$f = $this->q("UPDATE caja_venta_espera SET estado = 'anulada', id_caja_cierre = ?, id_usuario_cierre = ?, fecha_cierre = ?, motivo_anulacion = ?
-				WHERE id_venta_espera = ? AND estado = 'espera'
+			$f = $this->q("UPDATE caja_venta_espera e SET estado = 'anulada', id_caja_cierre = ?, id_usuario_cierre = ?, fecha_cierre = ?, motivo_anulacion = ?
+				WHERE id_venta_espera = ? AND estado = 'espera'" . $this->filtroSucursal((int)$caja->id_caja) . "
 				RETURNING id_venta_espera, nombre, total, unidades, datos",
 				array((int)$caja->id_caja, (int)$idUsuario, date('Y-m-d H:i:s'), $motivo, (int)$id))->row();
 			if (!$f) throw new Exception('Esta venta ya no está en espera: otra caja o usuario la recuperó o la anuló.', 409);
@@ -216,8 +216,8 @@ class Mventasespera extends CI_Model
 		$db = $this->db();
 		$db->trans_begin();
 		try {
-			$filas = $this->q("UPDATE caja_venta_espera SET estado = 'anulada', id_caja_cierre = ?, id_usuario_cierre = ?, fecha_cierre = ?, motivo_anulacion = ?
-				WHERE id_venta_espera IN (" . implode(',', $ids) . ") AND estado = 'espera'
+			$filas = $this->q("UPDATE caja_venta_espera e SET estado = 'anulada', id_caja_cierre = ?, id_usuario_cierre = ?, fecha_cierre = ?, motivo_anulacion = ?
+				WHERE id_venta_espera IN (" . implode(',', $ids) . ") AND estado = 'espera'" . $this->filtroSucursal((int)$caja->id_caja) . "
 				RETURNING id_venta_espera, nombre, total, unidades, datos",
 				array((int)$caja->id_caja, (int)$idUsuario, date('Y-m-d H:i:s'), $motivo))->result();
 			foreach ($filas as $f) {
@@ -315,8 +315,8 @@ class Mventasespera extends CI_Model
 		$db = $this->db();
 		$db->trans_begin();
 		try {
-			$f = $this->q("UPDATE caja_venta_espera SET estado = 'anulada', id_caja_cierre = ?, id_usuario_cierre = ?, fecha_cierre = ?, motivo_anulacion = ?
-				WHERE id_venta_espera = ? AND estado = 'recuperada' AND id_caja_cierre = ?
+			$f = $this->q("UPDATE caja_venta_espera e SET estado = 'anulada', id_caja_cierre = ?, id_usuario_cierre = ?, fecha_cierre = ?, motivo_anulacion = ?
+				WHERE id_venta_espera = ? AND estado = 'recuperada' AND id_caja_cierre = ?" . $this->filtroSucursal((int)$caja->id_caja) . "
 				RETURNING id_venta_espera, nombre, total, unidades, datos",
 				array((int)$caja->id_caja, (int)$idUsuario, date('Y-m-d H:i:s'), $motivo, (int)$id, (int)$caja->id_caja))->row();
 			if (!$f) throw new Exception('Este pedido del tótem ya no está cargado en esta caja: se cobró o se anuló.', 409);
@@ -400,7 +400,8 @@ class Mventasespera extends CI_Model
 			array($uid, $nombre, $origen, (int)$caja->id_caja, (int)$idUsuario, $ahora, $total, $v['unidades'], count($v['lineas']), $this->json($datos)))->row();
 		if (!$f) {
 			// Ya llegó antes (el navegador lo mandó dos veces): se devuelve la que está
-			$e = $this->q('SELECT id_venta_espera, nombre FROM caja_venta_espera WHERE uid = ?', array($uid))->row();
+			$e = $this->q('SELECT id_venta_espera, nombre FROM caja_venta_espera e WHERE uid = ?' . $this->filtroSucursal((int)$caja->id_caja), array($uid))->row();
+			if (!$e) throw new Exception('Esta venta en espera pertenece a otra sucursal', 403);
 			return array('id' => $e ? (int)$e->id_venta_espera : 0, 'nombre' => $e ? (string)$e->nombre : $nombre, 'repetida' => true);
 		}
 		$this->insertarEvento($caja, $idUsuario, 'espera_creada', array(

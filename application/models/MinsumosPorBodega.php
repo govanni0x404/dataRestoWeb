@@ -89,7 +89,10 @@ class MinsumosPorBodega extends CI_Model
 			join insumo i on si.id_insumo = i.id_insumo
 			join bodega b on si.id_bodega = b.id_bodega
 			where si.id_insumo = " . (int)$id_insumo . "
-			order by b.nombre_bodega";
+			";
+		$this->load->helper('sucursal_empresa');
+		$q .= reporte_bodega_filtro_sql($this->db, 'si.id_bodega');
+		$q .= ' ORDER BY b.nombre_bodega';
 
 		$query = $this->db->query($q)->result();
 		return $query;

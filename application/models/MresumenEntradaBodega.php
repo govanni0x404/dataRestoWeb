@@ -86,6 +86,9 @@ class MresumenEntradaBodega extends CI_Model
 		join insumo i on deb.id_insumo=i.id_insumo
         join umedida u on i.id_umedida_inventario=u.id_umedida
 		where deb.id_esbodega=" . (int)$id_esbodega;
+        $this->load->helper('sucursal_empresa');
+        $q .= ' AND deb.id_esbodega IN (SELECT eb.id_esbodega FROM esbodega eb WHERE 1 = 1'
+            . reporte_bodega_filtro_sql($this->db, 'eb.id_bodega') . ')';
 
         $consulta = $this->db->query($q);
         $sampleData = $consulta->result();

@@ -15,6 +15,8 @@ class MsalidaBodega extends CI_Model
       redirect(base_url()); //redireccionar al login
     }
 		$this->load->helper('tenant'); $this->db = get_tenant_db($this);
+    $this->load->helper('sucursal_empresa');
+    if (!bodega_permitida($this->db, (int)$data['id_bodega'])) return array('error' => 'La bodega elegida es de otra sucursal');
     $this->db->insert('esbodega', $data);
     $consulta = $this->db->query("SELECT CURRVAL('esbodega_id_esbodega_seq'::regclass) as id_esbodega");
     return $consulta->result();

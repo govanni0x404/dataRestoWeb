@@ -67,6 +67,7 @@ class Mtraspaso extends CI_Model
 	public function buscarInsumos($texto, $idBodega)
 	{
 		$db = $this->db();
+		if ((int)$idBodega > 0 && !bodega_permitida($db, $idBodega)) return array();
 		$texto = trim((string)$texto);
 		if ($texto === '') return array();
 		$binds = array((int)$idBodega);

@@ -652,7 +652,7 @@ Desmarcada, el número queda oculto en las impresiones. También se aplica al vo
                                     <div class="col-md-12">
                                         <div class="config-card">
                                             <div class="panel-heading emp-cabecera">
-                                                <h3 class="panel-title"><i class="fa fa-map-marker"></i>Sucursales <?php cfg_info("Las sucursales vienen de la intranet (Datos de la Empresa > Actualizar desde la intranet).\nCada caja trabaja con la sucursal de su caja de Control de cajas; sin caja, con la del usuario en la intranet (o la primera de las asignadas abajo, en Usuarios por sucursal). Gerencia, administradores y los roles con \"Ver todas las sucursales\" (Privilegios) pueden cambiarla en el menú del usuario; quien tiene varias asignadas elige entre ellas.\nVacío = el valor de Valores por defecto, como antes.\nSe guarda al cambiar, sin apretar Grabar."); ?></h3>
+                                                <h3 class="panel-title"><i class="fa fa-map-marker"></i>Sucursales <?php cfg_info("Las sucursales vienen de la intranet (Datos de la Empresa > Actualizar desde la intranet).\nCada usuario trabaja en la sucursal indicada por la intranet. Gerencia y los usuarios administradores de la empresa pueden cambiarla en el menú (Cambiar sucursal) y ver Todas en los reportes. Las cajas y bodegas deben corresponder a esa sucursal.\nVacío = el valor de Valores por defecto, como antes.\nSe guarda al cambiar, sin apretar Grabar."); ?></h3>
                                             </div>
                                             <div class="panel-body">
                                                 <div id="sucAvisos" class="alert alert-warning" style="display:none"></div>
@@ -734,17 +734,10 @@ Vacío = la bodega de venta de la sucursal (tabla de arriba)."); ?></h3></div>
                                     </div>
                                     <div class="col-md-6">
                                         <div class="config-card">
-                                            <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-users"></i>Usuarios por sucursal <?php cfg_info("Sucursales en que trabaja cada usuario, además de la de la intranet.
-Sin ninguna marcada: la de la intranet, como antes.
-Con varias: elige entre ellas en el menú y abre caja solo en ellas.
-Gerencia, administradores y los roles con \"Ver todas las sucursales\" (Privilegios) trabajan en todas."); ?></h3></div>
+                                            <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-users"></i>Acceso de usuarios</h3></div>
                                             <div class="panel-body">
-                                                <div class="table-responsive emp-tabla">
-                                                    <table class="table table-hover">
-                                                        <thead id="cabezaSucUsuarios"></thead>
-                                                        <tbody id="cuerpoSucUsuarios"></tbody>
-                                                    </table>
-                                                </div>
+                                                <p>La sucursal de cada usuario se define en la intranet: cajeros, garzones y demás roles trabajan solo en la suya.</p>
+                                                <p>Gerencia y los usuarios marcados como administrador pueden cambiar de sucursal en el menú y ver Todas en los reportes.</p>
                                             </div>
                                         </div>
                                     </div>

@@ -32,6 +32,9 @@ class Mdetalleinventario extends CI_Model {
         $db_tenant->from('detalle_inventario di');
         $db_tenant->join('insumo ins', 'ins.id_insumo = di.id_insumo', 'left');
         $db_tenant->where('di.id_inventario', $id_inventario);
+        $this->load->helper('sucursal_empresa');
+        $f = bodega_filtro_sql($db_tenant, 'bs');
+        if ($f !== '') $db_tenant->where('di.id_inventario IN (SELECT i.id_inventario FROM inventario i JOIN bodega bs ON bs.id_bodega = i.id_bodega WHERE 1 = 1' . $f . ')', null, false);
         $db_tenant->order_by('ins.nombre_insumo', 'ASC');
 
         return $db_tenant->get()->result();

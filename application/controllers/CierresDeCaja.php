@@ -89,7 +89,7 @@ class CierresDeCaja extends CI_Controller
         // v1.72.1: tu propia caja ya cerrada siempre se ve (al cerrar en la Caja, la caja podía ser de otra sucursal que
         // la de los reportes y salía "Solo puedes ver el cierre de tus propias cajas")
         if (count($ids) === 1) {
-            $c = $db->query('SELECT id_usuario, (cerrada IS TRUE) AS cerrada FROM caja WHERE id_caja = ?', array((int)$ids[0]))->row();
+            $c = $db->query('SELECT c.id_usuario, (c.cerrada IS TRUE) AS cerrada FROM caja c WHERE c.id_caja = ?' . reporte_caja_filtro_sql($db, 'c.id_caja'), array((int)$ids[0]))->row();
             if ($c && ($c->cerrada === 't' || $c->cerrada === true) && (int)$c->id_usuario === (int)$this->session->userdata('id_usuario')) return $ids;
         }
         if (permiso_web($this, 'CierresDeCaja')) {

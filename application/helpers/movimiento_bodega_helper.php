@@ -126,8 +126,11 @@ function movimiento_bodega_borrar_vacio($db, $idEsBodega)
 	$nivel = error_reporting(0);
 	$db->trans_begin();
 	try {
-		$cabecera = $db->query('SELECT 1 FROM esbodega WHERE id_esbodega = ? FOR UPDATE', array((int)$idEsBodega));
-		if (!$cabecera || !$cabecera->row()) {
+		$consulta = $db->query('SELECT id_bodega FROM esbodega WHERE id_esbodega = ? FOR UPDATE', array((int)$idEsBodega));
+		$cabecera = $consulta ? $consulta->row() : null;
+		get_instance()->load->helper('sucursal_empresa');
+		// La limpieza de un detalle rechazado tampoco puede borrar cabeceras de otra sucursal.
+		if (!$cabecera || !bodega_permitida($db, (int)$cabecera->id_bodega)) {
 			$db->trans_rollback();
 			return;
 		}

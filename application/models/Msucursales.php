@@ -23,6 +23,7 @@ class Msucursales extends CI_Model
 	{
 		$this->load->helper(array('tenant', 'sucursal_empresa'));
 		$db = get_tenant_db($this);
+		if (es_multisucursal($db) && !puede_ver_todas_sucursales($db)) throw new Exception('Solo gerencia y los administradores de la empresa administran la configuración entre sucursales.', 403);
 		$db->db_debug = FALSE;
 		return $db;
 	}
@@ -100,7 +101,7 @@ class Msucursales extends CI_Model
 		}
 		$res['impresoras'] = $this->impresoras($db, $suc);
 		$res['equivalentes'] = $this->equivalentes($db, $suc, $res['bodegas']);
-		$res['usuarios'] = $this->usuarios($db);
+		$res['usuarios'] = array();   // La sucursal de las cuentas web la determina la intranet.
 		$res['avisos'] = $this->avisos($res);
 		return $res;
 	}

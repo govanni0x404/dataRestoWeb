@@ -94,9 +94,7 @@ function permisos_web_catalogo()
 			'AparienciaMesas' => 'Apariencia de mesas',
 			'Integraciones' => 'Integraciones (tótem)',   // 04-12-2026
 			'MonitorCocina' => 'Monitor de cocina (KDS)',   // 04-12-2026
-			// 05-12-2026 (multisucursal, decisión 7): no es una pantalla; con más de una sucursal, deja elegir cualquier
-			// sucursal en el menú y ver "Todas las sucursales" en los reportes (gerencia y administradores siempre pueden)
-			'TodasLasSucursales' => 'Ver todas las sucursales (con más de una sucursal)',
+
 		),
 		'Configuración' => array(
 			'Configuraciones' => 'Configuraciones',

@@ -157,10 +157,14 @@ function sucursal_caja_elegida($db)
 /** v1.72.2: condición para la caja abierta del usuario (tabla caja con alias $alias): solo la de la sucursal elegida o sin sucursal. */
 function caja_abierta_filtro_sql($db, $alias = 'c')
 {
-	$e = sucursal_caja_elegida($db);
-	if ($e <= 0) return '';
-	$suc = sucursal_caja_sql($db, $alias);
-	return $suc === 'NULL' ? '' : " AND COALESCE($suc, 0) IN (0, $e)";
+    $e = sucursal_caja_elegida($db);
+    $suc = sucursal_caja_sql($db, $alias);
+    if ($e > 0) return $suc === 'NULL' ? '' : " AND COALESCE($suc, 0) IN (0, $e)";
+    if (es_multisucursal($db) && !puede_ver_todas_sucursales($db)) {
+        $ids = sucursales_usuario_sesion($db);
+        return !$ids || $suc === 'NULL' ? ' AND 1 = 0' : " AND COALESCE($suc, 0) IN (" . implode(',', array_map('intval', $ids)) . ')';
+    }
+    return '';
 }
 
 /** Sucursal (intranet) de la caja abierta del usuario en la Caja web, con caja de Control de cajas; 0 si no hay. */
@@ -186,23 +190,25 @@ function sucursal_control_caja($db, $idControlCaja)
 }
 
 /**
- * Sucursal elegida por el usuario en el menú (solo administradores, ver SucursalTrabajo) o, si no eligió, la de la
+ * Sucursal elegida por el superadministrador DATAMAULE en el menú (ver SucursalTrabajo) o, si no eligió, la de la
  * intranet con que inició sesión. Solo si es una sucursal de esta base. 0 si no se sabe.
  */
 function sucursal_sesion($db)
 {
-	$CI = get_instance();
-	$suc = sucursales_base($db);
-	// "Todas las sucursales" (-1, administradores o con el permiso de Privilegios): sin filtro, como antes
-	if ((int)$CI->session->userdata('id_sucursal_trabajo') < 0 && count($suc) > 1 && puede_ver_todas_sucursales($db)) return 0;
-	// 05-12-2026 (decisión 4): con sucursales asignadas en DataRestoWeb (usuario_sucursal_web), solo esas
-	$propias = count($suc) > 1 ? usuario_sucursales($db, (int)$CI->session->userdata('id_usuario')) : array();
-	foreach (array('id_sucursal_trabajo', 'id_sucursal') as $clave) {
-		$s = (int)$CI->session->userdata($clave);
-		if ($s > 0 && isset($suc[$s]) && (!$propias || in_array($s, $propias, true) || puede_ver_todas_sucursales($db))) return $s;
-	}
-	if ($propias) return $propias[0];
-	return count($suc) === 1 ? (int)key($suc) : 0;
+    $CI = get_instance();
+    $suc = sucursales_base($db);
+    if (count($suc) <= 1) return count($suc) === 1 ? (int)key($suc) : 0;
+    if (!puede_ver_todas_sucursales($db)) {
+        $propias = sucursales_usuario_sesion($db);
+        return $propias ? $propias[0] : 0;
+    }
+    $elegida = (int)$CI->session->userdata('id_sucursal_trabajo');
+    if ($elegida < 0) return 0;
+    foreach (array('id_sucursal_trabajo', 'id_sucursal') as $clave) {
+        $id = (int)$CI->session->userdata($clave);
+        if (isset($suc[$id])) return $id;
+    }
+    return 0;
 }
 
 /**
@@ -227,6 +233,7 @@ function sucursal_filtro_sql($db, $expr, $idSucursal = null, $soloPropias = fals
 {
 	if (!es_multisucursal($db)) return '';
 	$s = $idSucursal === null ? sucursal_trabajo($db) : (int)$idSucursal;
+	if (!puede_ver_todas_sucursales($db) && !in_array($s, sucursales_usuario_sesion($db), true)) return ' AND 1 = 0';
 	if ($s <= 0) return '';
 	return $soloPropias ? " AND COALESCE($expr, 0) = $s" : " AND COALESCE($expr, 0) IN (0, $s)";
 }
@@ -338,25 +345,48 @@ function bodega_para_sucursal($db, $idBodegaProducto, $idSucursal)
 }
 
 /**
- * ¿Puede este usuario ver todas las sucursales (elegir cualquiera en el menú, y "Todas las sucursales" en los reportes)?
- * Gerencia (rol 1), usuario administrador o un rol con "Ver todas las sucursales" en Privilegios (decisión 7). El permiso
- * se exige marcado (permiso_web_explicito): sin la tabla permiso_web nadie más lo tiene.
+ * ¿Puede cambiar de sucursal y ver "Todas"? v1.97.0 (pedido del usuario: "datamaule puede ver todo, y los admins ven de su
+ * negocio solamente"): el superusuario DATAMAULE (rol 1 de la intranet) y, dentro de su propia empresa (esta base), la
+ * gerencia (rol 1 de la base) y los usuarios marcados como administrador. Los demás trabajan en la sucursal de la intranet.
+ * El modo garzón nunca. Cambiar de EMPRESA sigue siendo solo de DATAMAULE (Login::puedeCambiarEmpresa).
  */
 function puede_ver_todas_sucursales($db)
 {
-	static $m = array();
-	$CI = get_instance();
-	$id = (int)$CI->session->userdata('id_usuario');
-	$idRol = (int)$CI->session->userdata('id_rol');
-	$k = spl_object_hash($db) . '|' . $id . '|' . $idRol;
-	if (isset($m[$k])) return $m[$k];
-	if ($idRol === 1) return $m[$k] = true;
-	if ($id <= 0) return $m[$k] = false;
-	$r = $db->query("SELECT 1 FROM usuario u LEFT JOIN rol r ON r.id_rol = u.id_rol
-		WHERE u.id_usuario = ? AND (u.esadmin IS TRUE OR r.nombre_rol ILIKE '%ADMIN%' OR r.nombre_rol ILIKE '%GERENCIA%') LIMIT 1", array($id));
-	if ($r && $r->row()) return $m[$k] = true;
-	$CI->load->helper('permisos_web');
-	return $m[$k] = permiso_web_explicito($CI, 'TodasLasSucursales', $idRol);
+    $CI = get_instance();
+    if ($CI->session->userdata('modo_garzon')) return false;
+    $CI->load->helper('permisos_web');
+    return es_superusuario($CI) || es_admin_negocio($db);
+}
+
+/** v1.97.0: gerencia (rol 1 de esta base) o usuario administrador (usuario.esadmin) de esta empresa. */
+function es_admin_negocio($db)
+{
+    static $m = array();
+    $CI = get_instance();
+    $id = (int)$CI->session->userdata('id_usuario');
+    if ((int)$CI->session->userdata('id_rol') === 1) return true;
+    if ($id <= 0) return false;
+    $k = spl_object_hash($db) . '|' . $id;
+    if (!isset($m[$k])) {
+        $r = $db->query('SELECT 1 FROM usuario WHERE id_usuario = ? AND esadmin IS TRUE LIMIT 1', array($id));
+        $m[$k] = (bool)($r && $r->row());
+    }
+    return $m[$k];
+}
+
+/**
+ * Sucursales autorizadas de la sesión web: la intranet manda, no las asignaciones locales antiguas.
+ * v1.97.0: si la sucursal de la sesión es 0 o no es de esta base (equipo de garzones sin sucursal, token antiguo de la app,
+ * sucursal de la intranet que no se sincronizó), se usa la sucursal por defecto de la base (casa matriz o la primera), como
+ * antes de la v1.96.2: nunca se deja a la persona sin ver nada.
+ */
+function sucursales_usuario_sesion($db)
+{
+    $base = sucursales_base($db);
+    if (puede_ver_todas_sucursales($db)) return array_keys($base);
+    $id = (int)get_instance()->session->userdata('id_sucursal');
+    if (isset($base[$id])) return array($id);
+    return $base ? array((int)key($base)) : array();
 }
 
 /**
@@ -381,31 +411,17 @@ function usuario_sucursales($db, $idUsuario)
 	return $m[$k];
 }
 
-/**
- * Sucursales que el usuario puede elegir en el menú: todas (si puede verlas todas) o las asignadas en DataRestoWeb (si son
- * más de una). id => nombre. Vacío = no elige.
- */
+/** Sucursales del selector: exclusivamente para el superadministrador de la intranet. */
 function sucursales_elegibles($db)
 {
-	if (!es_multisucursal($db)) return array();
-	$base = sucursales_base($db);
-	if (puede_ver_todas_sucursales($db)) return $base;
-	$propias = usuario_sucursales($db, (int)get_instance()->session->userdata('id_usuario'));
-	if (count($propias) < 2) return array();
-	$res = array();
-	foreach ($propias as $s) $res[$s] = $base[$s];
-	return $res;
+    return es_multisucursal($db) && puede_ver_todas_sucursales($db) ? sucursales_base($db) : array();
 }
 
-/**
- * ¿Puede el usuario trabajar en la sucursal $idSucursal (abrir caja, elegirla)? Sin sucursales asignadas en DataRestoWeb
- * o pudiendo ver todas: cualquiera de la base. Con una sola sucursal: siempre.
- */
+/** La sucursal de la intranet limita apertura de caja y acceso, incluso para gerencia local. */
 function usuario_en_sucursal($db, $idSucursal)
 {
-	if (!es_multisucursal($db) || puede_ver_todas_sucursales($db)) return true;
-	$propias = usuario_sucursales($db, (int)get_instance()->session->userdata('id_usuario'));
-	return !$propias || in_array((int)$idSucursal, $propias, true);
+    if (!es_multisucursal($db) || puede_ver_todas_sucursales($db)) return true;
+    return in_array((int)$idSucursal, sucursales_usuario_sesion($db), true);
 }
 
 /**
@@ -491,7 +507,7 @@ function sucursal_reporte($db)
 function reporte_caja_filtro_sql($db, $exprIdCaja)
 {
 	$s = sucursal_reporte($db);
-	if ($s <= 0) return '';
+	if ($s <= 0) return es_multisucursal($db) && !puede_ver_todas_sucursales($db) ? ' AND 1 = 0' : '';
 	return sucursal_filtro_sql($db, sucursal_de_id_caja_sql($db, $exprIdCaja), $s, true);
 }
 
@@ -499,6 +515,7 @@ function reporte_caja_filtro_sql($db, $exprIdCaja)
 function reporte_bodega_filtro_sql($db, $exprIdBodega)
 {
 	$s = sucursal_reporte($db);
-	if ($s <= 0 || !suc_columna($db, 'bodega', 'id_sucursal_intranet_web')) return '';
+	if (!suc_columna($db, 'bodega', 'id_sucursal_intranet_web')) return '';
+	if ($s <= 0) return es_multisucursal($db) && !puede_ver_todas_sucursales($db) ? ' AND 1 = 0' : '';
 	return " AND $exprIdBodega IN (SELECT brs.id_bodega FROM bodega brs WHERE 1 = 1" . sucursal_filtro_sql($db, 'brs.id_sucursal_intranet_web', $s) . ')';
 }

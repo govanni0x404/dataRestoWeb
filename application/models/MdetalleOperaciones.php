@@ -87,6 +87,9 @@ class MdetalleOperaciones extends CI_Model
 		from detalle_venta dv 
 		join producto p on dv.id_producto=p.id_producto
 		where dv.id_venta =" . (int)$id_venta;
+        $this->load->helper('sucursal_empresa');
+        $q .= ' AND dv.id_venta IN (SELECT vs.id_venta FROM venta vs WHERE 1 = 1'
+            . reporte_caja_filtro_sql($this->db, 'vs.id_caja') . ')';
 
         $consulta = $this->db->query($q);
         $sampleData = $consulta->result();
@@ -152,8 +155,9 @@ class MdetalleOperaciones extends CI_Model
             JOIN pago_venta pv ON pv.id_venta = v.id_venta
             JOIN fpago fp ON fp.id_fpago = pv.id_fpago
             LEFT JOIN tdocumento td ON td.id_tdocumento = v.id_tdocumento
-            WHERE v.id_venta = ?
-            ORDER BY pv.id_pventa";
+            WHERE v.id_venta = ?";
+        $this->load->helper('sucursal_empresa');
+        $q .= reporte_caja_filtro_sql($this->db, 'v.id_caja') . ' ORDER BY pv.id_pventa';
         return $this->db->query($q, array((int)$id_venta))->result();
     }
 
@@ -173,12 +177,13 @@ class MdetalleOperaciones extends CI_Model
         if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
             redirect(base_url()); //redireccionar al login
         }
-        $this->load->helper('tenant'); $db = get_tenant_db($this);
+        $this->load->helper(array('tenant', 'sucursal_empresa')); $db = get_tenant_db($this);
         $db->db_debug = FALSE;
         $db->trans_begin();
         try {
             $v = $db->query("SELECT v.id_venta, COALESCE(v.mensaje_pedido, '') AS mensaje_pedido, COALESCE(c.cerrada, false) AS cerrada
-                FROM venta v LEFT JOIN caja c ON c.id_caja = v.id_caja WHERE v.id_venta = ? FOR UPDATE OF v", array((int)$idVenta))->row();
+                FROM venta v LEFT JOIN caja c ON c.id_caja = v.id_caja WHERE v.id_venta = ?"
+                . reporte_caja_filtro_sql($db, 'v.id_caja') . " FOR UPDATE OF v", array((int)$idVenta))->row();
             if (!$v) throw new Exception('La venta no existe');
             if (strpos($v->mensaje_pedido, 'ANULADA') === 0) throw new Exception('La venta está anulada: no se le cambia la forma de pago');
             $cerrada = $v->cerrada === 't' || $v->cerrada === true;

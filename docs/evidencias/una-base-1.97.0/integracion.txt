@@ -1,0 +1,277 @@
+  ok    entorno tiene dos sucursales, mesas, bodegas y cajas
+  ok    ingreso x@localhost
+  ok    sesión con protección CSRF
+  ok    usuario x@localhost limitado a 901
+  ok    elegir sucursal ajena se bloquea
+  ok    elegir sucursal ajena no modifica datos
+  ok    elegir todas se bloquea
+  ok    elegir todas no modifica datos
+  ok    abrir caja ajena se bloquea
+  ok    abrir caja ajena no modifica datos
+  ok    selector de apertura no ofrece caja ajena
+  ok    abrir caja 901
+  ok    caja ligada a su sucursal
+  ok    solo aparecen mesas propias y compartidas
+  ok    leer mesa ajena se bloquea
+  ok    leer mesa ajena no modifica datos
+  ok    enviar comanda ajena se bloquea
+  ok    enviar comanda ajena no modifica datos
+  ok    cobrar mesa ajena se bloquea
+  ok    cobrar mesa ajena no modifica datos
+  ok    anular pedido ajeno se bloquea
+  ok    anular pedido ajeno no modifica datos
+  ok    cambiar mensaje ajeno se bloquea
+  ok    cambiar mensaje ajeno no modifica datos
+  ok    venta directa registrada en su caja
+  ok    venta descuenta solo bodega de la sucursal
+  ok    reintento no duplica venta, pago ni stock
+  ok    pago insuficiente se bloquea
+  ok    pago insuficiente no modifica datos
+  ok    comanda propia enviada
+  ok    comanda descuenta bodega propia
+  ok    cobrar mesa no descuenta dos veces
+  ok    anular pedido devuelve insumo a su bodega
+  ok    crear espera ESPERA 901 PRUEBA
+  ok    inventario propio registrado
+  ok    cabecera entrada de bodega propia
+  ok    entrada modifica solo bodega 1
+  ok    cabecera salida de bodega propia
+  ok    salida modifica solo bodega 1
+  ok    compra entra solamente a su bodega
+  ok    comprar a bodega ajena se bloquea
+  ok    comprar a bodega ajena no modifica datos
+  ok    selector de bodegas solo ofrece la propia
+  ok    stock resumido no devuelve bodega ajena
+  ok    detalle de stock excluye bodega ajena
+  ok    consulta stock Entrada no devuelve bodega ajena
+  ok    cabecera Entrada de bodega ajena se bloquea
+  ok    cabecera Entrada de bodega ajena no modifica datos
+  ok    consulta stock Salida no devuelve bodega ajena
+  ok    cabecera Salida de bodega ajena se bloquea
+  ok    cabecera Salida de bodega ajena no modifica datos
+  ok    buscador inventario no lee stock ajeno
+  ok    buscador traspaso no lee stock ajeno
+  ok    inventariar bodega ajena se bloquea
+  ok    inventariar bodega ajena no modifica datos
+  ok    poner stock ajeno en cero se bloquea
+  ok    poner stock ajeno en cero no modifica datos
+  ok    sacar traspaso de bodega ajena se bloquea
+  ok    sacar traspaso de bodega ajena no modifica datos
+  ok    traspaso sobre stock se bloquea
+  ok    traspaso sobre stock no modifica datos
+  ok    ingreso y@localhost
+  ok    sesión con protección CSRF
+  ok    usuario y@localhost limitado a 902
+  ok    elegir sucursal ajena se bloquea
+  ok    elegir sucursal ajena no modifica datos
+  ok    elegir todas se bloquea
+  ok    elegir todas no modifica datos
+  ok    abrir caja ajena se bloquea
+  ok    abrir caja ajena no modifica datos
+  ok    selector de apertura no ofrece caja ajena
+  ok    abrir caja 902
+  ok    caja ligada a su sucursal
+  ok    solo aparecen mesas propias y compartidas
+  ok    leer mesa ajena se bloquea
+  ok    leer mesa ajena no modifica datos
+  ok    enviar comanda ajena se bloquea
+  ok    enviar comanda ajena no modifica datos
+  ok    cobrar mesa ajena se bloquea
+  ok    cobrar mesa ajena no modifica datos
+  ok    anular pedido ajeno se bloquea
+  ok    anular pedido ajeno no modifica datos
+  ok    cambiar mensaje ajeno se bloquea
+  ok    cambiar mensaje ajeno no modifica datos
+  ok    venta directa registrada en su caja
+  ok    venta descuenta solo bodega de la sucursal
+  ok    reintento no duplica venta, pago ni stock
+  ok    pago insuficiente se bloquea
+  ok    pago insuficiente no modifica datos
+  ok    comanda propia enviada
+  ok    comanda descuenta bodega propia
+  ok    cobrar mesa no descuenta dos veces
+  ok    anular pedido devuelve insumo a su bodega
+  ok    crear espera ESPERA 902 PRUEBA
+  ok    inventario propio registrado
+  ok    cabecera entrada de bodega propia
+  ok    entrada modifica solo bodega 2
+  ok    cabecera salida de bodega propia
+  ok    salida modifica solo bodega 2
+  ok    compra entra solamente a su bodega
+  ok    comprar a bodega ajena se bloquea
+  ok    comprar a bodega ajena no modifica datos
+  ok    selector de bodegas solo ofrece la propia
+  ok    stock resumido no devuelve bodega ajena
+  ok    detalle de stock excluye bodega ajena
+  ok    consulta stock Entrada no devuelve bodega ajena
+  ok    cabecera Entrada de bodega ajena se bloquea
+  ok    cabecera Entrada de bodega ajena no modifica datos
+  ok    consulta stock Salida no devuelve bodega ajena
+  ok    cabecera Salida de bodega ajena se bloquea
+  ok    cabecera Salida de bodega ajena no modifica datos
+  ok    buscador inventario no lee stock ajeno
+  ok    buscador traspaso no lee stock ajeno
+  ok    inventariar bodega ajena se bloquea
+  ok    inventariar bodega ajena no modifica datos
+  ok    poner stock ajeno en cero se bloquea
+  ok    poner stock ajeno en cero no modifica datos
+  ok    sacar traspaso de bodega ajena se bloquea
+  ok    sacar traspaso de bodega ajena no modifica datos
+  ok    traspaso sobre stock se bloquea
+  ok    traspaso sobre stock no modifica datos
+  ok    ingreso x@localhost
+  ok    sesión con protección CSRF
+  ok    ticket venta ajena se bloquea
+  ok    ticket venta ajena no modifica datos
+  ok    PDF venta ajena se bloquea
+  ok    PDF venta ajena no modifica datos
+  ok    anular venta ajena se bloquea
+  ok    anular venta ajena no modifica datos
+  ok    esperas solo de sucursal propia
+  ok    recuperar espera ajena se bloquea
+  ok    recuperar espera ajena no modifica datos
+  ok    anular espera ajena se bloquea
+  ok    anular espera ajena no modifica datos
+  ok    anular lote de esperas ajenas se bloquea
+  ok    anular lote de esperas ajenas no modifica datos
+  ok    repetir identificador de espera ajena se bloquea
+  ok    repetir identificador de espera ajena no modifica datos
+  ok    detalle de inventario ajeno oculto
+  ok    detalle de compra ajena oculto
+  ok    PDF compra ajena se bloquea
+  ok    PDF compra ajena no modifica datos
+  ok    detalle de compra propia accesible
+  ok    detalle de inventario propio sigue accesible
+  ok    detalle de entrada ajena oculto
+  ok    detalle de salida ajena oculto
+  ok    detalle de operación ajena oculto
+  ok    pagos de venta ajena ocultos
+  ok    cambiar forma de pago de venta ajena se bloquea
+  ok    cambiar forma de pago de venta ajena no modifica datos
+  ok    detalle de venta propia sigue accesible
+  ok    cambiar pago propio funciona
+  ok    cambiar pago propio funciona
+  ok    detalle sobre cabecera ajena se bloquea
+  ok    detalle sobre cabecera ajena no modifica datos
+  ok    limpieza de cabecera ajena se bloquea
+  ok    limpieza de cabecera ajena no modifica datos
+  ok    consolidado corresponde a su sucursal
+  ok    ingreso y@localhost
+  ok    sesión con protección CSRF
+  ok    ticket venta ajena se bloquea
+  ok    ticket venta ajena no modifica datos
+  ok    PDF venta ajena se bloquea
+  ok    PDF venta ajena no modifica datos
+  ok    anular venta ajena se bloquea
+  ok    anular venta ajena no modifica datos
+  ok    esperas solo de sucursal propia
+  ok    recuperar espera ajena se bloquea
+  ok    recuperar espera ajena no modifica datos
+  ok    anular espera ajena se bloquea
+  ok    anular espera ajena no modifica datos
+  ok    anular lote de esperas ajenas se bloquea
+  ok    anular lote de esperas ajenas no modifica datos
+  ok    repetir identificador de espera ajena se bloquea
+  ok    repetir identificador de espera ajena no modifica datos
+  ok    detalle de inventario ajeno oculto
+  ok    detalle de compra ajena oculto
+  ok    PDF compra ajena se bloquea
+  ok    PDF compra ajena no modifica datos
+  ok    detalle de compra propia accesible
+  ok    detalle de inventario propio sigue accesible
+  ok    detalle de entrada ajena oculto
+  ok    detalle de salida ajena oculto
+  ok    detalle de operación ajena oculto
+  ok    pagos de venta ajena ocultos
+  ok    cambiar forma de pago de venta ajena se bloquea
+  ok    cambiar forma de pago de venta ajena no modifica datos
+  ok    detalle de venta propia sigue accesible
+  ok    cambiar pago propio funciona
+  ok    cambiar pago propio funciona
+  ok    detalle sobre cabecera ajena se bloquea
+  ok    detalle sobre cabecera ajena no modifica datos
+  ok    limpieza de cabecera ajena se bloquea
+  ok    limpieza de cabecera ajena no modifica datos
+  ok    consolidado corresponde a su sucursal
+  ok    ingreso y@localhost
+  ok    sesión con protección CSRF
+  ok    comanda usa equivalente de Y y no bodega de caja
+  ok    pagar comanda con equivalente no vuelve a descontar
+  ok    anulación devuelve al origen de la comanda aunque cambie configuración
+  ok    ingreso x@localhost
+  ok    sesión con protección CSRF
+  ok    traspaso autorizado resta en origen y suma en destino
+  ok    ingreso x@localhost
+  ok    sesión con protección CSRF
+  ok    anular venta propia devuelve a su bodega
+  ok    segunda anulación de venta se bloquea
+  ok    segunda anulación de venta no modifica datos
+  ok    anular espera propia funciona
+  ok    cierre propio cuadra y deja caja cerrada
+  ok    cierre no modifica stock de ninguna sucursal
+  ok    ingreso y@localhost
+  ok    sesión con protección CSRF
+  ok    anular venta propia devuelve a su bodega
+  ok    segunda anulación de venta se bloquea
+  ok    segunda anulación de venta no modifica datos
+  ok    anular espera propia funciona
+  ok    cierre propio cuadra y deja caja cerrada
+  ok    cierre no modifica stock de ninguna sucursal
+  ok    ingreso ambas@localhost
+  ok    sesión con protección CSRF
+  ok    asignaciones locales dobles no amplían la sucursal de la intranet
+  ok    usuario con asignaciones dobles no cambia a Y se bloquea
+  ok    usuario con asignaciones dobles no cambia a Y no modifica datos
+  ok    usuario normal no elige Todas se bloquea
+  ok    usuario normal no elige Todas no modifica datos
+  ok    permiso local antiguo tampoco autoriza el cambio se bloquea
+  ok    permiso local antiguo tampoco autoriza el cambio no modifica datos
+  ok    ingreso gerenciax@localhost
+  ok    sesión con protección CSRF
+  ok    gerencia local parte en X y puede elegir sucursal y Todas
+  ok    gerencia local no cambia de empresa por Login/relogin ni falsifica el rol de la intranet
+  ok    gerencia local no reasigna usuarios desde la web se bloquea
+  ok    gerencia local no reasigna usuarios desde la web no modifica datos
+  ok    gerencia local cambia a Y
+  ok    gerencia local abre caja en Y
+  ok    la caja de gerencia es de Y
+  ok    gerencia en Y ve las mesas de Y y no las de X
+  ok    gerencia local ve el ticket de una venta de Y
+  ok    gerencia local lee la configuración entre sucursales
+  ok    gerencia local guarda la configuración de Y
+  ok    gerencia local elige Todas para reportes
+  ok    gerencia local vuelve a X
+  ok    Configuraciones muestra Sucursales a gerencia, sin casillas antiguas ni texto fijo de soporte
+  ok    ingreso x@localhost
+  ok    sesión con protección CSRF
+  ok    administrador (esadmin) de la empresa puede elegir sucursal y Todas
+  ok    ingreso x@localhost
+  ok    sesión con protección CSRF
+  ok    sin la marca de administrador vuelve a quedar solo en X
+  ok    caja antigua ajena no sustituye la sucursal de intranet
+  ok    caja antigua de otra sucursal no se usa para cobrar
+  ok    informe de caja antigua ajena se bloquea
+  ok    informe de caja antigua ajena no modifica datos
+  ok    ingreso soporte@localhost
+  ok    sesión con protección CSRF
+  ok    soporte DATAMAULE puede elegir entre sucursales y Todas
+  ok    soporte cambia internamente a 902
+  ok    soporte abre caja en 902
+  ok    caja de soporte corresponde a su selección
+  ok    soporte ve mesas de la sucursal elegida
+  ok    soporte cambia internamente a 901
+  ok    soporte abre caja en 901
+  ok    caja de soporte corresponde a su selección
+  ok    soporte ve mesas de la sucursal elegida
+  ok    soporte cambia internamente a 902
+  ok    caja de soporte corresponde a su selección
+  ok    soporte ve mesas de la sucursal elegida
+  ok    soporte puede elegir Todas para reportes
+  ok    ingreso gerenciax@localhost
+  ok    sesión con protección CSRF
+  ok    una sola sucursal: gerencia no ve el botón ni la ventana de cambio
+  ok    ingreso soporte@localhost
+  ok    sesión con protección CSRF
+  ok    una sola sucursal: DATAMAULE sigue viendo Cambiar empresa
+  ok    todas las sucursales usan una sola conexión sin sufijos
+OK: 276 pruebas de un RUT, una base y varias sucursales sin fallas

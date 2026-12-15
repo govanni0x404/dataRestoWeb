@@ -300,7 +300,6 @@ class Login extends CI_Controller
 				$con = $this->conexionestenant->aSucursal($con, $idElegida);
 				if (!empty($con['id_sucursal_elegida'])) $idSucursal = (int)$con['id_sucursal_elegida'];
 				$nombreCon = ConexionesTenant::nombreConexion($check_user->nombre_conexion, $con['id_sucursal_base']);
-				$this->conexionestenant->guardar($nombreCon, $con['db_server'], $con['bd_name']);
 				// v1.96.0: se registra el cambio si el cliente tiene varias bases (o si se eligió una sucursal que pedía otra base)
 				$registrarCambio = ConexionesTenant::esClienteVariasBases($con) || ($con['decision_sucursal'] ?? '') === 'cambia_a_su_base';
 				if ($registrarCambio) {
@@ -343,6 +342,10 @@ class Login extends CI_Controller
 					$this->errorIngreso($prueba, $nombreFinal, $dbServer, $bdName, (string)$check_user->nombre_cliente, true);
 					return;
 				}
+
+				// v1.96.1: solo publicar la conexión comprobada. Un destino caído no debe cambiar la base que usan
+				// el agente de impresión y la app mientras la sesión sigue trabajando en la empresa anterior.
+				$this->conexionestenant->guardar($nombreFinal, $dbServer, $bdName);
 
 				$data = array(
 					'nombre_conexion'   =>    $nombreFinal,

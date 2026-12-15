@@ -71,6 +71,8 @@ class Minventario extends CI_Model {
     public function buscarInsumos($texto, $idBodega)
     {
         $db = $this->db();
+        $this->load->helper('sucursal_empresa');
+        if ((int)$idBodega > 0 && !bodega_permitida($db, $idBodega)) return array();
         $texto = trim((string)$texto);
         if ($texto === '') return array();
         $params = array((int)$idBodega);

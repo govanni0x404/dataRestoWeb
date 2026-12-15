@@ -4,15 +4,9 @@ defined('BASEPATH') or exit('No direct script access allowed');
 /**
  * Sucursal de trabajo (multisucursal, 05-12-2026). Las sucursales vienen de la intranet (empresa_sucursal).
  *
- * Cada pantalla muestra lo de la sucursal de trabajo (helpers/sucursal_empresa_helper.php, sucursal_trabajo()):
- *  1) la de la caja abierta del usuario (Control de cajas);
- *  2) la elegida aquí (se guarda en la sesión, id_sucursal_trabajo): gerencia, administradores y roles con "Ver todas las
- *     sucursales" en Privilegios eligen cualquiera o "Todas"; un usuario con varias sucursales asignadas en
- *     Configuraciones > Sucursales elige entre las suyas;
- *  3) la de la intranet con que inició sesión (o la primera de las suyas, si tiene asignadas y esa no es una).
- * Con una sola sucursal en la base no se muestra nada de esto.
- *
- * Hook Permisos: módulo libre (cualquier usuario con sesión); elegir exige ser administrador aquí mismo.
+ * Cada usuario web trabaja en la sucursal indicada por la intranet. Eligen otra sucursal o Todas: el superusuario DATAMAULE
+ * (id_rol_intranet = 1) y, v1.97.0, la gerencia (rol 1) y los administradores (esadmin) de la propia empresa. Gerencia local, permisos locales y asignaciones
+ * antiguas de usuario_sucursal_web no conceden acceso adicional. Una caja antigua ajena tampoco cambia el ámbito.
  */
 class SucursalTrabajo extends CI_Controller
 {
@@ -29,7 +23,7 @@ class SucursalTrabajo extends CI_Controller
 	{
 		$this->ejecutar(function ($db) {
 			if (!es_multisucursal($db)) throw new Exception('Esta empresa tiene una sola sucursal', 409);
-			if (!puede_elegir_sucursal($db)) throw new Exception('Solo un administrador puede cambiar la sucursal de trabajo', 403);
+			if (!puede_elegir_sucursal($db)) throw new Exception('Solo gerencia, los administradores de la empresa y DATAMAULE pueden cambiar la sucursal de trabajo', 403);
 			$id = (int)$this->input->post('id_sucursal');
 			if ($id > 0 && nombre_sucursal_base($db, $id) === '') {
 				throw new Exception('Esa sucursal no es de esta empresa o ya no está vigente. Actualiza las sucursales desde la intranet.', 400);
@@ -65,7 +59,7 @@ class SucursalTrabajo extends CI_Controller
 			'puede_elegir' => $multi && count($elegibles) > 0,
 			'puede_ver_todas' => $todas,
 			'elegibles' => $listaElegir,
-			'propias' => $multi ? usuario_sucursales($db, (int)$this->session->userdata('id_usuario')) : array(),
+			'propias' => $multi ? sucursales_usuario_sesion($db) : array(),
 			'id_sucursal_reportes' => sucursal_reporte($db),   // 0 = todas
 			'sucursales' => $multi ? $lista : array(),
 		);

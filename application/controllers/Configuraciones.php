@@ -54,7 +54,7 @@ class Configuraciones extends CI_Controller {
         $data['es_superusuario'] = es_superusuario($this);   // v1.80.0: pestaña Registros
         // 05-12-2026 (multisucursal): la pestaña Sucursales solo con más de una sucursal de la intranet en esta base
         $this->load->helper('sucursal_empresa');
-        $data['multisucursal'] = es_multisucursal($tenantDb);
+        $data['multisucursal'] = es_multisucursal($tenantDb) && puede_ver_todas_sucursales($tenantDb);
         $this->load->view('menuTop.php', $data);
         $this->load->view('configuraciones/configuraciones', $data);
         $this->load->view('menuFooter.php');
@@ -743,9 +743,7 @@ class Configuraciones extends CI_Controller {
     /** 05-12-2026 (decisión 4): POST id_usuario, id_sucursal, asignar (1 / 0). */
     public function usuarioSucursal() {
         $this->responderJson(function () {
-            $this->load->model('Msucursales');
-            return $this->Msucursales->guardarUsuarioSucursal((int)$this->input->post('id_usuario'), (int)$this->input->post('id_sucursal'),
-                (string)$this->input->post('asignar') === '1', (int)$this->session->userdata('id_usuario'));
+            throw new Exception('La sucursal del usuario se administra en la intranet. Gerencia y los administradores de la empresa pueden cambiar de sucursal desde el menú.', 403);
         }, true);
     }
 

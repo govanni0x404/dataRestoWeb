@@ -1,0 +1,28 @@
+ok Apertura de X ofrece solamente su sucursal
+ok Usuario de X no tiene selector para cambiar sucursal
+ok Abrir caja X desde su botón
+ok Mesas de X no muestran el recinto ajeno
+ok Recinto compartido visible para X
+ok Grilla de X carga las mesas propias
+ok Detalle de stock de X excluye bodega ajena
+ok Apertura de Y ofrece solamente su sucursal
+ok Usuario de Y no tiene selector para cambiar sucursal
+ok Abrir caja Y desde su botón
+ok Mesas de Y no muestran el recinto ajeno
+ok Recinto compartido visible para Y
+ok Grilla de Y carga las mesas propias
+ok Detalle de stock de Y excluye bodega ajena
+ok Gerencia local no tiene selector de sucursal
+ok Gerencia local sigue en X sin permiso para Todas
+ok Configuraciones indica que la sucursal viene de la intranet
+ok La web no ofrece asignaciones locales ni administración entre sucursales a gerencia
+ok Soporte DATAMAULE ve dos opciones internas
+ok Una misma base no se marca como otra base
+ok El botón indica cambio interno
+ok Cambio interno conserva la sucursal 902
+ok Soporte DATAMAULE ve dos opciones internas
+ok Una misma base no se marca como otra base
+ok El botón indica cambio interno
+ok Cambio interno conserva la sucursal 901
+ok Sin errores JavaScript en las pantallas
+OK: 27 comprobaciones de navegador multisucursal

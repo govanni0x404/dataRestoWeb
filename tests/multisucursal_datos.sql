@@ -1,3 +1,5 @@
+-- REFERENCIA HASTA v1.96.1: asignaciones locales de usuarios. No usar para comprobar permisos actuales.
+-- Desde v1.96.2 ejecutar tests/una_base/ejecutar.py (intranet ficticia y preparación aislada).
 -- Datos ficticios para tests/multisucursal_test.php. SOLO en una COPIA de la base de pruebas, nunca en producción.
 --
 -- v1.95.1 (14-12-2026): con estos datos la prueba pasa 61 de 61 sobre una copia de DataRestoWeb local. Uso:

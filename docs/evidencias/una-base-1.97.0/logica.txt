@@ -1,0 +1,38 @@
+Clientes de hoy (una base): todo igual
+  ok    sin con_sucursal: el nombre es el RUT
+  ok    sin con_sucursal: no hay sucursales en otra base
+  ok    con_sucursal que apunta a la misma base (sucursal 901): el nombre es el RUT
+  ok    con_sucursal a la misma base (sucursal 901): no hay otra base
+  ok    con_sucursal que apunta a la misma base (sucursal 902): el nombre es el RUT
+  ok    con_sucursal a la misma base (sucursal 902): no hay otra base
+  ok    misma base: elegir otra sucursal no cambia la base (se elige dentro, como antes)
+  ok    mayúsculas distintas en el nombre de la base = misma base
+Mismo RUT, base X con sucursal X y base Y con sucursal Y
+  ok    usuario de la sucursal X entra a la base X
+  ok    usuario de la sucursal Y entra a la base Y
+  ok    la base X (la principal) conserva el nombre de siempre
+  ok    la base Y se anota aparte: RUT_s902
+  ok    desde X, la sucursal Y sale como otra base
+  ok    desde Y, la sucursal X sale como otra base
+  ok    el nombre RUT_s902 sirve para el agente de impresión, los garzones y Configuraciones
+  ok    Cambiar empresa: desde X, elegir la sucursal Y entra a la base Y
+  ok    ... y queda anotada como RUT_s902
+  ok    ... y desde ahí la sucursal X sale como otra base
+  ok    Cambiar empresa: desde Y, elegir la sucursal X vuelve a la base X con el RUT
+  ok    elegir la sucursal en que ya se está no cambia nada
+  ok    una sucursal que la intranet no informa no cambia la base
+  ok    sin sucursal elegida no cambia la base
+La sucursal X no está en con_sucursal (usa la base principal `con`)
+  ok    usuario de X entra a la principal con el RUT; el de Y a su base como RUT_s902
+  ok    desde Y, la sucursal X (de la principal) sale como otra base
+  ok    desde X, la sucursal Y sale como otra base
+  ok    desde Y, elegir X vuelve a la base principal con el RUT
+  ok    una sucursal que no es del cliente no cambia la base
+  ok    con_sucursal de una sola sucursal y en la misma base: nada cambia
+Otras formas de la respuesta
+  ok    sin `con`: la principal es la de la sucursal de menor id (X)
+  ok    valores en base64 se leen igual
+  ok    una sucursal no vigente de otra base no se ofrece
+  ok    respuesta como un solo cliente (sin lista) se lee igual
+  ok    nombre vacío queda vacío
+OK: 33 pruebas de conexión por sucursal sin fallas

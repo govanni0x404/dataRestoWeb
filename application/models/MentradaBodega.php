@@ -13,6 +13,8 @@ class MentradaBodega extends CI_Model
 			redirect(base_url()); //redireccionar al login
 		}
 		$this->load->helper('tenant'); $this->db = get_tenant_db($this);
+    $this->load->helper('sucursal_empresa');
+    if ((int)$idBodega > 0 && !bodega_permitida($this->db, $idBodega)) return array();
     // v1.89.1 (pedido del usuario: "al seleccionar un insumo, no trae la unidad de medida"): parte del insumo, así la
     // unidad llega aunque falte elegir la bodega o el insumo no tenga fila de stock en ella (el stock queda en 0)
     // v1.91.0: también el costo neto promedio por unidad de inventario (para mostrar la entrada/salida valorizada)
@@ -32,6 +34,8 @@ class MentradaBodega extends CI_Model
       redirect(base_url()); //redireccionar al login
     }
 		$this->load->helper('tenant'); $this->db = get_tenant_db($this);
+    $this->load->helper('sucursal_empresa');
+    if (!bodega_permitida($this->db, (int)$data['id_bodega'])) return array('error' => 'La bodega elegida es de otra sucursal');
     $this->db->insert('esbodega', $data);
     $consulta = $this->db->query("SELECT CURRVAL('esbodega_id_esbodega_seq'::regclass) as id_esbodega");
     return $consulta->result();

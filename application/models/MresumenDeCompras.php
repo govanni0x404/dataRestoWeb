@@ -80,6 +80,7 @@ class MresumenDeCompras extends CI_Model
 			from detalle_compra dc 
 			join insumo i on dc.id_insumo = i.id_insumo
 			where dc.id_compra = " . (int)$id_compra;
+		$q .= ' AND dc.id_compra IN (SELECT c.id_compra FROM compra c WHERE 1 = 1' . $this->filtroSucursal() . ')';
 
 		$consulta = $this->db->query($q);
 		$sampleData = $consulta->result();
@@ -116,7 +117,7 @@ class MresumenDeCompras extends CI_Model
 			from compra c 
 			join proveedor p on c.id_proveedor = p.id_proveedor
 			join tdocumento td on c.id_tdocumento = td.id_tdocumento
-			where c.id_compra = " . (int)$idCompra . "
+			where c.id_compra = " . (int)$idCompra . $this->filtroSucursal() . "
 			order by c.id_compra desc";
 
 		$consulta = $this->db->query($q);

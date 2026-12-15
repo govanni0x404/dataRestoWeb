@@ -2218,7 +2218,9 @@ class Mcaja extends CI_Model
 	/** Dueño y estado de una caja (para que un cajero solo vea sus cajas). null si no existe. */
 	public function duenoCaja($idCaja)
 	{
-		$r = $this->q($this->conexion(), 'SELECT id_usuario, (cerrada IS TRUE) AS cerrada FROM caja WHERE id_caja = ?', array((int)$idCaja))->row();
+		$db = $this->conexion();
+		$this->load->helper('sucursal_empresa');
+		$r = $this->q($db, 'SELECT c.id_usuario, (c.cerrada IS TRUE) AS cerrada, COALESCE(' . sucursal_caja_sql($db, 'c') . ', 0) AS id_sucursal FROM caja c WHERE c.id_caja = ?', array((int)$idCaja))->row();
 		if (!$r) return null;
 		$r->cerrada = $r->cerrada === 't' || $r->cerrada === true;
 		return $r;

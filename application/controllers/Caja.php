@@ -2508,9 +2508,11 @@ class Caja extends CI_Controller
 	/** Sin gerencia: solo cajas propias, y el informe X (caja abierta) no, porque mostraría lo esperado. */
 	private function validarCajaPropia($idCaja, $permitirAbierta)
 	{
-		if ($this->esGerencia()) return;
 		$c = $this->Mcaja->duenoCaja((int)$idCaja);
 		if (!$c) throw new Exception('La caja no existe', 404);
+		$this->load->helper(array('tenant', 'sucursal_empresa'));
+		if (!usuario_en_sucursal(get_tenant_db($this), (int)$c->id_sucursal)) throw new Exception('Esa caja es de otra sucursal', 403);
+		if ($this->esGerencia()) return;
 		if ((int)$c->id_usuario !== $this->idUsuario()) throw new Exception('Esa caja es de otro usuario', 403);
 		if (!$permitirAbierta && !$c->cerrada) {
 			throw new Exception('Cierre ciego: el informe X de una caja abierta solo lo puede ver gerencia', 403);
@@ -2520,7 +2522,6 @@ class Caja extends CI_Controller
 	/** Sin gerencia: solo documentos de ventas hechas en una caja propia. */
 	private function validarVentaPropia($idVenta)
 	{
-		if ($this->esGerencia()) return;
 		$idCaja = $this->Mcaja->cajaDeVenta((int)$idVenta);
 		if ($idCaja === null) throw new Exception('La venta no existe', 404);
 		$this->validarCajaPropia($idCaja, true);

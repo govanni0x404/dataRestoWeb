@@ -1,0 +1,13 @@
+ok Ingreso real muestra gerencia de X
+ok El selector ofrece dos sucursales desde X
+ok La opción de Y avisa otra base
+ok El botón permite entrar a Y
+ok Al cambiar aparece usuario de Y
+ok Tras cambiar el catálogo pertenece a Y
+ok El selector ofrece dos sucursales desde Y
+ok La opción de X avisa otra base
+ok El botón permite entrar a X
+ok Al cambiar aparece usuario de X
+ok Tras cambiar el catálogo pertenece a X
+ok Sin errores JavaScript en el cambio
+OK: 12 comprobaciones de navegador

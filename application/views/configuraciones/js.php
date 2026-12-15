@@ -608,20 +608,7 @@
                     .append($('<td>').append($sel)));
             });
             if (!(r.equivalentes || []).length) $e.append('<tr><td colspan="3" class="emp-vacio">Ninguna bodega de la carta es de una sucursal: no hace falta.</td></tr>');
-            // 05-12-2026 (decisión 4): usuarios por sucursal (una casilla por sucursal)
-            var $hu = $('#cabezaSucUsuarios').empty(), $u = $('#cuerpoSucUsuarios').empty();
-            var $cab = $('<tr>').append('<th>Usuario</th>');
-            $.each(r.sucursales, function (i, s) { $cab.append($('<th class="text-center">').text(s.nombre)); });
-            $hu.append($cab);
-            $.each(r.usuarios || [], function (k, x) {
-                var $tr = $('<tr>').attr('data-u', x.id).append($('<td>').text(x.nombre).append(x.todas ? $('<div class="cmd-sub">').text('Ve todas las sucursales') : ''));
-                $.each(r.sucursales, function (i, s) {
-                    $tr.append($('<td class="text-center">').append($('<input type="checkbox" class="suc-usuario">').attr('data-s', s.id)
-                        .prop('checked', $.inArray(s.id, x.sucursales) >= 0)));
-                });
-                $u.append($tr);
-            });
-            if (!(r.usuarios || []).length) $u.append('<tr><td colspan="' + (r.sucursales.length + 1) + '" class="emp-vacio">No hay usuarios.</td></tr>');
+
         }
         function cargar() {
             cargada = true;
@@ -666,11 +653,7 @@
             var $s = $(this), $tr = $s.closest('tr');
             guardar('bodegaEquivalente', { id_bodega: $tr.data('b'), id_sucursal: $tr.data('s'), id_bodega_sucursal: $s.val() }, $s, 'Bodega equivalente guardada');
         });
-        $('#cuerpoSucUsuarios').on('change', '.suc-usuario', function () {
-            var $c = $(this);
-            if (ocupado) { $c.prop('checked', !$c.prop('checked')); return; }
-            guardar('usuarioSucursal', { id_usuario: $c.closest('tr').data('u'), id_sucursal: $c.data('s'), asignar: $c.prop('checked') ? 1 : 0 }, null, 'Sucursales del usuario guardadas');
-        });
+
         $('#btnRecintosPorUso').on('click', function () {
             confirmar('¿Asignar los recintos según sus pedidos?', 'Cada recinto sin sucursal toma la sucursal de sus pedidos del último año, solo si no hay dudas. Los que ya tienen sucursal no cambian.', 'Asignar', function () {
                 guardar('recintosPorUso', {}, null, 'Recintos revisados');

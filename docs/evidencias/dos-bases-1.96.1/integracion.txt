@@ -1,0 +1,154 @@
+  ok    ingreso prueba@localhost
+  ok    sincronizar datos de empresa en X
+  ok    sincronizar deja solo la sucursal propia en X
+  ok    sincronizar no altera las ventas ni stock de la otra base
+  ok    menú usa usuario de base X
+  ok    diccionario apunta a base X
+  ok    solo una sucursal activa en X
+  ok    catálogo propio de X
+  ok    desde X el menú ofrece Y como otra base
+  ok    consulta de sucursales responde con dos opciones
+  ok    solo caja de X disponible
+  ok    abrir caja X
+  ok    caja X abierta
+  ok    venta directa en X
+  ok    venta queda en base X
+  ok    total y efectivo correctos en X
+  ok    stock descontado una unidad en X
+  ok    venta X no altera Y
+  ok    reintento en X identifica cobro ya registrado
+  ok    reintento en X sin duplicar venta ni stock
+  ok    ticket de X usa su producto y precio
+  ok    pago insuficiente en X rechazado sin grabar
+  ok    cambiar a sucursal 902
+  ok    cambiar no modifica ventas, cajas, pedidos ni stock de ninguna base
+  ok    sincronizar datos de empresa en Y
+  ok    sincronizar deja solo la sucursal propia en Y
+  ok    sincronizar no altera las ventas ni stock de la otra base
+  ok    menú usa usuario de base Y
+  ok    diccionario apunta a base Y
+  ok    solo una sucursal activa en Y
+  ok    catálogo propio de Y
+  ok    desde Y el menú ofrece X como otra base
+  ok    consulta de sucursales responde con dos opciones
+  ok    solo caja de Y disponible
+  ok    abrir caja Y
+  ok    caja Y abierta
+  ok    venta directa en Y
+  ok    venta queda en base Y
+  ok    total y efectivo correctos en Y
+  ok    stock descontado una unidad en Y
+  ok    venta Y no altera X
+  ok    reintento en Y identifica cobro ya registrado
+  ok    reintento en Y sin duplicar venta ni stock
+  ok    ticket de Y usa su producto y precio
+  ok    pago insuficiente en Y rechazado sin grabar
+  ok    el mismo token funciona independientemente en las dos bases
+  ok    cambiar a sucursal 901
+  ok    cambiar no modifica ventas, cajas, pedidos ni stock de ninguna base
+  ok    menú usa usuario de base X
+  ok    diccionario apunta a base X
+  ok    solo una sucursal activa en X
+  ok    catálogo propio de X
+  ok    desde X el menú ofrece Y como otra base
+  ok    consulta de sucursales responde con dos opciones
+  ok    al volver a X conserva su caja y totales
+  ok    cambiar a sucursal 902
+  ok    cambiar no modifica ventas, cajas, pedidos ni stock de ninguna base
+  ok    menú usa usuario de base Y
+  ok    diccionario apunta a base Y
+  ok    solo una sucursal activa en Y
+  ok    catálogo propio de Y
+  ok    desde Y el menú ofrece X como otra base
+  ok    consulta de sucursales responde con dos opciones
+  ok    al volver a Y conserva su caja y totales
+  ok    hay mesa libre en Y
+  ok    enviar comanda en Y
+  ok    comanda descuenta solo en Y
+  ok    cambiar a sucursal 901
+  ok    cambiar no modifica ventas, cajas, pedidos ni stock de ninguna base
+  ok    menú usa usuario de base X
+  ok    diccionario apunta a base X
+  ok    solo una sucursal activa en X
+  ok    catálogo propio de X
+  ok    desde X el menú ofrece Y como otra base
+  ok    consulta de sucursales responde con dos opciones
+  ok    pedido de Y no aparece en X
+  ok    cambiar a sucursal 902
+  ok    cambiar no modifica ventas, cajas, pedidos ni stock de ninguna base
+  ok    menú usa usuario de base Y
+  ok    diccionario apunta a base Y
+  ok    solo una sucursal activa en Y
+  ok    catálogo propio de Y
+  ok    desde Y el menú ofrece X como otra base
+  ok    consulta de sucursales responde con dos opciones
+  ok    cobrar mesa después de volver a Y
+  ok    cobrar no descuenta stock otra vez ni toca X
+  ok    empresa ajena rechazada
+  ok    menú usa usuario de base Y
+  ok    diccionario apunta a base Y
+  ok    solo una sucursal activa en Y
+  ok    catálogo propio de Y
+  ok    desde Y el menú ofrece X como otra base
+  ok    consulta de sucursales responde con dos opciones
+  ok    rechazo no altera datos de ninguna base
+  ok    ingreso norte@localhost
+  ok    menú usa usuario de base Y
+  ok    diccionario apunta a base Y
+  ok    solo una sucursal activa en Y
+  ok    catálogo propio de Y
+  ok    desde Y el menú ofrece X como otra base
+  ok    consulta de sucursales responde con dos opciones
+  ok    cambiar a sucursal 901
+  ok    cambiar no modifica ventas, cajas, pedidos ni stock de ninguna base
+  ok    menú usa usuario de base X
+  ok    diccionario apunta a base X
+  ok    solo una sucursal activa en X
+  ok    catálogo propio de X
+  ok    desde X el menú ofrece Y como otra base
+  ok    consulta de sucursales responde con dos opciones
+  ok    base de destino inexistente muestra aviso
+  ok    fallo de destino conserva la sucursal X
+  ok    fallo de destino conserva la conexión de impresión y app de Y
+  ok    fallo de destino no cambia ventas ni stock
+  ok    cambiar a sucursal 902
+  ok    cambiar no modifica ventas, cajas, pedidos ni stock de ninguna base
+  ok    menú usa usuario de base Y
+  ok    diccionario apunta a base Y
+  ok    solo una sucursal activa en Y
+  ok    catálogo propio de Y
+  ok    desde Y el menú ofrece X como otra base
+  ok    consulta de sucursales responde con dos opciones
+  ok    venta directa en Y
+  ok    venta queda en base Y
+  ok    total y efectivo correctos en Y
+  ok    stock descontado una unidad en Y
+  ok    venta Y no altera X
+  ok    reintento en Y identifica cobro ya registrado
+  ok    reintento en Y sin duplicar venta ni stock
+  ok    ticket de Y usa su producto y precio
+  ok    pago insuficiente en Y rechazado sin grabar
+  ok    anular venta en Y
+  ok    anulación devuelve stock y dinero en Y
+  ok    anular en Y no toca X
+  ok    segunda anulación en Y se rechaza sin devolver dos veces
+  ok    cerrar caja Y cuadra
+  ok    caja Y queda cerrada
+  ok    cierre de Y no cambia X
+  ok    cambiar a sucursal 901
+  ok    cambiar no modifica ventas, cajas, pedidos ni stock de ninguna base
+  ok    menú usa usuario de base X
+  ok    diccionario apunta a base X
+  ok    solo una sucursal activa en X
+  ok    catálogo propio de X
+  ok    desde X el menú ofrece Y como otra base
+  ok    consulta de sucursales responde con dos opciones
+  ok    anular venta en X
+  ok    anulación devuelve stock y dinero en X
+  ok    anular en X no toca Y
+  ok    segunda anulación en X se rechaza sin devolver dos veces
+  ok    cerrar caja X cuadra
+  ok    caja X queda cerrada
+  ok    cierre de X no cambia Y
+  ok    el fallo de base de destino queda registrado para diagnóstico
+OK: 153 pruebas de mismo RUT, dos bases y una sucursal por base sin fallas
