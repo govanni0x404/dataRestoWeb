@@ -171,6 +171,13 @@ class Login extends CI_Controller
 				$this->falloConexion($con['motivo']);
 				return;
 			}
+			// v1.98.1: con varias sucursales, qué base informó la intranet para cada una (Registros: BASE_SUCURSAL ingreso_bases)
+			$diag = ConexionesTenant::diagnosticoIngreso($con, $idSucursal);
+			if ($diag !== null) {
+				$esErrorDiag = $diag['error'];
+				unset($diag['error']);
+				ConexionesTenant::bitacoraSucursal('ingreso_bases', array('rut' => $rutCliente, 'correo' => $username) + $diag, $esErrorDiag);
+			}
 			// 04-12-2026: se prueba la base antes de usarla. Si no se puede entrar (no responde, clave de la base
 			// rechazada, base inexistente...), se explica en una vista en vez de "No se pudo completar la operación".
 			$prueba = $this->conexionestenant->probarBase($con['db_server'], $con['bd_name']);

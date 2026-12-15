@@ -203,6 +203,47 @@ class ConexionesTenant
 		log_message('error', '[BASE_SUCURSAL] ' . ($esError ? 'ERROR ' : '') . $evento . ': ' . $json);
 	}
 
+	/**
+	 * v1.98.1 (pedido del usuario: un cliente con dos bases y el mismo RUT, y los dos usuarios entraban a la misma): qué
+	 * respondió la intranet al entrar, cuando el cliente tiene más de una sucursal. Se anota aunque todo quede en una sola
+	 * base, para ver en Registros (BASE_SUCURSAL ingreso_bases) si la intranet informó la base de cada sucursal.
+	 * Devuelve null si el cliente tiene una sola sucursal y no informa con_sucursal (cliente de una base: no se anota).
+	 * Nunca lleva claves: solo servidor/base y números de sucursal.
+	 */
+	public static function diagnosticoIngreso(array $con, $idSucursal)
+	{
+		$resultado = isset($con['_resultado']) ? $con['_resultado'] : array();
+		$sucursales = array();
+		foreach (self::bloques($resultado) as $b) {
+			foreach ((isset($b['listasucursales']) && is_array($b['listasucursales'])) ? $b['listasucursales'] : array() as $x) {
+				$id = is_array($x) ? (int)($x['id_sucursal_cliente'] ?? ($x['id_sucursal'] ?? 0)) : 0;
+				if ($id > 0) $sucursales[$id] = trim((string)($x['nombre_sucursal'] ?? ''));
+			}
+		}
+		$bases = isset($con['bases']) ? $con['bases'] : self::basesDeSucursales($resultado);
+		if (count($sucursales) <= 1 && !$bases) return null;
+		$idSucursal = (int)$idSucursal;
+		$sinBase = array();
+		foreach ($sucursales as $id => $nombre) if (!isset($bases[$id])) $sinBase[] = $id . ($nombre !== '' ? ' ' . $nombre : '');
+		$distintas = array();
+		foreach ($bases as $b) $distintas[strtolower(self::textoBase($b))] = true;
+		if ($idSucursal > 0 && !isset($bases[$idSucursal])) {
+			$detalle = 'La intranet no informa una base propia (con_sucursal) para la sucursal ' . $idSucursal
+				. ' del usuario con este software: entra a la base principal (con).';
+		} elseif (count($distintas) <= 1 && count($sucursales) > 1) {
+			$detalle = 'La intranet informa una sola base para todas las sucursales: no hay sucursales en otra base.';
+		} else {
+			$detalle = 'Entra a la base de su sucursal.';
+		}
+		return array(
+			'id_sucursal_usuario' => $idSucursal,
+			'sucursales_intranet' => implode(', ', array_map(function ($id, $n) { return $id . ($n !== '' ? ' ' . $n : ''); }, array_keys($sucursales), $sucursales)),
+			'sucursales_sin_base_propia' => implode(', ', $sinBase),
+			'detalle' => $detalle,
+			'error' => $idSucursal > 0 && !isset($bases[$idSucursal]) && count($sucursales) > 1,
+		) + self::resumenBases($con);
+	}
+
 	/** ¿Vale la pena registrar? El cliente tiene sucursales en más de una base (o se entró a la base propia de una). */
 	public static function esClienteVariasBases(array $con)
 	{

@@ -120,5 +120,24 @@ $c = $resolver($r[0], 902);   // un solo cliente, sin la lista
 revisar('respuesta como un solo cliente (sin lista) se lee igual', $c['bd_name'] === 'cliente_y' && (int)$c['id_sucursal_base'] === 902);
 revisar('nombre vacío queda vacío', ConexionesTenant::nombreConexion('', 902) === '');
 
+echo "v1.98.1: registro al entrar con varias sucursales (BASE_SUCURSAL ingreso_bases)\n";
+$r = $cliente($A, array(), array(901 => 'SUCURSAL X'));
+revisar('una sucursal y una base: no se anota', ConexionesTenant::diagnosticoIngreso($resolver($r, 901), 901) === null);
+$r = $cliente($A, array());   // dos sucursales, la intranet no informa con_sucursal (el caso de Pueblo Chico)
+$d = ConexionesTenant::diagnosticoIngreso($resolver($r, 902), 902);
+revisar('dos sucursales sin con_sucursal: se anota como error y dice que entra a la principal',
+	$d !== null && $d['error'] === true && strpos($d['detalle'], 'sucursal 902') !== false && $d['base'] === 'localhost/cliente_x'
+	&& $d['sucursales_sin_base_propia'] === '901 SUCURSAL X, 902 SUCURSAL Y', json_encode($d, JSON_UNESCAPED_UNICODE));
+$r = $cliente($A, array($cs(901, $A)));   // solo la sucursal X informada
+$d = ConexionesTenant::diagnosticoIngreso($resolver($r, 902), 902);
+revisar('falta la base de la sucursal del usuario: error y la nombra', $d['error'] === true && $d['sucursales_sin_base_propia'] === '902 SUCURSAL Y', json_encode($d, JSON_UNESCAPED_UNICODE));
+$r = $cliente($A, array($cs(901, $A), $cs(902, $B)));
+$d = ConexionesTenant::diagnosticoIngreso($resolver($r, 902), 902);
+revisar('cada sucursal con su base: se anota sin error y entra a la suya', $d['error'] === false && $d['base'] === 'localhost/cliente_y'
+	&& $d['sucursales_sin_base_propia'] === '' && $d['detalle'] === 'Entra a la base de su sucursal.', json_encode($d, JSON_UNESCAPED_UNICODE));
+$r = $cliente($A, array($cs(901, $A), $cs(902, $A)));
+$d = ConexionesTenant::diagnosticoIngreso($resolver($r, 901), 901);
+revisar('con_sucursal a la misma base: lo dice sin error', $d['error'] === false && strpos($d['detalle'], 'una sola base') !== false, json_encode($d, JSON_UNESCAPED_UNICODE));
+
 echo $fallas ? "FALLARON $fallas de $total pruebas de conexión por sucursal\n" : "OK: $total pruebas de conexión por sucursal sin fallas\n";
 exit($fallas ? 1 : 0);
