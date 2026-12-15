@@ -260,7 +260,7 @@ if (!empty($subreceta)) {
 		}
 		function costoUnidad(n) {
 			n = Number(n) || 0;
-			return '$' + n.toLocaleString('es-CL', { minimumFractionDigits: 2, maximumFractionDigits: n > 0 && n < 1 ? 4 : 2 });
+			return '$' + restoCortar3(n).toLocaleString('es-CL', { minimumFractionDigits: 2, maximumFractionDigits: n > 0 && n < 1 ? 3 : 2 });   // v1.98.0: máximo 3 decimales
 		}
 		function recalcularCosto() {
 			var total = 0;
@@ -279,7 +279,7 @@ if (!empty($subreceta)) {
 			});
 			var porciones = parseFloat(String(form.elements.rendimiento.value).replace(',', '.')) || 0;
 			document.getElementById('sub-costo-total').textContent = pesos(total);
-			document.getElementById('sub-costo-porciones').textContent = porciones > 0 ? porciones.toLocaleString('es-CL', { maximumFractionDigits: 6 }) : '—';
+			document.getElementById('sub-costo-porciones').textContent = porciones > 0 ? restoNumero3(porciones) : '—';
 			document.getElementById('sub-costo-porcion').textContent = porciones > 0 ? pesos(total / porciones) : '—';
 		}
 		filas.addEventListener('input', recalcularCosto);

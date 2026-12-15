@@ -1449,7 +1449,7 @@ class Totem_resto
 
 	private function cantidadTexto($n)
 	{
-		return rtrim(rtrim(number_format((float)$n, 3, '.', ''), '0'), '.');
+		return decimales_max3((float)$n, '.', '');
 	}
 
 	private function pesos($n)

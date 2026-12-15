@@ -10,7 +10,7 @@
 			return (n < 0 ? '-$' : '$') + Math.abs(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 		}
 		function num(n) {
-			n = Math.round((Number(n) || 0) * 1000) / 1000;
+			n = restoCortar3(n);   // v1.98.0: hasta 3 decimales, sin redondear
 			var p = String(n).split('.');
 			return p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (p[1] ? '.' + p[1] : '');
 		}

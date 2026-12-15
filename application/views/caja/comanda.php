@@ -9,7 +9,7 @@ $h = function ($s) {
 	return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
 };
 $cant = function ($n) {
-	return rtrim(rtrim(number_format((float)$n, 3, ',', ''), '0'), ',');
+	return decimales_max3((float)$n);
 };
 $papel = isset($papel) ? (int)$papel : 80;
 $v = isset($venta) ? $venta : null;

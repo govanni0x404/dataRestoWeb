@@ -163,7 +163,7 @@ function resumenVentasProductos(desde, hasta) {
             
             // Total cantidad
             var totalCantidad = api.column(4, { page: 'current' }).data().sum();
-            $(api.column(4).footer()).html('<strong>' + totalCantidad.toLocaleString('es-CL') + '</strong>');
+            $(api.column(4).footer()).html('<strong>' + restoNumero3(totalCantidad) + '</strong>');
             
             // Total ventas
             var totalVentas = api.column(5, { page: 'current' }).data().sum();
@@ -275,7 +275,7 @@ function detalleProductoMes(id_producto, mes) {
             var api = this.api();
             
             var totalCantidad = api.column(3, { page: 'current' }).data().sum();
-            $(api.column(3).footer()).html('<strong>' + totalCantidad.toLocaleString('es-CL') + '</strong>');
+            $(api.column(3).footer()).html('<strong>' + restoNumero3(totalCantidad) + '</strong>');
             
             var total = api.column(5, { page: 'current' }).data().sum();
             var totalFormatted = total.toLocaleString('es-CL', {

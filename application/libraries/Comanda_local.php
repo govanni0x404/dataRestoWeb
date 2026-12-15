@@ -103,7 +103,7 @@ class Comanda_local
 		$n = count($grupo['lineas']);
 		foreach ($grupo['lineas'] as $i => $l) {
 			$total += (float)$l['cantidad'];
-			$cant = rtrim(rtrim(number_format((float)$l['cantidad'], 3, ',', ''), '0'), ',');
+			$cant = decimales_max3((float)$l['cantidad']);
 			// 19-11-2026: productos grandes, agregados y nota en texto normal (como la comanda de la página), sin negrita
 			$this->grande($cant . ' x ' . mb_strtoupper($l['nombre']), $W2, 30);
 			// v1.40.0 modo texto: el mensaje grande y con sangría, como en la comanda de la página
@@ -113,7 +113,7 @@ class Comanda_local
 		}
 		$this->op('feed', 1);
 		$this->linea($W, '=');
-		$cantTxt = rtrim(rtrim(number_format($total, 3, ',', ''), '0'), ',');
+		$cantTxt = decimales_max3($total);
 		$this->texto(($anula ? 'ANULADO: ' : ($tipo === 'traslado' ? 'CAMBIAN DE MESA: ' : 'TOTAL: ')) . $cantTxt . ($total == 1 ? ' producto' : ' productos'));
 		if ($anula && $aviso['motivo'] !== '') foreach ($this->lineasTexto('Motivo: ' . $aviso['motivo'], $W) as $f) $this->texto($f);
 		$this->op('textaling', 'center');
@@ -204,14 +204,14 @@ class Comanda_local
 		$n = count($grupo['lineas']);
 		foreach ($grupo['lineas'] as $i => $l) {
 			$total += (float)$l['cantidad'];
-			$cant = rtrim(rtrim(number_format((float)$l['cantidad'], 3, ',', ''), '0'), ',');
+			$cant = decimales_max3((float)$l['cantidad']);
 			$this->dibujo($cant . ' x ' . mb_strtoupper($l['nombre']), $T['prod'], 'left');
 			if ($l['nota'] !== '') $this->dibujo('» ' . mb_strtoupper($l['nota']), $T['nota'], 'left', $papel == 58 ? 18 : 28);
 			foreach ($l['agregados'] as $a) $this->dibujo('+ ' . mb_strtoupper($a), $T['agregado'], 'left', $papel == 58 ? 30 : 48);
 			if ($i < $n - 1) $this->linea($W);
 		}
 		$this->linea($W);
-		$cantTxt = rtrim(rtrim(number_format($total, 3, ',', ''), '0'), ',');
+		$cantTxt = decimales_max3($total);
 		$this->texto(($anula ? 'ANULADO: ' : ($tipo === 'traslado' ? 'CAMBIAN DE MESA: ' : 'TOTAL: ')) . $cantTxt . ($total == 1 ? ' producto' : ' productos'));
 		if ($anula && $aviso['motivo'] !== '') foreach ($this->lineasTexto('Motivo: ' . $aviso['motivo'], $W) as $f) $this->texto($f);
 		$this->op('textaling', 'center');

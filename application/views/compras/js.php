@@ -230,7 +230,7 @@ function ValidarCompra(callback) {
 function numCompra(v) { var n = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isNaN(n) ? 0 : n; }
 function redondear2(n) { return Math.round(n * 100) / 100; }
 function fmtCompra(n, dec) {
-    return Number(n || 0).toLocaleString('es-CL', { minimumFractionDigits: 0, maximumFractionDigits: dec == null ? 2 : dec });
+    return restoCortar3(n || 0).toLocaleString('es-CL', { minimumFractionDigits: 0, maximumFractionDigits: dec == null ? 2 : Math.min(dec, 3) });   // v1.98.0: máximo 3
 }
 
 function calcularValores() {

@@ -8,7 +8,7 @@ $m = function ($n) {
 	return '$' . number_format((float)$n, 0, ',', '.');
 };
 $cant = function ($n) {
-	return rtrim(rtrim(number_format((float)$n, 3, ',', ''), '0'), ',');
+	return decimales_max3((float)$n);
 };
 $papel = isset($papel) ? (int)$papel : 80;
 $sii = isset($sii) ? $sii : null;

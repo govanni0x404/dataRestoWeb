@@ -1,6 +1,6 @@
 <?php
 $formatearCantidad = static function ($cantidad) {
-    return rtrim(rtrim(number_format((float)$cantidad, 3, ',', '.'), '0'), ',');
+    return decimales_max3((float)$cantidad, ',', '.');
 };
 $formatearMonto = static function ($monto) {
     return '$' . number_format((float)$monto, 0, ',', '.');

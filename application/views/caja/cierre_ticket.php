@@ -150,7 +150,7 @@ $papel = isset($papel) ? (int)$papel : 80;
 
 		<?php /* v1.62.0 (pedido del usuario: "que salga detallado"): igual que Ticket_impresion::cierre */
 		$det = isset($detalle) ? $detalle : array();
-		$cn0 = function ($n) { return rtrim(rtrim(number_format((float)$n, 3, ',', '.'), '0'), ','); }; ?>
+		$cn0 = function ($n) { return decimales_max3((float)$n, ',', '.'); }; ?>
 		<?php if (!empty($det['documentos'])) : ?>
 			<div class="sec">VENTAS POR DOCUMENTO</div>
 			<table><?php foreach ($det['documentos'] as $x) : ?><tr><td><?php echo $h($x['nombre']); ?> (<?php echo (int)$x['cantidad']; ?>)</td><td class="r"><?php echo $m($x['total']); ?></td></tr><?php endforeach; ?></table>
@@ -182,7 +182,7 @@ $papel = isset($papel) ? (int)$papel : 80;
 
 		<?php if ($cerrada && !empty($inventario)) : ?>
 			<?php
-			$cn = function ($n) { return rtrim(rtrim(number_format((float)$n, 3, ',', '.'), '0'), ','); };
+			$cn = function ($n) { return decimales_max3((float)$n, ',', '.'); };
 			$bodegaActual = null;
 			$conDif = 0;
 			foreach ($inventario as $iv) { if (abs($iv['diferencia']) > 0.0005) $conDif++; }

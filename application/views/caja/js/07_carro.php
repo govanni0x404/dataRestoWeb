@@ -8,7 +8,7 @@
 			if (!isFinite(c)) return 0;
 			return esFraccion(id) ? Math.round(c * 1000) / 1000 : Math.round(c);
 		}
-		function fmtCant(c) { return String(Math.round(c * 1000) / 1000).replace('.', ','); }
+		function fmtCant(c) { return String(restoCortar3(c)).replace('.', ','); }   // v1.98.0: hasta 3 decimales, sin redondear
 
 		// cantidad: la del ingreso rápido "cantidad*código"; sin ella se agrega 1
 		function agregar(id, agregados, nota, cantidad, notasAg, menuSel, sushiSel, extras) {

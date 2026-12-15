@@ -80,7 +80,7 @@ class MuMedida extends CI_Model
     $base = array('peso' => array('gramo', 'gramos'), 'volumen' => array('mililitro', 'mililitros'), 'unidad' => array('unidad', 'unidades'));
     if (!isset($base[$tipo])) return '';
     $f = (float)$factor;
-    return rtrim(rtrim(number_format($f, 3, ',', '.'), '0'), ',') . ' ' . $base[$tipo][$f == 1 ? 0 : 1];
+    return decimales_max3($f, ',', '.') . ' ' . $base[$tipo][$f == 1 ? 0 : 1];
   }
 
   /** ¿Ya corrió la migración 20261124130000? */

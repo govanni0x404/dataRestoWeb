@@ -707,7 +707,7 @@ function limpiarCamposInsumo() {
 /** v1.37.8: pesos con punto de miles y hasta 2 decimales (16.750 · 1.675 · 12,5) */
 function fmtPesos(n) { return (Number(n) || 0).toLocaleString('es-CL', { minimumFractionDigits: 0, maximumFractionDigits: 2 }); }
 function fmtInv(n) {
-    return (Number(n) || 0).toLocaleString('es-CL', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
+    return restoCortar3(n).toLocaleString('es-CL', { minimumFractionDigits: 2, maximumFractionDigits: 3 });   // v1.98.0: sin redondear
 }
 // Actualizar tabla
 function actualizarTablaInsumos() {

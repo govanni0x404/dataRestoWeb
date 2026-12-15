@@ -36,7 +36,7 @@ class Ticket_local
 		$sii = isset($doc['sii']) ? $doc['sii'] : null;
 		$nc = !empty($doc['nc']);
 		$m = function ($n) { return '$' . number_format((float)$n, 0, ',', '.'); };
-		$cant = function ($n) { return rtrim(rtrim(number_format((float)$n, 3, ',', ''), '0'), ','); };
+		$cant = function ($n) { return decimales_max3((float)$n); };
 		$rut = function ($r, $dv) { return number_format((float)$r, 0, ',', '.') . '-' . $dv; };
 		$conTimbre = !empty($doc['emitido']) && trim((string)(isset($doc['ted']) ? $doc['ted'] : '')) !== '';
 
@@ -188,7 +188,7 @@ class Ticket_local
 		$this->ancho = $W;
 		$this->centrado = false;
 		$m = function ($n) { return '$' . number_format((float)$n, 0, ',', '.'); };
-		$cant = function ($n) { return rtrim(rtrim(number_format((float)$n, 3, ',', ''), '0'), ','); };
+		$cant = function ($n) { return decimales_max3((float)$n); };
 		$e = isset($d['empresa']) ? $d['empresa'] : null;
 		$lineas = isset($d['lineas']) ? $d['lineas'] : array();
 		$subtotal = (int)array_sum(array_column($lineas, 'bruto'));

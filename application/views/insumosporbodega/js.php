@@ -145,7 +145,9 @@
             {
                 mData: "saldo",
                 responsivePriority: 2,
-                className: "text-center"
+                className: "text-center",
+                // v1.98.0: hasta 3 decimales, sin redondear y con coma ("12,345"; antes "12.346" o "0.000"). Ordena por el número
+                render: function (d, type) { return type === 'display' || type === 'filter' ? restoNumero3(d) : d; }
             },
             {
                 mData: "nombre_umedida",
@@ -161,9 +163,9 @@
             "drawCallback": function () {
                 stockGeneral = this.api();
                 $(stockGeneral.column(3).footer()).html(
-                    'Stock Total: ' + stockGeneral.column(3, {
+                    'Stock Total: ' + restoNumero3(stockGeneral.column(3, {
                         page: 'current'
-                    }).data().sum()
+                    }).data().sum())
                 );
                 // v1.92.0: valor de todo lo filtrado (no solo la página que se ve)
                 var valorTotal = 0;
@@ -236,13 +238,13 @@
                 valor += Number(v.valor) || 0;
                 tbl += "<tr>";
                 tbl += "<td class='text-center' style= 'height:10px'>" + escHtml(v.nombre_insumo) + "</td>";
-                tbl += "<td class='text-center' style= 'height:10px'>" + escHtml(v.saldo) + "</td>";
+                tbl += "<td class='text-center' style= 'height:10px'>" + escHtml(restoNumero3(v.saldo)) + "</td>";   // v1.98.0
                 tbl += "<td class='text-center' style= 'height:10px'>" + stockPesos(v.costo_unitario) + "</td>";
                 tbl += "<td class='text-center' style= 'height:10px'>" + stockPesos(v.valor) + "</td>";
                 tbl += "<td class='text-center' style= 'height:10px'>" + escHtml(v.nombre_bodega) + "</td>";
                 tbl += "</tr>";
             });
-            tbl += "<tr><th class='text-center'>TOTAL</th><th class='text-center'>" + Math.round(total * 1000) / 1000 + "</th><th></th><th class='text-center'>" + stockPesos(valor) + "</th><th></th></tr>";
+            tbl += "<tr><th class='text-center'>TOTAL</th><th class='text-center'>" + restoNumero3(total) + "</th><th></th><th class='text-center'>" + stockPesos(valor) + "</th><th></th></tr>";
             $('#tableDetalleInsumos').html(tbl);
         })
     }

@@ -62,7 +62,7 @@ window.Unidades = window.Unidades || (function () {
 	}
 	/** "1.000" / "0,5" / "12,345": hasta 3 decimales, sin ceros de más. */
 	function fmt(n) {
-		n = Math.round((Number(n) || 0) * 1000) / 1000;
+		n = restoCortar3(n);   // v1.98.0: hasta 3 decimales, sin redondear
 		var p = String(Math.abs(n)).split('.');
 		return (n < 0 ? '-' : '') + p[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (p[1] ? ',' + p[1] : '');
 	}

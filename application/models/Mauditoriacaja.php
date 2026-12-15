@@ -519,8 +519,7 @@ class Mauditoriacaja extends CI_Model
 
 	private function cant($n)
 	{
-		$n = round((float)$n, 3);
-		return $n == floor($n) ? (string)(int)$n : rtrim(rtrim(number_format($n, 3, '.', ''), '0'), '.');
+		return decimales_max3((float)$n, '.', '');   // v1.98.0: hasta 3 decimales, sin redondear
 	}
 
 	private function pesos($n)

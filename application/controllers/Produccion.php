@@ -94,7 +94,7 @@ class Produccion extends CI_Controller
                     echo json_encode(array(
                         'success' => false,
                         'message' => 'Stock insuficiente para ' . $insumo['nombre_insumo'] . 
-                                   '. Disponible: ' . $stock_actual . ', Requerido: ' . $insumo['cantidad']
+                                   '. Disponible: ' . decimales_max3($stock_actual) . ', Requerido: ' . decimales_max3($insumo['cantidad'])
                     ));
                     return;
                 }

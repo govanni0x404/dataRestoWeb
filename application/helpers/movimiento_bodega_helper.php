@@ -83,8 +83,8 @@ function movimiento_bodega_grabar($db, $tipo, $idEsBodega, $idBodega, $detalle, 
 			foreach ($lineas as $l) {
 				$pide = $porInsumo[$l['id_insumo']];
 				if ($pide > $saldos[$l['id_insumo']] + 0.0005) {
-					throw new Exception('Stock insuficiente de ' . $l['nombre'] . ': hay ' . rtrim(rtrim(number_format($saldos[$l['id_insumo']], 3, ',', '.'), '0'), ',')
-						. ' y se quiere sacar ' . rtrim(rtrim(number_format($pide, 3, ',', '.'), '0'), ','));
+					throw new Exception('Stock insuficiente de ' . $l['nombre'] . ': hay ' . decimales_max3($saldos[$l['id_insumo']], ',', '.')
+						. ' y se quiere sacar ' . decimales_max3($pide, ',', '.'));
 				}
 			}
 		}

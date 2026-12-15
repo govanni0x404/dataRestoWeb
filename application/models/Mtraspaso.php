@@ -78,7 +78,7 @@ class Mtraspaso extends CI_Model
 		}
 		$res = array();
 		foreach ($this->q($db, "SELECT i.id_insumo, i.nombre_insumo, COALESCE(u.nombre_umedida, '') AS umedida,
-				round(COALESCE((SELECT sum(s.saldo) FROM stock_insumo s WHERE s.id_insumo = i.id_insumo AND s.id_bodega = ?), 0)::numeric, 3) AS stock
+				trunc(round(COALESCE((SELECT sum(s.saldo) FROM stock_insumo s WHERE s.id_insumo = i.id_insumo AND s.id_bodega = ?), 0)::numeric, 9), 3) AS stock
 			FROM insumo i LEFT JOIN umedida u ON u.id_umedida = i.id_umedida_inventario
 			WHERE i.vigente IS NOT FALSE AND " . implode(' AND ', $donde) . '
 			ORDER BY i.nombre_insumo, i.id_insumo LIMIT 30', $binds)->result() as $r) {
@@ -136,7 +136,7 @@ class Mtraspaso extends CI_Model
 				$saldo = 0.0;
 				foreach ($filas as $f) $saldo += (float)$f->saldo;
 				if (!$filas || $saldo + 0.0000001 < $cant) {
-					throw new Exception('No alcanza el stock de ' . $nombres[$id] . ' en la bodega de origen (hay ' . round($saldo, 3) . ', se pide ' . round($cant, 3) . ')', 409);
+					throw new Exception('No alcanza el stock de ' . $nombres[$id] . ' en la bodega de origen (hay ' . decimales_max3($saldo) . ', se pide ' . decimales_max3($cant) . ')', 409);
 				}
 				// v1.64.0: con filas repetidas (mismo insumo y bodega) se descuenta de cada una hasta su saldo, para que ninguna
 				// quede negativa (antes todo salía de la primera aunque el saldo se revisara sumando todas)
@@ -185,7 +185,7 @@ class Mtraspaso extends CI_Model
 		$res = array();
 		foreach ($this->q($db, "SELECT t.id_traspaso, to_char(t.fecha, 'DD/MM/YYYY HH24:MI') AS fecha, COALESCE(bo.nombre_bodega, '') AS origen,
 				COALESCE(bd.nombre_bodega, '') AS destino, COALESCE(u.nombre_usuario, '') AS usuario, COALESCE(t.observacion, '') AS observacion,
-				(SELECT string_agg(i.nombre_insumo || ': ' || rtrim(rtrim(round(d.cantidad::numeric, 3)::text, '0'), '.'), ', ' ORDER BY i.nombre_insumo)
+				(SELECT string_agg(i.nombre_insumo || ': ' || rtrim(rtrim(trunc(round(d.cantidad::numeric, 9), 3)::text, '0'), '.'), ', ' ORDER BY i.nombre_insumo)
 					FROM detalle_traspaso_bodega_web d JOIN insumo i ON i.id_insumo = d.id_insumo WHERE d.id_traspaso = t.id_traspaso) AS detalle
 			FROM traspaso_bodega_web t
 			LEFT JOIN bodega bo ON bo.id_bodega = t.id_bodega_origen

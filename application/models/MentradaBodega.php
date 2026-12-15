@@ -18,7 +18,7 @@ class MentradaBodega extends CI_Model
     // v1.89.1 (pedido del usuario: "al seleccionar un insumo, no trae la unidad de medida"): parte del insumo, así la
     // unidad llega aunque falte elegir la bodega o el insumo no tenga fila de stock en ella (el stock queda en 0)
     // v1.91.0: también el costo neto promedio por unidad de inventario (para mostrar la entrada/salida valorizada)
-    $q = "SELECT round(COALESCE(s.saldo, 0)::numeric, 3) AS saldo, COALESCE(u.nombre_umedida, '') AS nombre_umedida,
+    $q = "SELECT trunc(round(COALESCE(s.saldo, 0)::numeric, 9), 3) AS saldo, COALESCE(u.nombre_umedida, '') AS nombre_umedida,
       COALESCE(i.costo_neto_ppp, 0) AS costo_unitario
     FROM insumo i
     LEFT JOIN stock_insumo s ON s.id_insumo = i.id_insumo AND s.id_bodega = ?

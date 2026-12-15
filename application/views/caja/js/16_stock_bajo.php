@@ -7,7 +7,7 @@
 			if (GARZON) return;   // v1.77.0: el aviso de stock bajo es para la caja
 			var $b = $('#stockBajo'), cerrada = '', ultima = '', timer = null, pidiendo = false;
 			function cantidad(n, u) {
-				var t = (Math.round(n * 100) / 100).toString().replace('.', ',');
+				var t = String(restoCortar3(n)).replace('.', ',');   // v1.98.0: hasta 3 decimales, sin redondear
 				return t + (u ? ' ' + u.toLowerCase() : '');
 			}
 			function pintar(lista) {

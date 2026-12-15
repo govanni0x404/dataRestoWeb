@@ -56,7 +56,7 @@ class Cierre_pdf
 
 	private static function cant($n)
 	{
-		return rtrim(rtrim(number_format((float)$n, 3, ',', '.'), '0'), ',');
+		return decimales_max3((float)$n, ',', '.');
 	}
 
 	private static function conSigno($n)

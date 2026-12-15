@@ -22,6 +22,8 @@
             }
         }());
     </script>
+    <?php // v1.98.0: restoCortar3() / restoNumero3(): números con 3 decimales como máximo, sin redondear (antes del JavaScript de cada pantalla) ?>
+    <script src="<?php echo base_url() ?>assets/js/decimales.js?v=1"></script>
     <style media="screen">
         :root[data-tema="dark"] { --resto-fondo-arranque: #111412; --resto-cubrir-arranque: block; color-scheme: dark; }
         :root[data-tema="light"] { color-scheme: light; }

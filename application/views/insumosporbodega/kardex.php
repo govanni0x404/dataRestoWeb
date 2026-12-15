@@ -25,7 +25,7 @@ $paginaUrl = static function ($pagina) use ($ruta, $filtros) {
     return $ruta . '?' . http_build_query(array_replace($filtros, array('pagina' => $pagina)));
 };
 $formato = static function ($valor) {
-    return $valor === null ? '—' : rtrim(rtrim(number_format((float)$valor, 3, ',', '.'), '0'), ',');
+    return $valor === null ? '—' : decimales_max3((float)$valor, ',', '.');
 };
 $nombreBodega = '';
 foreach ($bodegas as $b) if ((int)$b->id_bodega === $filtros['bodega']) $nombreBodega = $b->nombre_bodega;

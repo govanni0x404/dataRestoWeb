@@ -128,7 +128,7 @@ class MrecetaProduccion extends CI_Model
         }
         $stock = array();
         foreach ($db->query('SELECT id_insumo, id_bodega, COALESCE(saldo, 0) AS saldo FROM stock_insumo')->result() as $x) {
-            $stock[(string)(int)$x->id_insumo][(string)(int)$x->id_bodega] = round((float)$x->saldo, 3);
+            $stock[(string)(int)$x->id_insumo][(string)(int)$x->id_bodega] = cortar_decimales($x->saldo);   // v1.98.0: para mostrar, sin redondear
         }
         return array('ok' => true, 'elaborado' => $this->filaInsumo($el), 'recetas' => $recetas, 'insumos' => $insumos,
             'bodegas' => $bodegas, 'stock' => (object)$stock);
@@ -270,7 +270,7 @@ class MrecetaProduccion extends CI_Model
             if (!isset($salida[$idEl])) {
                 $salida[$idEl] = array('id_insumo' => $idEl, 'nombre_insumo' => (string)$el->nombre_insumo,
                     'unidad' => (string)$el->nombre_umedida_inventario, 'costo' => round((float)$el->costo, 2),
-                    'stock' => round($stock[$idEl] ?? 0, 3), 'recetas' => array());
+                    'stock' => cortar_decimales($stock[$idEl] ?? 0), 'recetas' => array());
             }
             $costo = 0.0; $sinCosto = array(); $items = array();
             foreach ($lineas[(int)$r->id] ?? array() as $l) {

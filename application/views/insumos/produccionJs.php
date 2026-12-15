@@ -7,7 +7,7 @@
 	var esc = function (t) { return $('<div>').text(t == null ? '' : String(t)).html(); };
 	var pesos = function (n) { return '$' + Math.round(Number(n) || 0).toLocaleString('es-CL'); };
 	var pesos2 = function (n) { return '$' + (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('es-CL'); };
-	var num = function (n) { return (Math.round((Number(n) || 0) * 1000) / 1000).toLocaleString('es-CL'); };
+	var num = function (n) { return restoNumero3(n); };   // v1.98.0: hasta 3 decimales, sin redondear
 	var sinTilde = function (t) { return String(t || '').toLocaleLowerCase('es-CL').normalize('NFD').replace(/[̀-ͯ]/g, ''); };
 
 	function cargar() {

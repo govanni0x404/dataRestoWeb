@@ -7,7 +7,7 @@
 			return $('<div>').text(s == null ? '' : String(s)).html();
 		}
 		function fmtCant(n) {
-			return String(Math.round(n * 1000) / 1000).replace('.', ',');
+			return String(restoCortar3(n)).replace('.', ',');   // v1.98.0: hasta 3 decimales, sin redondear
 		}
 		function error(xhr) {
 			var msg = (xhr && xhr.responseJSON && xhr.responseJSON.error) || 'No se pudo completar la operación';

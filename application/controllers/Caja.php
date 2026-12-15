@@ -1816,7 +1816,7 @@ class Caja extends CI_Controller
 	{
 		$res = array();
 		$pos = array();
-		$num = function ($n) { return rtrim(rtrim(number_format((float)$n, 3, ',', '.'), '0'), ','); };
+		$num = function ($n) { return decimales_max3((float)$n, ',', '.'); };
 		foreach ($lineas as $l) {
 			if (empty($l['promo_grupo'])) { $res[] = $l; continue; }
 			$k = $l['promo_grupo'];
@@ -2259,7 +2259,7 @@ class Caja extends CI_Controller
 			$pdf->Cell(30, 7, 'Total', 1, 1, 'R', true);
 			$pdf->SetFont('Arial', '', 9);
 			foreach ($doc['detalle'] as $d) {
-				$pdf->Cell(20, 6, rtrim(rtrim(number_format((float)$d->cantidad, 3, ',', ''), '0'), ','), 'LR', 0, 'C');
+				$pdf->Cell(20, 6, decimales_max3((float)$d->cantidad), 'LR', 0, 'C');
 				$pdf->Cell(106, 6, $t(mb_substr($d->nombre, 0, 60) . ($d->exento ? ' (EXENTO)' : '')), 'LR');
 				$pdf->Cell(30, 6, $m($d->precio_mostrar), 'LR', 0, 'R');
 				$pdf->Cell(30, 6, $m($d->monto_mostrar), 'LR', 1, 'R');

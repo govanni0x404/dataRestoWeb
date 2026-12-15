@@ -12,7 +12,7 @@ $(document).ready(function () {
 
     const modo = () => $('input[name=modoInventario]:checked').val();
     const num = (v) => { const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) ? n : NaN; };
-    const fmtCant = (n) => (Math.round(n * 1000) / 1000).toLocaleString('es-CL', { maximumFractionDigits: 3 });
+    const fmtCant = (n) => restoNumero3(n);   // v1.98.0: hasta 3 decimales, sin redondear
     const nuevoStock = (l) => modo() === 'sumar' ? l.stock + l.cantidad : l.cantidad;
 
     function mensajeError(x, defecto) {

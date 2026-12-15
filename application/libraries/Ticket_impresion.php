@@ -20,7 +20,7 @@ class Ticket_impresion
 		$sii = isset($doc['sii']) ? $doc['sii'] : null;
 		$nc = !empty($doc['nc']);
 		$m = function ($n) { return '$' . number_format((float)$n, 0, ',', '.'); };
-		$cant = function ($n) { return rtrim(rtrim(number_format((float)$n, 3, ',', ''), '0'), ','); };
+		$cant = function ($n) { return decimales_max3((float)$n); };
 		$rut = function ($r, $dv) { return number_format((float)$r, 0, ',', '.') . '-' . $dv; };
 
 		$centro = "\x1ba\x01";
@@ -147,7 +147,7 @@ class Ticket_impresion
 		$cfg = isset($d['config']) ? $d['config'] : array();
 		$ver = function ($k) use ($cfg) { return !isset($cfg[$k]) || $cfg[$k]; };
 		$m = function ($n) { return ($n < 0 ? '-' : '') . '$' . number_format(abs((float)$n), 0, ',', '.'); };
-		$cn = function ($n) { return rtrim(rtrim(number_format((float)$n, 3, ',', '.'), '0'), ','); };
+		$cn = function ($n) { return decimales_max3((float)$n, ',', '.'); };
 		$signo = function ($n) use ($m) { return $n ? ($n > 0 ? '+' : '') . $m($n) : '$0'; };
 		$cerrada = !empty($d['cerrada']);
 		$centro = "\x1ba\x01"; $izq = "\x1ba\x00"; $normal = "\x1d!\x00\x1bE\x00"; $neg = "\x1bE\x01";
@@ -369,7 +369,7 @@ class Ticket_impresion
 		$W = $papel == 58 ? 32 : 42;
 		$centro = "\x1ba\x01"; $izq = "\x1ba\x00"; $normal = "\x1d!\x00\x1bE\x00"; $neg = "\x1bE\x01"; $doble = "\x1d!\x11"; $alto = "\x1d!\x01";
 		$m = function ($n) { return '$' . number_format((float)$n, 0, ',', '.'); };
-		$cant = function ($n) { return rtrim(rtrim(number_format((float)$n, 3, ',', ''), '0'), ','); };
+		$cant = function ($n) { return decimales_max3((float)$n); };
 		$linea = str_repeat('-', $W) . "\n";
 		$e = isset($d['empresa']) ? $d['empresa'] : null;
 		$lineas = isset($d['lineas']) ? $d['lineas'] : array();

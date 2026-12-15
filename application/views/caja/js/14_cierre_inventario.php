@@ -147,7 +147,7 @@
 		// Los insumos marcados con "Inventario en cierre de turno" se cuentan antes de cerrar la caja: lo contado
 		// reemplaza al stock del sistema (lo hace el servidor al cerrar). Aquí solo se pide y se compara.
 		var invFilas = [];
-		function fmtInv(n) { return String(Math.round(n * 1000) / 1000).replace('.', ','); }
+		function fmtInv(n) { return String(restoCortar3(n)).replace('.', ','); }   // v1.98.0: hasta 3 decimales, sin redondear
 		function numInv(v) { v = String(v).replace(',', '.').trim(); return v === '' || isNaN(Number(v)) || Number(v) < 0 ? null : Number(v); }
 
 		function actualizarFilaInv($tr) {

@@ -4,6 +4,7 @@
  *
  *   php tests/todas.php                                         (web en http://localhost:8001/index.php)
  *   php tests/todas.php http://localhost:8002/index.php COPIA   (también las que graban ventas: SOLO con una copia de la base)
+ *   PRUEBA_SOLO=kardex_test.php,decimales_test.mjs php tests/todas.php ...   (solo esas pruebas)
  *
  * Termina con 0 si todas pasaron y 1 si alguna falló.
  */
@@ -66,6 +67,14 @@ if ($copia) {
 	$pruebas['mesa_venta_directa_test.php'] = array($base, 'COPIA');   // v1.81.5: la venta directa exige la mesa de venta directa; comprobante al anular (PRUEBA_PSQL)   // v1.81.3: comandas y precuentas de la app impresas por el servidor con la caja abierta (PRUEBA_PSQL, PRUEBA_SRV, PRUEBA_BD)   // v1.81.1: precuentas de la app antigua (API2) impresas por la Caja web (PRUEBA_PSQL)
 	$pruebas['api_movil_test.php'] = array($base, 'COPIA');   // 10-12-2026: API de la app DataResto (token, sesión web, impresión Bluetooth / agente)
 	if (is_file(__DIR__ . '/cocina_reservas_test.php')) $pruebas['cocina_reservas_test.php'] = array($base, 'COPIA');   // pantalla de cocina y reservas (rama de prueba)
+	if (getenv('PRUEBA_PSQL')) $pruebas['decimales_test.mjs'] = array($base, 'COPIA');   // v1.98.0: ninguna pantalla muestra más de 3 decimales (al final: carga un insumo ficticio)
+}
+
+// v1.98.0: PRUEBA_SOLO="kardex_test.php,decimales_test.mjs" corre solo esas (bash tests/bateria_copia.sh --solo ...)
+if (getenv('PRUEBA_SOLO')) {
+	$solo = array_map('trim', explode(',', getenv('PRUEBA_SOLO')));
+	$pruebas = array_intersect_key($pruebas, array_flip($solo));
+	if (!$pruebas) { echo 'PRUEBA_SOLO no coincide con ninguna prueba de la lista: ' . getenv('PRUEBA_SOLO') . "\n"; exit(1); }
 }
 
 $php = escapeshellarg(PHP_BINARY);

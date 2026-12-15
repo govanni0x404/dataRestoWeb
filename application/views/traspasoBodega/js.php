@@ -10,7 +10,7 @@ $(function () {
         if (t.indexOf(',') >= 0) t = t.replace(/\./g, '').replace(',', '.');
         var n = Number(t); return t !== '' && isFinite(n) ? n : NaN;
     }
-    function fmt(n) { return (Math.round(n * 1000) / 1000).toLocaleString('es-CL', { maximumFractionDigits: 3 }); }
+    function fmt(n) { return restoNumero3(n); }   // v1.98.0: hasta 3 decimales, sin redondear
     function error(x, defecto) { return (x && x.responseJSON && x.responseJSON.error) || defecto; }
     function aviso(t) { if (window.toastr) toastr.error(t); else window.alert(t); }
 

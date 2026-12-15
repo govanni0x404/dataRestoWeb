@@ -4,6 +4,7 @@
 #   bash tests/bateria_copia.sh              copia de DataRestoWeb en el PostgreSQL local (16)
 #   bash tests/bateria_copia.sh --pg10       copia en un PostgreSQL 10 de Docker (el del servidor)
 #   bash tests/bateria_copia.sh --base OTRA  copia de otra base local
+#   bash tests/bateria_copia.sh --solo kardex_test.php,decimales_test.mjs   solo esas pruebas de todas.php (sobre la copia con sus datos)
 #   bash tests/bateria_copia.sh --sucursales también las pruebas de sucursales (tests/una_base y tests/dos_bases)
 #   bash tests/bateria_copia.sh --solo-sucursales            solo las pruebas de sucursales
 #   ... --respaldo /ruta/base.dump           respaldo para las pruebas de sucursales. Por defecto el de
@@ -25,11 +26,13 @@ ORIGEN=DataRestoWeb
 PG10=0
 SUCURSALES=0
 GENERAL=1
+SOLO=""
 RESPALDO="${RESTO_RESPALDO_SUCURSALES:-$HOME/Escritorio/respaldos_bd/DataRestoWeb_antes_de_vaciar_20261210_1537.dump}"
 while [ $# -gt 0 ]; do
 	case "$1" in
 		--pg10) PG10=1; shift ;;
 		--base) ORIGEN="$2"; shift 2 ;;
+		--solo) SOLO="$2"; shift 2 ;;
 		--sucursales) SUCURSALES=1; shift ;;
 		--solo-sucursales) SUCURSALES=1; GENERAL=0; shift ;;
 		--respaldo) RESPALDO="$2"; shift 2 ;;
@@ -95,7 +98,7 @@ bateria_general() {
 
 	echo "3. Batería completa"
 	cd "$RAIZ"
-	PRUEBA_PSQL="$PSQL -d $COPIA" PRUEBA_CLAVE_ADMIN=clave-bateria php tests/todas.php "$URL" COPIA
+	PRUEBA_SOLO="$SOLO" PRUEBA_PSQL="$PSQL -d $COPIA" PRUEBA_CLAVE_ADMIN=clave-bateria php tests/todas.php "$URL" COPIA
 		return $?
 }
 

@@ -4583,8 +4583,8 @@ class Mcaja extends CI_Model
 			ORDER BY COALESCE(s.saldo, 0) / i.stock_minimo_web, i.nombre_insumo
 			LIMIT 30")->result();
 		return array_map(function ($f) {
-			return array('id_insumo' => (int)$f->id_insumo, 'nombre' => $f->nombre, 'minimo' => round((float)$f->minimo, 3),
-				'saldo' => round((float)$f->saldo, 3), 'unidad' => $f->unidad);
+			return array('id_insumo' => (int)$f->id_insumo, 'nombre' => $f->nombre, 'minimo' => cortar_decimales($f->minimo),   // v1.98.0: aviso de stock bajo, sin redondear
+				'saldo' => cortar_decimales($f->saldo), 'unidad' => $f->unidad);
 		}, $filas);
 	}
 
@@ -4756,7 +4756,7 @@ class Mcaja extends CI_Model
 				$saldo = (float)array_sum(array_column($filas, 'saldo'));
 				if ($saldo + 0.000000001 < $salida) {
 					throw new Exception('Stock insuficiente de ' . $m['nombre'] . ' para ' . $m['producto']
-						. ' (disponible ' . round($saldo, 3) . ')', 409);
+						. ' (disponible ' . decimales_max3($saldo) . ')', 409);
 				}
 			}
 			if ($filas) {

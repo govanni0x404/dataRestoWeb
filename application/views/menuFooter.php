@@ -166,6 +166,19 @@
         =====================================================================-->
 <script src="<?php echo base_url() ?>assets/vendor/dataTables.sum-1.10.20.js"></script>
 <script>
+  // v1.98.0 (pedido del usuario: máximo 3 decimales, sin redondear): la suma de una columna (pie de las tablas) llega cortada a
+  // 3 decimales (assets/js/decimales.js). Misma suma que la librería; así 12,345 + 0,1 no se ve "12.445000000000001".
+  if (window.jQuery && $.fn.dataTable && window.restoCortar3) {
+    $.fn.dataTable.Api.register('sum()', function () {
+      return restoCortar3(this.flatten().reduce(function (a, b) {
+        if (typeof a === 'string') a = a.replace(/[^\d.-]/g, '') * 1;
+        if (typeof b === 'string') b = b.replace(/[^\d.-]/g, '') * 1;
+        return a + b;
+      }, 0));
+    });
+  }
+</script>
+<script>
   // Texto seguro para meter en HTML: lo que escriben los usuarios (nombres, observaciones, motivos) no se ejecuta
   window.escHtml = function (s) {
     return s === null || s === undefined ? '' : String(s).replace(/[&<>"']/g, function (c) {

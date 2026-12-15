@@ -68,7 +68,7 @@ class Comanda_impresion
 		$n = count($grupo['lineas']);
 		foreach ($grupo['lineas'] as $i => $l) {
 			$total += (float)$l['cantidad'];
-			$cant = rtrim(rtrim(number_format((float)$l['cantidad'], 3, ',', ''), '0'), ',');
+			$cant = decimales_max3((float)$l['cantidad']);
 			// 16-11-2026: producto en doble ancho y alto (antes solo doble alto) para leerlo de lejos en la cocina;
 			// agregados y nota en doble alto
 			$b .= $izq . $neg . $doble . $this->envolver($cant . ' x ' . mb_strtoupper($l['nombre']), (int)floor($W / 2)) . $normal;
@@ -80,7 +80,7 @@ class Comanda_impresion
 			$b .= $i < $n - 1 ? str_repeat('-', $W) . "\n" : "\n";
 		}
 		$b .= str_repeat('=', $W) . "\n";
-		$cantTxt = rtrim(rtrim(number_format($total, 3, ',', ''), '0'), ',');
+		$cantTxt = decimales_max3($total);
 		$b .= $neg . $this->t(($anula ? 'ANULADO: ' : ($tipo === 'traslado' ? 'CAMBIAN DE MESA: ' : 'TOTAL: ')) . $cantTxt . ($total == 1 ? ' producto' : ' productos')) . $normal . "\n";
 		if ($anula && $aviso['motivo'] !== '') $b .= "\n" . $neg . $this->envolver('Motivo: ' . $aviso['motivo'], $W) . $normal;
 		if ($observacion !== '') {

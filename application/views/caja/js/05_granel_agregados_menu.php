@@ -10,7 +10,7 @@
 			var partes = (dec ? Number(n).toFixed(dec) : String(Math.round(n))).split('.');
 			return partes[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (partes[1] ? '.' + partes[1] : '');
 		}
-		function pesoTexto(q) { return milesComa(q, 3); }
+		function pesoTexto(q) { return milesComa(restoCortar3(q), 3); }   // v1.98.0: corta (no redondea) a 3 decimales
 		function pesosTexto(n) { return '$' + milesComa(n, 0); }
 		// "1,234.5" -> 1234.5 (la coma es solo separador de miles); vacío o inválido -> NaN
 		function numeroDe(texto) {

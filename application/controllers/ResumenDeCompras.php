@@ -95,7 +95,7 @@ class ResumenDeCompras extends CI_Controller
 			$pdf->Cell(30, 6, 'TOTAL', 1, 1, 'R');
 			$pdf->SetFont('Arial', '', 9);
 			foreach ($filas as $f) {
-				$cant = rtrim(rtrim(number_format((float)$f['cantidad'], 3, ',', '.'), '0'), ',');
+				$cant = decimales_max3((float)$f['cantidad'], ',', '.');
 				$pdf->Cell(95, 6, mb_convert_encoding(mb_substr((string)$f['nombre_insumo'], 0, 55), 'ISO-8859-1', 'UTF-8'), 1);
 				$pdf->Cell(25, 6, $cant, 1, 0, 'R');
 				$pdf->Cell(30, 6, '$ ' . number_format((float)$f['bruto_unitario'], 0, ',', '.'), 1, 0, 'R');
