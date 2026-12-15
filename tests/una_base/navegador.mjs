@@ -55,6 +55,15 @@ try{
  await js("document.querySelector('#ceCambiar').click()");
  await wait("document.readyState==='complete' && document.querySelector('#formCambioEmpresa')?.dataset.sucursalActual==='902'");await delay(300);
  check('Gerencia quedó trabajando en Y',(await api('/SucursalTrabajo/actual')).id_sucursal===902);
+ // v1.97.0: la ventana también ofrece "Todas las sucursales" a gerencia (reportes de toda la empresa)
+ await js("document.querySelector('#btnCambiarEmpresa').click()");await wait("document.querySelector('#modalCambioClienteSucursal')?.classList.contains('in') && document.querySelectorAll('#ceSelSucursal option').length>=3");
+ check('La ventana de gerencia ofrece Todas las sucursales',await js("!!document.querySelector('#ceSelSucursal option[value=\"-1\"]')"));
+ await js("jQuery('#ceSelSucursal').val('-1').trigger('change')");await js("document.querySelector('#ceCambiar').click()");
+ await wait("document.readyState==='complete' && document.querySelector('#formCambioEmpresa')?.dataset.sucursalActual==='0'");await delay(300);
+ check('Gerencia eligió Todas desde la ventana',(await api('/SucursalTrabajo/actual')).id_sucursal_reportes===0);
+ await js("document.querySelector('#btnCambiarEmpresa').click()");await wait("document.querySelector('#modalCambioClienteSucursal')?.classList.contains('in') && document.querySelectorAll('#ceSelSucursal option').length>=3");
+ check('En Todas, la ventana la marca como actual y el botón espera otro cambio',await js("document.querySelector('#ceSelSucursal').value==='-1' && document.querySelector('#ceSelSucursal option:checked').textContent.includes('(actual)') && document.querySelector('#ceCambiar').disabled"));
+ await js("jQuery('#modalCambioClienteSucursal').modal('hide')");await delay(400);
  await js(`fetch(${JSON.stringify(base)}+'/SucursalTrabajo/elegir',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Requested-With':'XMLHttpRequest','X-CSRF-Token':document.querySelector('meta[name=csrf-web]').content},body:'id_sucursal=901'}).then(r=>r.status)`);
  await abrir('/Configuraciones');
  check('Configuraciones ya no muestra el texto fijo de soporte',await js("!document.body.innerText.includes('Solo el superadministrador de DATAMAULE')"));
@@ -62,8 +71,9 @@ try{
  await js(`fetch('${base}/Login/logout_ci')`);
  await login('soporte@localhost');
  for(const sid of [902,901]){
-  await js("document.querySelector('#btnCambiarEmpresa').click()");await wait("document.querySelector('#modalCambioClienteSucursal')?.classList.contains('in') && document.querySelectorAll('#ceSelSucursal option').length===2");
-  check('Soporte DATAMAULE ve dos opciones internas',await js("document.querySelectorAll('#ceSelSucursal option').length===2"));
+  await js("document.querySelector('#btnCambiarEmpresa').click()");await wait("document.querySelector('#modalCambioClienteSucursal')?.classList.contains('in') && document.querySelectorAll('#ceSelSucursal option').length>=2");
+  // v1.97.1: además de las dos sucursales, la ventana ofrece "Todas las sucursales" (valor -1)
+  check('Soporte DATAMAULE ve las dos sucursales internas y Todas',await js("[...document.querySelectorAll('#ceSelSucursal option')].filter(o=>Number(o.value)>0).length===2 && !!document.querySelector('#ceSelSucursal option[value=\"-1\"]')"));
   check('Una misma base no se marca como otra base',await js("!document.querySelector('#ceSelSucursal').textContent.includes('otra base de datos')"));
   await js(`jQuery('#ceSelSucursal').val('${sid}').trigger('change')`);
   check('El botón indica cambio interno',await js("document.querySelector('#ceCambiar').textContent.includes('Cambiar sucursal') && !document.querySelector('#ceCambiar').disabled"));

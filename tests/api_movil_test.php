@@ -148,10 +148,17 @@ if ($tokAgente !== '') {
 	} else {
 		// La impresora de la caja (la que usa el cierre): el agente dice que la ve, como el agente real
 		list(, $b) = pedir(BASE . '/Caja/estado');
+		// 15-12-2026: sin caja abierta no hay impresora de la caja que pedir; se abre como en las demás pruebas
+		if (strpos($b, '"caja":null') !== false) { pedir(BASE . '/Caja/abrir', array('fondo' => '0')); list(, $b) = pedir(BASE . '/Caja/estado'); }
 		$idCaja = (int)(json($b)['caja']['id_caja'] ?? 0);
 		list(, $b) = $idCaja ? pedir(BASE . '/Caja/imprimirCierre', array('id_caja' => $idCaja, 'local' => 1)) : array(0, '');
 		$dest = json($b)['destino'] ?? null;
 		$impresora = $dest ? basename(str_replace('\\', '/', rtrim((string)$dest['ruta_windows'], '\\/'))) : '';
+		// Lo que quedó en la cola para esa impresora de corridas anteriores tampoco cuenta
+		if ($impresora !== '') {
+			list(, $viejos) = $agente('pendientes', array('impresoras' => json_encode(array($impresora))));
+			foreach ((array)($viejos['trabajos'] ?? array()) as $t) $agente('resultado', array('id' => $t['id'], 'ok' => '1'));
+		}
 		list($c, $b) = pedirJson(BASE . '/Caja/imprimirOperaciones', array('operaciones' => $ops, 'modo' => 'cola', 'papel' => 80,
 			'destino' => $dest ? array('nombre' => $dest['nombre'], 'ip' => '10.0.0.99', 'puerto' => 9100) : null));
 		$r = json($b);
@@ -164,12 +171,15 @@ if ($tokAgente !== '') {
 		revisar('modo cola: queda para el agente del local', $c === 200 && !empty($r['ok']) && (!empty($r['sin_impresion']) || strpos((string)($r['detalle'] ?? ''), 'agente') !== false), "código $c: " . substr($b, 0, 200));
 		if (empty($r['sin_impresion'])) {
 			list(, $p) = $agente('pendientes', array('impresoras' => json_encode($impresora !== '' ? array($impresora) : array())));
-			$t = (array)($p['trabajos'] ?? array());
+			$todos = (array)($p['trabajos'] ?? array());
+			// 15-12-2026: con un agente conectado, la cola puede traer otros trabajos del local (como en la batería completa):
+			// el de esta prueba es el que lleva su texto ("$1.234")
+			$t = array_values(array_filter($todos, function ($x) { return strpos(base64_decode((string)$x['datos']), '$1.234') !== false; }));
 			$recibido = $t ? base64_decode((string)$t[0]['datos']) : '';
-			revisar('el agente recibe el trabajo', count($t) === 1, json_encode(array_map(function ($x) { return $x['destino']; }, $t)));
+			revisar('el agente recibe el trabajo', count($t) === 1, json_encode(array_map(function ($x) { return $x['destino']; }, $todos)));
 			revisar('con los mismos bytes ESC/POS', $recibido !== '' && strpos($recibido, "\x1b@\x1bt\x13") === 0 && strpos($recibido, "\x1dVB") !== false);
 			revisar('y la IP que mandó el teléfono no se usa (la impresora sale de la base)', $t && (string)$t[0]['ip'] !== '10.0.0.99', json_encode($t[0] ?? null));
-			foreach ($t as $x) $agente('resultado', array('id' => $x['id'], 'ok' => '1'));
+			foreach ($todos as $x) $agente('resultado', array('id' => $x['id'], 'ok' => '1'));
 		}
 	}
 	// Se quita el equipo de prueba

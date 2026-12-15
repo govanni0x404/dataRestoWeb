@@ -31,7 +31,7 @@ function postJson($url, $datos)
 	return array($c, json($b), $b);
 }
 function texto($html) { return preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($html))); }
-$aut = getenv('PRUEBA_CLAVE_ADMIN') ?: '';
+$aut = autorizacion_admin();
 
 echo "Preparar:\n";
 list(, $b) = pedir(BASE . '/Caja/catalogo?id_lprecio=1');

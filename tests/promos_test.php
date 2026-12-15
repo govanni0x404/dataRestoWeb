@@ -27,7 +27,7 @@ function postJson($url, $datos)
 	curl_close($ch);
 	return array($c, json($b), $b);
 }
-$aut = getenv('PRUEBA_CLAVE_ADMIN') ?: '';
+$aut = autorizacion_admin();
 $err = function ($b) { return json($b)['error'] ?? ''; };
 
 echo "Preparar:\n";

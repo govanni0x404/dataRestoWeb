@@ -143,7 +143,7 @@ echo "Anular la venta:\n";
 if (uno("SELECT count(*) FROM information_schema.columns WHERE table_name = 'configuracion' AND column_name = 'admin_anular_venta_web'") === '1') {
 	sql('UPDATE configuracion SET admin_anular_venta_web = false');
 }
-$aut = getenv('PRUEBA_CLAVE_ADMIN') ? array('clave' => getenv('PRUEBA_CLAVE_ADMIN')) : '';
+$aut = autorizacion_admin();
 list($c, $bb) = pedir(BASE . '/Caja/anular', array('id_venta' => $idVenta, 'motivo' => 'Prueba Kardex', 'autorizacion' => $aut));
 if ($c === 403) {
 	echo "  (la empresa pide clave para anular: no se probó. Dala con PRUEBA_CLAVE_ADMIN=...)\n";

@@ -123,7 +123,7 @@ echo "Anular:\n";
 list($c, $b) = pedir(BASE . '/Caja/anular', array('id_venta' => $idVenta, 'motivo' => ''));
 revisar('anular sin motivo se rechaza', $c >= 400, "código $c");
 // Si la empresa pide clave de administrador para anular: PRUEBA_CLAVE_ADMIN=la_clave php tests/venta_caja_test.php ...
-$aut = getenv('PRUEBA_CLAVE_ADMIN') ? array('clave' => getenv('PRUEBA_CLAVE_ADMIN')) : '';
+$aut = autorizacion_admin();
 list($c, $b) = pedir(BASE . '/Caja/anular', array('id_venta' => $idVenta, 'motivo' => 'Prueba automática', 'autorizacion' => $aut));
 $ra = json($b);
 if ($c === 403 && !empty($ra['autorizacion'])) {

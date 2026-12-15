@@ -27,8 +27,8 @@ function postJson($url, $datos)
 	curl_close($ch);
 	return array($c, json($b), $b);
 }
-$aut = getenv('PRUEBA_CLAVE_ADMIN') ?: '';
-$autorizacion = $aut !== '' ? array('id_usuario' => 0, 'clave' => $aut) : null;
+$aut = autorizacion_admin();
+$autorizacion = $aut !== '' ? $aut : null;
 
 echo "Preparar:\n";
 list(, $b) = pedir(BASE . '/Caja/estado');

@@ -119,7 +119,7 @@ revisar('desvinculado todo, se apagan', (json($b)['status'] ?? '') === 'success'
 
 echo "Privilegios (rol sin Insumos, Recetas ni Inventario; solo Caja):\n";
 sql("INSERT INTO rol (id_rol, nombre_rol) SELECT " . ROL . ", 'PRUEBA SIN COSTOS' WHERE NOT EXISTS (SELECT 1 FROM rol WHERE id_rol = " . ROL . ")");
-sql("INSERT INTO usuario (id_usuario, nombre_usuario, clave, esadmin, esgarzon, id_rol, vigente) SELECT " . USUARIO . ", 'PRUEBA SIN COSTOS', '1234', false, false, " . ROL . ", true
+sql("INSERT INTO usuario (id_usuario, nombre_usuario, clave, esadmin, esgarzon, id_rol, vigente) SELECT " . USUARIO . ", 'PRUEBA SIN COSTOS', 'sin-costos-9977', false, false, " . ROL . ", true
 	WHERE NOT EXISTS (SELECT 1 FROM usuario WHERE id_usuario = " . USUARIO . ")");
 sql('DELETE FROM permiso_web WHERE id_rol = ' . ROL);
 sql('INSERT INTO permiso_web (id_rol, modulo, autoriza) VALUES (' . ROL . ", 'Caja', true)");

@@ -41,7 +41,7 @@ function postJson($url, $datos)
 }
 entrar();
 pedir(BASE . '/Login/postLoginWarmup', array());
-$aut = getenv('PRUEBA_CLAVE_ADMIN') ?: '';
+$aut = autorizacion_admin();
 
 echo "Preparar:\n";
 list(, $b) = pedir(BASE . '/Caja/catalogo?id_lprecio=1');

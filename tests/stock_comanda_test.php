@@ -39,8 +39,8 @@ function postJson($url, $datos)
 }
 entrar();
 pedir(BASE . '/Login/postLoginWarmup', array());
-$aut = getenv('PRUEBA_CLAVE_ADMIN') ?: '';
-$autorizacion = $aut !== '' ? array('id_usuario' => 0, 'clave' => $aut) : null;
+$aut = autorizacion_admin();
+$autorizacion = $aut !== '' ? $aut : null;
 
 echo "Base y Configuraciones:\n";
 revisar('existe configuracion.stock_al_enviar_comanda_web', uno("SELECT count(*) FROM information_schema.columns

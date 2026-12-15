@@ -29,7 +29,7 @@ function postJson($url, $datos)
 	curl_close($ch);
 	return array($c, json($b), $b);
 }
-$aut = getenv('PRUEBA_CLAVE_ADMIN') ?: '';
+$aut = autorizacion_admin();
 function opcion($idProd, $datos) { return pedir(BASE . '/Productos/opcionesAgregados', array('id_producto' => $idProd) + $datos); }
 
 echo "Preparar:\n";

@@ -16,15 +16,18 @@ ok Gerencia local tiene Cambiar sucursal en el menú (no Cambiar empresa)
 ok Gerencia local puede elegir sucursal y Todas
 ok Gerencia elige Y en la ventana: el botón dice Cambiar sucursal
 ok Gerencia quedó trabajando en Y
+ok La ventana de gerencia ofrece Todas las sucursales
+ok Gerencia eligió Todas desde la ventana
+ok En Todas, la ventana la marca como actual y el botón espera otro cambio
 ok Configuraciones ya no muestra el texto fijo de soporte
 ok Gerencia ve la pestaña Sucursales sin las casillas antiguas de usuarios
-ok Soporte DATAMAULE ve dos opciones internas
+ok Soporte DATAMAULE ve las dos sucursales internas y Todas
 ok Una misma base no se marca como otra base
 ok El botón indica cambio interno
 ok Cambio interno conserva la sucursal 902
-ok Soporte DATAMAULE ve dos opciones internas
+ok Soporte DATAMAULE ve las dos sucursales internas y Todas
 ok Una misma base no se marca como otra base
 ok El botón indica cambio interno
 ok Cambio interno conserva la sucursal 901
 ok Sin errores JavaScript en las pantallas
-OK: 29 comprobaciones de navegador multisucursal
+OK: 32 comprobaciones de navegador multisucursal

@@ -38,7 +38,7 @@ Las comparaciones de datos incluyen ventas, detalles, pagos, tokens de cobro, ca
 
 ## Resultados verificados
 
-**v1.97.0 (15-12-2026):** 276 comprobaciones de integración (incluye que con una sola sucursal la gerencia no ve el botón y DATAMAULE sí ve Cambiar empresa), 29 de navegador y 33 de lógica, sin fallos. La regresión de dos bases dio 153, 12 y 33, sin fallos. Evidencias: [integración](evidencias/una-base-1.97.0/integracion.txt), [navegador](evidencias/una-base-1.97.0/navegador.txt), [lógica](evidencias/una-base-1.97.0/logica.txt), [mesas de X](evidencias/una-base-1.97.0/mesas-X.png) y [mesas de Y](evidencias/una-base-1.97.0/mesas-Y.png).
+**v1.97.0 (15-12-2026):** 276 comprobaciones de integración (incluye que con una sola sucursal la gerencia no ve el botón y DATAMAULE sí ve Cambiar empresa), 32 de navegador (v1.97.1: incluye elegir «Todas las sucursales» en la ventana) y 33 de lógica, sin fallos. La regresión de dos bases dio 153, 12 y 33, sin fallos. Evidencias: [integración](evidencias/una-base-1.97.0/integracion.txt), [navegador](evidencias/una-base-1.97.0/navegador.txt), [lógica](evidencias/una-base-1.97.0/logica.txt), [mesas de X](evidencias/una-base-1.97.0/mesas-X.png) y [mesas de Y](evidencias/una-base-1.97.0/mesas-Y.png).
 
 Resultados anteriores, con la regla de la 1.96.2 (solo DATAMAULE cambiaba de sucursal):
 

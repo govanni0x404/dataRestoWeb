@@ -29,11 +29,12 @@ foreach ((json($b)['mesas'] ?? array()) as $m) {
 	if ($m['estado'] === 'libre' && empty($m['con_pedido']) && empty($m['reserva'])) $libres++;
 	if (!empty($m['con_pedido'])) $conPedido[] = (int)$m['id_mesa'];
 }
-if (($libres > 0 && !getenv('LIBERAR_SIEMPRE')) || !$conPedido) { echo "Mesas libres: $libres (no hace falta liberar)\n"; exit(0); }
+// 15-12-2026: se deja al menos 2 libres (garzones_test.php usa dos mesas a la vez)
+if (($libres >= 2 && !getenv('LIBERAR_SIEMPRE')) || !$conPedido) { echo "Mesas libres: $libres (no hace falta liberar)\n"; exit(0); }
 pedir(BASE . '/Configuraciones/guardar', array('mesas_anular_varias_web' => '1'));
-$aut = getenv('PRUEBA_CLAVE_ADMIN') ?: '';
+$aut = autorizacion_admin();
 list($c, $b) = postJson(BASE . '/Caja/anularVariasMesas', array('ids' => $conPedido, 'motivo' => 'Orden de las pruebas',
-	'autorizacion' => $aut !== '' ? array('id_usuario' => 0, 'clave' => $aut) : null));
-echo $c === 200 ? 'Sin mesas libres: se anularon ' . count($conPedido) . " mesas de pruebas anteriores\n"
+	'autorizacion' => $aut !== '' ? $aut : null));
+echo $c === 200 ? "Quedaban $libres mesas libres: se anularon " . count($conPedido) . " mesas de pruebas anteriores\n"
 	: "Sin mesas libres y no se pudieron anular (código $c): " . substr($b, 0, 300) . "\n";
 exit($c === 200 ? 0 : 1);

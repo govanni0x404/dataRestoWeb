@@ -75,7 +75,8 @@ foreach ($pruebas as $archivo => $args) {
 	if (!is_file(__DIR__ . '/' . $archivo)) continue;
 	echo "\n=== $archivo ===\n";
 	// v1.65.4: las pruebas que necesitan una mesa libre: antes, si no queda ninguna, se liberan (tests/liberar_mesas.php)
-	if ($copia && in_array($archivo, array('tablas_union_test.php', 'stock_comanda_test.php', 'comanda_dibujada_test.php'), true)) {
+	// 15-12-2026: antes de toda prueba que busca una mesa libre (no solo tres), para que el orden de la batería no las haga fallar
+	if ($copia && substr($archivo, -4) === '.php' && preg_match('/mesa libre/i', (string)file_get_contents(__DIR__ . '/' . $archivo))) {
 		passthru($php . ' ' . escapeshellarg(__DIR__ . '/liberar_mesas.php') . ' ' . escapeshellarg($base) . ' COPIA');
 	}
 	$programa = substr($archivo, -4) === '.mjs' ? 'node' : $php;   // las pruebas .mjs corren con Node.js

@@ -77,6 +77,17 @@ function entrar($idUsuario = null)
 	return $t[1];
 }
 
+/**
+ * 15-12-2026: autorización de administrador para anular en la Caja, como la manda la pantalla: {id_usuario: 0, clave}
+ * (0 = la clave de administración de Configuraciones). La clave va en PRUEBA_CLAVE_ADMIN (nunca en el código); sin ella
+ * devuelve '' y la prueba avisa que se salta la anulación.
+ */
+function autorizacion_admin()
+{
+	$clave = (string)getenv('PRUEBA_CLAVE_ADMIN');
+	return $clave !== '' ? array('id_usuario' => 0, 'clave' => $clave) : '';
+}
+
 /** Cierra la sesión de las pruebas (borra las cookies): sirve para probar qué pasa con la sesión vencida. */
 // v1.93.0: al terminar cada prueba (también si corta con exit) se cierra su sesión: así la siguiente prueba puede entrar con
 // el mismo usuario sin que la regla "un usuario en un solo equipo" lo vea abierto en otro equipo

@@ -33,7 +33,11 @@ if ($destinos) {
 }
 
 // --- Precio de una lista (MlistaDePrecios) ---
-list($c, $b) = pedir(BASE . '/ListaDePrecios/obtenerListayPreciosDeVenta', array('id_producto' => 1));
+// 15-12-2026: el primer producto con precio de la Carta (antes el número 1 fijo, que puede no existir en la base)
+list(, $b) = pedir(BASE . '/Caja/catalogo?id_lprecio=1');
+$idProd = 0;
+foreach (json($b)['productos'] ?? array() as $x) if ($x['precio'] > 0) { $idProd = (int)$x['id_producto']; break; }
+list($c, $b) = pedir(BASE . '/ListaDePrecios/obtenerListayPreciosDeVenta', array('id_producto' => $idProd));
 $precios = json($b);
 revisar('hay precios para probar', count($precios) > 0, "código $c");
 if ($precios) {
@@ -42,7 +46,7 @@ if ($precios) {
 		'id_detalle_lprecio' => $p['id_detalle_lprecio'], 'total' => $p['total'], 'monto_comision' => $p['monto_comision'] ?? 0))));
 	$r = json($b);
 	revisar('grabar precio devuelve su mismo id', $c === 200 && (string)($r[0][0]['id_detalle_lprecio'] ?? '') === (string)$p['id_detalle_lprecio'], "código $c: " . substr($b, 0, 200));
-	list($c, $b) = pedir(BASE . '/ListaDePrecios/obtenerListayPreciosDeVenta', array('id_producto' => 1));
+	list($c, $b) = pedir(BASE . '/ListaDePrecios/obtenerListayPreciosDeVenta', array('id_producto' => $idProd));
 	$despues = json($b)[0] ?? array();
 	revisar('el precio (total, neto, IVA) quedó igual', ($despues['total'] ?? '') === $p['total'] && ($despues['neto'] ?? '') === $p['neto'] && ($despues['iva'] ?? '') === $p['iva']);
 }

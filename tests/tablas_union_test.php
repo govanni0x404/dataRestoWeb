@@ -43,7 +43,7 @@ function postJson($url, $datos)
 	curl_close($ch);
 	return array($c, json($b), $b);
 }
-$aut = getenv('PRUEBA_CLAVE_ADMIN') ?: '';
+$aut = autorizacion_admin();
 
 echo "Base:\n";
 revisar('existen las tablas promo_producto_web y detalle_agregado_web',

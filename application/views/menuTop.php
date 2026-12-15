@@ -1134,7 +1134,8 @@
                                     <div class="modal-content">
                                         <form action="<?php echo base_url() ?>index.php/Login/relogin" method="post" id="formCambioEmpresa"
                                             data-super="<?php echo $__ceSuper ? '1' : '0' ?>" data-id-actual="<?php echo (int)$this->session->userdata('id_cliente') ?>"
-                                            data-sucursal-actual="<?php echo $__ceSucActual ?>">
+                                            data-sucursal-actual="<?php echo $__ceSucActual ?>"
+                                            data-todas="<?php echo ($__sucMenu && !empty($__sucMenu['todas']) && count($__ceSucs) > 1) ? '1' : '0' ?>">
                                             <input type="hidden" name="username" value="<?php echo htmlspecialchars((string)$this->session->userdata('correo_acceso'), ENT_QUOTES, 'UTF-8') ?>">
                                             <input type="hidden" name="empresa" id="ceEmpresa" value="">
                                             <input type="hidden" name="sucursal" id="ceSucursalForm" value="">
@@ -1766,6 +1767,8 @@
                 // v1.95.0 (pedido del usuario): empresa y sucursal en dos listas, en una sola ventana
                 var $form = $('#formCambioEmpresa'), ceSuper = $form.data('super') === 1 || $form.data('super') === '1';
                 var ceIdActual = String($form.data('id-actual')), ceSucActual = String($form.data('sucursal-actual'));
+                // v1.97.0: DATAMAULE, gerencia y administradores pueden elegir "Todas las sucursales" (reportes de toda la empresa)
+                var ceTodas = String($form.data('todas')) === '1', ceTodasActual = false;
                 var ceSucsActual = []; try { ceSucsActual = JSON.parse($('#ceSucursalesActual').text() || '[]'); } catch (e) {}
                 var ceCache = {}, cePidiendo = 0;
                 var ceEsc = function (t) { return $('<div>').text(t == null ? '' : String(t)).html(); };
@@ -1787,7 +1790,7 @@
                     if (ceEsActual() && ceOtraBase()) {
                         $b.prop('disabled', false).html('<i class="fa fa-sign-in"></i> Entrar a la sucursal');
                     } else if (ceEsActual()) {
-                        var cambia = suc !== '' && suc !== ceSucActual;
+                        var cambia = suc !== '' && suc !== (ceTodasActual ? '-1' : ceSucActual);
                         $b.prop('disabled', !cambia).html('<i class="fa fa-map-marker"></i> Cambiar sucursal');
                     } else {
                         $b.prop('disabled', cePidiendo > 0 || $('#ceSelSucursal').prop('disabled') && $('#ceSelSucursal option').length === 0)
@@ -1800,7 +1803,11 @@
                         $s.append($('<option value="">').text(unica || 'Sucursal única')).prop('disabled', true);
                     } else {
                         // Hoy se ven todas las sucursales (gerencia): se dice así, sin marcar una como la actual
-                        if (ceEsActual() && !$.grep(lista, function (x) { return String(x.id) === ceSucActual; }).length) {
+                        ceTodasActual = ceEsActual() && !$.grep(lista, function (x) { return String(x.id) === ceSucActual; }).length;
+                        if (ceEsActual() && ceTodas) {
+                            // v1.97.0: se puede elegir (-1 = todas, como SucursalTrabajo/elegir)
+                            $s.append($('<option value="-1">').text('Todas las sucursales' + (ceTodasActual ? ' (actual)' : '')));
+                        } else if (ceTodasActual) {
                             $s.append($('<option value="">').text('Todas las sucursales (actual)'));
                         }
                         $.each(lista, function (i, x) {
@@ -1809,6 +1816,7 @@
                         });
                         $s.prop('disabled', lista.length < 2);
                         if (elegida && $s.find('option[value="' + elegida + '"]').length) $s.val(String(elegida));
+                        else if (ceTodasActual && ceTodas) $s.val('-1');
                     }
                     ceBoton();
                 };
