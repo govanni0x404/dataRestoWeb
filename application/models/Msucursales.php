@@ -101,7 +101,6 @@ class Msucursales extends CI_Model
 		}
 		$res['impresoras'] = $this->impresoras($db, $suc);
 		$res['equivalentes'] = $this->equivalentes($db, $suc, $res['bodegas']);
-		$res['usuarios'] = array();   // La sucursal de las cuentas web la determina la intranet.
 		$res['avisos'] = $this->avisos($res);
 		return $res;
 	}
@@ -136,49 +135,6 @@ class Msucursales extends CI_Model
 			}
 		}
 		return $res;
-	}
-
-	/** 05-12-2026 (decisión 4): usuarios vigentes con las sucursales asignadas en DataRestoWeb y si ven todas. */
-	private function usuarios($db)
-	{
-		if (!suc_columna($db, 'usuario_sucursal_web', 'id_sucursal_intranet')) return array();
-		$this->load->helper('permisos_web');
-		$permiso = permisos_web_tabla($db)
-			? " OR EXISTS (SELECT 1 FROM permiso_web pw WHERE pw.id_rol = u.id_rol AND lower(trim(pw.modulo)) = 'todaslassucursales' AND pw.autoriza IS TRUE)" : '';
-		$vig = suc_columna($db, 'usuario', 'vigente') ? 'WHERE u.vigente IS NOT FALSE' : '';
-		$admin = suc_columna($db, 'usuario', 'esadmin') ? 'u.esadmin IS TRUE OR ' : '';
-		$asignadas = array();
-		foreach ($this->q($db, 'SELECT id_usuario, id_sucursal_intranet FROM usuario_sucursal_web')->result() as $f) {
-			$asignadas[(int)$f->id_usuario][] = (int)$f->id_sucursal_intranet;
-		}
-		$res = array();
-		foreach ($this->q($db, "SELECT u.id_usuario, COALESCE(u.nombre_usuario, '') AS nombre, COALESCE(r.nombre_rol, '') AS rol,
-				(u.id_rol = 1 OR {$admin}r.nombre_rol ILIKE '%ADMIN%' OR r.nombre_rol ILIKE '%GERENCIA%'$permiso) AS todas
-			FROM usuario u LEFT JOIN rol r ON r.id_rol = u.id_rol $vig ORDER BY u.nombre_usuario, u.id_usuario")->result() as $u) {
-			$res[] = array('id' => (int)$u->id_usuario, 'nombre' => (string)$u->nombre . ((string)$u->rol !== '' ? ' (' . $u->rol . ')' : ''),
-				'todas' => $u->todas === 't' || $u->todas === true,
-				'sucursales' => isset($asignadas[(int)$u->id_usuario]) ? $asignadas[(int)$u->id_usuario] : array());
-		}
-		return $res;
-	}
-
-	/** 05-12-2026 (decisión 4): asigna o quita una sucursal a un usuario. */
-	public function guardarUsuarioSucursal($idUsuario, $idSucursal, $asignar, $idUsuarioModifica)
-	{
-		$db = $this->conexion();
-		$this->exigirMulti($db);
-		if (!suc_columna($db, 'usuario_sucursal_web', 'id_sucursal_intranet')) throw new Exception('Falta actualizar la base (migración de sucursales). Avísale a Datamaule.', 409);
-		$idSucursal = $this->sucursalValida($db, $idSucursal, false);
-		$idUsuario = (int)$idUsuario;
-		if (!$this->q($db, 'SELECT 1 FROM usuario WHERE id_usuario = ?', array($idUsuario))->row()) throw new Exception('El usuario ya no existe. Recarga la página.', 404);
-		if ($asignar) {
-			$this->q($db, 'INSERT INTO usuario_sucursal_web (id_usuario, id_sucursal_intranet, id_usuario_modifica, fecha_modificacion) VALUES (?, ?, ?, now())
-				ON CONFLICT (id_usuario, id_sucursal_intranet) DO NOTHING', array($idUsuario, $idSucursal, (int)$idUsuarioModifica));
-		} else {
-			$this->q($db, 'DELETE FROM usuario_sucursal_web WHERE id_usuario = ? AND id_sucursal_intranet = ?', array($idUsuario, $idSucursal));
-		}
-		log_message('info', "[SUCURSALES] usuario $idUsuario: sucursal $idSucursal " . ($asignar ? 'asignada' : 'quitada') . " por usuario $idUsuarioModifica");
-		return $this->datos();
 	}
 
 	/**

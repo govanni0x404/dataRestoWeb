@@ -197,18 +197,6 @@ function permiso_web($CI, $modulo, $idRol = null)
 }
 
 /**
- * 05-12-2026: permiso que no es una pantalla (ej. TodasLasSucursales): solo si gerencia lo marcó para el rol en
- * Privilegios. Sin la tabla permiso_web (regla antigua) no lo tiene nadie más que gerencia.
- */
-function permiso_web_explicito($CI, $modulo, $idRol = null)
-{
-	if ($idRol === null) $idRol = (int)$CI->session->userdata('id_rol');
-	if ((int)$idRol === 1) return true;
-	$a = permisos_web_accesos($CI, (int)$idRol);
-	return $a['modo'] === 'web' && !empty($a['accesos'][strtolower(trim((string)$modulo))]);
-}
-
-/**
  * Nombre del rol del usuario (tabla rol de la base de la empresa), para mostrarlo al pie de la barra lateral.
  * Se lee una vez y queda en la sesión; si cambia la empresa/conexión o el rol se vuelve a leer.
  */

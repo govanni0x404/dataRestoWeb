@@ -112,14 +112,14 @@ NAVEGADOR=/ruta/al/chromium python3 tests/una_base/ejecutar.py \
   --respaldo /ruta/al/respaldo.dump
 ```
 
-También existe la entrada compatible:
+Desde la v1.97.2 lo más cómodo es correrla junto con todo lo demás. Este comando corre la batería completa y después las pruebas de una base y de dos bases, y borra las carpetas temporales al terminar:
 
 ```bash
 cd /home/govanni/Escritorio/appRestoWeb
-php tests/multisucursal_test.php /ruta/al/respaldo.dump
+bash tests/bateria_copia.sh --sucursales
 ```
 
-La preparación antigua `tests/multisucursal_datos.sql` queda identificada como referencia hasta 1.96.1; no verifica la regla actual de autorización desde la intranet.
+Para correr solo las de sucursales: `bash tests/bateria_copia.sh --solo-sucursales`. La entrada antigua `tests/multisucursal_test.php` y la preparación `tests/multisucursal_datos.sql` (hasta 1.96.1) se borraron en la v1.97.2; los datos de esta prueba están en `tests/una_base/datos.sql`.
 
 ### 2. Revisar los resultados
 

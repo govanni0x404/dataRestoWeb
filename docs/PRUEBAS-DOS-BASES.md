@@ -75,6 +75,8 @@ python3 tests/dos_bases/ejecutar.py \
   --respaldo /home/govanni/Escritorio/respaldos_bd/DataRestoWeb_antes_de_vaciar_20261210_1537.dump
 ```
 
+También se corre junto con la batería completa y la prueba de una base, con `bash tests/bateria_copia.sh --sucursales` (v1.97.2).
+
 El ejecutor copia los archivos versionados incluyendo sus cambios locales, crea PostgreSQL temporal, restaura X, aplica las migraciones, crea Y desde X, prepara los datos ficticios y ejecuta integración, navegador y lógica. Si un paso falla, devuelve un error con su registro. Al terminar detiene sus servidores y conserva las copias y resultados para revisarlos.
 
 Para indicar otro PostgreSQL o navegador:

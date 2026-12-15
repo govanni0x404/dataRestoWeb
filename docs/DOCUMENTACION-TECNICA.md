@@ -69,8 +69,8 @@ flowchart LR
 | `application/config/` | Rutas, sesión, conexiones, facturación, impresión, migraciones y versión. |
 | `application/controllers/` | Páginas, peticiones AJAX, API móvil y comandos de consola. |
 | `application/models/` | Consultas PostgreSQL y lógica de ventas, compras, inventario, recetas, producción y reportes. |
-| `application/views/` | Vistas PHP, fragmentos JavaScript, diálogos, tickets y correos. Los scripts de Caja se cargan desde `application/views/caja/js/`. |
-| `application/helpers/`, `application/hooks/` | Contexto de empresa, identidad, permisos, CSRF y utilidades compartidas. |
+| `application/views/` | Vistas PHP, fragmentos JavaScript, diálogos, tickets y correos. Los scripts de Caja se cargan desde `application/views/caja/js/`. Las ventanas del menú del usuario (Apariencia y Cambiar empresa / sucursal, con sus estilos y su JavaScript) están en `application/views/menu/` y `menuTop.php` las incluye (v1.97.2). |
+| `application/helpers/`, `application/hooks/` | Contexto de empresa, identidad, permisos, CSRF y utilidades compartidas. El helper de sucursales (`sucursal_empresa_helper.php`) solo carga sus partes de `application/helpers/sucursales/` (v1.97.2): `base.php` (sucursales de la base), `acceso.php` (quién ve qué sucursal), `trabajo.php` (sucursal de trabajo y de reportes), `filtros_sql.php` (filtros por sucursal), `bodegas.php` (bodegas y equivalentes) y `documentos.php` (datos de la sucursal en boletas y tickets). Se sigue cargando con `$this->load->helper('sucursal_empresa')`. |
 | `application/libraries/` | Conexiones, migraciones, impresión, correo y respaldos. |
 | `application/migrations/` | Cambios del esquema (se aplican solos al entrar o con `php index.php despliegue esquema`). |
 | `application/cache/`, `application/logs/` | Diccionario local de conexiones, caché y bitácoras. |
@@ -388,6 +388,14 @@ Las copias usan el formato custom de PostgreSQL. Antes de depender de un respald
    bash tests/bateria_copia.sh --pg10
    ```
 
+   **Con las pruebas de sucursales en el mismo comando (v1.97.2).** `--sucursales` agrega, después de la batería, las pruebas de una base con dos sucursales (`tests/una_base/ejecutar.py`) y de dos bases con el mismo RUT (`tests/dos_bases/ejecutar.py`). Usan el respaldo `~/Escritorio/respaldos_bd/DataRestoWeb_antes_de_vaciar_20261210_1537.dump` (o el que indiques con `--respaldo`, o con la variable `RESTO_RESPALDO_SUCURSALES`), porque necesitan usuario 1, producto 6, receta 1 e insumo 1. Crean su propio PostgreSQL 16 y su intranet ficticia, y el script borra sus carpetas `/tmp/resto-*` al terminar. Al final dice «RESULTADO: todo pasó» o «RESULTADO: hubo fallas». `--solo-sucursales` corre solo esa parte.
+
+   ```bash
+   bash tests/bateria_copia.sh --sucursales
+   bash tests/bateria_copia.sh --pg10 --sucursales
+   bash tests/bateria_copia.sh --solo-sucursales --respaldo /ruta/al/respaldo.dump
+   ```
+
    Los datos ficticios son 6 productos simples con precio, 2 agregados, el menú MENU BATERIA, una receta con su insumo y stock, el usuario 2 como cocinero, un agente de impresión «conectado» y la clave de administración `clave-bateria`. Las pruebas que anulan reciben esa clave con `PRUEBA_CLAVE_ADMIN` mediante `autorizacion_admin()` de `tests/lib_pruebas.php`. Antes de cada prueba que busca una mesa libre, `todas.php` corre `liberar_mesas.php`, que deja al menos dos libres. `tests/intranet_rechaza.php` solo responde cuando lo levanta el script, y así la prueba de la app nunca llama a la intranet real.
 
 | Grupo | Cobertura |
@@ -400,7 +408,7 @@ Las copias usan el formato custom de PostgreSQL. Antes de depender de un respald
 | `doble_comanda_test.php`, `agregados_mesa_test.php`, `agregados_extras_categorias_test.php`, `promos_test.php`, `promo_sushi_opciones_test.php`, `cocina_reservas_test.php` | Comandas, agregados, promociones, cocina y reservas. |
 | `respaldo_test.php` | Retención, respaldo y descarga, además de imágenes de productos. |
 | `conexion_sucursal_test.php` | Mismo RUT con una base por sucursal: nombre de cada base en el diccionario, sucursales «en otra base» y a qué base entra Cambiar empresa (sin web ni base). |
-| `una_base/ejecutar.py` (también `multisucursal_test.php`) | Un RUT y dos sucursales en una base: intranet ficticia, usuarios restringidos, gerencia local, soporte DATAMAULE, cajas, mesas, ventas, stock, equivalentes, compras, movimientos, esperas, reportes y cierres; navegador real. Crea su PostgreSQL y sus copias. |
+| `una_base/ejecutar.py` (o `bateria_copia.sh --sucursales`) | Un RUT y dos sucursales en una base: intranet ficticia, usuarios restringidos, gerencia local, soporte DATAMAULE, cajas, mesas, ventas, stock, equivalentes, compras, movimientos, esperas, reportes y cierres; navegador real. Crea su PostgreSQL y sus copias. |
 
 ### Verificación funcional de las reglas
 
