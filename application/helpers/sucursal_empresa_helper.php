@@ -190,7 +190,7 @@ function sucursal_control_caja($db, $idControlCaja)
 }
 
 /**
- * Sucursal elegida por el superadministrador DATAMAULE en el menú (ver SucursalTrabajo) o, si no eligió, la de la
+ * Sucursal elegida en el menú por DATAMAULE, gerencia o un administrador de la empresa (ver SucursalTrabajo) o, si no eligió, la de la
  * intranet con que inició sesión. Solo si es una sucursal de esta base. 0 si no se sabe.
  */
 function sucursal_sesion($db)
@@ -411,7 +411,7 @@ function usuario_sucursales($db, $idUsuario)
 	return $m[$k];
 }
 
-/** Sucursales del selector: exclusivamente para el superadministrador de la intranet. */
+/** Sucursales del selector: DATAMAULE y, dentro de su empresa, gerencia y administradores (v1.97.0). */
 function sucursales_elegibles($db)
 {
     return es_multisucursal($db) && puede_ver_todas_sucursales($db) ? sucursales_base($db) : array();
