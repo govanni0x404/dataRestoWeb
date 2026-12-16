@@ -116,6 +116,8 @@
 					+ '<button type="button" class="btn btn-xs btn-default doc-imprimir" title="Reimprimir"' + (d.anulada ? ' disabled' : '') + '><i class="fa fa-print"></i></button>'
 					// v1.61.0: los pendientes de la Caja web se reenvían desde aquí (aunque su caja ya esté cerrada)
 					+ (d.reenviable ? ' <button type="button" class="btn btn-xs btn-info doc-reenviar" title="Reintentar la emisión ante el SII"><i class="fa fa-refresh"></i> Reenviar</button>'
+						// v1.107.0: rechazada por número interno repetido (otro sistema usó ese número en el terminal)
+						+ (d.renumerable ? ' <button type="button" class="btn btn-xs btn-warning doc-renumerar" title="Le da un número interno nuevo y la reenvía al SII"><i class="fa fa-sort-numeric-asc"></i> Renumerar y reenviar</button>' : '')
 						+ ' <button type="button" class="btn btn-xs btn-default doc-envios" title="Ver envíos al SII (lo que respondió el proveedor)"><i class="fa fa-history"></i></button>' : '')
 					+ '</td></tr>');
 			});
@@ -153,6 +155,7 @@
 			var id = Number($(this).data('id'));
 			if ($(e.target).closest('.doc-imprimir').length) { reimprimirDocumento(id, $(e.target).closest('.doc-imprimir')); return; }
 			if ($(e.target).closest('.doc-reenviar').length) { reenviarDocumento(id, $(e.target).closest('.doc-reenviar'), refrescarDocumentosYVentas); return; }
+			if ($(e.target).closest('.doc-renumerar').length) { renumerarDocumento(id, $(e.target).closest('.doc-renumerar'), refrescarDocumentosYVentas); return; }
 			if ($(e.target).closest('.doc-envios').length) { verEnviosDte(id, refrescarDocumentosYVentas); return; }
 			verDocumento(id);
 		});

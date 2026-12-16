@@ -1275,7 +1275,11 @@ class Mcaja extends CI_Model
 		}
 		unset($d);
 		$motivos = $this->ultimoErrorDte($db, array_column(array_filter($docs, function ($d) { return $d['pendiente_sii']; }), 'id_venta'));
-		foreach ($docs as &$d) $d['motivo_dte'] = isset($motivos[$d['id_venta']]) ? $motivos[$d['id_venta']] : '';
+		foreach ($docs as &$d) {
+			$d['motivo_dte'] = isset($motivos[$d['id_venta']]) ? $motivos[$d['id_venta']] : '';
+			// v1.107.0: el proveedor dijo que su número interno ya lo usó otro documento: se puede renumerar y reenviar
+			$d['renumerable'] = $d['reenviable'] && self::esNumeroRepetidoDte($d['motivo_dte']);
+		}
 		unset($d);
 		return $docs;
 	}
@@ -3570,6 +3574,59 @@ class Mcaja extends CI_Model
 			$this->q($db, 'SELECT pg_advisory_unlock(?, ?)', array(self::LOCK_DTE, (int)$idVenta));
 		}
 		if (!$r['ok']) throw new Exception('No se pudo emitir: ' . $r['mensaje'], 502);
+		return $r;
+	}
+
+	/** v1.107.0: ¿el último error es "ese número interno ya se envió antes en este terminal" (Mdte, duplicado sin timbre)? */
+	public static function esNumeroRepetidoDte($motivo)
+	{
+		return stripos((string)$motivo, 'ya se envió antes en este terminal') !== false;
+	}
+
+	/**
+	 * v1.107.0 (pedido del usuario: "no quiero anularlas ... ponerle folio 0 y reenviarlas para que tome el nuevo folio y
+	 * idseq"): una boleta pendiente cuyo número interno (el id de la venta) ya lo usó otro sistema en el mismo terminal
+	 * (el POS del local, con la base copiada) recibe un número interno nuevo del contador de ventas y se reenvía con él.
+	 * La venta, su folio 0, sus productos, pagos y stock no cambian: solo el número que va al proveedor
+	 * (venta.folio_interno_web, que Mdte usa también en los reintentos). Solo si el último rechazo fue ese: si quedó
+	 * pendiente por otra causa (ej. sin respuesta) pudo emitirse con el número de antes, y renumerarla la duplicaría.
+	 */
+	public function renumerarYReenviarDte($idVenta)
+	{
+		$db = $this->conexion();
+		$cv = $this->columnas($db, array('venta'));
+		if (empty($cv['venta']['folio_interno_web'])) {
+			throw new Exception('Falta actualizar la base (migración 20261222100000_venta_folio_interno_web): entra de nuevo o aplícala en Configuraciones > Migraciones.', 409);
+		}
+		$v = $this->q($db, 'SELECT v.id_venta, COALESCE(v.folio_dte, 0) AS folio_dte, COALESCE(v.mensaje_pedido, \'\') AS mensaje_pedido,
+				COALESCE(td.cod_sii, 0) AS cod_sii, v.nombre_computador, COALESCE(v.folio_interno_web, 0) AS antes
+			FROM venta v JOIN tdocumento td ON td.id_tdocumento = v.id_tdocumento WHERE v.id_venta = ?', array((int)$idVenta))->row();
+		if (!$v || $v->nombre_computador !== self::COMPUTADOR) throw new Exception('Venta no encontrada', 404);
+		if (!in_array((int)$v->cod_sii, self::COD_SII_ELECTRONICOS)) throw new Exception('No es un documento electrónico', 400);
+		if ((int)$v->folio_dte > 0) throw new Exception('El documento ya fue emitido', 409);
+		if (strpos($v->mensaje_pedido, 'ANULADA') === 0) throw new Exception('La venta está anulada', 409);
+		$motivo = $this->ultimoErrorDte($db, array((int)$idVenta));
+		if (!self::esNumeroRepetidoDte($motivo[(int)$idVenta] ?? '')) {
+			throw new Exception('Solo se renumera un documento que el proveedor rechazó por número interno repetido. Usa Reenviar.', 409);
+		}
+		$lock = $this->q($db, 'SELECT pg_try_advisory_lock(?, ?) AS ok', array(self::LOCK_DTE, (int)$idVenta))->row();
+		if (!$lock || ($lock->ok !== 't' && $lock->ok !== true)) throw new Exception('Este documento ya se está enviando, espera unos segundos', 409);
+		try {
+			$f = $this->q($db, 'SELECT COALESCE(folio_dte, 0) AS f FROM venta WHERE id_venta = ?', array((int)$idVenta))->row();
+			if ($f && (int)$f->f > 0) throw new Exception('El documento ya fue emitido', 409);
+			// Del mismo contador de las ventas: ninguna venta nueva usará este número (queda un hueco en los N° de venta)
+			$seq = $this->q($db, "SELECT pg_get_serial_sequence('public.venta', 'id_venta') AS s")->row();
+			$nuevo = $this->q($db, $seq && $seq->s ? 'SELECT nextval(?::regclass) AS n' : "SELECT nextval('venta_id_venta_seq') AS n",
+				$seq && $seq->s ? array($seq->s) : array())->row();
+			$nuevo = $nuevo ? (int)$nuevo->n : 0;
+			if ($nuevo <= (int)$idVenta) throw new Exception('El contador de ventas está más atrás que esta venta: súbelo antes de renumerar.', 409);
+			$this->q($db, 'UPDATE venta SET folio_interno_web = ? WHERE id_venta = ?', array($nuevo, (int)$idVenta));
+			log_message('info', sprintf('Caja web DTE venta %d: renumerada para el proveedor %d -> %d', (int)$idVenta, (int)$v->antes ?: (int)$idVenta, $nuevo));
+		} finally {
+			$this->q($db, 'SELECT pg_advisory_unlock(?, ?)', array(self::LOCK_DTE, (int)$idVenta));
+		}
+		$r = $this->reenviarDte((int)$idVenta);
+		$r['numero_interno'] = $nuevo;
 		return $r;
 	}
 

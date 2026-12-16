@@ -1562,6 +1562,15 @@ class Caja extends CI_Controller
 		}, true);
 	}
 
+	/** v1.107.0: da un número interno nuevo a un documento pendiente rechazado por número repetido y lo reenvía. */
+	public function renumerarDte()
+	{
+		$this->ejecutar(function () {
+			$this->cajaRequerida();
+			return $this->Mcaja->renumerarYReenviarDte((int)$this->input->post('id_venta'));
+		}, true);
+	}
+
 	/** v1.61.0: documentos de la caja abierta que no tomaron folio (para "Reenviar pendientes" y el aviso del cierre). */
 	public function dtePendientes()
 	{

@@ -100,6 +100,35 @@
 				});
 			}).always(function () { if ($b) $b.prop('disabled', false); });
 		}
+		// v1.107.0: "Renumerar y reenviar": el proveedor dijo que el número interno ya lo usó otro documento en este terminal
+		// (ej. el POS del local con la base copiada). Le da un número nuevo del contador de ventas y la reenvía; la venta
+		// sigue igual (productos, pagos, stock). Pregunta antes y explica.
+		function renumerarDocumento(id, $b, alListo) {
+			swal({ title: 'Renumerar y reenviar',
+				text: 'El proveedor rechazó este documento porque su número interno ya lo usó otro documento en este terminal.<br><br>'
+					+ 'Se le dará un <b>número interno nuevo</b> y se enviará otra vez al SII para que tome su folio. La venta no cambia: '
+					+ 'mismos productos, pagos y stock.',
+				type: 'warning', html: true, showCancelButton: true, confirmButtonText: 'Renumerar y reenviar', cancelButtonText: 'Cancelar' }, function (ok) {
+				if (!ok) return;
+				if ($b) $b.prop('disabled', true);
+				var listo = bloquearImpresion('Enviando al SII…');
+				$.ajax({ url: base + 'renumerarDte', type: 'POST', dataType: 'json', data: { id_venta: id } }).done(function (r) {
+					listo();
+					if (alListo) alListo();
+					setTimeout(function () { ofrecerImprimir([id], 'Documento emitido', 'Folio N° ' + esc(r.folio) + ' (número interno ' + esc(r.numero_interno) + '). ¿Lo imprimes para el cliente?'); }, 200);
+				}).fail(function (xhr) {
+					listo();
+					if (xhr && xhr.status === 401) { error(xhr); return; }
+					if (alListo) alListo();
+					setTimeout(function () {
+						swal({ title: 'No se pudo emitir', text: esc(motivoError(xhr)) + '<br><br><small>Queda pendiente: puedes reintentarlo más tarde.</small>',
+							type: 'error', html: true, showCancelButton: true, confirmButtonText: 'Ver envíos', cancelButtonText: 'Cerrar' }, function (ok2) {
+							if (ok2) setTimeout(function () { verEnviosDte(id); }, 200);
+						});
+					}, 200);
+				}).always(function () { if ($b) $b.prop('disabled', false); });
+			});
+		}
 		$('#tablaVentas').on('click', '.reenviar', function () {
 			reenviarDocumento(Number($(this).data('id')), $(this), cargarVentas);
 		});

@@ -210,7 +210,7 @@ class Mdte extends CI_Model
 		// No se da por emitida: queda pendiente y se explica. (Duplicado CON timbre = reintento de la misma venta: se acepta.)
 		$duplicado = isset($r['duplicado']) && (int)$r['duplicado'] === 1;
 		if ($duplicado && $ted === '') {
-			$msg = 'El proveedor dice que el número interno ' . ((int)$idVenta + $this->baseFolioInterno()) . ' ya se envió antes en este terminal (folio ' . $folio
+			$msg = 'El proveedor dice que el número interno ' . $this->numeroInterno($db, (int)$idVenta) . ' ya se envió antes en este terminal (folio ' . $folio
 				. ' es de ese otro documento). No se emitió. Si esta base es una copia de la del local, usa otro terminal de facturación'
 				. ' o define RESTO_DTE_FOLIO_INTERNO_BASE en .env.php.';
 			log_message('error', 'Caja web DTE venta ' . (int)$idVenta . ': duplicado sin TED, no se emite: ' . substr($raw, 0, 500));
@@ -451,7 +451,7 @@ class Mdte extends CI_Model
 				// 16-11-2026: RESTO_DTE_FOLIO_INTERNO_BASE (.env.php) se suma al id de la venta. Sirve cuando otra base usa
 				// el mismo terminal con los mismos números (una copia local de la base del cliente): el proveedor respondía
 				// "duplicado" y no entregaba el timbre. Sin la variable, igual que siempre (el id de la venta).
-				'folioInterno' => (string)($idVenta + $this->baseFolioInterno()),
+				'folioInterno' => (string)$this->numeroInterno($db, (int)$idVenta),   // v1.107.0: o el número nuevo de «Renumerar y reenviar»
 				'marcaUTF8' => '1',
 				'terminal' => $cfg['terminal'],
 			),
@@ -537,6 +537,20 @@ class Mdte extends CI_Model
 		$r = 11 - ($suma % 11);
 		$esperado = $r === 11 ? '0' : ($r === 10 ? 'K' : (string)$r);
 		return strtoupper(trim($dv)) === $esperado;
+	}
+
+	/**
+	 * v1.107.0: número interno (folioInterno) que va al proveedor: el id de la venta, o el que le dio «Renumerar y reenviar»
+	 * (venta.folio_interno_web) cuando ese id ya lo había usado otro sistema en el mismo terminal; más la base del .env.php.
+	 */
+	private function numeroInterno($db, $idVenta)
+	{
+		$n = (int)$idVenta;
+		if ($this->tieneColumna($db, 'venta', 'folio_interno_web')) {
+			$r = $db->query('SELECT COALESCE(folio_interno_web, 0) AS f FROM venta WHERE id_venta = ?', array((int)$idVenta))->row();
+			if ($r && (int)$r->f > 0) $n = (int)$r->f;
+		}
+		return $n + $this->baseFolioInterno();
 	}
 
 	/** Desplazamiento del folioInterno que se manda al proveedor (RESTO_DTE_FOLIO_INTERNO_BASE, 0 si no está). */
