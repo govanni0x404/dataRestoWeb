@@ -26,8 +26,11 @@
             infoEmpty: '0 documentos', infoFiltered: '(de _MAX_)', zeroRecords: 'Sin coincidencias', paginate: { previous: 'Anterior', next: 'Siguiente' } }
     });
 
+    // v1.108.1: format también arriba (la versión del calendario de este sistema lo lee de ahí); sin eso, al elegir un rango
+    // armado ("Mes anterior") escribía MM/DD/YYYY y el servidor respondía "Elige un rango de fechas válido"
     $('#fdFechas').daterangepicker({
         ranges: typeof dateRange !== 'undefined' ? dateRange : undefined,
+        format: 'DD-MM-YYYY',
         locale: { format: 'DD-MM-YYYY', separator: ' - ', applyLabel: 'Aplicar', cancelLabel: 'Cancelar', fromLabel: 'Desde', toLabel: 'Hasta',
             customRangeLabel: 'Rango personalizado', daysOfWeek: ['Do', 'Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá'],
             monthNames: ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'], firstDay: 1 }
@@ -39,11 +42,21 @@
         swal('No se pudo', r.error || 'Error al comunicarse con el servidor', 'error');
     }
 
-    function consultar(mantener) {
+    // El rango se lee del calendario (no del texto), y el texto se reescribe en DD-MM-AAAA
+    function mostrarRango(p) { $('#fdFechas').val(p.startDate.format('DD-MM-YYYY') + ' - ' + p.endDate.format('DD-MM-YYYY')); }
+    $('#fdFechas').on('apply.daterangepicker', function (ev, p) { mostrarRango(p); consultar(false); });
+    function rango() {
+        var p = $('#fdFechas').data('daterangepicker');
+        if (p && p.startDate && p.endDate) return [p.startDate.format('DD-MM-YYYY'), p.endDate.format('DD-MM-YYYY')];
         var f = $('#fdFechas').val().split(' - ');
+        return [f[0], f[1] || f[0]];
+    }
+
+    function consultar(mantener) {
+        var f = rango();
         var $b = $('#fdConsultar').prop('disabled', true);
         return $.ajax({ url: base + 'listarDocumentos', type: 'POST', dataType: 'json',
-            data: { desde: f[0], hasta: f[1] || f[0], id_tdocumento: $('#fdTipo').val() } })
+            data: { desde: f[0], hasta: f[1], id_tdocumento: $('#fdTipo').val() } })
             .done(function (r) {
                 documentos = r.documentos || [];
                 tabla.clear().rows.add(documentos).draw();
