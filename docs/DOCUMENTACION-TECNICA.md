@@ -311,6 +311,8 @@ En las peticiones protegidas, la web devuelve `401` para sesión ausente o venci
 
 ## 9. Reglas de negocio
 
+Cómo funciona el stock (insumos, recetas, bodegas, cuándo se descuenta y el Kardex), explicado paso a paso: [STOCK-COMO-FUNCIONA.md](STOCK-COMO-FUNCIONA.md).
+
 | Regla solicitada | Comportamiento de la versión revisada |
 | --- | --- |
 | Un administrador puede eliminar productos. | La administración de Carta permite desactivar un producto al desmarcar `vigente`. El servidor de Caja rechaza productos inexistentes o no vigentes. El repositorio no expone un endpoint para borrar físicamente un producto de Carta. `ImagenProducto/eliminar` solo quita su imagen. Un rol con permiso de Carta también puede editar productos. |
