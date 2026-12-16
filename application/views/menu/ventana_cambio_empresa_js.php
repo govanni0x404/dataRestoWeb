@@ -75,8 +75,14 @@
         }
         ceBoton();
     };
+    // v1.99.0 (pedido del usuario): el nombre del cliente (razón social) va aparte, bajo la lista de empresas
+    var ceMostrarCliente = function () {
+        var c = $('#ceSelEmpresa option:selected').attr('data-cliente') || '';
+        $('#ceCliente').prop('hidden', !c).find('span').text(c);
+    };
     var ceCargarSucursales = function () {
         var id = $('#ceSelEmpresa').val();
+        ceMostrarCliente();
         ceAviso('', '');
         if (id === ceIdActual) { cePintarSucursales(ceSucsActual, ceSucActual); return; }
         if (ceCache[id]) { cePintarSucursales(ceCache[id].sucursales, ceCache[id].por_defecto); return; }
@@ -106,6 +112,7 @@
         var $e = $('#ceSelEmpresa');
         $e.find('option').not('[value="' + ceIdActual + '"]').remove();
         $e.val(ceIdActual);
+        ceMostrarCliente();
         cePintarSucursales(ceSucsActual, ceSucActual);
         if (!ceSuper) return;
         $e.prop('disabled', true);
@@ -114,11 +121,20 @@
             .done(function (r) {
                 $e.prop('disabled', false);
                 if (!r || !r.ok) { ceAviso('fa-exclamation-triangle', (r && r.mensaje) || 'No se pudo cargar la lista de empresas.', true); return; }
+                // La empresa actual toma el nombre de fantasía y el cliente de la intranet (sesiones de antes no los traen)
+                $.each(r.empresas, function (i, x) {
+                    if (!x.actual) return;
+                    $e.find('option[value="' + ceIdActual + '"]').text((x.titulo || x.nombre) + ' (actual)').attr('data-cliente', x.cliente || '');
+                    $('#modalCambioClienteSucursal .ce-actual b').text(x.titulo || x.nombre);
+                    $('#ceAvatarActual').text(ceIniciales(x.titulo || x.nombre));
+                    $('#modalCambioClienteSucursal .ce-cliente-actual').prop('hidden', !x.cliente).find('span').text(x.cliente || '');
+                });
+                ceMostrarCliente();
                 var otras = $.grep(r.empresas, function (x) { return !x.actual; });
                 if (!otras.length) { ceAviso('fa-building-o', 'No hay otras empresas: este correo no tiene acceso web a DataRestoWeb en otra empresa (se crea en la intranet, con «Permite cambio conexión»).'); return; }
                 $.each(otras, function (i, x) {
                     var t = x.titulo || x.nombre;
-                    $e.append($('<option>').val(x.id_cliente).text(t + (x.detalle ? ' — ' + x.detalle : '')));
+                    $e.append($('<option>').val(x.id_cliente).attr('data-cliente', x.cliente || '').text(t));
                 });
                 ceAviso('', '');
             })

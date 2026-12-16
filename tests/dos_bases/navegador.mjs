@@ -22,6 +22,9 @@ try{
  for(const [id,label,previous] of [[902,'Y','X'],[901,'X','Y']]){
   await js("document.querySelector('#btnCambiarEmpresa').click()");
   await wait("document.querySelector('#modalCambioClienteSucursal').classList.contains('in') && !document.querySelector('#ceSelEmpresa').disabled && document.querySelectorAll('#ceSelSucursal option').length===2");
+  // v1.99.0: la empresa se ve con su nombre de fantasía y el cliente (razón social) va aparte, no junto
+  check('Empresa con nombre de fantasía desde '+previous,await js("document.querySelector('#ceSelEmpresa').selectedOptions[0].textContent.trim()==='EMPRESA FICTICIA (actual)'"));
+  check('Cliente aparte desde '+previous,await js("!document.querySelector('#ceCliente').hidden && document.querySelector('#ceCliente').textContent.includes('Cliente: EMPRESA FICTICIA DOS BASES') && document.querySelector('.ce-actual b').textContent==='EMPRESA FICTICIA'"));
   check('El selector ofrece dos sucursales desde '+previous,await js("document.querySelectorAll('#ceSelSucursal option').length===2"));
   await js(`jQuery('#ceSelSucursal').val('${id}').trigger('change')`);
   check('La opción de '+label+' avisa otra base',await js("document.querySelector('#ceSelSucursal').selectedOptions[0].textContent.includes('(otra base de datos)')"));

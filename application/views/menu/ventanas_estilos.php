@@ -17,7 +17,11 @@
         background: var(--t-fondo-alt, #fbf8f3); border: 1px solid var(--t-borde, #eadfd2); }
     .ce-actual .ce-avatar { background: var(--t-marino, #3a2a22); color: #fff; }
     .ce-actual b { display: block; font-size: 14px; color: var(--t-texto-fuerte, #2a1d17); }
-    .ce-actual small { color: var(--t-texto-suave, #7a6a5e); }
+    .ce-actual small { display: block; color: var(--t-texto-suave, #7a6a5e); }
+    .ce-actual small[hidden] { display: none; }
+    /* v1.99.0: nombre del cliente (razón social) bajo la lista de empresas */
+    .ce-cliente { margin: -8px 0 14px 2px; font-size: 12.5px; color: var(--t-texto-suave, #7a6a5e); }
+    .ce-cliente span { color: var(--t-texto-fuerte, #2a1d17); font-weight: 600; }
     .ce-insignia { margin-left: auto; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700;
         background: var(--t-primario-suave, #fbeee8); color: var(--t-primario, #b4432e); white-space: nowrap; }
     .ce-avatar { flex: 0 0 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; font-size: 13px; font-weight: 700;

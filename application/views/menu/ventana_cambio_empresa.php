@@ -10,6 +10,10 @@
 if ($__ceSuper || $__ceSucursal) : ?>
 <?php
     $__nomActual = trim((string)$this->session->userdata('nombre_cliente'));
+    // v1.99.0 (pedido del usuario): se muestra el nombre de fantasía de la intranet y, aparte, el del cliente
+    $__fanActual = trim((string)$this->session->userdata('nombre_fantasia_cliente'));
+    $__cliActual = $__fanActual !== '' && strcasecmp($__fanActual, $__nomActual) !== 0 ? $__nomActual : '';
+    if ($__fanActual !== '') $__nomActual = $__fanActual;
     $__ceSucs = array();
     if ($__ceSucursal) {
         foreach ($__sucMenu['lista'] as $__idS => $__nomS) {
@@ -68,6 +72,7 @@ if ($__ceSuper || $__ceSucursal) : ?>
                         <span class="ce-avatar" id="ceAvatarActual" aria-hidden="true"></span>
                         <div style="min-width:0">
                             <b><?php echo htmlspecialchars($__nomActual !== '' ? $__nomActual : 'Empresa actual', ENT_QUOTES, 'UTF-8') ?></b>
+                            <small class="ce-cliente-actual"<?php echo $__cliActual === '' ? ' hidden' : '' ?>><i class="fa fa-user-o" aria-hidden="true"></i> Cliente: <span><?php echo htmlspecialchars($__cliActual, ENT_QUOTES, 'UTF-8') ?></span></small>
                             <small><?php echo $__sucMenu ? '<i class="fa fa-map-marker" aria-hidden="true"></i> ' . htmlspecialchars($__sucMenu['nombre_vista'], ENT_QUOTES, 'UTF-8') : 'Empresa actual' ?></small>
                         </div>
                         <span class="ce-insignia"><i class="fa fa-map-marker"></i> Aquí</span>
@@ -77,8 +82,9 @@ if ($__ceSuper || $__ceSucursal) : ?>
                     <?php endif; ?>
                     <label class="ce-etiqueta" for="ceSelEmpresa">Empresa</label>
                     <select class="form-control ce-select" id="ceSelEmpresa"<?php echo $__ceSuper ? '' : ' disabled' ?>>
-                        <option value="<?php echo (int)$this->session->userdata('id_cliente') ?>"><?php echo htmlspecialchars($__nomActual !== '' ? $__nomActual : 'Empresa actual', ENT_QUOTES, 'UTF-8') ?> (actual)</option>
+                        <option value="<?php echo (int)$this->session->userdata('id_cliente') ?>" data-cliente="<?php echo htmlspecialchars($__cliActual, ENT_QUOTES, 'UTF-8') ?>"><?php echo htmlspecialchars($__nomActual !== '' ? $__nomActual : 'Empresa actual', ENT_QUOTES, 'UTF-8') ?> (actual)</option>
                     </select>
+                    <div class="ce-cliente" id="ceCliente" hidden><i class="fa fa-user-o" aria-hidden="true"></i> Cliente: <span></span></div>
                     <label class="ce-etiqueta" for="ceSelSucursal">Sucursal</label>
                     <select class="form-control ce-select" id="ceSelSucursal"></select>
                     <div class="ce-estado-linea" id="ceEstado" hidden></div>

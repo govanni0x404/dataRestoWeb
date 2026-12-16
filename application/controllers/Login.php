@@ -237,6 +237,7 @@ class Login extends CI_Controller
 				'nombre_usuario' => $this->nombreUsuario($datosUsuario, $check_user, $username),
 				'nombre_conexion' => $nombreCon,
 				'nombre_cliente' => $check_user->nombre_cliente,
+				'nombre_fantasia_cliente' => trim((string)($check_user->nombre_fantasia ?? '')),   // v1.99.0: para Cambiar empresa
 				'correo_acceso' => $username,
 				'id_software' => $idSoftware,
 				'autoriza_cambio_conexion' => $check_user->autoriza_cambio_conexion,
@@ -384,6 +385,7 @@ class Login extends CI_Controller
 					'nombre_usuario'      => $this->nombreUsuario($datosUsuario, $check_user, $username),
 					'nombre_conexion'=> $nombreFinal,
 					'nombre_cliente'			=> $check_user->nombre_cliente,
+					'nombre_fantasia_cliente' => trim((string)($check_user->nombre_fantasia ?? '')),   // v1.99.0
 					'correo_acceso' =>$username,
 					'id_software'=>$idSoftware,
 					'autoriza_cambio_conexion'=> $check_user->autoriza_cambio_conexion,
@@ -557,7 +559,9 @@ class Login extends CI_Controller
 			// v1.70.4: título (nombre de fantasía o razón social) y detalle (la razón social, si es otra) para las tarjetas
 			$titulo = $fantasia !== '' ? $fantasia : ($razon !== '' ? $razon : 'Empresa ' . $id);
 			$detalle = $fantasia !== '' && $razon !== '' && strcasecmp($fantasia, $razon) !== 0 ? $razon : '';
-			$empresas[$id] = array('id_cliente' => $id, 'nombre' => $nombre, 'titulo' => $titulo, 'detalle' => $detalle, 'actual' => $id === $actual);
+			// v1.99.0 (pedido del usuario): la lista muestra el nombre de fantasía y, aparte, el nombre del cliente (razón social)
+			$empresas[$id] = array('id_cliente' => $id, 'nombre' => $nombre, 'titulo' => $titulo, 'detalle' => $detalle,
+				'cliente' => $detalle, 'actual' => $id === $actual);
 		}
 		$empresas = array_values($empresas);
 		usort($empresas, function ($a, $b) { return strcasecmp($a['nombre'], $b['nombre']); });
