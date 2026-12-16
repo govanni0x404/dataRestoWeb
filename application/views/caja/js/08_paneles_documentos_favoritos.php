@@ -272,6 +272,20 @@
 			renderCarro();
 		});
 
+		/**
+		 * v1.108.4 (pedido del usuario: "tengo comprobante interno como documento por defecto, pero si hago una venta con boleta
+		 * o factura no vuelve al comprobante"): deja elegido el documento por defecto de Configuraciones, igual que al abrir la
+		 * Caja (04_estado_catalogo): si no está disponible, el primero habilitado. Sin disparar change: no avisa "requiere
+		 * cliente" en una venta vacía. Una mesa o venta guardada que vuelve trae su propio documento (restaurarVentaDirecta).
+		 */
+		function documentoPorDefecto() {
+			if (!catalogo || !catalogo.documentos) return;
+			var disponibles = $.grep(catalogo.documentos, function (d) { return d.habilitado; });
+			var def = catalogo.config ? Number(catalogo.config.id_tdocumento_defecto) : 0;
+			var d = $.grep(disponibles, function (x) { return x.id_tdocumento === def; })[0] || disponibles[0];
+			if (d) $('#cboDocumento').val(d.id_tdocumento);
+		}
+
 		function limpiarVenta() {
 			var eraMesa = !!mesa;
 			totemSoltar();   // 05-12-2026: si vuelve la venta directa guardada, vuelve con su pedido del tótem (restaurarVentaDirecta)
@@ -291,6 +305,7 @@
 			$('#txtRetira').val('');
 			$('#buscarProducto').val('');
 			cerrarResultados();
+			documentoPorDefecto();   // v1.108.4: después de vender con boleta o factura, vuelve al documento por defecto
 			renderCarro();
 			if (eraMesa) {
 				// La mesa se trabajaba en su drawer: se cierra y vuelve la venta directa que había quedado guardada
