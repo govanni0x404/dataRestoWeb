@@ -88,12 +88,9 @@ if ($__ceSuper || $__ceSucursal) : ?>
                     <label class="ce-etiqueta" for="ceSelSucursal">Sucursal</label>
                     <select class="form-control ce-select" id="ceSelSucursal"></select>
                     <div class="ce-estado-linea" id="ceEstado" hidden></div>
-                    <div class="ce-nota"><i class="fa fa-info-circle" aria-hidden="true"></i><span><?php echo $__ceSuper
-                        ? 'Salen las empresas donde este correo tiene acceso web a DataRestoWeb en la intranet. Al cambiar de empresa vuelves al Dashboard. Cada caja trabaja siempre con su propia sucursal (la de Control de cajas).'
-                        : 'Cada caja trabaja siempre con su propia sucursal (la de Control de cajas). Esto solo cambia lo que ves.' ?></span></div>
-                    <?php if (!empty($__ceOtras)) : ?>
-                        <div class="ce-nota"><i class="fa fa-database" aria-hidden="true"></i><span>Una sucursal con «(otra base de datos)» es de esta misma empresa pero trabaja en su propia base: al elegirla vuelves a entrar en esa base (como al cambiar de empresa).</span></div>
-                    <?php endif; ?>
+                    <?php /* v1.100.0 (pedido del usuario): un mensaje para cada caso (una sucursal, varias sucursales en una
+                        base, una base por sucursal); lo arma ceNota() según la empresa elegida */ ?>
+                    <div class="ce-nota" id="ceNota" hidden><i class="fa fa-info-circle" aria-hidden="true"></i><span></span></div>
                 </div>
                 <div class="ce-pie">
                     <button type="button" class="btn btn-default" data-dismiss="modal">Cancelar</button>

@@ -25,6 +25,7 @@ try{
   // v1.99.0: la empresa se ve con su nombre de fantasía y el cliente (razón social) va aparte, no junto
   check('Empresa con nombre de fantasía desde '+previous,await js("document.querySelector('#ceSelEmpresa').selectedOptions[0].textContent.trim()==='EMPRESA FICTICIA (actual)'"));
   check('Cliente aparte desde '+previous,await js("!document.querySelector('#ceCliente').hidden && document.querySelector('#ceCliente').textContent.includes('Cliente: EMPRESA FICTICIA DOS BASES') && document.querySelector('.ce-actual b').textContent==='EMPRESA FICTICIA'"));
+  check('Mensaje de una base de datos por sucursal desde '+previous,await js("!document.querySelector('#ceNota').hidden && document.querySelector('#ceNota').textContent.includes('EMPRESA FICTICIA trabaja con una base de datos por sucursal (2 sucursales)')"));
   check('El selector ofrece dos sucursales desde '+previous,await js("document.querySelectorAll('#ceSelSucursal option').length===2"));
   await js(`jQuery('#ceSelSucursal').val('${id}').trigger('change')`);
   check('La opción de '+label+' avisa otra base',await js("document.querySelector('#ceSelSucursal').selectedOptions[0].textContent.includes('(otra base de datos)')"));

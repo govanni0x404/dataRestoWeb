@@ -52,6 +52,7 @@
     .ce-estado.ce-error > i { color: var(--t-peligro, #c9372c); }
     .ce-nota { display: flex; gap: 8px; margin: 12px 0 10px; font-size: 12px; color: var(--t-texto-tenue, #a89a8c); }
     .ce-nota i { margin-top: 2px; }
+    .ce-nota[hidden] { display: none; }
     .ce-pie { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 20px; border-top: 1px solid var(--t-borde, #eadfd2); background: var(--t-fondo-alt, #fbf8f3); }
     .ce-pie .btn { height: 38px; padding: 0 18px; border-radius: 10px; font-weight: 600; }
     .ce-pie .ce-ir { background: var(--t-primario, #b4432e); border-color: var(--t-primario, #b4432e); color: #fff; }

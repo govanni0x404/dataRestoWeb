@@ -74,6 +74,9 @@ try{
   await js("document.querySelector('#btnCambiarEmpresa').click()");await wait("document.querySelector('#modalCambioClienteSucursal')?.classList.contains('in') && document.querySelectorAll('#ceSelSucursal option').length>=2");
   // v1.97.1: además de las dos sucursales, la ventana ofrece "Todas las sucursales" (valor -1)
   check('Soporte DATAMAULE ve las dos sucursales internas y Todas',await js("[...document.querySelectorAll('#ceSelSucursal option')].filter(o=>Number(o.value)>0).length===2 && !!document.querySelector('#ceSelSucursal option[value=\"-1\"]')"));
+  // v1.100.0: un mensaje para cada caso
+  check('Mensaje de varias sucursales en la misma base',await js("!document.querySelector('#ceNota').hidden && document.querySelector('#ceNota').textContent.includes('tiene 2 sucursales en la misma base de datos') && !document.querySelector('#ceNota').textContent.includes('otra base')"));
+  check('Mensaje de una sola sucursal',await js("(jQuery('#modalCambioClienteSucursal').data('ceNota')([{id:901,nombre:'X'}]), document.querySelector('#ceNota').textContent.includes('tiene una sola sucursal'))"));
   check('Una misma base no se marca como otra base',await js("!document.querySelector('#ceSelSucursal').textContent.includes('otra base de datos')"));
   await js(`jQuery('#ceSelSucursal').val('${sid}').trigger('change')`);
   check('El botón indica cambio interno',await js("document.querySelector('#ceCambiar').textContent.includes('Cambiar sucursal') && !document.querySelector('#ceCambiar').disabled"));

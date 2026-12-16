@@ -52,7 +52,34 @@
                 .html('<i class="fa fa-sign-in"></i> Entrar a la empresa');
         }
     };
+    // v1.100.0 (pedido del usuario: "que sea para cada situación"): mensaje bajo las listas según la empresa elegida
+    //  - una sola sucursal, - varias sucursales en la misma base, - una base de datos por sucursal (mismo RUT)
+    var ceNota = function (lista, sinDatos) {
+        var $n = $('#ceNota'), otra = ceEsActual() === false, nombre = $.trim($('#ceSelEmpresa option:selected').text().replace(/ \(actual\)$/, ''));
+        var conOtraBase = $.grep(lista, function (x) { return !!x.otra_base; }).length, n = lista.length, icono, t;
+        if (sinDatos) { $n.prop('hidden', true); return; }
+        if (conOtraBase) {
+            icono = 'fa-database';
+            t = nombre + ' trabaja con una base de datos por sucursal (' + n + ' sucursales). Cada una tiene sus propias ventas, stock y cajas. '
+                + 'Al elegir una sucursal con «(otra base de datos)» entras a esa base, como al cambiar de empresa.';
+        } else if (n > 1) {
+            icono = 'fa-sitemap';
+            t = nombre + ' tiene ' + n + ' sucursales en la misma base de datos. '
+                + (otra ? 'Eliges con cuál entras; después puedes cambiar de sucursal sin salir. '
+                        : 'Cambiar de sucursal cambia lo que ves en reportes, bodegas y compras. ')
+                + 'Cada caja trabaja siempre con su propia sucursal (la de Control de cajas).';
+        } else {
+            icono = 'fa-map-marker';
+            t = nombre + ' tiene una sola sucursal: ' + (otra ? 'entras directo a ella.' : 'trabajas siempre en ella.');
+        }
+        if (otra) t += ' Al cambiar de empresa vuelves al Dashboard.';
+        $n.find('i').attr('class', 'fa ' + icono);
+        $n.find('span').text(t);
+        $n.prop('hidden', false);
+    };
+    $('#modalCambioClienteSucursal').data('ceNota', ceNota);   // para las pruebas de navegador (caso de una sola sucursal)
     var cePintarSucursales = function (lista, elegida, unica) {
+        ceNota(lista, !!unica);
         var $s = $('#ceSelSucursal').empty();
         if (!lista.length) {
             $s.append($('<option value="">').text(unica || 'Sucursal única')).prop('disabled', true);
@@ -87,6 +114,7 @@
         if (id === ceIdActual) { cePintarSucursales(ceSucsActual, ceSucActual); return; }
         if (ceCache[id]) { cePintarSucursales(ceCache[id].sucursales, ceCache[id].por_defecto); return; }
         $('#ceSelSucursal').empty().append('<option value="">Buscando sucursales…</option>').prop('disabled', true);
+        $('#ceNota').prop('hidden', true);
         var pedido = ++cePidiendo; ceBoton();
         $.ajax({ url: '<?php echo base_url() ?>index.php/Login/sucursalesEmpresa', data: { empresa: id }, dataType: 'json', cache: false })
             .done(function (r) {
