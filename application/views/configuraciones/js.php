@@ -144,6 +144,11 @@
             $estado.attr('class', 'f-estado ' + (pocos ? 'text-warning' : 'text-success'))
                 .html('<i class="fa ' + (pocos ? 'fa-exclamation-triangle' : 'fa-check-circle') + '"></i> '
                     + (r.disponibles === 0 ? 'Sin folios disponibles' : (pocos ? 'Quedan pocos folios' : 'Folios OK')));
+            // v1.108.0: base recién subida desde el POS: el contador de ventas se adelantó para no repetir números internos
+            if (r.ajuste_contador && r.ajuste_contador.mensaje) {
+                if (!$('#avisoAjusteContador').length) $('#tablaFoliosDte').after('<div class="alert alert-info" id="avisoAjusteContador" style="margin-top:10px"></div>');
+                $('#avisoAjusteContador').html('<i class="fa fa-sort-numeric-asc"></i> ' + $('<span>').text(r.ajuste_contador.mensaje).html());
+            }
         }).fail(function (xhr) {
             $fila.find('.f-rango, .f-ultimo, .f-disp, .f-vence').text('—');
             $estado.attr('class', 'f-estado text-danger').text(xhr.status === 401 ? 'Sesión expirada' : 'Error al consultar');

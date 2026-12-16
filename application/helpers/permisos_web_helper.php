@@ -80,6 +80,7 @@ function permisos_web_catalogo()
 			'PropinasPorGarzon' => 'Propinas por garzón',
 			'ResumenAnulaciones' => 'Resumen de anulaciones',
 			'AnulacionVentas' => 'Anulación de ventas',
+			'FacturacionDocumentos' => 'Facturación (folio 0, reenviar y anular documentos)',   // v1.108.0
 			'AuditoriaCaja' => 'Auditoría de caja',
 			'AuditoriaTotem' => 'Auditoría del tótem',   // 05-12-2026
 			'ListadoDeClientes' => 'Listado de clientes',

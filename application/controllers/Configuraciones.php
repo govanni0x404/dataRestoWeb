@@ -93,15 +93,23 @@ class Configuraciones extends CI_Controller {
         // 04-12-2026: con API Key el usuario no se pide (oculto): vacío = el RUT de esta empresa, como al emitir
         $usuarioDte = trim((string)$this->input->post('usuario'));
         if ($tipoAuth !== 'basic' && $usuarioDte === '') $usuarioDte = $this->Mdte->rutEmpresaDte(get_tenant_db($this));
-        echo json_encode($this->Mdte->consultarFolios(
+        $tipoDte = (int)$this->input->post('tipo');
+        $r = $this->Mdte->consultarFolios(
             $proveedor,
             $tipoAuth,
             $usuarioDte,
             (string)$this->input->post('clave'),
             $token,
             trim((string)$this->input->post('terminal')),
-            (int)$this->input->post('tipo')
-        ));
+            $tipoDte
+        );
+        // v1.108.0: base recién subida desde el POS: adelanta el contador de ventas según los folios que el POS usó
+        // después de la copia (solo hasta la primera boleta emitida desde la Caja web)
+        if (!empty($r['ok'])) {
+            $ajuste = $this->Mdte->ajustarContadorVentas(get_tenant_db($this), $tipoDte, $r['rangos'] ?? array());
+            if ($ajuste) $r['ajuste_contador'] = $ajuste;
+        }
+        echo json_encode($r);
     }
 
     public function guardar() {

@@ -3630,6 +3630,145 @@ class Mcaja extends CI_Model
 		return $r;
 	}
 
+	// ====================== v1.108.0: Consultas > Facturación ======================
+
+	/** Tipos de documento tributario (cod_sii > 10) para el filtro de Consultas > Facturación. */
+	public function tiposDocumentoFacturacion()
+	{
+		$db = $this->conexion();
+		return $this->q($db, 'SELECT id_tdocumento, nombre_tdocumento, COALESCE(cod_sii, 0) AS cod_sii FROM tdocumento
+			WHERE COALESCE(cod_sii, 0) > 10 ORDER BY nombre_tdocumento')->result_array();
+	}
+
+	/**
+	 * v1.108.0 (pedido del usuario): documentos tributarios de un rango de fechas, de todas las cajas, con lo que se puede
+	 * hacer con cada uno en Consultas > Facturación (Folio 0, Reenviar, Anular). Solo el listado: sin detalle de productos.
+	 * $idTdocumento 0 = todos los tipos. Hasta 2.000 filas.
+	 */
+	public function documentosFacturacion($desde, $hasta, $idTdocumento)
+	{
+		$db = $this->conexion();
+		$enElec = $this->sqlEn(self::COD_SII_ELECTRONICOS);
+		$docs = $this->q($db, "SELECT v.id_venta, v.id_caja, td.nombre_tdocumento, COALESCE(td.cod_sii, 0) AS cod_sii,
+				COALESCE(v.folio, 0) AS folio, COALESCE(v.folio_dte, 0) AS folio_dte, v.total,
+				to_char(v.fecha_transaccion, 'DD/MM/YYYY HH24:MI') AS fecha,
+				(COALESCE(v.mensaje_pedido, '') LIKE 'ANULADA%') AS anulada,
+				(COALESCE(td.cod_sii, 0) $enElec) AS electronico,
+				(v.nombre_computador = ?) AS web,
+				COALESCE((SELECT c.cerrada IS TRUE FROM caja c WHERE c.id_caja = v.id_caja), true) AS caja_cerrada
+			FROM venta v JOIN tdocumento td ON td.id_tdocumento = v.id_tdocumento
+			WHERE COALESCE(td.cod_sii, 0) > 10 AND v.fecha_transaccion >= ?::date AND v.fecha_transaccion < ?::date + 1
+				AND (? = 0 OR v.id_tdocumento = ?)
+			ORDER BY v.fecha_transaccion DESC, v.id_venta DESC
+			LIMIT 2000", array(self::COMPUTADOR, $desde, $hasta, (int)$idTdocumento, (int)$idTdocumento))->result_array();
+		$b = function ($x) { return $x === 't' || $x === true; };
+		$pend = array();
+		foreach ($docs as &$d) {
+			foreach (array('id_venta', 'id_caja', 'cod_sii', 'folio', 'folio_dte') as $k) $d[$k] = (int)$d[$k];
+			$d['total'] = (int)round((float)$d['total']);
+			foreach (array('anulada', 'electronico', 'web', 'caja_cerrada') as $k) $d[$k] = $b($d[$k]);
+			$pendiente = $d['electronico'] && !$d['anulada'] && $d['folio_dte'] === 0;
+			if ($pendiente) $pend[] = $d['id_venta'];
+			$d['estado'] = $d['anulada'] ? 'Anulado' : ($pendiente ? 'Pendiente de envío' : 'Emitido');
+			// El folio que se ve: el del SII (o el de la venta, en los no electrónicos)
+			$d['folio_ver'] = $d['folio_dte'] > 0 ? $d['folio_dte'] : $d['folio'];
+			// Qué se puede hacer (y por qué no, para el aviso de la pantalla)
+			$d['no_folio0'] = $d['anulada'] ? 'Está anulado' : (!$d['electronico'] ? 'No es un documento electrónico'
+				: (!$d['web'] ? 'Lo emitió el POS: se corrige allá' : ''));
+			$d['no_reenviar'] = $d['no_folio0'] !== '' ? $d['no_folio0'] : ($pendiente ? '' : 'Ya tiene folio del SII: usa Folio 0 primero');
+			$d['no_anular'] = $d['anulada'] ? 'Ya está anulado' : ($d['caja_cerrada'] ? 'Su caja ya está cerrada' : (!$d['web'] ? 'Lo emitió el POS: se anula allá'
+				: ($d['electronico'] && $d['folio_dte'] > 0 ? 'Ya está emitido en el SII: usa Devolver en la Caja (nota de crédito)' : '')));
+		}
+		unset($d);
+		$motivos = $this->ultimoErrorDte($db, $pend);
+		foreach ($docs as &$d) $d['motivo_dte'] = isset($motivos[$d['id_venta']]) ? $motivos[$d['id_venta']] : '';
+		unset($d);
+		return $docs;
+	}
+
+	/**
+	 * v1.108.0 (pedido del usuario: "hay veces que falla por parte del SII, el documento toma folio pero queda pendiente
+	 * de envío, y al reenviarlo da error que el folio ya fue emitido ... poder seleccionar el documento, ponerle folio 0 y
+	 * reenviarlo"): deja el documento sin folio (folio, folio_dte, timbre y track ID en 0) y le da un número interno nuevo
+	 * del contador de ventas (venta.folio_interno_web), para que el proveedor lo reciba como documento nuevo y le entregue
+	 * otro folio al reenviarlo. La venta (productos, pagos, stock, caja) no cambia. El folio anterior queda en el registro
+	 * de envíos (dte_envio_web, origen 'folio0') y en el log. Si ese folio sí quedó en el SII, quedarán dos documentos:
+	 * la pantalla lo advierte antes de confirmar.
+	 */
+	public function folioCeroDte($idVenta, $idUsuario)
+	{
+		$db = $this->conexion();
+		$cv = $this->columnas($db, array('venta', 'dte_envio_web', 'documento_electronico'));
+		if (empty($cv['venta']['folio_interno_web'])) {
+			throw new Exception('Falta actualizar la base (migración 20261222100000_venta_folio_interno_web): entra de nuevo o aplícala en Configuraciones > Migraciones.', 409);
+		}
+		$v = $this->q($db, 'SELECT v.id_venta, COALESCE(v.folio, 0) AS folio, COALESCE(v.folio_dte, 0) AS folio_dte, COALESCE(v.mensaje_pedido, \'\') AS mensaje_pedido,
+				COALESCE(td.cod_sii, 0) AS cod_sii, v.nombre_computador, COALESCE(v.folio_interno_web, 0) AS interno
+			FROM venta v JOIN tdocumento td ON td.id_tdocumento = v.id_tdocumento WHERE v.id_venta = ?', array((int)$idVenta))->row();
+		if (!$v) throw new Exception('Documento no encontrado', 404);
+		if ($v->nombre_computador !== self::COMPUTADOR) throw new Exception('Este documento lo emitió el POS: se corrige allá', 409);
+		if (!in_array((int)$v->cod_sii, self::COD_SII_ELECTRONICOS)) throw new Exception('No es un documento electrónico', 400);
+		if (strpos($v->mensaje_pedido, 'ANULADA') === 0) throw new Exception('El documento está anulado', 409);
+		// Mismo bloqueo que el envío: si se está enviando en este momento, no se toca
+		$lock = $this->q($db, 'SELECT pg_try_advisory_lock(?, ?) AS ok', array(self::LOCK_DTE, (int)$idVenta))->row();
+		if (!$lock || ($lock->ok !== 't' && $lock->ok !== true)) throw new Exception('Este documento se está enviando en este momento, espera unos segundos', 409);
+		try {
+			$seq = $this->q($db, "SELECT pg_get_serial_sequence('public.venta', 'id_venta') AS s")->row();
+			$n = $this->q($db, $seq && $seq->s ? 'SELECT nextval(?::regclass) AS n' : "SELECT nextval('venta_id_venta_seq') AS n",
+				$seq && $seq->s ? array($seq->s) : array())->row();
+			$nuevo = $n ? (int)$n->n : 0;
+			if ($nuevo <= (int)$idVenta) throw new Exception('El contador de ventas está más atrás que este documento: súbelo antes de dejarlo en folio 0.', 409);
+			$antes = max((int)$v->folio_dte, (int)$v->folio);
+			$db->trans_begin();
+			try {
+				$this->q($db, 'UPDATE venta SET folio = 0, folio_dte = 0, trackid_dte = 0, ted_dte = NULL, folio_interno_web = ? WHERE id_venta = ?',
+					array($nuevo, (int)$idVenta));
+				if (isset($cv['documento_electronico']['id_venta'])) {
+					$this->q($db, 'UPDATE documento_electronico SET folio = 0, enviado = false WHERE id_venta = ?', array((int)$idVenta));
+				}
+				if (isset($cv['dte_envio_web']['respuesta'])) {
+					$u = $this->q($db, 'SELECT nombre_usuario FROM usuario WHERE id_usuario = ?', array((int)$idUsuario))->row();
+					// http 200 y respuesta con texto: no es un envío "sin respuesta" (no bloquea Anular)
+					$this->q($db, 'INSERT INTO dte_envio_web (id_venta, origen, ok, folio, http, ms, mensaje, respuesta) VALUES (?, ?, false, ?, 200, 0, ?, ?)',
+						array((int)$idVenta, 'folio0', $antes, mb_substr('Folio ' . $antes . ' puesto en 0 por ' . ($u ? $u->nombre_usuario : 'usuario ' . (int)$idUsuario)
+							. ' (Consultas > Facturación). Número interno nuevo ' . $nuevo . '. Reenvíalo para que tome un folio nuevo.', 0, 500), 'folio0'));
+				}
+				$db->trans_commit();
+			} catch (Throwable $e) {
+				$db->trans_rollback();
+				throw $e;
+			}
+			log_message('error', sprintf('Caja web DTE venta %d: folio %d puesto en 0 por usuario %d; número interno %d -> %d',
+				(int)$idVenta, $antes, (int)$idUsuario, (int)$v->interno ?: (int)$idVenta, $nuevo));
+		} finally {
+			$this->q($db, 'SELECT pg_advisory_unlock(?, ?)', array(self::LOCK_DTE, (int)$idVenta));
+		}
+		return array('ok' => true, 'folio_anterior' => $antes, 'numero_interno' => $nuevo);
+	}
+
+	/** v1.108.0: quién puede autorizar una anulación (igual que la Caja): administradores y si hay clave de administración. */
+	public function autorizadoresAnulacion()
+	{
+		$db = $this->conexion();
+		$admins = array();
+		foreach ($this->q($db, 'SELECT u.id_usuario, u.nombre_usuario FROM usuario u LEFT JOIN rol r ON r.id_rol = u.id_rol
+			WHERE u.vigente IS NOT FALSE AND ' . self::SQL_ES_ADMIN . ' ORDER BY u.nombre_usuario')->result() as $u) {
+			$admins[] = array('id_usuario' => (int)$u->id_usuario, 'nombre' => $u->nombre_usuario);
+		}
+		return array('administradores' => $admins, 'tiene_clave_admin' => $this->claveAdminGeneral($db) !== '');
+	}
+
+	/** v1.108.0: la caja de un documento (para anularlo desde Consultas > Facturación). null si no existe. */
+	public function cajaParaAnular($idVenta)
+	{
+		$db = $this->conexion();
+		$r = $this->q($db, 'SELECT c.id_caja, (c.cerrada IS TRUE) AS cerrada FROM venta v JOIN caja c ON c.id_caja = v.id_caja WHERE v.id_venta = ?',
+			array((int)$idVenta))->row();
+		if (!$r) return null;
+		$r->cerrada = $r->cerrada === 't' || $r->cerrada === true;
+		return $r;
+	}
+
 	/**
 	 * Primera emisión de una venta o NC con el mismo bloqueo que el reenvío: si alguien aprieta "Reenviar" mientras
 	 * Cloud Apps todavía responde, espera y no se emite el documento dos veces.

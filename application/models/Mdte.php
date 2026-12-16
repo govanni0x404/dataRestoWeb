@@ -820,6 +820,69 @@ class Mdte extends CI_Model
 			'proveedor' => $proveedor);
 	}
 
+	/**
+	 * v1.108.0 (pedido del usuario): base recién subida desde el POS (ajuste_contador_venta_web.pendiente, migración
+	 * 20261223100000). Al consultar folios de un tipo, el proveedor dice cuál fue el último folio que entregó; si es mayor
+	 * que el último que trae la base, el POS siguió emitiendo después de la copia, y cada documento usó un número interno
+	 * (el id de su venta) que la web también usaría. El contador de ventas se adelanta a:
+	 *     contador al migrar + (documentos del POS después de la copia, sumando los tipos consultados) x 3 + 1.000
+	 * El x 3 cubre las ventas del POS que no van al SII (tickets, vales) pero también gastan id; los 1.000, el resto.
+	 * Nunca baja el contador. Deja de ajustar con la primera boleta emitida desde la Caja web.
+	 * Devuelve null si no hizo nada, o {antes, ahora, usados, total, cambio, mensaje}.
+	 */
+	public function ajustarContadorVentas($db, $tipoDte, $rangos)
+	{
+		if (!$this->tieneColumna($db, 'ajuste_contador_venta_web', 'pendiente')) return null;
+		$ultimo = 0;
+		foreach ((array)$rangos as $r) $ultimo = max($ultimo, (int)($r['ultimo'] ?? 0));
+		$db->trans_begin();
+		try {
+			$a = $db->query('SELECT contador_al_migrar, (pendiente IS TRUE) AS pendiente, usados FROM ajuste_contador_venta_web WHERE id = 1 FOR UPDATE')->row();
+			if (!$a || ($a->pendiente !== 't' && $a->pendiente !== true)) { $db->trans_rollback(); return null; }
+			// Ya se emitió desde la Caja web: los números que siguen ya están en uso y el ajuste no corre más
+			$emitio = $db->query("SELECT EXISTS (SELECT 1 FROM venta WHERE nombre_computador = 'CAJA WEB' AND COALESCE(folio_dte, 0) > 0) AS e")->row();
+			if ($emitio && ($emitio->e === 't' || $emitio->e === true)) {
+				$db->query("UPDATE ajuste_contador_venta_web SET pendiente = false, detalle = COALESCE(detalle || ' | ', '') || 'Cerrado: la Caja web ya emitió documentos' WHERE id = 1");
+				$db->trans_commit();
+				return null;
+			}
+			$b = $db->query('SELECT GREATEST(COALESCE(max(v.folio), 0), COALESCE(max(v.folio_dte), 0)) AS f FROM venta v
+				JOIN tdocumento td ON td.id_tdocumento = v.id_tdocumento WHERE td.cod_sii = ?', array((int)$tipoDte))->row();
+			$enBase = $b ? (int)$b->f : 0;
+			// Sin documentos de ese tipo en la base no se sabe desde dónde contar: no se suma nada por él
+			$usados = $enBase > 0 ? max(0, min(100000, $ultimo - $enBase)) : 0;
+			$porTipo = json_decode((string)$a->usados, true);
+			if (!is_array($porTipo)) $porTipo = array();
+			$porTipo[(string)(int)$tipoDte] = $usados;
+			$total = array_sum(array_map('intval', $porTipo));
+			$objetivo = (int)$a->contador_al_migrar + $total * 3 + 1000;
+
+			$seq = $db->query("SELECT pg_get_serial_sequence('public.venta', 'id_venta') AS s")->row();
+			$seq = $seq && $seq->s && preg_match('/^[a-z0-9_."]+$/i', $seq->s) ? $seq->s : 'venta_id_venta_seq';
+			$antes = (int)$db->query('SELECT last_value AS n FROM ' . $seq)->row()->n;
+			$max = (int)$db->query('SELECT COALESCE(max(id_venta), 0) AS n FROM venta')->row()->n;
+			$ahora = max($antes, $max, $objetivo);
+			if ($ahora > $antes) $db->query('SELECT setval(?::regclass, ?)', array($seq, $ahora));
+			$detalle = sprintf('Tipo %d: último folio del proveedor %d, en la base %d, usados después de la copia %d. Contador %d -> %d.',
+				(int)$tipoDte, $ultimo, $enBase, $usados, $antes, $ahora);
+			$db->query('UPDATE ajuste_contador_venta_web SET usados = ?, contador_ajustado = ?, ajustado_en = now(), detalle = ? WHERE id = 1',
+				array(json_encode($porTipo), $ahora, $detalle));
+			$db->trans_commit();
+		} catch (Throwable $e) {
+			$db->trans_rollback();
+			log_message('error', 'Ajuste del contador de ventas: ' . $e->getMessage());
+			return null;
+		}
+		log_message('info', 'Ajuste del contador de ventas (base recién subida): ' . $detalle);
+		$cambio = $ahora > $antes;
+		return array('antes' => $antes, 'ahora' => $ahora, 'usados' => $usados, 'total' => $total, 'cambio' => $cambio,
+			'mensaje' => $cambio
+				? 'Base recién subida: el contador de ventas pasó de ' . number_format($antes, 0, ',', '.') . ' a ' . number_format($ahora, 0, ',', '.')
+					. ' para no repetir los números que usó el POS' . ($total > 0 ? ' (emitió ' . number_format($total, 0, ',', '.') . ' documentos después de la copia)' : '')
+					. '. Ya puedes vender.'
+				: 'Base recién subida: el contador de ventas (' . number_format($ahora, 0, ',', '.') . ') ya estaba adelantado. Ya puedes vender.');
+	}
+
 	// ====================== Timbre (TED → PDF417) ======================
 
 	/** Código de barras del TED: PNG (PDF) o data URI del PNG (ticket HTML). null si no hay TED. */

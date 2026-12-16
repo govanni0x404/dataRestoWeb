@@ -56,7 +56,8 @@ class Permisos
 	private static $reportes = array('dashboard', 'cierresdecaja', 'consolidadoventas', 'detalleoperaciones',
 		'documentostributarios', 'insumosporbodega', 'listadodeclientes', 'propinasporgarzon', 'resumenanulaciones',
 		'resumendecompras', 'resumenentradabodega', 'resumensalidabodega', 'resumenventasproductosmes',
-		'ventasmensualestotalizadas', 'ventasporproducto', 'auditoriacaja', 'anulacionventas', 'auditoriatotem');
+		'ventasmensualestotalizadas', 'ventasporproducto', 'auditoriacaja', 'anulacionventas', 'auditoriatotem',
+		'facturaciondocumentos');   // v1.108.0: Consultas > Facturación (sus listados también piden el permiso)
 
 	/** Controladores sin menú propio: se rigen por el módulo de la pantalla que los usa. */
 	private static $modulo = array('imagenproducto' => 'Productos', 'produccion' => 'Insumos', 'recetaproduccion' => 'Insumos', 'insumosproduccion' => 'Insumos',
