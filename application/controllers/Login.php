@@ -631,6 +631,12 @@ class Login extends CI_Controller
 			return;
 		}
 		$this->load->helper('tenant');
+		// v1.103.0: si el servidor no permite respaldos (sin proc_open o sin pg_dump) se salta sin error; el motivo se ve en
+		// Configuraciones > Respaldos
+		if ($this->respaldo_bd->motivoNoDisponible() !== '') {
+			echo json_encode(array('ok' => true, 'hecho' => false, 'no_disponible' => true));
+			return;
+		}
 		$r = $this->respaldo_bd->respaldar(get_tenant_db($this), $srv, $bd);
 		// El detalle solo se anota en el registro; la página no muestra nada (es en segundo plano)
 		echo json_encode(array('ok' => !empty($r['ok']), 'hecho' => !empty($r['ok'])));

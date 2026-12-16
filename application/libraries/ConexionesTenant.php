@@ -203,6 +203,19 @@ class ConexionesTenant
 		log_message('error', '[BASE_SUCURSAL] ' . ($esError ? 'ERROR ' : '') . $evento . ': ' . $json);
 	}
 
+	/**
+	 * v1.103.0 (pedido del usuario): una línea [BASE_SUCURSAL] del registro es de la empresa con este RUT. Al entrar todavía
+	 * no hay sesión, así que esas líneas no llevan la marca empresa=… y el filtro "Solo esta empresa" de Registros no las
+	 * mostraba. Compara el "rut" del JSON con y sin puntos ni guion ("76.884.851-3" = "76884851-3").
+	 */
+	public static function registroEsDeRut($mensaje, $rut)
+	{
+		$limpio = function ($t) { return strtoupper(preg_replace('/[^0-9kK]/', '', (string)$t)); };
+		$rut = $limpio($rut);
+		if ($rut === '' || strpos((string)$mensaje, '[BASE_SUCURSAL]') === false) return false;
+		return preg_match('/"rut":"([^"]*)"/', (string)$mensaje, $m) === 1 && $limpio($m[1]) === $rut;
+	}
+
 	/** v1.98.2: nombre de una sucursal del cliente según la intranet (listasucursales); '' si no viene. */
 	public static function nombreSucursalCliente($resultado, $idSucursal)
 	{

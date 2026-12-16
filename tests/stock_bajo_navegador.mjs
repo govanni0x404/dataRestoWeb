@@ -12,6 +12,7 @@
 import { execSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { abrirNavegador, esperar } from './lib_navegador.mjs';
+import { capturaManual } from './lib_capturas_manual.mjs';
 
 const BASE = (process.argv[2] || '').replace(/\/$/, '');
 if (!BASE || process.argv[3] !== 'COPIA' || !process.env.PRUEBA_PSQL) {
@@ -20,10 +21,12 @@ if (!BASE || process.argv[3] !== 'COPIA' || !process.env.PRUEBA_PSQL) {
 }
 
 // 3 insumos sin stock y 4 bajo el mínimo (mínimo 10). Se puede cargar varias veces sin duplicar.
-const filas = [['AGOTADO', 0], ['AGOTADO', 0], ['AGOTADO', 0], ['BAJO', 1.5], ['BAJO', 4], ['BAJO', 7.25], ['BAJO', 9]];
+// Nombres de ejemplo (sirven también para las capturas del manual); se reconocen por su código de barras PAVISO1..7
+const filas = [['PAN DE COMPLETO DEMO', 0], ['VIENESA DEMO', 0], ['BEBIDA LATA DEMO', 0], ['PALTA DEMO', 1.5], ['TOMATE DEMO', 4], ['MAYONESA DEMO', 7.25], ['QUESO LAMINADO DEMO', 9]];
+const NOMBRES = filas.map((f) => f[0]);
 let sql = '';
-filas.forEach(([tipo, saldo], i) => {
-	const cb = 'PAVISO' + (i + 1), nombre = `INSUMO AVISO ${tipo} ${i + 1}`;
+filas.forEach(([nombre, saldo], i) => {
+	const cb = 'PAVISO' + (i + 1);
 	sql += `
 INSERT INTO insumo (id_insumo, cbarra, nombre_insumo, id_grupo_insumo, umedida_inventario, umedida_receta, id_umedida_inventario,
 		id_umedida_receta, id_impto_iva, id_impto_adicional, costo_neto_ppp, costo_bruto_ppp, merma, esreceta, precio_ucompra, vigente, stock_minimo_web)
@@ -70,7 +73,7 @@ try {
 	const lista = ((await nav.cmd('Runtime.evaluate', { awaitPromise: true, returnByValue: true,
 		expression: `fetch(location.href.replace(/\\/Caja.*$/, '/Caja/stockBajo'), {headers: {'X-Requested-With': 'XMLHttpRequest'}}).then(r => r.json()).then(d => d.insumos)` })).result || {}).value || [];
 	const agotados = lista.filter((x) => x.saldo <= 0).length, bajos = lista.length - agotados;
-	revisar('los insumos ficticios están en la lista', lista.filter((x) => /^INSUMO AVISO/.test(x.nombre)).length === 7, JSON.stringify(lista.map((x) => x.nombre)));
+	revisar('los insumos ficticios están en la lista', NOMBRES.every((n) => lista.some((x) => x.nombre === n)), JSON.stringify(lista.map((x) => x.nombre)));
 	const r = await nav.evaluar(`(() => {
 		const b = document.querySelector('#stockBajo'), f = b.querySelector('.sb-fila'), p = [...b.querySelectorAll('.sb-pill')].map(x => x.textContent);
 		return { alto: f.getBoundingClientRect().height, pills: p, nombres: b.querySelector('.sb-nombres').textContent,
@@ -81,6 +84,8 @@ try {
 	revisar('muestra los primeros nombres y cuántos más', lista.length <= 4 || r.nombres.includes('y ' + (lista.length - 4) + ' más'), r.nombres);
 	revisar('el detalle parte cerrado con el botón "Ver detalle"', r.detalleOculto && r.ver === 'Ver detalle', JSON.stringify(r));
 	await capturar('stock-bajo-cerrado');
+	const js = nav.evaluar, cmd = nav.cmd;
+	await capturaManual(js, cmd, 'StockBajoCerrado.png', '#stockBajo', [['#stockBajo .sb-resumen', 1], ['#stockBajo .sb-ver', 2], ['#stockBajo .sb-cerrar', 3]], 14);
 	await nav.evaluar("document.querySelector('#stockBajo .sb-ver').click()");
 	await esperar(200);
 	const d = await nav.evaluar(`(() => {
@@ -92,10 +97,11 @@ try {
 	revisar('"Ver detalle" abre una tarjeta por insumo', !d.oculto && d.n === lista.length, JSON.stringify(d));
 	const primeroBajo = d.orden.indexOf(false);
 	revisar('los agotados van primero', primeroBajo === -1 || d.orden.slice(primeroBajo).every((x) => !x), JSON.stringify(d.orden));
-	const i4 = d.nombres.indexOf('INSUMO AVISO BAJO 4'), i1 = d.nombres.indexOf('INSUMO AVISO AGOTADO 1');
+	const i4 = d.nombres.indexOf('PALTA DEMO'), i1 = d.nombres.indexOf('PAN DE COMPLETO DEMO');
 	revisar('cada tarjeta dice lo que queda y el mínimo', i4 >= 0 && /^Quedan 1,5 de 10( |$)/.test(d.textos[i4]) && i1 >= 0 && /^Sin stock · mínimo 10( |$)/.test(d.textos[i1]), JSON.stringify([d.textos[i4], d.textos[i1]]));
 	revisar('el botón cambia a "Ocultar"', d.ver === 'Ocultar');
 	await capturar('stock-bajo-abierto');
+	await capturaManual(js, cmd, 'StockBajoAbierto.png', '#stockBajo', [['#stockBajo .sb-item.agotado', 1], ['#stockBajo .sb-item:not(.agotado)', 2], ['#stockBajo .sb-ver', 3]], 14);
 	revisar('se recuerda abierto en este navegador', (await nav.evaluar("localStorage.getItem('restoWeb.stockBajoAbierto')")) === '1');
 	await nav.evaluar("document.querySelector('#stockBajo .sb-ver').click()");
 	revisar('"Ocultar" lo vuelve a cerrar', await nav.evaluar("document.querySelector('#stockBajo .sb-detalle').hidden"));

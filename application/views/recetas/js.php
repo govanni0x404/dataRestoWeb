@@ -208,6 +208,9 @@ function listarRecetas() {
                         v.es_receta === 't' || v.es_receta === true ? 'SI' : 'NO',
                         v.cantidad, v.nombre_umedida, v.costo_receta, v.id_detalle_receta);
                 });
+                // v1.104.0: cada subreceta vinculada, en una sola línea con sus porciones
+                (obj.subrecetas || []).forEach(function (s) { recAgregarSubrecetaEnTabla(s, s.porciones); });
+                if (window.recCalcularResumen) window.recCalcularResumen();
                 $('#btnGrabarInsumo').prop('disabled', false);
             }).fail(function () {
                 showAppAlert('error', 'No se pudieron cargar los insumos. Cierra y vuelve a abrir la receta.');

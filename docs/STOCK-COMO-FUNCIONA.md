@@ -44,6 +44,11 @@ La fórmula, por unidad vendida, es:
 - los **agregados** que tienen receta (por ejemplo, «agregado de palta»);
 - las partes de un **menú o combo**, cada una con su propia receta.
 
+**Subrecetas (v1.104.0).** Una subreceta (por ejemplo, una salsa) se puede usar de dos formas:
+
+- **Copiada** (como siempre): la receta copia sus insumos y queda independiente.
+- **Que se actualiza sola** (casilla «Actualizar las recetas que la usan»): la receta la muestra como una sola línea en porciones, pero por detrás guarda sus insumos con la cantidad de esas porciones (cantidad de la subreceta × porciones ÷ lo que rinde). La venta descuenta esos insumos igual que cualquier otro. Al guardar un cambio en la subreceta, esas cantidades se recalculan en todas las recetas que la usan. Las comandas ya enviadas no cambian: al anularlas se devuelve lo que realmente se descontó.
+
 ## 3. Cuándo se descuenta
 
 | Situación | Cuándo sale el stock |

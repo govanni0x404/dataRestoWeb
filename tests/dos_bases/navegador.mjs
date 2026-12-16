@@ -1,5 +1,6 @@
 import {spawn} from 'node:child_process';
 import {mkdtempSync,writeFileSync} from 'node:fs';
+import {capturaManual} from '../lib_capturas_manual.mjs';
 const root=process.env.DOS_BASES_RAIZ,base=`http://127.0.0.1:${process.env.DOS_BASES_WEB_PORT}/index.php`,debug=Number(process.env.DOS_BASES_CHROME_PORT);
 if(!root || !debug || !process.env.NAVEGADOR)throw Error('Usa ejecutar.py para crear el entorno aislado');
 const browser=spawn(process.env.NAVEGADOR,['--headless','--no-sandbox','--disable-gpu','--remote-debugging-port='+debug,'--user-data-dir='+mkdtempSync(root+'/chrome-'),'about:blank'],{stdio:'ignore'});
@@ -40,6 +41,9 @@ try{
   if(previous==='X'){const s=await cmd('Page.captureScreenshot',{format:'png'});writeFileSync(root+'/ventana-empresas.png',Buffer.from(s.data,'base64'));}
   check('El selector ofrece dos sucursales desde '+previous,await js("document.querySelectorAll('#ceSelSucursal option').length===2"));
   await js(`jQuery('#ceSelSucursal').val('${id}').trigger('change')`);
+  // v1.103.0: captura del manual (solo con MANUAL_CAPTURAS): DATAMAULE, empresas con buscador y sucursal de otra base
+  if(previous==='X')await capturaManual(js,cmd,'CambiarEmpresaVentana.png','#modalCambioClienteSucursal .modal-content',
+   [['#ceBuscarEmpresa',1],['#ceListaEmpresas',2],['.ce-elegida',3],['#ceSelSucursal',4],['#ceNota',5],['#ceCambiar',6]],24);
   check('La opción de '+label+' avisa otra base',await js("document.querySelector('#ceSelSucursal').selectedOptions[0].textContent.includes('(otra base de datos)')"));
   check('El botón permite entrar a '+label,await js("!document.querySelector('#ceCambiar').disabled && document.querySelector('#ceCambiar').textContent.includes('Entrar a la sucursal')"));
   const shot=await cmd('Page.captureScreenshot',{format:'png'});writeFileSync(root+'/selector-desde-'+previous+'.png',Buffer.from(shot.data,'base64'));

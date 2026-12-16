@@ -120,7 +120,8 @@ class Mrecetas extends CI_Model
 		}
 
 		$this->load->helper('tenant'); $this->db = get_tenant_db($this);
-		$directos = !$editor && $this->db->field_exists('id_subreceta_web', 'detalle_receta') ? ' AND dr.id_subreceta_web IS NULL' : '';
+		// v1.104.0: las líneas que vienen de una subreceta vinculada no se muestran sueltas; el editor recibe la subreceta (una línea)
+		$directos = $this->db->field_exists('id_subreceta_web', 'detalle_receta') ? ' AND dr.id_subreceta_web IS NULL' : '';
 		$joinUnidad = $editor ? 'LEFT JOIN' : 'JOIN';
 		$q = "SELECT dr.*, i.*, um.*, r.preparacion, " . self::SQL_COSTO_RECETA . " AS costo_receta
 		from detalle_receta dr
@@ -132,7 +133,8 @@ class Mrecetas extends CI_Model
 		if (!$editor) return $insumos;
 		$preparacion = $insumos ? $insumos[0]->preparacion
 			: $this->db->query('SELECT preparacion FROM receta WHERE id_receta = ?', array((int)$id))->row()->preparacion ?? '';
-		return array('insumos' => $insumos, 'preparacion' => $preparacion);
+		$this->load->model('Msubrecetas');
+		return array('insumos' => $insumos, 'preparacion' => $preparacion, 'subrecetas' => $this->Msubrecetas->deReceta($this->db, (int)$id));
 	}
 
 	/**
@@ -165,6 +167,7 @@ class Mrecetas extends CI_Model
 				$idReceta = (int)$ok($db->query("SELECT CURRVAL('receta_id_receta_seq'::regclass) AS id"))->row()->id;
 			}
 			if ($reemplazar) {
+				$this->Msubrecetas->alinearSecuenciaDetalle($db);   // v1.104.0: el POS crea líneas con número propio
 				$directos = $conSubrecetas ? ' AND id_subreceta_web IS NULL' : '';
 				$ok($db->query('UPDATE detalle_receta SET vigente = false WHERE id_receta = ?' . $directos, array($idReceta)));
 				foreach ($lineas as $l) {
@@ -198,6 +201,15 @@ class Mrecetas extends CI_Model
 			log_message('error', 'Recetas: ' . $e->getMessage());
 			throw new Exception(strpos($e->getMessage(), 'Error de base de datos') === 0 ? 'No se pudo guardar la receta. Intenta de nuevo.' : $e->getMessage());
 		}
+	}
+
+	/** v1.104.0: lo usa Msubrecetas al actualizar las recetas de una subreceta vinculada (dentro de su transacción). */
+	public function recalcularCostos($db, $idReceta)
+	{
+		$this->recalcularCostosReceta($db, (int)$idReceta, function ($r) use ($db) {
+			if ($r === false) { $e = $db->error(); throw new RuntimeException('No se pudo actualizar el costo de una receta: ' . ($e['message'] ?? '')); }
+			return $r;
+		});
 	}
 
 	/** v1.34.0: costo de insumos, costo de la porción, margen y porcentajes de la receta (fórmulas del POS). */

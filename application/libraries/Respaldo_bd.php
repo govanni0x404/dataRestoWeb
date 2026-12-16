@@ -76,20 +76,37 @@ class Respaldo_bd
 		return $this->raiz() . '/' . $limpio($servidor) . '_' . $limpio($base);
 	}
 
+	/**
+	 * v1.103.0 (error en el servidor: "Call to undefined function shell_exec()"): algunos hostings desactivan shell_exec y
+	 * proc_open (disable_functions). Desde PHP 8 llamar a una función desactivada corta todo con un error, aunque lleve @.
+	 * Devuelve '' si se pueden hacer respaldos, o el motivo (texto para la pantalla) si no.
+	 */
+	public function motivoNoDisponible()
+	{
+		if (!function_exists('proc_open')) {
+			return 'Este servidor no permite ejecutar pg_dump (el hosting tiene desactivada la función proc_open de PHP): no se pueden hacer respaldos desde el sistema. Pide al hosting que la habilite o usa los respaldos del propio hosting.';
+		}
+		if ($this->pgDump() === '') {
+			return 'Este servidor no tiene pg_dump: no se pueden hacer respaldos. Pide que instalen el paquete postgresql-client (o indica RESTO_PG_DUMP en el .env.php).';
+		}
+		return '';
+	}
+
 	/** Ruta de pg_dump, o '' si no está en este servidor. */
 	public function pgDump()
 	{
 		$propio = trim((string)getenv('RESTO_PG_DUMP'));
-		if ($propio !== '' && is_file($propio)) return $propio;
+		if ($propio !== '' && @is_file($propio)) return $propio;
 		$win = stripos(PHP_OS, 'WIN') === 0;
-		$en = trim((string)@shell_exec($win ? 'where pg_dump 2>NUL' : 'command -v pg_dump 2>/dev/null'));
+		// v1.103.0: shell_exec puede estar desactivada en el hosting; entonces se buscan las rutas conocidas
+		$en = function_exists('shell_exec') ? trim((string)@shell_exec($win ? 'where pg_dump 2>NUL' : 'command -v pg_dump 2>/dev/null')) : '';
 		if ($en !== '') return strtok($en, "\r\n");
 		if ($win) {
 			$todas = array_merge((array)glob('C:/Program Files/PostgreSQL/*/bin/pg_dump.exe'), (array)glob('C:/xampp/pgsql/bin/pg_dump.exe'));
 			natsort($todas);
 			if ($todas) return end($todas);
 		}
-		foreach (array('/usr/bin/pg_dump', '/usr/local/bin/pg_dump', '/usr/pgsql-10/bin/pg_dump') as $f) if (is_file($f)) return $f;
+		foreach (array('/usr/bin/pg_dump', '/usr/local/bin/pg_dump', '/usr/pgsql-10/bin/pg_dump') as $f) if (@is_file($f)) return $f;
 		return '';
 	}
 
@@ -99,8 +116,10 @@ class Respaldo_bd
 	 */
 	public function respaldar($db, $servidor, $base)
 	{
+		// v1.103.0: sin proc_open o sin pg_dump no se intenta (antes el error cortaba la petición del respaldo diario)
+		$motivo = $this->motivoNoDisponible();
+		if ($motivo !== '') return array('ok' => false, 'no_disponible' => true, 'error' => $motivo);
 		$pgDump = $this->pgDump();
-		if ($pgDump === '') return array('ok' => false, 'error' => 'Este servidor no tiene pg_dump (instala el paquete postgresql-client o indica RESTO_PG_DUMP en el .env.php)');
 		$dir = $this->carpeta($servidor, $base);
 		if (!is_dir($dir) && !@mkdir($dir, 0770, true)) return array('ok' => false, 'error' => 'No se pudo crear la carpeta ' . $dir);
 

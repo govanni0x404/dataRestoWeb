@@ -532,15 +532,18 @@ class Configuraciones extends CI_Controller {
         $buscar = mb_substr(trim((string)$this->input->get('buscar')), 0, 100);
         $soloEsta = (string)$this->input->get('empresa') === 'esta';
         $marca = 'empresa=' . (string)$this->session->userdata('nombre_conexion') . ' ';
+        // v1.103.0: los registros de sucursales al entrar (ingreso_bases) no llevan esa marca: se reconocen por el RUT
+        $rutSesion = (string)$this->session->userdata('rut_cliente');
+        if (!class_exists('ConexionesTenant', false)) require_once APPPATH . 'libraries/ConexionesTenant.php';
         $lineas = array();
         $total = 0;
         $archivo = $carpeta . 'log-' . $fecha . '.php';
         $actual = null;
-        $cerrar = function () use (&$actual, &$lineas, &$total, $nivel, $buscar, $soloEsta, $marca) {
+        $cerrar = function () use (&$actual, &$lineas, &$total, $nivel, $buscar, $soloEsta, $marca, $rutSesion) {
             if ($actual === null) return;
             $ok = ($nivel === '' || $actual['nivel'] === $nivel)
                 && ($buscar === '' || mb_stripos($actual['mensaje'], $buscar) !== false)
-                && (!$soloEsta || strpos($actual['mensaje'], $marca) !== false);
+                && (!$soloEsta || strpos($actual['mensaje'], $marca) !== false || ConexionesTenant::registroEsDeRut($actual['mensaje'], $rutSesion));
             if ($ok) {
                 $total++;
                 $lineas[] = $actual;
@@ -596,7 +599,8 @@ class Configuraciones extends CI_Controller {
         $this->responderJson(function () {
             list($srv, $bd) = $this->soloAdmin();
             $lista = $this->respaldo_bd->lista($srv, $bd);
-            return array('respaldos' => $lista, 'pg_dump' => $this->respaldo_bd->pgDump() !== '',
+            $motivo = $this->respaldo_bd->motivoNoDisponible();   // v1.103.0: sin proc_open o sin pg_dump
+            return array('respaldos' => $lista, 'pg_dump' => $motivo === '', 'motivo' => $motivo,
                 'total' => array_sum(array_map(function ($r) { return $r['bytes']; }, $lista)));
         });
     }
@@ -608,7 +612,7 @@ class Configuraciones extends CI_Controller {
             // La sesión se suelta mientras corre pg_dump: las otras pestañas (la Caja) no esperan
             if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
             $r = $this->respaldo_bd->respaldar($db, $srv, $bd);
-            if (empty($r['ok'])) throw new Exception('No se pudo hacer el respaldo: ' . $r['error'], !empty($r['ocupado']) ? 409 : 500);
+            if (empty($r['ok'])) throw new Exception('No se pudo hacer el respaldo: ' . $r['error'], !empty($r['ocupado']) || !empty($r['no_disponible']) ? 409 : 500);
             return $r + array('respaldos' => $this->respaldo_bd->lista($srv, $bd));
         }, true);
     }

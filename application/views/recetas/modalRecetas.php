@@ -218,7 +218,7 @@
 			}
 		});
 
-		var datos = { prod: miJson, detalleReceta: detalleReceta, reemplazar_insumos: '1', subrecetas: '[]' };
+		var datos = { prod: miJson, detalleReceta: detalleReceta, reemplazar_insumos: '1', subrecetas: window.recSubrecetasEnvio ? recSubrecetasEnvio() : '[]' };   // v1.104.0: subrecetas vinculadas (una línea cada una)
 
 		// Enviar datos al servidor
 		$('#btnGrabarInsumo').prop('disabled', true);

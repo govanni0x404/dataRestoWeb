@@ -1,5 +1,6 @@
 import {spawn} from 'node:child_process';
 import {mkdtempSync,writeFileSync} from 'node:fs';
+import {capturaManual} from '../lib_capturas_manual.mjs';
 const root=process.env.MULTI_RAIZ,base=`http://127.0.0.1:${process.env.MULTI_WEB_PORT}/index.php`,debug=Number(process.env.MULTI_CHROME_PORT);
 if(!root || !debug || !process.env.NAVEGADOR)throw Error('Usa ejecutar.py para crear el entorno aislado');
 const browser=spawn(process.env.NAVEGADOR,['--headless','--no-sandbox','--disable-gpu','--remote-debugging-port='+debug,'--user-data-dir='+mkdtempSync(root+'/chrome-'),'about:blank'],{stdio:'ignore'});
@@ -51,6 +52,8 @@ try{
  const gerencia=await api('/SucursalTrabajo/actual');check('Gerencia local puede elegir sucursal y Todas',gerencia.id_sucursal===901&&gerencia.puede_elegir&&gerencia.puede_ver_todas);
  await js("document.querySelector('#btnCambiarEmpresa').click()");await wait("document.querySelector('#modalCambioClienteSucursal')?.classList.contains('in') && document.querySelectorAll('#ceSelSucursal option').length>=2");
  await js("jQuery('#ceSelSucursal').val('902').trigger('change')");
+ // v1.103.0: captura del manual (solo con MANUAL_CAPTURAS): la ventana de gerencia
+ await capturaManual(js,cmd,'CambiarSucursalVentana.png','#modalCambioClienteSucursal .modal-content',[['#ceSelSucursal',1],['#ceNota',2],['#ceCambiar',3]],24);
  check('Gerencia elige Y en la ventana: el botón dice Cambiar sucursal',await js("document.querySelector('#ceCambiar').textContent.includes('Cambiar sucursal') && !document.querySelector('#ceCambiar').disabled"));
  await js("document.querySelector('#ceCambiar').click()");
  await wait("document.readyState==='complete' && document.querySelector('#formCambioEmpresa')?.dataset.sucursalActual==='902'");await delay(300);

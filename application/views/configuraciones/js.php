@@ -699,7 +699,7 @@
         }
         function pintar(r) {
             var $t = $('#cuerpoRespaldos').empty();
-            $('#respaldoAviso').toggle(!r.pg_dump).text(r.pg_dump ? '' : 'Este servidor no tiene pg_dump: no se pueden hacer respaldos. Pide que instalen el paquete postgresql-client.');
+            $('#respaldoAviso').toggle(!r.pg_dump).text(r.pg_dump ? '' : (r.motivo || 'Este servidor no tiene pg_dump: no se pueden hacer respaldos. Pide que instalen el paquete postgresql-client.'));
             $('#btnRespaldarAhora').prop('disabled', !r.pg_dump);
             if (!r.respaldos.length) {
                 $t.append('<tr><td colspan="3" class="emp-vacio">Todavía no hay respaldos.</td></tr>');

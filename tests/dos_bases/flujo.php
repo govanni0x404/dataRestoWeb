@@ -356,6 +356,12 @@ try {
 }
 ingreso('prueba@localhost');   // borra la cookie del equipo y vuelve como gerencia
 actual('X');
+// v1.103.0: Registros con "Solo esta empresa" muestra el registro de sucursales al entrar (va sin la marca empresa=…)
+list($c,$b)=pedir(BASE.'/Configuraciones/registros?empresa=esta&buscar=ingreso_bases');
+$lin=json($b)['lineas']??[];
+revisar('Registros: «Solo esta empresa» muestra la línea ingreso_bases',$c===200&&count($lin)>=1&&str_contains($lin[0]['mensaje'],'"rut":"76'),"$c ".substr($b,0,300));
+list($c,$b)=pedir(BASE.'/Configuraciones/registros?empresa=esta&buscar=66.666.666');
+revisar('Registros: no trae líneas de otro RUT',$c===200&&count(json($b)['lineas']??[1])===0,substr($b,0,200));
 $errorRegistrado = false;
 foreach (glob($entorno . '/web/application/logs/base_sucursal_*.log') as $archivo)  {
     foreach (file($archivo, FILE_IGNORE_NEW_LINES) as $linea)  {

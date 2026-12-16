@@ -155,5 +155,13 @@ revisar('sin nombre de la intranet: "Sucursal 193"', $l[0]['nombre'] === 'Sucurs
 $r = $cliente($A, array($cs(901, $A), $cs(902, $B)));
 revisar('nombre de la sucursal según la intranet', ConexionesTenant::nombreSucursalCliente($r, 902) === 'SUCURSAL Y' && ConexionesTenant::nombreSucursalCliente($r, 5) === '');
 
+echo "v1.103.0: Registros, filtro Solo esta empresa por RUT\n";
+$lin = '[BASE_SUCURSAL] ingreso_bases: {"fecha":"2026-12-15 16:35:57","evento":"ingreso_bases","resultado":"ok","rut":"76.884.851-3","correo":"x@y"}';
+revisar('la línea de ingreso es de la empresa (RUT con puntos = sin puntos)', ConexionesTenant::registroEsDeRut($lin, '76884851-3'));
+revisar('no es de otra empresa', !ConexionesTenant::registroEsDeRut($lin, '66666666-6'));
+revisar('sin RUT en la sesión no se mezcla', !ConexionesTenant::registroEsDeRut($lin, ''));
+revisar('una línea que no es de sucursales no se toma por su RUT', !ConexionesTenant::registroEsDeRut('ERROR algo "rut":"76884851-3"', '76884851-3'));
+revisar('dígito verificador K da lo mismo en mayúscula o minúscula', ConexionesTenant::registroEsDeRut('[BASE_SUCURSAL] x: {"rut":"12.345.678-k"}', '12345678-K'));
+
 echo $fallas ? "FALLARON $fallas de $total pruebas de conexión por sucursal\n" : "OK: $total pruebas de conexión por sucursal sin fallas\n";
 exit($fallas ? 1 : 0);

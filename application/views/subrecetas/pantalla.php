@@ -51,6 +51,8 @@ if (!empty($subreceta)) {
 		'nombre' => (string)($subreceta['nombre'] ?? ''),
 		'rendimiento' => $numeroVisible($subreceta['rendimiento'] ?? 1),
 		'preparacion' => (string)($subreceta['preparacion'] ?? ''),
+		'vinculada' => !empty($subreceta['vinculada']),
+		'recetas' => (int)($subreceta['recetas'] ?? 0),
 		'insumos' => array_map(function ($f) use ($numeroVisible) {
 			return array('id_insumo' => (int)$f['id_insumo'], 'cantidad' => $numeroVisible($f['cantidad']));
 		}, $subreceta['insumos'] ?? array()),
@@ -90,6 +92,17 @@ if (!empty($subreceta)) {
 	.sub-resumen-costo span { display: block; font-size: 12px; color: var(--t-texto-suave); text-transform: uppercase; letter-spacing: .3px; }
 	.sub-resumen-costo strong { font-size: 18px; }
 	.sub-resumen-nota { font-size: 12px; color: var(--t-texto-tenue); margin: 0 0 6px; }
+	/* v1.104.0: casilla «Actualizar las recetas que la usan» */
+	.sub-vinculada { margin: 4px 0 14px; padding: 12px 14px; border: 1px solid var(--t-borde, #e5e7eb); border-radius: 10px; background: var(--t-fondo-alt, #f9fafb); }
+	.sub-vinculada label.sub-vinculada-check { display: flex; align-items: flex-start; gap: 10px; margin: 0; cursor: pointer;
+		font-size: 14px; color: var(--t-texto-fuerte, #111827); text-transform: none; letter-spacing: 0; font-weight: 700; }
+	.sub-vinculada input[type=checkbox] { inline-size: 18px; block-size: 18px; margin: 1px 0 0; flex: 0 0 auto; }
+	.sub-vinculada p { margin: 6px 0 0 28px; font-size: 12.5px; color: var(--t-texto-suave); }
+	.sub-vinculada .sub-vinculada-aviso { color: var(--t-oscuro-aviso, #9a3412); background: var(--t-aviso-fondo, #fff7ed);
+		border: 1px solid var(--t-aviso-borde, #fed7aa); border-radius: 8px; padding: 8px 10px; }
+	.sub-vinculada .sub-vinculada-aviso[hidden] { display: none; }
+	.sub-badge-vinculada { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
+		background: var(--t-primario-suave, #e8f5ec); color: var(--t-enlace, var(--t-primario, #15803d)); white-space: nowrap; }
 	@media (max-width: 767px) {
 		.subreceta-insumo { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; margin: 0 0 12px; }
 		.subreceta-insumo > .form-group { width: auto; min-inline-size: 0; margin: 0; padding: 0; }
@@ -142,6 +155,7 @@ if (!empty($subreceta)) {
 										<th>COSTO TOTAL</th>
 										<th>COSTO POR PORCIÓN</th>
 										<th>USADA EN RECETAS</th>
+										<th>SE ACTUALIZA SOLA</th>
 									</tr>
 								</thead>
 							</table>
@@ -180,6 +194,15 @@ if (!empty($subreceta)) {
 						<div class="col-sm-12">
 							<p class="help-block" id="ayuda-rendimiento-subreceta" style="margin-top:0">Por ejemplo, si 800 g de salsa rinden 10 porciones, al agregar 1 porción a una pizza se usarán 80 g.</p>
 						</div>
+					</div>
+					<!-- v1.104.0: subreceta vinculada (una línea en la receta que se actualiza sola) o copiada (como antes) -->
+					<div class="sub-vinculada">
+						<label class="sub-vinculada-check" for="sub-vinculada">
+							<input type="checkbox" id="sub-vinculada" name="vinculada" value="1" aria-describedby="ayuda-vinculada">
+							Actualizar las recetas que la usan
+						</label>
+						<p id="ayuda-vinculada">Marcada: en la receta entra como <b>una sola línea</b> (en porciones) y, al guardar un cambio aquí, las recetas que la usan se actualizan solas. Sin marcar: en la receta se copian sus insumos, como siempre, y la receta no cambia después.</p>
+						<p class="sub-vinculada-aviso" id="sub-vinculada-aviso" role="status" hidden></p>
 					</div>
 					<fieldset>
 						<legend>Insumos</legend>
@@ -222,6 +245,18 @@ if (!empty($subreceta)) {
 		var titulo = document.getElementById('titulo-form-subreceta');
 		var guardar = document.getElementById('sub-guardar');
 		var secuencia = 0, consulta = null, enviando = false;
+		// v1.104.0: casilla «Actualizar las recetas que la usan» y cuántas recetas la usan como línea
+		var casillaVinculada = document.getElementById('sub-vinculada');
+		var avisoVinculada = document.getElementById('sub-vinculada-aviso');
+		var recetasVinculadas = 0, eraVinculada = false;
+		function pintarAvisoVinculada() {
+			var soltar = eraVinculada && !casillaVinculada.checked && recetasVinculadas > 0;
+			avisoVinculada.hidden = !soltar;
+			avisoVinculada.textContent = !soltar ? '' : 'Esta subreceta se usa en ' + (recetasVinculadas === 1 ? '1 receta' : recetasVinculadas + ' recetas')
+				+ '. Al guardar sin esta casilla, ' + (recetasVinculadas === 1 ? 'esa receta se queda' : 'esas recetas se quedan')
+				+ ' con los insumos que tienen ahora (como líneas normales) y ya no se actualizan solas.';
+		}
+		casillaVinculada.addEventListener('change', pintarAvisoVinculada);
 
 		// ---------------- listado ----------------
 		var tabla = $('#tablaSubrecetas').DataTable({
@@ -233,7 +268,8 @@ if (!empty($subreceta)) {
 				{ data: 'insumos' },
 				{ data: 'costo_total', render: function (d, type, row) { return type === 'sort' || type === 'type' ? row.costo_total_num : escHtml(d); } },
 				{ data: 'costo_porcion', render: function (d, type, row) { return type === 'sort' || type === 'type' ? row.costo_num : escHtml(d); } },
-				{ data: 'recetas' }
+				{ data: 'recetas' },
+				{ data: 'vinculada', render: function (d, type) { return type === 'display' ? (d ? '<span class="sub-badge-vinculada"><i class="fa fa-link"></i> Sí</span>' : 'No') : (d ? 1 : 0); } }
 			],
 			order: [[1, 'asc']],
 			pageLength: 10,
@@ -349,6 +385,10 @@ if (!empty($subreceta)) {
 			form.elements.nombre.value = datos ? datos.nombre : '';
 			form.elements.rendimiento.value = datos ? Number(datos.rendimiento) : 1;
 			form.elements.preparacion.value = datos ? datos.preparacion || '' : '';
+			eraVinculada = !!(datos && datos.vinculada);
+			recetasVinculadas = datos ? Number(datos.recetas) || 0 : 0;
+			casillaVinculada.checked = eraVinculada;
+			pintarAvisoVinculada();
 			titulo.textContent = id ? 'EDITAR SUBRECETA' : 'NUEVA SUBRECETA';
 			filas.querySelectorAll('select').forEach(destruirSelector);
 			filas.replaceChildren();
@@ -430,6 +470,7 @@ if (!empty($subreceta)) {
 			evento.preventDefault();
 			if (enviando) return;
 			if (!form.reportValidity()) return;
+			if (!avisoVinculada.hidden && !window.confirm(avisoVinculada.textContent + '\n\n¿Guardar de todas formas?')) return;
 			enviando = true;
 			guardar.disabled = true;
 			mostrarError('');

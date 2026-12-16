@@ -41,6 +41,7 @@ class Subrecetas extends CI_Controller
 				'costo_total' => '$' . number_format((float)$s['costo_total'], 2, ',', '.'),
 				'costo_total_num' => round((float)$s['costo_total'], 6),
 				'recetas' => (int)$s['recetas'],
+				'vinculada' => !empty($s['vinculada']),   // v1.104.0
 			);
 		}
 		return $this->output->set_content_type('application/json')->set_output(json_encode(array(
@@ -67,6 +68,8 @@ class Subrecetas extends CI_Controller
 			'nombre' => trim((string)$this->input->post('nombre')),
 			'rendimiento' => (string)$this->input->post('rendimiento'),
 			'preparacion' => (string)$this->input->post('preparacion'),
+			// v1.104.0: casilla «Actualizar las recetas que la usan»
+			'vinculada' => $this->input->post('vinculada') === '1',
 			'insumos' => array(),
 		);
 		$ids = $this->input->post('id_insumo');
@@ -88,10 +91,15 @@ class Subrecetas extends CI_Controller
 			}
 			if (!$insumos) throw new RuntimeException('Agrega al menos un insumo a la subreceta.');
 
-			$idGuardado = $this->Msubrecetas->grabar($db, $id, $datos, $insumos);
+			$r = $this->Msubrecetas->grabar($db, $id, $datos, $insumos);
+			$mensaje = self::mensajeGuardado($r['actualizadas'], $r['desvinculadas']);
+			if ($r['actualizadas'] || $r['desvinculadas']) {
+				log_message('info', 'Subrecetas: subreceta ' . $r['id'] . ' guardada; recetas actualizadas=' . $r['actualizadas'] . ' desvinculadas=' . $r['desvinculadas']);
+			}
 			// 05-12-2026: la ventana (modal) guarda por AJAX y recibe JSON; sin JavaScript, como antes (vuelve a la pantalla)
-			if ($ajax) return $this->json(200, array('ok' => true, 'id_subreceta' => (int)$idGuardado, 'mensaje' => 'Subreceta guardada.'));
-			$this->session->set_flashdata('subreceta_guardada', 'Subreceta guardada.');
+			if ($ajax) return $this->json(200, array('ok' => true, 'id_subreceta' => $r['id'], 'mensaje' => $mensaje,
+				'actualizadas' => $r['actualizadas'], 'desvinculadas' => $r['desvinculadas']));
+			$this->session->set_flashdata('subreceta_guardada', $mensaje);
 			redirect(site_url('Subrecetas'), 'location', 303);
 		} catch (RuntimeException $e) {
 			if ($ajax) return $this->json(422, array('error' => $e->getMessage()));
@@ -102,6 +110,18 @@ class Subrecetas extends CI_Controller
 			log_message('error', 'Subrecetas::guardar: ' . $e->getMessage());
 			return $this->json(500, array('error' => 'No se pudo guardar la subreceta. Intenta de nuevo.'));
 		}
+	}
+
+	/** v1.104.0: «Subreceta guardada. Se actualizaron 3 recetas.» */
+	public static function mensajeGuardado($actualizadas, $desvinculadas)
+	{
+		$m = 'Subreceta guardada.';
+		if ($actualizadas > 0) $m .= $actualizadas === 1 ? ' Se actualizó 1 receta.' : ' Se actualizaron ' . $actualizadas . ' recetas.';
+		if ($desvinculadas > 0) {
+			$m .= $desvinculadas === 1 ? ' 1 receta quedó con los insumos copiados y ya no se actualiza sola.'
+				: ' ' . $desvinculadas . ' recetas quedaron con los insumos copiados y ya no se actualizan solas.';
+		}
+		return $m;
 	}
 
 	private function json($status, $datos)

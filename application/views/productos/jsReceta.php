@@ -185,7 +185,7 @@
 			});
 			// grabarReceta guarda la cabecera y los insumos en una sola llamada
 			// (antes los insumos iban a Recetas/grabarDetalleReceta, que no existe, y se perdían)
-			var datos = { prod: miJson, detalleReceta: detalleReceta, reemplazar_insumos: '1', subrecetas: '[]' };
+			var datos = { prod: miJson, detalleReceta: detalleReceta, reemplazar_insumos: '1', subrecetas: window.recSubrecetasEnvio ? recSubrecetasEnvio() : '[]' };   // v1.104.0: subrecetas vinculadas (una línea cada una)
 			$('#btnGrabarInsumo').prop('disabled', true);
 			$.post(base_url + "index.php/Recetas/grabarReceta", datos, function() {}, 'json').always(function () {
 					$('#btnGrabarInsumo').prop('disabled', false);

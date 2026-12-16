@@ -58,7 +58,7 @@ def main():
         ports.add(puerto_libre())
     pg, web, mock, debug = ports
     # Entorno explícito: no heredar credenciales, URLs ni configuración de producción.
-    env = {k: os.environ[k] for k in ('PATH', 'HOME', 'LANG') if k in os.environ}
+    env = {k: os.environ[k] for k in ('PATH', 'HOME', 'LANG', 'MANUAL_CAPTURAS') if k in os.environ}   # MANUAL_CAPTURAS: capturas del manual (v1.103.0)
     env.update(DOS_BASES_RAIZ=str(root), DOS_BASES_PG_PORT=str(pg),
                DOS_BASES_WEB_PORT=str(web), DOS_BASES_CHROME_PORT=str(debug),
                PHP_CLI_SERVER_WORKERS='1', NAVEGADOR=chrome or '')

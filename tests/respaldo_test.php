@@ -16,6 +16,22 @@ if (!defined('BASEPATH')) define('BASEPATH', $raiz . '/system/');
 if (!defined('FCPATH')) define('FCPATH', $raiz . '/');
 require_once $raiz . '/application/libraries/Respaldo_bd.php';
 
+// v1.103.0 (error en el servidor: "Call to undefined function shell_exec()"): el hosting desactiva funciones de PHP.
+// Se corre la biblioteca en otro PHP con esas funciones desactivadas, como en el hosting.
+echo "Hosting con funciones de PHP desactivadas:\n";
+$sinFunciones = function ($desactivadas) use ($raiz) {
+	$codigo = 'define("BASEPATH", ' . var_export($raiz . '/system/', true) . '); define("FCPATH", sys_get_temp_dir() . "/"); function log_message() {}'
+		. ' require ' . var_export($raiz . '/application/libraries/Respaldo_bd.php', true) . '; $r = new Respaldo_bd(); $m = $r->motivoNoDisponible();'
+		. ' $x = $m !== "" ? $r->respaldar(null, "srv", "bd") : null; echo json_encode(array("motivo" => $m, "pg_dump" => $r->pgDump(), "respaldar" => $x));';
+	$salida = (string)shell_exec(escapeshellarg(PHP_BINARY) . ' -d disable_functions=' . escapeshellarg($desactivadas) . ' -r ' . escapeshellarg($codigo) . ' 2>&1');
+	return array(json_decode($salida, true), $salida);
+};
+list($j, $sal) = $sinFunciones('shell_exec');
+revisar('sin shell_exec no hay error y busca pg_dump en las rutas conocidas', is_array($j) && (is_file('/usr/bin/pg_dump') ? $j['pg_dump'] === '/usr/bin/pg_dump' && $j['motivo'] === '' : true), $sal);
+list($j, $sal) = $sinFunciones('shell_exec,proc_open');
+revisar('sin proc_open no hay error: dice el motivo (proc_open desactivada)', is_array($j) && strpos($j['motivo'], 'proc_open') !== false, $sal);
+revisar('y respaldar responde "no disponible" sin intentar', is_array($j) && $j['respaldar']['ok'] === false && !empty($j['respaldar']['no_disponible']), $sal);
+
 echo "Qué respaldos se guardan (archivos de mentira):\n";
 $dir = sys_get_temp_dir() . '/prueba_respaldos_' . bin2hex(random_bytes(3));
 mkdir($dir);

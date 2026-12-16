@@ -48,6 +48,7 @@ if ($copia) {
 	$pruebas['mesas_sin_recinto_test.php'] = array($base, 'COPIA');   // v1.61.2: mesas sin recinto no salen en la Caja (salvo con pedido)
 	$pruebas['mesa_bloqueada_test.php'] = array($base, 'COPIA');   // v1.71.1: mesa bloqueada con pedido: Liberar quita el bloqueo y conserva el pedido
 	$pruebas['menu_id_menu_test.php'] = array($base, 'COPIA');   // v1.61.8: id_menu del menú como el POS (línea principal) y migración
+	if (getenv('PRUEBA_PSQL')) $pruebas['subrecetas_vinculadas_test.php'] = array($base, 'COPIA');   // v1.104.0: subreceta en una línea que actualiza sus recetas (PRUEBA_PSQL)
 	// Las pruebas de sucursales (una base y dos bases, con intranet ficticia) van aparte: bash tests/bateria_copia.sh --sucursales
 	if (getenv('PRUEBA_PSQL')) $pruebas['correcciones_v164_test.php'] = array($base, 'COPIA');   // v1.64.0: inventario sin negativos, coma decimal, impuestos y maestros
 	if (getenv('PRUEBA_PSQL')) $pruebas['totem_monitor_v165_test.php'] = array($base, 'COPIA');   // v1.65.0: casillas del tótem y del monitor; consultas de costos con privilegios
@@ -69,6 +70,7 @@ if ($copia) {
 	if (is_file(__DIR__ . '/cocina_reservas_test.php')) $pruebas['cocina_reservas_test.php'] = array($base, 'COPIA');   // pantalla de cocina y reservas (rama de prueba)
 	if (getenv('PRUEBA_PSQL')) $pruebas['decimales_test.mjs'] = array($base, 'COPIA');   // v1.98.0: ninguna pantalla muestra más de 3 decimales (al final: carga un insumo ficticio)
 	if (getenv('PRUEBA_PSQL')) $pruebas['stock_bajo_navegador.mjs'] = array($base, 'COPIA');   // v1.102.0: aviso de stock bajo de la Caja en una línea y con detalle ordenado
+	if (getenv('PRUEBA_PSQL')) $pruebas['subrecetas_navegador.mjs'] = array($base, 'COPIA');   // v1.104.0: subreceta vinculada en una línea (Subrecetas y Recetas)
 }
 
 // v1.98.0: PRUEBA_SOLO="kardex_test.php,decimales_test.mjs" corre solo esas (bash tests/bateria_copia.sh --solo ...)
