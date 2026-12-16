@@ -81,6 +81,64 @@ try {
 	// Subrecetas: columna y aviso al apagar la casilla
 	await nav.cmd('Page.navigate', { url: BASE + '/Subrecetas' });
 	await esperarQue("document.readyState === 'complete' && !!window.jQuery && jQuery('#tablaSubrecetas').DataTable().rows().count() > 0");
+	// v1.105.0: la ventana carga los insumos en una tabla; arriba se busca y se agrega
+	const SUB3 = 'SALSA TABLA DEMO ' + suf;
+	await js("document.querySelector('#subreceta-nueva').click()");
+	await esperarQue("document.querySelector('#ModalSubreceta').classList.contains('in')");
+	await esperar(400);
+	revisar('la ventana nueva parte con la tabla vacía y su mensaje', await js(
+		"!document.querySelector('#filas-subreceta tr[data-id]') && document.querySelector('#filas-subreceta .sub-tabla-vacia').textContent.includes('Búscalos arriba')"));
+	revisar('arriba están el selector con el cuadrado verde para buscar, la cantidad y «Agregar»', await js(
+		"!!document.querySelector('.sub-agregar #sub-agregar-insumo') && !!document.querySelector('.sub-agregar #sub-buscar-insumo.bi-boton') && !!document.querySelector('#sub-agregar-cantidad') && document.querySelector('#sub-agregar-boton').textContent.includes('Agregar')"));
+	await js(`(() => { document.querySelector('#sub-nombre').value = ${JSON.stringify(SUB3)}; document.querySelector('#sub-rendimiento').value = '2'; })()`);
+	const agregarArriba = (id, cant) => js(`(() => { jQuery('#sub-agregar-insumo').val('${id}').trigger('change'); document.querySelector('#sub-agregar-cantidad').value = '${cant}';
+		document.querySelector('#sub-agregar-boton').click(); return document.querySelectorAll('#filas-subreceta tr[data-id]').length; })()`);
+	await agregarArriba(A, 4);
+	revisar('al agregar, el insumo entra a la tabla con su unidad y costo ($400)', await js(
+		`(() => { const tr = document.querySelector('#filas-subreceta tr[data-id="${A}"]'); return !!tr && tr.querySelector('input[name="cantidad[]"]').value === '4' && tr.querySelector('.sub-total').textContent.includes('400'); })()`));
+	revisar('y la barra de arriba queda limpia para el siguiente', await js("document.querySelector('#sub-agregar-insumo').value === '' && document.querySelector('#sub-agregar-cantidad').value === ''"));
+	await agregarArriba(A, 1);
+	revisar('el mismo insumo otra vez suma la cantidad (5) en la misma fila', await js(
+		`document.querySelectorAll('#filas-subreceta tr[data-id="${A}"]').length === 1 && document.querySelector('#filas-subreceta tr[data-id="${A}"] input[name="cantidad[]"]').value === '5'
+		&& document.querySelector('#sub-agregar-aviso').textContent.includes('Se sumó')`));
+	await agregarArriba(B, 2);
+	revisar('con 2 insumos el costo total es $600 y por porción $300', await js(
+		"document.querySelectorAll('#filas-subreceta tr[data-id]').length === 2 && document.querySelector('#sub-costo-total').textContent.includes('600') && document.querySelector('#sub-costo-porcion').textContent.includes('300')"),
+		await js("document.querySelector('#sub-costo-total').textContent + ' / ' + document.querySelector('#sub-costo-porcion').textContent"));
+	await js(`document.querySelector('#filas-subreceta tr[data-id="${B}"] [data-quitar-insumo]').click()`);
+	revisar('quitar saca la fila y recalcula ($500)', await js(`!document.querySelector('#filas-subreceta tr[data-id="${B}"]') && document.querySelector('#sub-costo-total').textContent.includes('500')`));
+	await js(`(() => { jQuery('#sub-agregar-insumo').val('${B}').trigger('change'); const c = document.querySelector('#sub-agregar-cantidad'); c.value = '2';
+		c.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); })()`);
+	revisar('Enter en la cantidad agrega el insumo (y no guarda la ventana)', await js(
+		`!!document.querySelector('#filas-subreceta tr[data-id="${B}"]') && document.querySelector('#ModalSubreceta').classList.contains('in')`));
+	await js(`document.querySelector('#filas-subreceta tr[data-id="${A}"] input[name="cantidad[]"]').value = '6'; document.querySelector('#filas-subreceta').dispatchEvent(new Event('input', { bubbles: true }))`);
+	revisar('cambiar la cantidad en la tabla recalcula ($700)', await js("document.querySelector('#sub-costo-total').textContent.includes('700')"));
+	await capturaManual(js, nav.cmd, 'SubrecetaTabla.png', '#ModalSubreceta fieldset', [['.sub-agregar .bi-con-boton', 1], ['#sub-agregar-cantidad', 2], ['#sub-agregar-boton', 3],
+		['#filas-subreceta tr[data-id] input[name="cantidad[]"]', 4], ['#filas-subreceta tr[data-id] [data-quitar-insumo]', 5]], 14);
+	await js("document.querySelector('#sub-guardar').click()");
+	await esperarQue("!document.querySelector('#ModalSubreceta').classList.contains('in')");
+	await esperar(600);
+	revisar('se guarda desde la ventana con sus 2 insumos (6 tomates y 2 aceites)',
+		psql(`SELECT string_agg(d.id_insumo || ':' || d.cantidad::float, ' ' ORDER BY d.id_insumo) FROM detalle_subreceta_web d JOIN subreceta_web s ON s.id_subreceta = d.id_subreceta WHERE s.nombre = '${SUB3}'`) === `${A}:6 ${B}:2`,
+		psql(`SELECT string_agg(d.id_insumo || ':' || d.cantidad, ' ') FROM detalle_subreceta_web d JOIN subreceta_web s ON s.id_subreceta = d.id_subreceta WHERE s.nombre = '${SUB3}'`));
+	await js(`jQuery('#tablaSubrecetas').DataTable().ajax.reload(null, false)`);
+	await esperar(800);
+	await js(`jQuery('#tablaSubrecetas').DataTable().search(${JSON.stringify(SUB3)}).draw()`);
+	await esperar(300);
+	await js("document.querySelector('#tablaSubrecetas tbody tr').click()");
+	await esperarQue("document.querySelector('#ModalSubreceta').classList.contains('in') && document.querySelectorAll('#filas-subreceta tr[data-id]').length === 2");
+	revisar('al volver a abrirla, la tabla muestra sus 2 insumos con sus cantidades', await js(
+		`document.querySelector('#filas-subreceta tr[data-id="${A}"] input[name="cantidad[]"]').value === '6' && document.querySelector('#filas-subreceta tr[data-id="${B}"] input[name="cantidad[]"]').value === '2'`));
+	await js("jQuery('#ModalSubreceta').modal('hide')");
+	await esperar(400);
+	await js("document.querySelector('#subreceta-nueva').click()");
+	await esperarQue("document.querySelector('#ModalSubreceta').classList.contains('in')");
+	await js("document.querySelector('#sub-nombre').value = 'SIN INSUMOS DEMO'; document.querySelector('#sub-guardar').click()");
+	await esperar(300);
+	revisar('sin insumos en la tabla no deja guardar y dice qué hacer', await js(
+		"!document.querySelector('#sub-error').hidden && document.querySelector('#sub-error').textContent.includes('Agrega al menos un insumo')"));
+	await js("jQuery('#ModalSubreceta').modal('hide')");
+	await esperar(400);
 	await js(`jQuery('#tablaSubrecetas').DataTable().search(${JSON.stringify(SUB)}).draw()`);
 	await esperar(300);
 	revisar('el listado muestra «Se actualiza sola: Sí» y usada en 1 receta', await js(

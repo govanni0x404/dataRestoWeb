@@ -9,39 +9,15 @@ $numeroVisible = static function ($valor) {
 	$texto = is_scalar($valor) ? (string)$valor : '';
 	return strpos($texto, '.') !== false ? rtrim(rtrim($texto, '0'), '.') : $texto;
 };
-$filaInsumo = function ($fila, $n) use ($insumos, $numeroVisible) {
-	$id = (int)$fila['id_insumo'];
-	?>
-	<div class="row subreceta-insumo">
-		<div class="col-sm-5 form-group bi-con-boton">
-			<label for="sub-insumo-<?= $n ?>">Insumo</label>
-			<select class="form-control" name="id_insumo[]" id="sub-insumo-<?= $n ?>" required>
-				<option value="">Selecciona un insumo</option>
-				<?php foreach ($insumos as $insumo): ?>
-					<option value="<?= (int)$insumo->id_insumo ?>" cbarra="<?= html_escape($insumo->cbarra ?? '') ?>"
-						nombreInsumo="<?= html_escape($insumo->nombre_insumo) ?>" grupo="<?= html_escape($insumo->nombre_grupo_insumo) ?>"
-						umedida="<?= html_escape($insumo->nombre_umedida) ?>" costoPP="<?= html_escape($insumo->costo_receta) ?>"
-						esReceta="<?= html_escape($insumo->esreceta) ?>" <?= (int)$insumo->id_insumo === $id ? 'selected' : '' ?>><?= html_escape($insumo->nombre_insumo . ' · ' . $insumo->nombre_umedida) ?></option>
-				<?php endforeach; ?>
-			</select>
-			<button type="button" class="bi-boton" data-buscar-insumo aria-label="Buscar insumo" aria-haspopup="dialog">
-				<i class="fa fa-th-large" aria-hidden="true"></i>
-			</button>
-		</div>
-		<div class="col-sm-2 form-group">
-			<label for="sub-cantidad-<?= $n ?>">Cantidad <span class="sub-unidad"></span></label>
-			<input class="form-control" name="cantidad[]" id="sub-cantidad-<?= $n ?>" type="number" inputmode="decimal" min="0.000001" max="99999999.999999" step="0.000001" value="<?= html_escape($numeroVisible($fila['cantidad'])) ?>" required>
-		</div>
-		<div class="col-sm-3 form-group">
-			<span class="sub-costo-titulo">Costo</span>
-			<output class="sub-costo" aria-live="polite">—</output>
-			<small class="sub-costo-unitario"></small>
-		</div>
-		<div class="col-sm-2 form-group subreceta-quitar">
-			<button type="button" class="btn btn-default" data-quitar-insumo>Quitar</button>
-		</div>
-	</div>
-	<?php
+// v1.105.0 (pedido del usuario: "que sea con una tabla, y arriba lo busco y añado, que quede ese cuadrado verde"): un solo
+// selector arriba (con el buscador de cuadrícula) y los insumos agregados en una tabla con su cantidad, costo y quitar.
+$opcionesInsumo = function () use ($insumos) {
+	foreach ($insumos as $insumo): ?>
+		<option value="<?= (int)$insumo->id_insumo ?>" cbarra="<?= html_escape($insumo->cbarra ?? '') ?>"
+			nombreInsumo="<?= html_escape($insumo->nombre_insumo) ?>" grupo="<?= html_escape($insumo->nombre_grupo_insumo) ?>"
+			umedida="<?= html_escape($insumo->nombre_umedida) ?>" costoPP="<?= html_escape($insumo->costo_receta) ?>"
+			esReceta="<?= html_escape($insumo->esreceta) ?>"><?= html_escape($insumo->nombre_insumo . ' · ' . $insumo->nombre_umedida) ?></option>
+	<?php endforeach;
 };
 // Lo que vuelve del guardado sin JavaScript (error) o de un enlace Subrecetas?id=N: se abre en la ventana al cargar
 $inicial = null;
@@ -80,13 +56,31 @@ if (!empty($subreceta)) {
 	#ModalSubreceta legend { font-size: 15px; font-weight: 700; margin-bottom: 12px; }
 	#ModalSubreceta .modal-footer .btn i { margin-right: 4px; }
 	#sub-estado[hidden], #sub-error[hidden] { display: none !important; }
-	.subreceta-quitar { padding-top: 24px; }
 	.subreceta-preparacion { margin-top: 16px; }
 	/* v1.90.0 (pedido del usuario: "valoriza las subrecetas"): costo de cada insumo, total y por porción */
-	.sub-costo-titulo { display: block; font-size: 12px; color: var(--t-texto-suave); text-transform: uppercase; letter-spacing: .3px; margin-bottom: 5px; }
-	.sub-costo { display: block; font-weight: 700; font-size: 15px; padding-top: 6px; }
-	.sub-costo-unitario { display: block; color: var(--t-texto-tenue); font-size: 12px; }
 	.sub-unidad { text-transform: none; letter-spacing: 0; color: var(--t-texto-tenue); }
+	/* v1.105.0: barra para buscar y agregar, y tabla de insumos */
+	.sub-agregar { display: grid; grid-template-columns: minmax(0, 1fr) 150px auto; gap: 10px; align-items: end; padding: 12px 14px;
+		border: 1px solid var(--t-borde, #e5e7eb); border-radius: 10px; background: var(--t-fondo-alt, #f9fafb); }
+	.sub-agregar .form-group { margin: 0; min-inline-size: 0; }
+	.sub-agregar #sub-agregar-boton { min-block-size: 34px; white-space: nowrap; }
+	.sub-agregar-aviso { margin: 6px 0 0; font-size: 12.5px; color: var(--t-texto-suave); min-block-size: 18px; }
+	.sub-tabla-caja { margin-top: 10px; border: 1px solid var(--t-borde, #e5e7eb); border-radius: 10px; overflow-x: auto; }
+	.sub-tabla { width: 100%; margin: 0; border-collapse: collapse; }
+	.sub-tabla th { font-size: 11.5px; text-transform: uppercase; letter-spacing: .3px; color: var(--t-texto-suave); font-weight: 700;
+		padding: 9px 12px; background: var(--t-fondo-alt, #f9fafb); border-bottom: 1px solid var(--t-borde, #e5e7eb); white-space: nowrap; }
+	.sub-tabla td { padding: 8px 12px; border-bottom: 1px solid var(--t-borde, #e5e7eb); vertical-align: middle; }
+	.sub-tabla tbody tr:last-child td { border-bottom: 0; }
+	.sub-tabla .num { text-align: center; white-space: nowrap; }   /* v1.105.0: cantidad y costos centrados */
+	.sub-tabla .sub-nombre b { display: block; }
+	.sub-tabla .sub-nombre small { color: var(--t-texto-tenue); }
+	.sub-tabla .sub-cant { display: flex; align-items: center; gap: 6px; justify-content: center; }
+	.sub-tabla .sub-cant input { inline-size: 110px; text-align: center; }
+	.sub-tabla .sub-cant span { color: var(--t-texto-tenue); font-size: 12px; min-inline-size: 48px; text-align: left; }
+	.sub-tabla .sub-quitar { color: var(--t-peligro, #c9372c); }
+	.sub-tabla tr.sub-no-disponible td { background: var(--t-peligro-fondo, #fef2f2); }
+	.sub-tabla tr.sub-resaltada td { background: var(--t-primario-suave, #e8f5ec); transition: background .6s; }
+	.sub-tabla-vacia td { text-align: center; color: var(--t-texto-tenue); padding: 22px 12px !important; }
 	.sub-resumen-costo { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 4px; }
 	.sub-resumen-costo > div { flex: 1 1 160px; border: 1px solid var(--t-borde, #e5e7eb); border-radius: 8px; padding: 10px 12px; }
 	.sub-resumen-costo span { display: block; font-size: 12px; color: var(--t-texto-suave); text-transform: uppercase; letter-spacing: .3px; }
@@ -104,10 +98,9 @@ if (!empty($subreceta)) {
 	.sub-badge-vinculada { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
 		background: var(--t-primario-suave, #e8f5ec); color: var(--t-enlace, var(--t-primario, #15803d)); white-space: nowrap; }
 	@media (max-width: 767px) {
-		.subreceta-insumo { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; margin: 0 0 12px; }
-		.subreceta-insumo > .form-group { width: auto; min-inline-size: 0; margin: 0; padding: 0; }
-		.subreceta-insumo > .bi-con-boton { grid-column: 1 / -1; }
-		.subreceta-insumo .bi-boton { right: 0; min-block-size: 44px; }
+		.sub-agregar { grid-template-columns: minmax(0, 1fr) 120px; }
+		.sub-agregar #sub-agregar-boton { grid-column: 1 / -1; min-block-size: 44px; }
+		.sub-agregar .bi-boton { min-block-size: 44px; }
 		#ModalSubreceta .form-control { min-block-size: 44px; font-size: 16px; }
 		#ModalSubreceta .btn { min-block-size: 44px; white-space: normal; }
 	}
@@ -206,8 +199,32 @@ if (!empty($subreceta)) {
 					</div>
 					<fieldset>
 						<legend>Insumos</legend>
-						<div id="filas-subreceta"></div>
-						<button type="button" class="btn btn-default" id="agregar-insumo-subreceta"><i class="fa fa-plus"></i> Agregar insumo</button>
+						<div class="sub-agregar">
+							<div class="form-group bi-con-boton">
+								<label for="sub-agregar-insumo">Insumo</label>
+								<select class="form-control" id="sub-agregar-insumo">
+									<option value="">Busca o elige un insumo</option>
+									<?php $opcionesInsumo(); ?>
+								</select>
+								<button type="button" class="bi-boton" id="sub-buscar-insumo" aria-label="Buscar insumo" aria-haspopup="dialog">
+									<i class="fa fa-th-large" aria-hidden="true"></i>
+								</button>
+							</div>
+							<div class="form-group">
+								<label for="sub-agregar-cantidad">Cantidad <span class="sub-unidad" id="sub-agregar-unidad"></span></label>
+								<input class="form-control" id="sub-agregar-cantidad" type="number" inputmode="decimal" min="0.000001" max="99999999.999999" step="0.000001" autocomplete="off">
+							</div>
+							<button type="button" class="btn btn-success" id="sub-agregar-boton"><i class="fa fa-plus"></i> Agregar</button>
+						</div>
+						<p class="sub-agregar-aviso" id="sub-agregar-aviso" role="status"></p>
+						<div class="sub-tabla-caja">
+							<table class="sub-tabla" id="sub-tabla-insumos" aria-label="Insumos de la subreceta">
+								<thead>
+									<tr><th scope="col">Insumo</th><th scope="col" class="num">Cantidad</th><th scope="col" class="num">Costo unitario</th><th scope="col" class="num">Costo</th><th scope="col"><span class="sr-only">Quitar</span></th></tr>
+								</thead>
+								<tbody id="filas-subreceta"></tbody>
+							</table>
+						</div>
 						<div class="sub-resumen-costo" aria-live="polite">
 							<div><span>Costo total</span><strong id="sub-costo-total">$0</strong></div>
 							<div><span>Porciones que rinde</span><strong id="sub-costo-porciones">1</strong></div>
@@ -228,7 +245,6 @@ if (!empty($subreceta)) {
 		</div>
 	</div>
 </div>
-<template id="plantilla-insumo-subreceta"><?php $filaInsumo(array('id_insumo' => 0, 'cantidad' => ''), 'nueva'); ?></template>
 
 <script>
 	document.addEventListener('DOMContentLoaded', function () {
@@ -239,7 +255,10 @@ if (!empty($subreceta)) {
 		var $modal = $('#ModalSubreceta');
 		var form = document.getElementById('form-subreceta');
 		var filas = document.getElementById('filas-subreceta');
-		var agregar = document.getElementById('agregar-insumo-subreceta');
+		var selAgregar = document.getElementById('sub-agregar-insumo');
+		var cantAgregar = document.getElementById('sub-agregar-cantidad');
+		var botonAgregar = document.getElementById('sub-agregar-boton');
+		var avisoAgregar = document.getElementById('sub-agregar-aviso');
 		var errorBox = document.getElementById('sub-error');
 		var estado = document.getElementById('sub-estado');
 		var titulo = document.getElementById('titulo-form-subreceta');
@@ -298,20 +317,23 @@ if (!empty($subreceta)) {
 			n = Number(n) || 0;
 			return '$' + restoCortar3(n).toLocaleString('es-CL', { minimumFractionDigits: 2, maximumFractionDigits: n > 0 && n < 1 ? 3 : 2 });   // v1.98.0: máximo 3 decimales
 		}
+		/** v1.105.0: datos del insumo desde la lista (nombre, código, unidad y costo por unidad de receta) */
+		function datosInsumo(id) {
+			var o = selAgregar.querySelector('option[value="' + Number(id) + '"]');
+			if (!o || !Number(id)) return null;
+			return { nombre: o.getAttribute('nombreInsumo') || o.textContent, codigo: o.getAttribute('cbarra') || '',
+				unidad: String(o.getAttribute('umedida') || '').toLowerCase(), costo: parseFloat(o.getAttribute('costoPP')) || 0 };
+		}
 		function recalcularCosto() {
 			var total = 0;
-			filas.querySelectorAll('.subreceta-insumo').forEach(function (fila) {
-				var opcion = fila.querySelector('select').selectedOptions[0];
+			filas.querySelectorAll('tr[data-id]').forEach(function (fila) {
+				var ins = datosInsumo(fila.dataset.id);
 				var cant = parseFloat(String(fila.querySelector('input[name="cantidad[]"]').value).replace(',', '.')) || 0;
-				var sale = fila.querySelector('.sub-costo'), uni = fila.querySelector('.sub-costo-unitario'), um = fila.querySelector('.sub-unidad');
-				var tiene = !!(opcion && opcion.value && opcion.hasAttribute('costoPP'));
-				var cu = tiene ? parseFloat(opcion.getAttribute('costoPP')) || 0 : 0;
-				var unidad = tiene ? String(opcion.getAttribute('umedida') || '').toLowerCase() : '';
-				um.textContent = unidad ? '(' + unidad + ')' : '';
-				if (!tiene) { sale.textContent = '—'; uni.textContent = ''; return; }
+				var cu = ins ? ins.costo : 0;
 				total += cant * cu;
-				sale.textContent = pesos(cant * cu);
-				uni.textContent = cu > 0 ? costoUnidad(cu) + ' por ' + unidad : 'Sin costo: registra una compra del insumo';
+				fila.querySelector('.sub-cu').textContent = !ins ? '—' : (cu > 0 ? costoUnidad(cu) + ' / ' + ins.unidad : 'Sin costo');
+				fila.querySelector('.sub-total').textContent = ins ? pesos(cant * cu) : '—';
+				fila.querySelector('.sub-cu').title = ins && !(cu > 0) ? 'Registra una compra del insumo para tener su costo' : '';
 			});
 			var porciones = parseFloat(String(form.elements.rendimiento.value).replace(',', '.')) || 0;
 			document.getElementById('sub-costo-total').textContent = pesos(total);
@@ -319,7 +341,6 @@ if (!empty($subreceta)) {
 			document.getElementById('sub-costo-porcion').textContent = porciones > 0 ? pesos(total / porciones) : '—';
 		}
 		filas.addEventListener('input', recalcularCosto);
-		$(filas).on('change', 'select, input', recalcularCosto);   // select2 y el buscador de insumos avisan con jQuery
 		form.elements.rendimiento.addEventListener('input', recalcularCosto);
 
 		// ---------------- ventana ----------------
@@ -340,35 +361,85 @@ if (!empty($subreceta)) {
 				$('.subreceta-opciones-insumo .select2-input').attr({ 'aria-label': 'Buscar insumo por nombre o código', placeholder: 'Buscar insumo' });
 			});
 		}
-		function enfocarInsumo(campo) {
-			if ($(campo).data('select2')) $(campo).select2('focus');
-			else campo.focus();
+		function enfocarInsumo() {
+			if ($(selAgregar).data('select2')) $(selAgregar).select2('focus');
+			else selAgregar.focus();
 		}
-		function destruirSelector(campo) {
-			if ($(campo).data('select2')) $(campo).select2('destroy');
-		}
-		function nuevaFila(datos) {
-			var fila = document.getElementById('plantilla-insumo-subreceta').content.cloneNode(true);
-			fila.querySelectorAll('label').forEach(function (etiqueta) {
-				var campo = fila.getElementById(etiqueta.htmlFor);
-				campo.id = campo.id.replace('nueva', String(secuencia));
-				etiqueta.htmlFor = campo.id;
-			});
-			secuencia++;
-			var campo = fila.querySelector('select');
-			if (datos) {
-				var idInsumo = String(datos.id_insumo);
-				campo.value = idInsumo;
-				if (!campo.value) {   // insumo que ya no está vigente: se ve, pero hay que cambiarlo para guardar
-					var opcion = new Option('Insumo no disponible', idInsumo, true, true);
-					opcion.dataset.noDisponible = '1';
-					campo.add(opcion);
-				}
-				fila.querySelector('input').value = Number(datos.cantidad);
+		function pintarVacia() {
+			var vacia = filas.querySelector('.sub-tabla-vacia');
+			var hay = !!filas.querySelector('tr[data-id]');
+			if (hay && vacia) vacia.remove();
+			if (!hay && !vacia) {
+				var tr = document.createElement('tr');
+				tr.className = 'sub-tabla-vacia';
+				tr.innerHTML = '<td colspan="5">Todavía no hay insumos. Búscalos arriba y pulsa «Agregar».</td>';
+				filas.appendChild(tr);
 			}
-			filas.appendChild(fila);
-			habilitarBusqueda(campo);
-			return campo;
+		}
+		/** Una fila de la tabla: el insumo (id_insumo[] oculto), su cantidad (cantidad[]), costos y quitar. */
+		function filaInsumo(id, cantidad) {
+			var ins = datosInsumo(id);
+			var tr = document.createElement('tr');
+			tr.dataset.id = String(Number(id));
+			if (!ins) tr.className = 'sub-no-disponible';
+			var nombre = document.createElement('td');
+			nombre.className = 'sub-nombre';
+			var b = document.createElement('b');
+			b.textContent = ins ? ins.nombre : 'Insumo no disponible (N° ' + Number(id) + ')';
+			var sm = document.createElement('small');
+			sm.textContent = ins ? (ins.codigo ? 'Cód. ' + ins.codigo : '') : 'Ya no está vigente: quítalo para poder guardar.';
+			var oculto = document.createElement('input');
+			oculto.type = 'hidden'; oculto.name = 'id_insumo[]'; oculto.value = String(Number(id));
+			nombre.append(b, sm, oculto);
+			var tdCant = document.createElement('td');
+			tdCant.className = 'num';
+			var caja = document.createElement('div');
+			caja.className = 'sub-cant';
+			var campo = document.createElement('input');
+			campo.className = 'form-control input-sm'; campo.type = 'number'; campo.name = 'cantidad[]'; campo.inputMode = 'decimal';
+			campo.min = '0.000001'; campo.max = '99999999.999999'; campo.step = '0.000001'; campo.required = true;
+			campo.value = String(Number(cantidad));
+			campo.setAttribute('aria-label', 'Cantidad de ' + (ins ? ins.nombre : 'insumo no disponible'));
+			var uni = document.createElement('span');
+			uni.textContent = ins ? ins.unidad : '';
+			caja.append(campo, uni);
+			tdCant.append(caja);
+			var cu = document.createElement('td'); cu.className = 'num sub-cu';
+			var total = document.createElement('td'); total.className = 'num sub-total';
+			var tdQuitar = document.createElement('td'); tdQuitar.className = 'text-center';
+			var quitar = document.createElement('button');
+			quitar.type = 'button'; quitar.className = 'btn btn-link sub-quitar'; quitar.dataset.quitarInsumo = '';
+			quitar.setAttribute('aria-label', 'Quitar ' + (ins ? ins.nombre : 'insumo'));
+			quitar.innerHTML = '<i class="fa fa-trash-o" aria-hidden="true"></i>';
+			tdQuitar.append(quitar);
+			tr.append(nombre, tdCant, cu, total, tdQuitar);
+			filas.appendChild(tr);
+			return tr;
+		}
+		/** Agrega lo elegido arriba. Si el insumo ya está en la tabla, suma la cantidad. Devuelve false si falta algo. */
+		function agregarElegido(silencioso) {
+			var id = Number(selAgregar.value);
+			var cant = parseFloat(String(cantAgregar.value).replace(',', '.'));
+			if (!id) { if (!silencioso) { avisoAgregar.textContent = 'Elige un insumo.'; enfocarInsumo(); } return false; }
+			if (!(cant > 0)) { if (!silencioso) { avisoAgregar.textContent = 'Escribe la cantidad (mayor que 0).'; cantAgregar.focus(); } return false; }
+			var ins = datosInsumo(id);
+			var fila = filas.querySelector('tr[data-id="' + id + '"]');
+			if (fila) {
+				var campo = fila.querySelector('input[name="cantidad[]"]');
+				campo.value = String(Number(((parseFloat(campo.value) || 0) + cant).toPrecision(14)));
+				avisoAgregar.textContent = 'Se sumó a ' + ins.nombre + ': ahora son ' + restoNumero3(Number(campo.value)) + ' ' + ins.unidad + '.';
+			} else {
+				fila = filaInsumo(id, cant);
+				avisoAgregar.textContent = 'Se agregó ' + ins.nombre + '.';
+			}
+			fila.classList.add('sub-resaltada');
+			setTimeout(function () { fila.classList.remove('sub-resaltada'); }, 900);
+			$(selAgregar).val('').trigger('change');
+			cantAgregar.value = '';
+			pintarVacia();
+			recalcularCosto();
+			if (!silencioso) enfocarInsumo();
+			return true;
 		}
 		function mostrarError(mensaje) {
 			errorBox.hidden = !mensaje;
@@ -390,11 +461,13 @@ if (!empty($subreceta)) {
 			casillaVinculada.checked = eraVinculada;
 			pintarAvisoVinculada();
 			titulo.textContent = id ? 'EDITAR SUBRECETA' : 'NUEVA SUBRECETA';
-			filas.querySelectorAll('select').forEach(destruirSelector);
 			filas.replaceChildren();
-			secuencia = 0;
-			if (datos && datos.insumos && datos.insumos.length) datos.insumos.forEach(nuevaFila);
-			else nuevaFila();
+			(datos && datos.insumos ? datos.insumos : []).forEach(function (f) { filaInsumo(f.id_insumo, f.cantidad); });
+			$(selAgregar).val('').trigger('change');
+			cantAgregar.value = '';
+			avisoAgregar.textContent = '';
+			document.getElementById('sub-agregar-unidad').textContent = '';
+			pintarVacia();
 			recalcularCosto();
 			mostrarError('');
 			mostrarEstado('');
@@ -439,36 +512,38 @@ if (!empty($subreceta)) {
 		}).on('hidden.bs.modal', function (e) {
 			if (e.target !== this) return;
 			if (consulta) { consulta.abort(); consulta = null; }
-			filas.querySelectorAll('select').forEach(destruirSelector);
 		});
 
-		agregar.addEventListener('click', function () { enfocarInsumo(nuevaFila()); });
+		habilitarBusqueda(selAgregar);
+		$(selAgregar).on('change', function () {
+			var ins = datosInsumo(selAgregar.value);
+			document.getElementById('sub-agregar-unidad').textContent = ins && ins.unidad ? '(' + ins.unidad + ')' : '';
+			if (ins) { avisoAgregar.textContent = ''; setTimeout(function () { cantAgregar.focus(); }, 0); }
+		});
+		document.getElementById('sub-buscar-insumo').addEventListener('click', function () { abrirBuscadorInsumos(selAgregar, cantAgregar, this); });
+		botonAgregar.addEventListener('click', function () { agregarElegido(false); });
+		cantAgregar.addEventListener('keydown', function (e) {   // Enter en la cantidad agrega (no guarda la subreceta)
+			if (e.key !== 'Enter') return;
+			e.preventDefault();
+			agregarElegido(false);
+		});
 		filas.addEventListener('click', function (evento) {
-			var fila = evento.target.closest('.subreceta-insumo');
-			if (!fila) return;
-			var campo = fila.querySelector('select');
-			var cantidad = fila.querySelector('input[name="cantidad[]"]');
-			var boton = evento.target.closest('[data-buscar-insumo]');
-			if (boton) { abrirBuscadorInsumos(campo, cantidad, boton); return; }
-			if (!evento.target.closest('[data-quitar-insumo]')) return;
-			if (filas.children.length === 1) {
-				campo.value = '';
-				$(campo).trigger('change');
-				cantidad.value = '';
-				recalcularCosto();
-				enfocarInsumo(campo);
-				return;
-			}
-			destruirSelector(campo);
-			fila.remove();
+			var boton = evento.target.closest('[data-quitar-insumo]');
+			if (!boton) return;
+			boton.closest('tr').remove();
+			pintarVacia();
 			recalcularCosto();
-			agregar.focus();
+			enfocarInsumo();
 		});
 
 		// Guardar: las mismas validaciones del servidor (Subrecetas/guardar); el mensaje se muestra en la ventana
 		form.addEventListener('submit', function (evento) {
 			evento.preventDefault();
 			if (enviando) return;
+			// Lo elegido arriba sin pulsar «Agregar» también entra; sin insumos en la tabla no se puede guardar
+			if (selAgregar.value && cantAgregar.value) agregarElegido(true);
+			if (!filas.querySelector('tr[data-id]')) { mostrarError('Agrega al menos un insumo a la subreceta: búscalo arriba y pulsa «Agregar».'); enfocarInsumo(); return; }
+			if (filas.querySelector('tr.sub-no-disponible')) { mostrarError('Quita los insumos que ya no están disponibles (en rojo) para poder guardar.'); return; }
 			if (!form.reportValidity()) return;
 			if (!avisoVinculada.hidden && !window.confirm(avisoVinculada.textContent + '\n\n¿Guardar de todas formas?')) return;
 			enviando = true;
