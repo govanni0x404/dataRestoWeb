@@ -324,6 +324,11 @@
 	.caja-producto.con-foto .nombre, .caja-producto.con-foto .opciones, .caja-producto.con-foto .precio { padding: 0 12px; }
 	.caja-producto.con-foto .precio { margin-top: auto; padding-top: 6px; }
 	.caja-producto.con-foto .en-venta { z-index: 2; box-shadow: 0 2px 6px rgba(0,0,0,.2); }
+	/* v1.106.0: «−» para quitar uno desde la grilla de productos */
+	.caja-producto .quitar-uno { position: absolute; top: 6px; left: 6px; z-index: 2; width: 30px; height: 30px; border-radius: 50%;
+		display: flex; align-items: center; justify-content: center; background: var(--t-superficie, #fff); color: var(--t-peligro, #c9372c);
+		border: 1px solid var(--t-peligro, #c9372c); box-shadow: 0 2px 6px rgba(0,0,0,.18); font-size: 13px; cursor: pointer; }
+	.caja-producto .quitar-uno:hover, .caja-producto .quitar-uno:focus { background: var(--t-peligro, #c9372c); color: #fff; outline: none; }
 	.caja-producto .en-venta { position: absolute; top: 6px; right: 6px; background: var(--t-primario, #B4432E); color: #fff; border-radius: 10px; font-size: 11px; font-weight: 700; padding: 1px 7px; }
 	.caja-vacio { color: var(--t-texto-tenue, #A89A8C); padding: 40px 10px; text-align: center; grid-column: 1 / -1; }
 	.caja-vacio i { display: block; font-size: 36px; margin-bottom: 6px; }

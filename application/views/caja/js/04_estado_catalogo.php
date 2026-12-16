@@ -471,8 +471,11 @@
 				$c.append('<div class="caja-vacio"><i class="pe-7s-search"></i>No se encontraron productos</div>');
 				return;
 			}
-			var enVenta = {};
-			$.each(carro, function (i, l) { enVenta[l.id_producto] = (enVenta[l.id_producto] || 0) + l.cantidad; });
+			var enVenta = {}, sinEnviar = {};
+			$.each(carro, function (i, l) {
+				enVenta[l.id_producto] = (enVenta[l.id_producto] || 0) + l.cantidad;
+				if (!l.enviada) sinEnviar[l.id_producto] = (sinEnviar[l.id_producto] || 0) + l.cantidad;
+			});
 			var html = '';
 			var gruposVistos = {};   // 05-12-2026: un producto con tamaños va en una sola tarjeta (la del grupo)
 			$.each(lista, function (i, p) {
@@ -490,6 +493,10 @@
 					: '<span class="foto sin-foto">' + esc((p.nombre || '?').charAt(0)) + '</span>';
 				html += '<button type="button" class="caja-producto con-foto' + (n ? ' agregado' : '') + '" data-id="' + p.id_producto + '">'
 					+ (n ? '<span class="en-venta">' + (esFraccion(p.id_producto) ? fmtCant(n) : n) + '</span>' : '')
+					// v1.106.0 (pedido del usuario: "si selecciono un producto 4 veces, no me deja bajar a una"): «−» quita uno de lo
+					// que aún no se envía, como el «−» de la línea en la venta (en la última unidad pregunta). Los pesables, en la venta.
+					+ (sinEnviar[p.id_producto] && !esFraccion(p.id_producto)
+						? '<span class="quitar-uno" role="button" tabindex="0" title="Quitar uno" aria-label="Quitar uno de ' + esc(p.nombre) + '"><i class="fa fa-minus" aria-hidden="true"></i></span>' : '')
 					+ foto
 					+ '<span class="nombre">' + esc(p.nombre) + '</span>'
 					+ (tieneOpciones(p.id_producto) ? '<span class="opciones">+ opciones</span>' : '')
@@ -606,6 +613,19 @@
 			try { localStorage.setItem(CLAVE_CERRAR_AL_ELEGIR, this.checked ? '1' : '0'); } catch (e) {}
 		});
 
+		// v1.106.0: «−» de la tarjeta: baja en uno la última línea sin enviar de ese producto (mismo camino que el «−» de la venta)
+		$('#productos').on('click keydown', '.quitar-uno', function (e) {
+			if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+			e.preventDefault();
+			e.stopPropagation();
+			var id = Number($(this).closest('.caja-producto').data('id')), j = -1, quedan = 0;
+			$.each(carro, function (i, l) { if (l.id_producto === id && !l.enviada) { j = i; quedan += l.cantidad; } });
+			if (j < 0) return;
+			// Con "Agrupar productos iguales" apagado cada toque es una línea de 1: mientras queden más de ese producto se quita
+			// una sin preguntar; la última unidad pregunta (y un pedido del tótem pide justificar), igual que el «−» de la venta.
+			if (quedan > 1 && carro[j].cantidad <= 1 && !totemCarga) { carro.splice(j, 1); renderCarro(); return; }
+			$('#lineas [data-i="' + j + '"] .menos').trigger('click');
+		});
 		$('#productos').on('click', '.caja-producto', function () {
 			// 05-12-2026: tarjeta de un grupo de tamaños: primero se elige el tamaño (con la grilla ya cerrada)
 			if ($(this).data('grupo')) {

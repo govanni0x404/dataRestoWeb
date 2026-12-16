@@ -245,6 +245,7 @@
 					+ '<button type="button" class="quitar" title="Quitar producto" aria-label="Quitar producto"><i class="fa fa-trash" aria-hidden="true"></i></button></div>');
 			});
 			$('#cantItems, #barraItems, #modalProductosItems').text(unidades);
+			if ($('#modalProductos').hasClass('in')) renderProductos();   // v1.106.0: la grilla abierta muestra la cantidad al día
 			$('#barraMovil').toggleClass('visible', carro.length > 0);
 			$('.caja').toggleClass('con-barra', carro.length > 0);
 			aplicarTopeDescuento(false);   // v1.32.1: si bajó el subtotal, el descuento no queda sobre el tope

@@ -70,6 +70,7 @@ if ($copia) {
 	if (is_file(__DIR__ . '/cocina_reservas_test.php')) $pruebas['cocina_reservas_test.php'] = array($base, 'COPIA');   // pantalla de cocina y reservas (rama de prueba)
 	if (getenv('PRUEBA_PSQL')) $pruebas['decimales_test.mjs'] = array($base, 'COPIA');   // v1.98.0: ninguna pantalla muestra más de 3 decimales (al final: carga un insumo ficticio)
 	if (getenv('PRUEBA_PSQL')) $pruebas['stock_bajo_navegador.mjs'] = array($base, 'COPIA');   // v1.102.0: aviso de stock bajo de la Caja en una línea y con detalle ordenado
+	if (getenv('PRUEBA_PSQL')) $pruebas['caja_quitar_uno_navegador.mjs'] = array($base, 'COPIA');   // v1.106.0: «−» en la tarjeta de Productos para quitar uno
 	if (getenv('PRUEBA_PSQL')) $pruebas['subrecetas_navegador.mjs'] = array($base, 'COPIA');   // v1.104.0: subreceta vinculada en una línea (Subrecetas y Recetas)
 }
 
