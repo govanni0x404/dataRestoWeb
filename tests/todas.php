@@ -68,6 +68,7 @@ if ($copia) {
 	$pruebas['api_movil_test.php'] = array($base, 'COPIA');   // 10-12-2026: API de la app DataResto (token, sesión web, impresión Bluetooth / agente)
 	if (is_file(__DIR__ . '/cocina_reservas_test.php')) $pruebas['cocina_reservas_test.php'] = array($base, 'COPIA');   // pantalla de cocina y reservas (rama de prueba)
 	if (getenv('PRUEBA_PSQL')) $pruebas['decimales_test.mjs'] = array($base, 'COPIA');   // v1.98.0: ninguna pantalla muestra más de 3 decimales (al final: carga un insumo ficticio)
+	if (getenv('PRUEBA_PSQL')) $pruebas['stock_bajo_navegador.mjs'] = array($base, 'COPIA');   // v1.102.0: aviso de stock bajo de la Caja en una línea y con detalle ordenado
 }
 
 // v1.98.0: PRUEBA_SOLO="kardex_test.php,decimales_test.mjs" corre solo esas (bash tests/bateria_copia.sh --solo ...)

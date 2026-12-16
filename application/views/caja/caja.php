@@ -1584,14 +1584,35 @@
 	@media (max-width: 767px) { .pe-pendiente .pe-acc { width: 100%; } .pe-pendiente .pe-acc .btn { flex: 1 1 auto; } }
 
 	/* v1.27.0: aviso de stock bajo (js/16_stock_bajo.php). Franja roja arriba, no tapa nada ni impide vender */
-	.stock-bajo { display: flex; align-items: flex-start; gap: 10px; padding: 9px 12px 9px 14px; margin: 0 0 10px; border-radius: 10px;
+	/* v1.102.0: una línea con los totales y "Ver detalle" con tarjetas ordenadas (antes, todos los insumos en un párrafo) */
+	.stock-bajo { padding: 8px 10px 8px 14px; margin: 0 0 10px; border-radius: 10px;
 		background: var(--t-peligro-fondo, #fdecea); border: 1px solid var(--t-peligro-borde, #f3b8b0); color: var(--t-oscuro-peligro, #8a1c10); font-size: 13px; line-height: 1.45; }
-	.stock-bajo .sb-ico { font-size: 18px; line-height: 1.2; color: #c0392b; }
-	.stock-bajo .sb-texto { flex: 1 1 auto; min-width: 0; }
-	.stock-bajo .sb-item { display: inline-block; max-width: 100%; margin-right: 12px; overflow-wrap: anywhere; }
-	.stock-bajo .sb-item.agotado { font-weight: 700; }
+	.stock-bajo .sb-fila { display: flex; align-items: center; gap: 10px; min-width: 0; }
+	.stock-bajo .sb-ico { font-size: 17px; color: #c0392b; }
+	.stock-bajo .sb-resumen { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+	.stock-bajo .sb-titulo { font-weight: 700; }
+	.stock-bajo .sb-pill { flex: 0 0 auto; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 700;
+		background: color-mix(in srgb, currentColor 10%, transparent); }
+	.stock-bajo .sb-pill.agotado { background: #c0392b; color: #fff; }
+	.stock-bajo .sb-nombres { min-width: 0; overflow: hidden; text-overflow: ellipsis; opacity: .85; }
+	.stock-bajo .sb-ver { flex: 0 0 auto; border: 1px solid color-mix(in srgb, currentColor 35%, transparent); background: transparent; color: inherit;
+		border-radius: 8px; padding: 3px 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
+	.stock-bajo .sb-ver:hover, .stock-bajo .sb-ver:focus { background: color-mix(in srgb, currentColor 8%, transparent); }
+	.stock-bajo .sb-ver i { font-size: 10px; margin-left: 3px; }
+	.stock-bajo .sb-detalle { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; margin-top: 8px; padding-top: 8px;
+		border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent); max-height: 210px; overflow-y: auto; }
+	.stock-bajo .sb-detalle[hidden] { display: none; }
+	.stock-bajo .sb-item { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 7px 10px; border-radius: 8px;
+		background: var(--t-superficie, #fff); border: 1px solid color-mix(in srgb, currentColor 14%, transparent); }
+	.stock-bajo .sb-item b { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.stock-bajo .sb-item small { font-size: 11.5px; opacity: .85; }
+	.stock-bajo .sb-barra { display: block; height: 4px; border-radius: 4px; background: color-mix(in srgb, currentColor 14%, transparent); overflow: hidden; }
+	.stock-bajo .sb-barra i { display: block; height: 100%; background: #e67e22; border-radius: 4px; }
+	.stock-bajo .sb-item.agotado { border-color: color-mix(in srgb, #c0392b 45%, transparent); }
+	.stock-bajo .sb-item.agotado b { color: #c0392b; }
 	.stock-bajo .sb-cerrar { flex: 0 0 auto; border: 0; background: transparent; color: var(--t-oscuro-peligro, #8a1c10); font-size: 18px; line-height: 1; padding: 2px 4px; cursor: pointer; opacity: .7; }
 	.stock-bajo .sb-cerrar:hover, .stock-bajo .sb-cerrar:focus { opacity: 1; }
+	@media (max-width: 640px) { .stock-bajo .sb-nombres { display: none; } }
 
 	/* v1.29.0: mesa libre bloqueada por una reserva (v1.54.0: color de Apariencia de mesas, ícono y borde marcado) */
 	.mesa-card.reservada { border-width: 2px; }

@@ -10,19 +10,43 @@
 				var t = String(restoCortar3(n)).replace('.', ',');   // v1.98.0: hasta 3 decimales, sin redondear
 				return t + (u ? ' ' + u.toLowerCase() : '');
 			}
+			// v1.102.0 (pedido del usuario: "se ve mucho texto, no hay alguna forma de ordenarlo"): una línea corta con los
+			// totales (sin stock / bajo el mínimo) y los primeros nombres; "Ver detalle" abre tarjetas ordenadas, agotados primero,
+			// con lo que queda, el mínimo y una barra. Lo abierto o cerrado se recuerda en este navegador.
+			var abierto = false;
+			try { abierto = localStorage.getItem('restoWeb.stockBajoAbierto') === '1'; } catch (e) {}
 			function pintar(lista) {
 				var firma = $.map(lista, function (i) { return i.id_insumo + ':' + i.saldo; }).join('|');
 				ultima = firma;
 				if (!lista.length || firma === cerrada) { $b.hide().empty(); return; }
-				var $t = $('<div class="sb-texto">').append($('<b>').text(lista.length === 1 ? 'Queda poco: ' : 'Quedan pocos: '));
-				$.each(lista, function (i, x) {
-					var agotado = x.saldo <= 0;
-					$t.append($('<span class="sb-item">').toggleClass('agotado', agotado)
-						.text(x.nombre + ' (' + (agotado ? 'sin stock' : cantidad(x.saldo, x.unidad)) + ', mínimo ' + cantidad(x.minimo, x.unidad) + ')'));
+				var agotados = $.grep(lista, function (x) { return x.saldo <= 0; }), bajos = $.grep(lista, function (x) { return x.saldo > 0; });
+				var orden = agotados.concat(bajos);
+				var $res = $('<div class="sb-resumen">').append($('<b class="sb-titulo">').text('Stock bajo'));
+				if (agotados.length) $res.append($('<span class="sb-pill agotado">').text(agotados.length + ' sin stock'));
+				if (bajos.length) $res.append($('<span class="sb-pill">').text(bajos.length + ' bajo el mínimo'));
+				var nombres = $.map(orden.slice(0, 4), function (x) { return x.nombre; }).join(', ') + (orden.length > 4 ? ' y ' + (orden.length - 4) + ' más' : '');
+				$res.append($('<span class="sb-nombres">').attr('title', $.map(orden, function (x) { return x.nombre; }).join(', ')).text(nombres));
+				var $det = $('<div class="sb-detalle">').prop('hidden', !abierto);
+				$.each(orden, function (i, x) {
+					var agotado = x.saldo <= 0, pct = x.minimo > 0 ? Math.max(0, Math.min(100, x.saldo / x.minimo * 100)) : 0;
+					$det.append($('<div class="sb-item">').toggleClass('agotado', agotado).append(
+						$('<b>').attr('title', x.nombre).text(x.nombre),
+						$('<small>').text(agotado ? 'Sin stock · mínimo ' + cantidad(x.minimo, x.unidad)
+							: 'Quedan ' + cantidad(x.saldo, '') + ' de ' + cantidad(x.minimo, x.unidad)),
+						$('<span class="sb-barra" aria-hidden="true">').append($('<i>').css('width', pct + '%'))));
 				});
-				$b.empty().append('<i class="fa fa-exclamation-triangle sb-ico" aria-hidden="true"></i>', $t,
-					$('<button type="button" class="sb-cerrar" title="Ocultar este aviso" aria-label="Ocultar el aviso de stock bajo">&times;</button>')).show();
+				var $ver = $('<button type="button" class="sb-ver">').attr('aria-expanded', abierto ? 'true' : 'false')
+					.html(abierto ? 'Ocultar <i class="fa fa-chevron-up"></i>' : 'Ver detalle <i class="fa fa-chevron-down"></i>');
+				$b.empty().append($('<div class="sb-fila">').append('<i class="fa fa-exclamation-triangle sb-ico" aria-hidden="true"></i>', $res, $ver,
+					$('<button type="button" class="sb-cerrar" title="Ocultar este aviso" aria-label="Ocultar el aviso de stock bajo">&times;</button>')), $det).show();
 			}
+			$b.on('click', '.sb-ver', function () {
+				abierto = !abierto;
+				try { localStorage.setItem('restoWeb.stockBajoAbierto', abierto ? '1' : '0'); } catch (e) {}
+				$b.find('.sb-detalle').prop('hidden', !abierto);
+				$(this).attr('aria-expanded', abierto ? 'true' : 'false')
+					.html(abierto ? 'Ocultar <i class="fa fa-chevron-up"></i>' : 'Ver detalle <i class="fa fa-chevron-down"></i>');
+			});
 			function cargar() {
 				if (pidiendo || document.hidden) return;
 				pidiendo = true;
