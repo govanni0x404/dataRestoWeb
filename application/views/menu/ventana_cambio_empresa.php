@@ -47,7 +47,7 @@ if ($__ceSuper || $__ceSucursal) : ?>
         if (!in_array($__ceSucActual, array_column($__ceSucs, 'id'), true)) $__ceSucActual = $__idSesCe;
     }
 ?>
-<div class="modal fade ce-modal" id="modalCambioClienteSucursal" tabindex="-1" role="dialog" aria-labelledby="ceTitulo">
+<div class="modal fade ce-modal<?php echo $__ceSuper ? ' ce-ancho' : '' ?>" id="modalCambioClienteSucursal" tabindex="-1" role="dialog" aria-labelledby="ceTitulo">
     <div class="modal-dialog" role="document">
         <div class="modal-content">
             <form action="<?php echo base_url() ?>index.php/Login/relogin" method="post" id="formCambioEmpresa"
@@ -80,17 +80,44 @@ if ($__ceSuper || $__ceSucursal) : ?>
                     <?php if ($__sucMenu && $__sucMenu['caja']) : ?>
                         <div class="ce-aviso"><i class="fa fa-info-circle" aria-hidden="true"></i><span>Tienes tu caja abierta: la Caja sigue trabajando con la sucursal de la caja. La sucursal que elijas rige los reportes, bodegas y compras.</span></div>
                     <?php endif; ?>
-                    <label class="ce-etiqueta" for="ceSelEmpresa">Empresa</label>
-                    <select class="form-control ce-select" id="ceSelEmpresa"<?php echo $__ceSuper ? '' : ' disabled' ?>>
-                        <option value="<?php echo (int)$this->session->userdata('id_cliente') ?>" data-cliente="<?php echo htmlspecialchars($__cliActual, ENT_QUOTES, 'UTF-8') ?>"><?php echo htmlspecialchars($__nomActual !== '' ? $__nomActual : 'Empresa actual', ENT_QUOTES, 'UTF-8') ?> (actual)</option>
-                    </select>
-                    <div class="ce-cliente" id="ceCliente" hidden><i class="fa fa-user-o" aria-hidden="true"></i> Cliente: <span></span></div>
-                    <label class="ce-etiqueta" for="ceSelSucursal">Sucursal</label>
-                    <select class="form-control ce-select" id="ceSelSucursal"></select>
-                    <div class="ce-estado-linea" id="ceEstado" hidden></div>
-                    <?php /* v1.100.0 (pedido del usuario): un mensaje para cada caso (una sucursal, varias sucursales en una
-                        base, una base por sucursal); lo arma ceNota() según la empresa elegida */ ?>
-                    <div class="ce-nota" id="ceNota" hidden><i class="fa fa-info-circle" aria-hidden="true"></i><span></span></div>
+                    <?php /* v1.101.0 (pedido del usuario: "añadir un buscador en el select de empresas" y "ocupar el ancho"): para
+                        DATAMAULE dos columnas. Izquierda: buscador y tarjetas de empresas (fantasía y, debajo, el cliente).
+                        Derecha: la empresa elegida, su sucursal y el mensaje del caso. La lista #ceSelEmpresa sigue siendo
+                        la que manda (oculta); las tarjetas la cambian. */ ?>
+                    <div class="ce-columnas">
+                        <?php if ($__ceSuper) : ?>
+                        <section class="ce-col-empresas" aria-label="Empresas">
+                            <label class="ce-etiqueta" for="ceBuscarEmpresa">Empresa <span class="ce-cuenta" id="ceCuentaEmpresas"></span></label>
+                            <div class="ce-buscar">
+                                <i class="fa fa-search" aria-hidden="true"></i>
+                                <input type="search" class="form-control" id="ceBuscarEmpresa" placeholder="Buscar por nombre o cliente…" autocomplete="off" data-mayus="no">
+                            </div>
+                            <div class="ce-lista" id="ceListaEmpresas" role="radiogroup" aria-label="Empresas"></div>
+                            <div class="ce-sin-resultado" id="ceSinResultado" hidden><i class="fa fa-search" aria-hidden="true"></i> Ninguna empresa coincide con «<span></span>»</div>
+                        </section>
+                        <?php endif; ?>
+                        <section class="ce-col-detalle">
+                            <select class="form-control ce-select" id="ceSelEmpresa"<?php echo $__ceSuper ? ' hidden aria-hidden="true" tabindex="-1"' : ' hidden disabled' ?>>
+                                <option value="<?php echo (int)$this->session->userdata('id_cliente') ?>" data-cliente="<?php echo htmlspecialchars($__cliActual, ENT_QUOTES, 'UTF-8') ?>"><?php echo htmlspecialchars($__nomActual !== '' ? $__nomActual : 'Empresa actual', ENT_QUOTES, 'UTF-8') ?> (actual)</option>
+                            </select>
+                            <?php if ($__ceSuper) : ?>
+                            <span class="ce-etiqueta">Empresa elegida</span>
+                            <div class="ce-elegida">
+                                <span class="ce-avatar" id="ceAvatarElegida" aria-hidden="true"></span>
+                                <div style="min-width:0">
+                                    <b id="ceElegidaNombre"></b>
+                                    <div class="ce-cliente" id="ceCliente" hidden><i class="fa fa-user-o" aria-hidden="true"></i> Cliente: <span></span></div>
+                                </div>
+                            </div>
+                            <?php endif; ?>
+                            <label class="ce-etiqueta" for="ceSelSucursal">Sucursal</label>
+                            <select class="form-control ce-select" id="ceSelSucursal"></select>
+                            <div class="ce-estado-linea" id="ceEstado" hidden></div>
+                            <?php /* v1.100.0 (pedido del usuario): un mensaje para cada caso (una sucursal, varias sucursales en una
+                                base, una base por sucursal); lo arma ceNota() según la empresa elegida */ ?>
+                            <div class="ce-nota" id="ceNota" hidden><i class="fa fa-info-circle" aria-hidden="true"></i><span></span></div>
+                        </section>
+                    </div>
                 </div>
                 <div class="ce-pie">
                     <button type="button" class="btn btn-default" data-dismiss="modal">Cancelar</button>

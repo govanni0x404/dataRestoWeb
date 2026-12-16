@@ -26,6 +26,18 @@ try{
   check('Empresa con nombre de fantasía desde '+previous,await js("document.querySelector('#ceSelEmpresa').selectedOptions[0].textContent.trim()==='EMPRESA FICTICIA (actual)'"));
   check('Cliente aparte desde '+previous,await js("!document.querySelector('#ceCliente').hidden && document.querySelector('#ceCliente').textContent.includes('Cliente: EMPRESA FICTICIA DOS BASES') && document.querySelector('.ce-actual b').textContent==='EMPRESA FICTICIA'"));
   check('Mensaje de una base de datos por sucursal desde '+previous,await js("!document.querySelector('#ceNota').hidden && document.querySelector('#ceNota').textContent.includes('EMPRESA FICTICIA trabaja con una base de datos por sucursal (2 sucursales)')"));
+  // v1.101.0: buscador de empresas y dos columnas
+  await wait("document.querySelectorAll('#ceListaEmpresas .ce-empresa').length===2");
+  check('Lista de empresas en tarjetas con el cliente debajo desde '+previous,await js("(()=>{const t=[...document.querySelectorAll('#ceListaEmpresas .ce-empresa')];const a=t.find(x=>x.getAttribute('aria-checked')==='true');return t.length===2&&a&&a.querySelector('b').textContent==='EMPRESA FICTICIA'&&a.querySelector('small').textContent==='EMPRESA FICTICIA DOS BASES'&&!!a.querySelector('.ce-insignia')&&document.querySelector('#ceCuentaEmpresas').textContent==='(2)';})()"));
+  const visibles="[...document.querySelectorAll('#ceListaEmpresas .ce-empresa')].filter(x=>!x.hidden).map(x=>x.querySelector('b').textContent).join('|')";
+  const buscar=async t=>{await js(`(()=>{const i=document.querySelector('#ceBuscarEmpresa');i.value=${JSON.stringify(t)};i.dispatchEvent(new Event('input',{bubbles:true}));})()`);return js(visibles);};
+  check('Buscar por nombre de fantasía (sin importar tildes) desde '+previous,await buscar('párrilla')==='PARRILLA FICTICIA');
+  check('Buscar por el nombre del cliente desde '+previous,await buscar('dos bases')==='EMPRESA FICTICIA');
+  check('Sin coincidencias avisa desde '+previous,(await buscar('zzz'))===''&&await js("!document.querySelector('#ceSinResultado').hidden && document.querySelector('#ceSinResultado').textContent.includes('zzz')"));
+  await buscar('');
+  check('Dos columnas en pantalla ancha desde '+previous,await js("innerWidth<=720 || getComputedStyle(document.querySelector('.ce-columnas')).gridTemplateColumns.trim().split(/\\s+/).length===2"));
+  check('Empresa elegida a la derecha desde '+previous,await js("document.querySelector('#ceElegidaNombre').textContent==='EMPRESA FICTICIA'"));
+  if(previous==='X'){const s=await cmd('Page.captureScreenshot',{format:'png'});writeFileSync(root+'/ventana-empresas.png',Buffer.from(s.data,'base64'));}
   check('El selector ofrece dos sucursales desde '+previous,await js("document.querySelectorAll('#ceSelSucursal option').length===2"));
   await js(`jQuery('#ceSelSucursal').val('${id}').trigger('change')`);
   check('La opción de '+label+' avisa otra base',await js("document.querySelector('#ceSelSucursal').selectedOptions[0].textContent.includes('(otra base de datos)')"));

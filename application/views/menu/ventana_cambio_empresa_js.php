@@ -104,9 +104,56 @@
     };
     // v1.99.0 (pedido del usuario): el nombre del cliente (razón social) va aparte, bajo la lista de empresas
     var ceMostrarCliente = function () {
-        var c = $('#ceSelEmpresa option:selected').attr('data-cliente') || '';
+        var $o = $('#ceSelEmpresa option:selected'), c = $o.attr('data-cliente') || '';
+        var nombre = $.trim($o.text().replace(/ \(actual\)$/, ''));
         $('#ceCliente').prop('hidden', !c).find('span').text(c);
+        // v1.101.0: columna derecha (empresa elegida) y tarjeta marcada en la lista
+        $('#ceElegidaNombre').text(nombre);
+        $('#ceAvatarElegida').text(ceIniciales(nombre));
+        $('#ceListaEmpresas .ce-empresa').each(function () {
+            $(this).attr('aria-checked', String($(this).data('id')) === String($o.val()) ? 'true' : 'false');
+        });
     };
+    // v1.101.0 (pedido del usuario: "un buscador en el select de empresas"): tarjetas a partir de #ceSelEmpresa
+    var ceSinTildes = function (t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); };
+    var ceListar = function () {
+        var $l = $('#ceListaEmpresas').empty(), elegida = $('#ceSelEmpresa').val();
+        $('#ceSelEmpresa option').each(function () {
+            var id = $(this).val(), actual = id === ceIdActual, cliente = $(this).attr('data-cliente') || '';
+            var nombre = $.trim($(this).text().replace(/ \(actual\)$/, ''));
+            var $b = $('<button type="button" class="ce-empresa" role="radio">').attr('data-id', id).attr('aria-checked', id === elegida ? 'true' : 'false')
+                .attr('data-buscar', ceSinTildes(nombre + ' ' + cliente));
+            $b.append($('<span class="ce-avatar" aria-hidden="true">').text(ceIniciales(nombre)));
+            var $t = $('<span class="ce-textos">').append($('<b>').text(nombre));
+            if (cliente) $t.append($('<small>').text(cliente));
+            $b.append($t);
+            if (actual) $b.append('<span class="ce-insignia"><i class="fa fa-map-marker"></i> Actual</span>');
+            $l.append($b);
+        });
+        var n = $('#ceSelEmpresa option').length;
+        $('#ceCuentaEmpresas').text(n > 1 ? '(' + n + ')' : '');
+        ceFiltrar();
+    };
+    var ceFiltrar = function () {
+        var q = ceSinTildes($.trim($('#ceBuscarEmpresa').val() || '')), vistas = 0;
+        $('#ceListaEmpresas .ce-empresa').each(function () {
+            var ok = !q || $(this).attr('data-buscar').indexOf(q) !== -1;
+            $(this).prop('hidden', !ok);
+            if (ok) vistas++;
+        });
+        $('#ceSinResultado').prop('hidden', vistas > 0 || !q).find('span').text($('#ceBuscarEmpresa').val() || '');
+    };
+    $(document).on('input', '#ceBuscarEmpresa', ceFiltrar);
+    $(document).on('keydown', '#ceBuscarEmpresa', function (ev) {
+        // Enter elige la primera empresa que coincide (no envía el formulario)
+        if (ev.key !== 'Enter') return;
+        ev.preventDefault();
+        $('#ceListaEmpresas .ce-empresa:not([hidden])').first().trigger('click');
+    });
+    $(document).on('click', '#ceListaEmpresas .ce-empresa', function () {
+        var id = String($(this).data('id'));
+        if ($('#ceSelEmpresa').val() !== id) $('#ceSelEmpresa').val(id).trigger('change');
+    });
     var ceCargarSucursales = function () {
         var id = $('#ceSelEmpresa').val();
         ceMostrarCliente();
@@ -140,6 +187,8 @@
         var $e = $('#ceSelEmpresa');
         $e.find('option').not('[value="' + ceIdActual + '"]').remove();
         $e.val(ceIdActual);
+        $('#ceBuscarEmpresa').val('');
+        ceListar();
         ceMostrarCliente();
         cePintarSucursales(ceSucsActual, ceSucActual);
         if (!ceSuper) return;
@@ -157,14 +206,18 @@
                     $('#ceAvatarActual').text(ceIniciales(x.titulo || x.nombre));
                     $('#modalCambioClienteSucursal .ce-cliente-actual').prop('hidden', !x.cliente).find('span').text(x.cliente || '');
                 });
-                ceMostrarCliente();
                 var otras = $.grep(r.empresas, function (x) { return !x.actual; });
+                ceListar();
+                ceMostrarCliente();
                 if (!otras.length) { ceAviso('fa-building-o', 'No hay otras empresas: este correo no tiene acceso web a DataRestoWeb en otra empresa (se crea en la intranet, con «Permite cambio conexión»).'); return; }
                 $.each(otras, function (i, x) {
                     var t = x.titulo || x.nombre;
                     $e.append($('<option>').val(x.id_cliente).attr('data-cliente', x.cliente || '').text(t));
                 });
                 ceAviso('', '');
+                ceListar();
+                ceMostrarCliente();
+                setTimeout(function () { $('#ceBuscarEmpresa').trigger('focus'); }, 50);
             })
             .fail(function (x) {
                 $e.prop('disabled', false);

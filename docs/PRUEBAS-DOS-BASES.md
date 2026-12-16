@@ -117,3 +117,13 @@ El 15-12-2026 se repitió el escenario con la versión 1.96.2, tras restringir e
 ## Base copiada de la otra (v1.98.2)
 
 Al final, la prueba deja la base Y como si se hubiera creado copiando X: su `empresa_sucursal` trae la sucursal 901 y no la 902. Revisa que la ventana Cambiar empresa muestre la 902 como actual y ofrezca la 901 «(otra base de datos)», y que `Login/sucursalesEmpresa` devuelva las dos. Con el código anterior estos dos puntos fallaban («Sucursal única»). Después restaura la tabla. Resultado: 159 pruebas de integración sin fallas.
+
+## Mesas y garzones separados (v1.101.0)
+
+- Una mesa ocupada en Y (con pedido) sigue libre en X, con el mismo número.
+- Se desactiva una mesa distinta en cada base: X no muestra la suya y sí la de Y, y al revés.
+- Los garzones creados en X quedan solo en X, y los de Y solo en Y. Y puede usar el mismo PIN que un garzón de X.
+- El equipo de garzones vinculado en Y queda solo en Y. Ahí no entra el PIN de un garzón que solo existe en X, entra el de Y, el garzón trabaja en la base Y (ve sus mesas) y el PIN repetido entra como el garzón de Y.
+- La ventana Cambiar empresa trae buscador: se prueba buscar por fantasía (sin tildes), por cliente y sin coincidencias.
+
+Resultado: 192 pruebas de integración y 30 de navegador sin fallas.

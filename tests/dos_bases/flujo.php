@@ -224,6 +224,11 @@ revisar('comanda descuenta solo en Y',abs(($stock-stock('Y'))-1)<0.000001&&$fx==
 cambiar(901);
 actual('X');
 revisar('pedido de Y no aparece en X',(int)uno('X',"SELECT count(*) FROM cotizacion WHERE observaciones_generales='MESA DOS BASES'")===0);
+// v1.101.0: la misma mesa (mismo número) está ocupada en Y y libre en X: cada base tiene sus propias mesas
+list($c,$b)=pedir(BASE.'/Caja/mesas');
+$enX=null;
+foreach(json($b)['mesas']??[] as $m)if((int)$m['id_mesa']===(int)$mesa)$enX=$m;
+revisar('la mesa ocupada en Y sigue libre en X',$enX&&$enX['estado']==='libre'&&empty($enX['con_pedido']),json_encode($enX));
 cambiar(902);
 actual('Y');
 $stockDespues=stock('Y');
@@ -286,6 +291,71 @@ try {
     q('Y',"DELETE FROM empresa_sucursal; INSERT INTO empresa_sucursal SELECT * FROM es_respaldo_prueba; DROP TABLE es_respaldo_prueba");
 }
 cambiar(901);
+// ---------------- v1.101.0 (pedido del usuario): mesas y garzones separados en las dos bases ----------------
+echo "Mesas y garzones separados en dos bases:\n";
+function mesasVisibles() {
+    list($c,$b)=pedir(BASE.'/Caja/mesas');
+    return array_map(fn($m)=>(int)$m['id_mesa'],json($b)['mesas']??[]);
+}
+function garzon($nombre,$pin) {
+    list($c,$b)=pedir(BASE.'/Garzones/guardar',['id'=>0,'nombre'=>$nombre,'pin'=>$pin,'pin2'=>$pin,'vigente'=>'1']);
+    revisar("crear garzón $nombre",$c===200&&(int)(json($b)['id']??0)>0,"$c $b");
+}
+function contar($label,$nombre) { return (int)uno($label,"SELECT count(*) FROM usuario WHERE nombre_usuario='$nombre'"); }
+function pinEquipo($pin) {
+    abrirPagina(BASE.'/Garzon/salir');
+    $GLOBALS['__token']='';
+    list($c,$html)=abrirPagina(BASE.'/Garzon');
+    preg_match('/TOKEN = "([a-f0-9]+)"/',$html,$m);
+    list($c,$b)=pedir(BASE.'/Garzon/entrar',['pin'=>$pin,'token'=>$m[1]??''],false);
+    return [$c,json($b),$b];
+}
+foreach(['X','Y'] as $l)q($l,"UPDATE configuracion SET usar_garzones_web=true,garzon_volver_pin_web=true");
+abrir('X');   // la Caja muestra las mesas con la caja abierta (las dos se cerraron más arriba)
+// Mesas: se desactiva una mesa distinta en cada base (mismo número de mesa en las dos)
+$todas=mesasVisibles();
+revisar('hay mesas para probar',count($todas)>=3,json_encode($todas));
+$m1=$todas[count($todas)-1]??0;
+$m2=$todas[count($todas)-2]??0;
+q('X',"UPDATE mesa SET vigente=false WHERE id_mesa=$m1");
+q('Y',"UPDATE mesa SET vigente=false WHERE id_mesa=$m2");
+try {
+    $v=mesasVisibles();
+    revisar("X muestra sus mesas: no la mesa $m1 (quitada en X) y sí la $m2 (quitada solo en Y)",!in_array($m1,$v,true)&&in_array($m2,$v,true),json_encode($v));
+    garzon('garzon solo x','5813');
+    garzon('garzon tres x','3579');
+    revisar('los garzones de X quedan solo en la base X',contar('X','GARZON SOLO X')===1&&contar('Y','GARZON SOLO X')===0&&contar('Y','GARZON TRES X')===0);
+    cambiar(902);
+    abrir('Y');
+    $v=mesasVisibles();
+    revisar("Y muestra sus mesas: no la mesa $m2 (quitada en Y) y sí la $m1 (quitada solo en X)",!in_array($m2,$v,true)&&in_array($m1,$v,true),json_encode($v));
+    garzon('garzon solo y','6924');
+    garzon('garzon dos y','5813');   // el mismo PIN que un garzón de X: se puede, son bases separadas
+    revisar('los garzones de Y quedan solo en la base Y',contar('Y','GARZON SOLO Y')===1&&contar('X','GARZON SOLO Y')===0&&contar('X','GARZON DOS Y')===0);
+    list($c,$b)=pedir(BASE.'/Garzones/datos');
+    revisar('la lista de garzones de Y no trae los de X',$c===200&&strpos($b,'GARZON SOLO Y')!==false&&strpos($b,'GARZON SOLO X')===false&&strpos($b,'GARZON TRES X')===false,substr($b,0,300));
+    list($c,$b)=pedir(BASE.'/Configuraciones/vincularEquipoGarzon',['nombre'=>'Tablet Y','id_sucursal'=>902]);
+    revisar('vincular un equipo de garzones en Y',$c===200&&!empty(json($b)['ok']),"$c $b");
+    revisar('el equipo queda solo en la base Y',(int)uno('Y',"SELECT count(*) FROM equipo_garzon_web WHERE nombre='Tablet Y' AND vigente")===1&&(int)uno('X',"SELECT count(*) FROM equipo_garzon_web WHERE nombre='Tablet Y'")===0);
+    list($c,$r,$b)=pinEquipo('3579');
+    revisar('en el equipo de Y no entra el PIN de un garzón que solo está en X',$c>=400&&empty($r['ok']),"$c $b");
+    list($c,$r,$b)=pinEquipo('6924');
+    revisar('en el equipo de Y entra el garzón de Y',$c===200&&!empty($r['ok']),"$c $b");
+    list($c,$html)=abrirPagina(BASE.'/Caja');
+    revisar('el garzón trabaja en la base Y (su nombre en la Caja)',strpos($html,'GARZON SOLO Y')!==false);
+    $v=mesasVisibles();
+    revisar('el garzón de Y ve las mesas de Y',!in_array($m2,$v,true)&&in_array($m1,$v,true),json_encode($v));
+    list($c,$r,$b)=pinEquipo('5813');
+    list($c2,$html)=abrirPagina(BASE.'/Caja');
+    revisar('el PIN repetido entra como el garzón de Y, no como el de X',$c===200&&!empty($r['ok'])&&strpos($html,'GARZON DOS Y')!==false&&strpos($html,'GARZON SOLO X')===false,"$c $b");
+    abrirPagina(BASE.'/Garzon/salir');
+} finally {
+    q('X',"UPDATE mesa SET vigente=true WHERE id_mesa=$m1");
+    q('Y',"UPDATE mesa SET vigente=true WHERE id_mesa=$m2");
+    q('Y',"UPDATE equipo_garzon_web SET vigente=false");
+}
+ingreso('prueba@localhost');   // borra la cookie del equipo y vuelve como gerencia
+actual('X');
 $errorRegistrado = false;
 foreach (glob($entorno . '/web/application/logs/base_sucursal_*.log') as $archivo)  {
     foreach (file($archivo, FILE_IGNORE_NEW_LINES) as $linea)  {

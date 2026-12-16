@@ -22,7 +22,8 @@ $method=basename($path);
 $usuario=['id_usuario_appweb'=>999,'id_cliente'=>1251,'id_software'=>24,'id_sucursal'=>str_starts_with($p['username']??'','norte')?902:901,'id_usuario_cliente'=>1,'correo_acceso'=>$p['username']??'prueba@localhost','nombre_conexion'=>'76123456-7','autoriza_cambio_conexion'=>'f','id_rol'=>1,'nombre_usuario'=>'PRUEBA','rut'=>76123456,'dv'=>'7','nombre_cliente'=>'EMPRESA FICTICIA DOS BASES','nombre_fantasia'=>'EMPRESA FICTICIA','abreviatura'=>'RESTO'];
 $data=match($method) {
     'index','relogin'=>$usuario,
-    'empresas_usuario'=>[['id_cliente'=>1251,'nombre_cliente'=>'EMPRESA FICTICIA DOS BASES','nombre_fantasia'=>'EMPRESA FICTICIA']],
+    'empresas_usuario'=>[['id_cliente'=>1251,'nombre_cliente'=>'EMPRESA FICTICIA DOS BASES','nombre_fantasia'=>'EMPRESA FICTICIA'],
+        ['id_cliente'=>1300,'nombre_cliente'=>'SOCIEDAD PARRILLA PRUEBA LIMITADA','nombre_fantasia'=>'PARRILLA FICTICIA']],   // v1.101.0: para el buscador
     'sucursal_por_defecto'=>['id_sucursal_cliente'=>901],
     'conexiones_usuario'=>[['nombre_conexion'=>'76123456-7']],
     default=>[]

@@ -95,4 +95,31 @@
     .ce-estado-linea.ce-error { border-color: color-mix(in srgb, var(--t-peligro, #c9372c) 30%, transparent);
         background: color-mix(in srgb, var(--t-peligro, #c9372c) 7%, transparent); color: var(--t-peligro, #c9372c); }
     .ce-modal [hidden] { display: none !important; }   /* un aviso oculto no se ve aunque su estilo diga flex */
+    /* v1.101.0 (pedido del usuario: "ocupar el ancho"): DATAMAULE ve dos columnas, empresas a la izquierda y la
+       empresa elegida con su sucursal a la derecha; en pantallas angostas quedan una bajo la otra */
+    .ce-modal.ce-ancho .modal-dialog { width: min(900px, calc(100vw - 24px)); margin-top: 5vh; }
+    .ce-ancho .ce-actual { margin-bottom: 14px; }
+    .ce-ancho .ce-aviso { margin-bottom: 14px; }
+    .ce-ancho .ce-columnas { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+    .ce-col-empresas { padding-right: 22px; border-right: 1px solid var(--t-borde, #eadfd2); }
+    .ce-cuenta { margin-left: 4px; font-weight: 600; letter-spacing: 0; color: var(--t-texto-tenue, #a89a8c); }
+    .ce-ancho .ce-lista { max-height: min(330px, 42vh); }
+    .ce-ancho .ce-empresa { cursor: pointer; }
+    .ce-ancho .ce-empresa .ce-avatar { flex-basis: 34px; height: 34px; font-size: 12px; }
+    .ce-ancho .ce-empresa small { font-size: 11.5px; }
+    .ce-ancho .ce-empresa .ce-insignia { flex: 0 0 auto; }
+    .ce-ancho .ce-empresa[aria-checked="true"] .ce-insignia { background: var(--t-superficie, #fff); }
+    .ce-sin-resultado { padding: 18px 8px; text-align: center; font-size: 12.5px; color: var(--t-texto-suave, #7a6a5e); }
+    .ce-elegida { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 16px; border-radius: 12px;
+        border: 1px solid var(--t-primario-borde, #efd2c6); background: var(--t-primario-suave, #fbeee8); }
+    .ce-elegida .ce-avatar { background: var(--t-primario, #b4432e); color: #fff; }
+    .ce-elegida b { display: block; font-size: 15px; color: var(--t-texto-fuerte, #2a1d17); }
+    .ce-elegida .ce-cliente { margin: 2px 0 0; font-size: 12px; }
+    .ce-elegida .ce-cliente span { font-weight: 600; }
+    .ce-ancho .ce-nota { margin-top: 4px; padding: 10px 12px; border-radius: 10px; background: var(--t-fondo-alt, #fbf8f3); color: var(--t-texto-suave, #7a6a5e); }
+    @media (max-width: 720px) {
+        .ce-ancho .ce-columnas { grid-template-columns: 1fr; gap: 14px; }
+        .ce-col-empresas { padding-right: 0; border-right: 0; padding-bottom: 14px; border-bottom: 1px solid var(--t-borde, #eadfd2); }
+        .ce-ancho .ce-lista { height: auto; max-height: 34vh; }
+    }
 </style>
