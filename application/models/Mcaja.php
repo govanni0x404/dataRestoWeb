@@ -3551,7 +3551,7 @@ class Mcaja extends CI_Model
 	 * 10-12-2026: $db y $origen opcionales para el reintento automático de la consola (DteCli, sin sesión: pasa la base y
 	 * 'automatico'). Desde la Caja se llama como antes (base de la sesión, origen 'reenvio').
 	 */
-	public function reenviarDte($idVenta, $db = null, $origen = 'reenvio')
+	public function reenviarDte($idVenta, $db = null, $origen = 'reenvio', $buscarLibre = false)
 	{
 		$db = $db ?: $this->conexion();
 		$origen = $origen === 'automatico' ? 'automatico' : 'reenvio';
@@ -3569,7 +3569,11 @@ class Mcaja extends CI_Model
 			// Pudo emitirse mientras se esperaba
 			$f = $this->q($db, 'SELECT COALESCE(folio_dte, 0) AS f FROM venta WHERE id_venta = ?', array((int)$idVenta))->row();
 			if ($f && (int)$f->f > 0) throw new Exception('El documento ya fue emitido', 409);
-			$r = $this->dte()->emitir($db, (int)$idVenta, null, $origen);   // v1.61.0: queda en el registro como reenvío (o automático)
+			// v1.108.2: si el número interno de ahora nunca se emitió (solo rechazos por "repetido", o recién puesto en Folio 0),
+			// se busca el siguiente libre. Si alguna vez quedó sin respuesta, no: "repetido" podría ser él mismo ya emitido.
+			if (!$buscarLibre) $buscarLibre = $this->numeroInternoSinEmitir($db, (int)$idVenta);
+			$r = $buscarLibre ? $this->emitirBuscandoNumeroLibre($db, (int)$idVenta, $origen)
+				: $this->dte()->emitir($db, (int)$idVenta, null, $origen);   // v1.61.0: queda en el registro como reenvío (o automático)
 		} finally {
 			$this->q($db, 'SELECT pg_advisory_unlock(?, ?)', array(self::LOCK_DTE, (int)$idVenta));
 		}
@@ -3625,7 +3629,7 @@ class Mcaja extends CI_Model
 		} finally {
 			$this->q($db, 'SELECT pg_advisory_unlock(?, ?)', array(self::LOCK_DTE, (int)$idVenta));
 		}
-		$r = $this->reenviarDte((int)$idVenta);
+		$r = $this->reenviarDte((int)$idVenta, null, 'reenvio', true);   // v1.108.2: si el número nuevo también estaba usado, sigue con el próximo libre
 		$r['numero_interno'] = $nuevo;
 		return $r;
 	}
@@ -3779,10 +3783,60 @@ class Mcaja extends CI_Model
 		try {
 			$f = $this->q($db, 'SELECT COALESCE(folio_dte, 0) AS f FROM venta WHERE id_venta = ?', array((int)$idVenta))->row();
 			if ($f && (int)$f->f > 0) return array('ok' => true, 'folio' => (int)$f->f, 'mensaje' => 'Ya emitido');
+			// v1.108.2: primer envío de esta venta: si el proveedor dice que su número ya lo usó otro documento del terminal
+			// (ej. el POS antes de subir la base), no puede ser ella misma: se sigue con el próximo número libre
+			if ($this->numeroInternoSinEmitir($db, (int)$idVenta)) return $this->emitirBuscandoNumeroLibre($db, (int)$idVenta, 'emision');
 			return $this->dte()->emitir($db, (int)$idVenta);
 		} finally {
 			$this->q($db, 'SELECT pg_advisory_unlock(?, ?)', array(self::LOCK_DTE, (int)$idVenta));
 		}
+	}
+
+	/**
+	 * v1.108.2: ¿el número interno que tiene ahora la venta nunca llegó a emitirse? Sí, si todos sus envíos (desde el último
+	 * Folio 0, o desde el principio) fueron rechazos por "número repetido en el terminal" (duplicado sin timbre: el proveedor
+	 * no emitió nada), o si nunca se envió. Un envío sin respuesta u otro error no cuenta: pudo quedar emitido.
+	 */
+	private function numeroInternoSinEmitir($db, $idVenta)
+	{
+		$c = $this->columnas($db, array('dte_envio_web'));
+		if (!isset($c['dte_envio_web']['origen'])) return false;
+		$filas = $this->q($db, "SELECT COALESCE(mensaje, '') AS mensaje FROM dte_envio_web WHERE id_venta = ? AND origen <> 'folio0'
+			AND id_envio > COALESCE((SELECT max(id_envio) FROM dte_envio_web WHERE id_venta = ? AND origen = 'folio0'), 0)",
+			array((int)$idVenta, (int)$idVenta))->result();
+		foreach ($filas as $f) if (!self::esNumeroRepetidoDte($f->mensaje)) return false;
+		return true;
+	}
+
+	/**
+	 * v1.108.2 (pedido del usuario: Folio 0 y reenviar seguía diciendo "ya se envió antes en este terminal"): emite y, mientras
+	 * el proveedor responda que el número interno ya lo usó otro documento del terminal (duplicado sin timbre: no emitió
+	 * nada), le da el siguiente número del contador de ventas (venta.folio_interno_web) y vuelve a probar, hasta 50 veces.
+	 * Solo se llama cuando el número que se envía es nuevo (primer envío de la venta, recién puesto en Folio 0 o renumerado):
+	 * ahí "repetido" no puede ser este mismo documento ya emitido. Los números probados salen del contador, así que las
+	 * ventas siguientes ya no los usan. El llamador tiene el bloqueo del documento.
+	 */
+	private function emitirBuscandoNumeroLibre($db, $idVenta, $origen)
+	{
+		$r = $this->dte()->emitir($db, (int)$idVenta, null, $origen);
+		if (!empty($r['ok']) || !self::esNumeroRepetidoDte($r['mensaje'] ?? '')) return $r;
+		$cv = $this->columnas($db, array('venta'));
+		if (empty($cv['venta']['folio_interno_web'])) return $r;
+		$seq = $this->q($db, "SELECT pg_get_serial_sequence('public.venta', 'id_venta') AS s")->row();
+		$sqlSig = $seq && $seq->s ? 'SELECT nextval(?::regclass) AS n' : "SELECT nextval('venta_id_venta_seq') AS n";
+		$binds = $seq && $seq->s ? array($seq->s) : array();
+		for ($i = 1; $i <= 50; $i++) {
+			$n = $this->q($db, $sqlSig, $binds)->row();
+			$nuevo = $n ? (int)$n->n : 0;
+			if ($nuevo <= (int)$idVenta) return $r;
+			$this->q($db, 'UPDATE venta SET folio_interno_web = ? WHERE id_venta = ?', array($nuevo, (int)$idVenta));
+			log_message('error', sprintf('Caja web DTE venta %d: número interno repetido en el terminal, se prueba con %d (intento %d)', (int)$idVenta, $nuevo, $i));
+			$r = $this->dte()->emitir($db, (int)$idVenta, null, $origen);
+			if (!empty($r['ok']) || !self::esNumeroRepetidoDte($r['mensaje'] ?? '')) return $r;
+		}
+		$r['mensaje'] = 'Se probaron 50 números internos seguidos y el terminal ya los tenía todos. Consulta folios en Configuraciones'
+			. ' (adelanta el contador si la base es recién subida) o usa otro terminal. Último rechazo: ' . ($r['mensaje'] ?? '');
+		return $r;
 	}
 
 	private function dte()

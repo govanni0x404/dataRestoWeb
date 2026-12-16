@@ -18,22 +18,37 @@ $hoy = date('d-m-Y');
 </div>
 
 <style>
-    #tablaFacturacion tbody tr { cursor: pointer; }
+    #tablaFacturacion td:last-child { width: 40px; }
     #tablaFacturacion tbody tr.fd-elegido td { background: #d9edf7 !important; }
     .fd-estado { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; white-space: nowrap; }
     .fd-emitido { background: #dff0d8; color: #2b542c; }
     .fd-pendiente { background: #fcf8e3; color: #8a6d3b; }
     .fd-anulado { background: #eee; color: #666; }
-    .fd-acciones { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 15px; border-top: 1px solid #eee; }
-    .fd-acciones .btn { min-width: 120px; }
-    #fdElegido { flex: 1 1 100%; color: #555; }
-    #fdMotivoNo { flex: 1 1 100%; font-size: 12px; }
+    /* v1.108.3: el rango "16-12-2026 - 16-12-2026" se ve completo */
+    /* reportes.css arma los filtros en una grilla de columnas de 213 px: el rango "01-11-2026 - 30-11-2026" no cabía y tapaba
+       el filtro de al lado. Aquí la columna de la fecha es más ancha (en pantallas chicas, uno bajo otro, como siempre) */
+    @media (min-width: 768px) {
+        .nav.nav-tabs.rep-panel-filtros.fd-filtros { grid-template-columns: 280px minmax(200px, 260px) max-content; }
+    }
+    /* v1.108.3: menú ⋮ de cada documento (va en el body para que la tabla no lo corte) */
+    .fd-mas { border: 0; background: transparent; padding: 2px 10px; font-size: 18px; line-height: 1; color: #666; border-radius: 4px; }
+    .fd-mas:hover, .fd-mas:focus { background: #eee; color: #222; outline: none; }
+    #fdMenu { position: absolute; z-index: 1060; min-width: 250px; max-width: 340px; background: #fff; border: 1px solid #ddd; border-radius: 6px;
+        box-shadow: 0 6px 18px rgba(0,0,0,.15); padding: 6px 0; display: none; }
+    #fdMenu .fd-menu-titulo { padding: 4px 14px 6px; font-size: 12px; color: #777; border-bottom: 1px solid #eee; margin-bottom: 4px; }
+    #fdMenu .fd-menu-aviso { padding: 4px 14px 6px; font-size: 12px; color: #8a6d3b; border-bottom: 1px solid #eee; margin-bottom: 4px; }
+    #fdMenu button { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 7px 14px; font-size: 14px; color: #333; }
+    #fdMenu button i { width: 18px; }
+    #fdMenu button:hover:not([disabled]) { background: #f3f6f9; }
+    #fdMenu button[disabled] { color: #aaa; cursor: not-allowed; }
+    #fdMenu button small { display: block; padding-left: 22px; font-size: 11px; color: #999; white-space: normal; }
+    #fdMenu .fd-peligro:not([disabled]) { color: #c9302c; }
 </style>
 
 <div class="row">
     <div class="col-xs-12 col-sm-12 col-md-12 m-b-20">
-        <ul class="nav nav-tabs t-filtros reporte-filtros rep-panel-filtros">
-            <div class="col-md-3">
+        <ul class="nav nav-tabs t-filtros reporte-filtros rep-panel-filtros fd-filtros">
+            <div class="col-md-4 col-lg-3 fd-col-fechas">
                 <br>
                 <label for="fdFechas">Rango de fechas</label>
                 <div class="input-prepend input-group">
@@ -70,17 +85,10 @@ $hoy = date('d-m-Y');
                                 <th class="text-center">Fecha</th>
                                 <th>Tipo de documento</th>
                                 <th class="text-center">Estado</th>
+                                <th class="text-center" style="width:40px"><span class="sr-only">Opciones</span></th>
                             </tr>
                         </thead>
                     </table>
-                </div>
-                <!-- Acciones sobre el documento elegido (clic en una fila) -->
-                <div class="fd-acciones">
-                    <div id="fdElegido"><i class="fa fa-hand-pointer-o"></i> Haz clic en un documento de la lista para elegirlo.</div>
-                    <button type="button" class="btn btn-warning" id="fdFolio0" disabled title="Lo deja sin folio para reenviarlo y que tome uno nuevo"><i class="fa fa-eraser"></i> Folio 0</button>
-                    <button type="button" class="btn btn-info" id="fdReenviar" disabled title="Lo vuelve a mandar al SII"><i class="fa fa-refresh"></i> Reenviar</button>
-                    <button type="button" class="btn btn-danger" id="fdAnular" disabled title="Anula la venta (igual que en la Caja)"><i class="fa fa-ban"></i> Anular</button>
-                    <div id="fdMotivoNo" class="text-muted"></div>
                 </div>
             </div>
         </div>
