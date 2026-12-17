@@ -1,4 +1,7 @@
 <style>
+	/* v1.113.1: "Cerrar caja" de arriba oculto mientras se ve la Venta directa (el cierre está en Opciones) */
+	body:has(#tabVenta.active) #btnIrCierre { display: none !important; }
+
 	/* Paleta "Perla y azul" (variables de theme.css): acciones var(--t-primario, #B4432E), bordes #EADFD2, texto #3A2A22 */
 	/* Paneles, cabeceras, tablas y modales base vienen de assets/dist/css/theme.css; aquí solo lo propio de la caja */
 	.caja .panel { margin-bottom: 20px; overflow: hidden; }
@@ -1914,6 +1917,7 @@
 					<li class="caja-tab-opcion caja-tab-oculta"><a href="#tabCierre" data-toggle="tab" id="lnkCierre"><i class="pe-7s-lock"></i> Cierre</a></li>
 				</ul>
 				<div class="caja-estado">
+					<!-- v1.113.1 (pedido del usuario): no se ve en Venta directa (ahí el cierre está en Opciones); en Mesas y las demás, sí -->
 					<button type="button" class="btn btn-danger btn-sm caja-btn-cierre" id="btnIrCierre" title="Contar el dinero y cerrar la caja"><i class="fa fa-lock"></i> Cerrar caja</button>
 					<div><small>Caja</small><b id="estCaja">-</b></div>
 					<div><small>Apertura</small><b id="estApertura">-</b></div>

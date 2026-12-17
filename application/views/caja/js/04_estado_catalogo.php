@@ -466,6 +466,10 @@
 				if (enFamilia && familiaActiva > 0 && subfamiliaActiva && p.id_subfamilia !== subfamiliaActiva) return false;   // v1.30.3
 				return enFamilia && (!texto || p.nombre.toLowerCase().indexOf(texto) >= 0);
 			});
+			// v1.113.1 (pedido del usuario: "vuelve solo hacia arriba del todo"): al redibujar (tocar un producto) la grilla queda
+			// donde estaba. Se guarda el desplazamiento de la grilla y de lo que la contiene, y se devuelve después de pintar.
+			var $scroll = $('#productos').parents().addBack().filter(function () { return this.scrollTop > 0; });
+			var posiciones = $scroll.map(function () { return this.scrollTop; }).get();
 			var $c = $('#productos').empty();
 			if (!lista.length) {
 				$c.append('<div class="caja-vacio"><i class="pe-7s-search"></i>No se encontraron productos</div>');
@@ -503,6 +507,7 @@
 					+ '<span class="precio">' + fmt(p.precio) + '</span></button>';
 			});
 			$c.html(html);
+			$scroll.each(function (i) { this.scrollTop = posiciones[i]; });
 		}
 		$('#filtroProductos').on('input', renderProductos);
 
