@@ -3577,6 +3577,7 @@ class Mcaja extends CI_Model
 			// v1.108.2: si el número interno de ahora nunca se emitió (solo rechazos por "repetido", o recién puesto en Folio 0),
 			// se busca el siguiente libre. Si alguna vez quedó sin respuesta, no: "repetido" podría ser él mismo ya emitido.
 			if (!$buscarLibre) $buscarLibre = $this->numeroInternoSinEmitir($db, (int)$idVenta);
+			if ($buscarLibre) $this->prepararBaseRecienSubida($db, (int)$idVenta);   // v1.114.0
 			$r = $buscarLibre ? $this->emitirBuscandoNumeroLibre($db, (int)$idVenta, $origen)
 				: $this->dte()->emitir($db, (int)$idVenta, null, $origen);   // v1.61.0: queda en el registro como reenvío (o automático)
 		} finally {
@@ -3971,7 +3972,10 @@ class Mcaja extends CI_Model
 			if ($f && (int)$f->f > 0) return array('ok' => true, 'folio' => (int)$f->f, 'mensaje' => 'Ya emitido');
 			// v1.108.2: primer envío de esta venta: si el proveedor dice que su número ya lo usó otro documento del terminal
 			// (ej. el POS antes de subir la base), no puede ser ella misma: se sigue con el próximo número libre
-			if ($this->numeroInternoSinEmitir($db, (int)$idVenta)) return $this->emitirBuscandoNumeroLibre($db, (int)$idVenta, 'emision');
+			if ($this->numeroInternoSinEmitir($db, (int)$idVenta)) {
+				$this->prepararBaseRecienSubida($db, (int)$idVenta);   // v1.114.0
+				return $this->emitirBuscandoNumeroLibre($db, (int)$idVenta, 'emision');
+			}
 			return $this->dte()->emitir($db, (int)$idVenta);
 		} finally {
 			$this->q($db, 'SELECT pg_advisory_unlock(?, ?)', array(self::LOCK_DTE, (int)$idVenta));
@@ -4008,21 +4012,50 @@ class Mcaja extends CI_Model
 		if (!empty($r['ok']) || !self::esNumeroRepetidoDte($r['mensaje'] ?? '')) return $r;
 		$cv = $this->columnas($db, array('venta'));
 		if (empty($cv['venta']['folio_interno_web'])) return $r;
+		// v1.114.0: base recién subida: consulta los folios y adelanta el contador antes de buscar (casi siempre basta)
+		$this->dte()->ajusteAutomaticoContador($db);
 		$seq = $this->q($db, "SELECT pg_get_serial_sequence('public.venta', 'id_venta') AS s")->row();
-		$sqlSig = $seq && $seq->s ? 'SELECT nextval(?::regclass) AS n' : "SELECT nextval('venta_id_venta_seq') AS n";
-		$binds = $seq && $seq->s ? array($seq->s) : array();
-		for ($i = 1; $i <= 50; $i++) {
-			$n = $this->q($db, $sqlSig, $binds)->row();
+		$seq = $seq && $seq->s ? $seq->s : 'venta_id_venta_seq';
+		// v1.114.0 (pedido del usuario: sin "las 50 vueltas"): en vez de probar de uno en uno, cada intento salta el doble
+		// (1, 2, 4, 8 ... hasta 1.000 números): 20 intentos cubren unos 11.000 números. Los números se toman con nextval
+		// (todos quedan reservados para esta venta, aunque otra caja venda al mismo tiempo) y se usa el mayor.
+		$salto = 1;
+		for ($i = 1; $i <= 20; $i++) {
+			$n = $this->q($db, 'SELECT max(nextval(?::regclass)) AS n FROM generate_series(1, ?)', array($seq, $salto))->row();
 			$nuevo = $n ? (int)$n->n : 0;
 			if ($nuevo <= (int)$idVenta) return $r;
 			$this->q($db, 'UPDATE venta SET folio_interno_web = ? WHERE id_venta = ?', array($nuevo, (int)$idVenta));
 			log_message('error', sprintf('Caja web DTE venta %d: número interno repetido en el terminal, se prueba con %d (intento %d)', (int)$idVenta, $nuevo, $i));
 			$r = $this->dte()->emitir($db, (int)$idVenta, null, $origen);
 			if (!empty($r['ok']) || !self::esNumeroRepetidoDte($r['mensaje'] ?? '')) return $r;
+			$salto = min($salto * 2, 1000);
 		}
-		$r['mensaje'] = 'Se probaron 50 números internos seguidos y el terminal ya los tenía todos. Consulta folios en Configuraciones'
-			. ' (adelanta el contador si la base es recién subida) o usa otro terminal. Último rechazo: ' . ($r['mensaje'] ?? '');
+		$r['mensaje'] = 'Se probaron 20 números internos, saltando hasta unos 11.000 hacia adelante, y el terminal ya los tenía todos.'
+			. ' Revisa que el POS del local no siga emitiendo con este terminal, o usa otro terminal. Último rechazo: ' . ($r['mensaje'] ?? '');
 		return $r;
+	}
+
+	/**
+	 * v1.114.0 (pedido del usuario: "que apenas se suba, los documentos se envíen con folio al SII sin problemas"): primer envío
+	 * de un documento en una base recién subida desde el POS. Consulta los folios y adelanta el contador de ventas (ver
+	 * Mdte::ajusteAutomaticoContador); si el número de esta venta quedó atrás del contador nuevo, el POS pudo usarlo después
+	 * de la copia: se le da uno nuevo del contador antes de enviarla, así sale al primer envío. Solo para un número que nunca
+	 * se emitió (lo revisa quien llama) y con el bloqueo del documento tomado.
+	 */
+	private function prepararBaseRecienSubida($db, $idVenta)
+	{
+		$aj = $this->dte()->ajusteAutomaticoContador($db);
+		if (!$aj || (int)$aj['ahora'] <= (int)$idVenta) return;
+		$cv = $this->columnas($db, array('venta'));
+		if (empty($cv['venta']['folio_interno_web'])) return;
+		$v = $this->q($db, 'SELECT COALESCE(folio_interno_web, 0) AS f FROM venta WHERE id_venta = ?', array((int)$idVenta))->row();
+		if (!$v || (int)$v->f > (int)$aj['antes']) return;   // ya tiene un número posterior al contador de antes
+		$seq = $this->q($db, "SELECT pg_get_serial_sequence('public.venta', 'id_venta') AS s")->row();
+		$n = $this->q($db, 'SELECT nextval(?::regclass) AS n', array($seq && $seq->s ? $seq->s : 'venta_id_venta_seq'))->row();
+		if (!$n || (int)$n->n <= (int)$idVenta) return;
+		$this->q($db, 'UPDATE venta SET folio_interno_web = ? WHERE id_venta = ?', array((int)$n->n, (int)$idVenta));
+		log_message('error', sprintf('Caja web DTE venta %d: base recién subida, contador %d -> %d; se envía con el número interno %d',
+			(int)$idVenta, (int)$aj['antes'], (int)$aj['ahora'], (int)$n->n));
 	}
 
 	private function dte()

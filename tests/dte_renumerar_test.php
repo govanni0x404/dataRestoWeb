@@ -65,13 +65,16 @@ list($c, $r) = $vender();
 $v = (int)($r['id_venta'] ?? 0);
 revisar('la venta se cobra y queda sin folio', $c === 200 && $v && empty($r['dte']['ok']), json_encode($r['dte'] ?? null, JSON_UNESCAPED_UNICODE));
 // RESTO_DTE_FOLIO_INTERNO_BASE (.env) se suma a todo número interno: en este computador puede no ser 0
-$base = recibido() - $v;
-revisar('al proveedor fue el número de la venta (más la base del .env)', $v > 0 && $base >= 0 && $base % 1000 === 0, recibido() . ' vs ' . $v);
+$base = 0;
+foreach (@file(__DIR__ . '/../.env.php') ?: array() as $l) if (preg_match('/RESTO_DTE_FOLIO_INTERNO_BASE\D*(\d+)/', $l, $m)) $base = (int)$m[1];
+// v1.108.2 / v1.114.0: en el primer envío, si el número está repetido se buscan otros saltando (el proveedor de mentira los rechaza todos)
+revisar('el cobro buscó otros números: el último que fue es mayor que el de la venta', $v > 0 && recibido() > $v + $base, recibido() . ' vs ' . ($v + $base));
 $d = $doc($v);
 revisar('en Pendientes de envío sale con el motivo y «Renumerar y reenviar»', $d && !empty($d['reenviable']) && !empty($d['renumerable'])
 	&& strpos($d['motivo_dte'], 'ya se envió antes en este terminal') !== false, json_encode($d, JSON_UNESCAPED_UNICODE));
+$antesReenvio = recibido();
 list($c, $b) = pedir(BASE . '/Caja/reenviarDte', array('id_venta' => $v));
-revisar('Reenviar normal sigue fallando (mismo número)', $c === 502 && recibido() === $v + $base, "código $c, recibido " . recibido());
+revisar('Reenviar busca otro número libre (aquí el terminal los tiene todos: sigue pendiente)', $c === 502 && recibido() > $antesReenvio, "código $c, recibido " . recibido() . " antes $antesReenvio");
 
 echo "Renumerar y reenviar:\n";
 $sigAntes = (int)psql("SELECT last_value FROM venta_id_venta_seq");

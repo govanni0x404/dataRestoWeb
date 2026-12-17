@@ -883,6 +883,64 @@ class Mdte extends CI_Model
 				: 'Base recién subida: el contador de ventas (' . number_format($ahora, 0, ',', '.') . ') ya estaba adelantado. Ya puedes vender.');
 	}
 
+	/** v1.114.0: ya se intentó el ajuste automático en esta petición (consultar folios una sola vez por petición). */
+	private $ajusteAutomaticoHecho = false;
+
+	/**
+	 * v1.114.0 (pedido del usuario: "que apenas se suba, los documentos se envíen con folio al SII y sin problemas"): lo mismo
+	 * que Configuraciones > Consultar folios, pero solo, con el Acceso facturación guardado. Mientras la base siga recién
+	 * subida (ajuste_contador_venta_web.pendiente), consulta en el proveedor los folios de cada tipo electrónico que la base
+	 * tiene vendido y adelanta el contador de ventas (ajustarContadorVentas). Lo llama la Caja antes del primer envío de un
+	 * documento y cuando el proveedor responde "número repetido". Una vez por petición. Nunca lanza.
+	 * Devuelve el último ajuste ({antes, ahora, cambio, mensaje...}) o null si no hizo nada.
+	 */
+	public function ajusteAutomaticoContador($db)
+	{
+		if ($this->ajusteAutomaticoHecho) return null;
+		$this->ajusteAutomaticoHecho = true;
+		try {
+			if (!$this->baseRecienSubida($db)) return null;
+			$a = $this->accesoFacturacion($db);
+			if ($this->motivoAcceso($a['usuario'], $a['clave'], $a['terminal'], $a['tipo'], $a['token']) !== '') return null;
+			// Solo los tipos que la base ya vendió: sin documentos de un tipo no se sabe desde dónde contar
+			$tipos = $db->query('SELECT DISTINCT COALESCE(td.cod_sii, 0) AS cod FROM tdocumento td
+				WHERE COALESCE(td.cod_sii, 0) IN (33, 34, 39, 41, 46, 52, 56, 61)
+					AND EXISTS (SELECT 1 FROM venta v WHERE v.id_tdocumento = td.id_tdocumento) ORDER BY 1')->result();
+			$ultimo = null;
+			foreach ($tipos as $t) {
+				$r = $this->consultarFolios($a['proveedor'], $a['tipo'], $a['usuario'], $a['clave'], $a['token'], $a['terminal'], (int)$t->cod);
+				if (empty($r['ok'])) {
+					log_message('error', 'Ajuste automático del contador: no se pudieron consultar los folios del tipo ' . (int)$t->cod . ': ' . ($r['mensaje'] ?? ''));
+					continue;
+				}
+				$aj = $this->ajustarContadorVentas($db, (int)$t->cod, $r['rangos'] ?? array());
+				if ($aj) $ultimo = $aj;
+				elseif (!$this->baseRecienSubida($db)) break;   // se cerró (la Caja web ya emitió): no sigue consultando
+			}
+			return $ultimo;
+		} catch (Throwable $e) {
+			log_message('error', 'Ajuste automático del contador: ' . $e->getMessage());
+			return null;
+		}
+	}
+
+	/**
+	 * v1.114.0: ¿la base llegó del POS y la Caja web todavía no emite (ajuste del contador pendiente)? Para el ajuste automático
+	 * y el aviso de Configuraciones > Folios electrónicos.
+	 */
+	public function baseRecienSubida($db)
+	{
+		if (!$this->tieneColumna($db, 'ajuste_contador_venta_web', 'pendiente')) return false;
+		// Primero la fila (barata): cerrado el ajuste, no se recorren las ventas en cada cobro
+		$r = $db->query('SELECT (pendiente IS TRUE) AS p FROM ajuste_contador_venta_web WHERE id = 1')->row();
+		if (!$r || ($r->p !== 't' && $r->p !== true)) return false;
+		$e = $db->query("SELECT EXISTS (SELECT 1 FROM venta WHERE nombre_computador = 'CAJA WEB' AND COALESCE(folio_dte, 0) > 0) AS e")->row();
+		if (!($e && ($e->e === 't' || $e->e === true))) return true;
+		// La Caja web ya emitió: los números que siguen ya están en uso y el ajuste se cierra (igual que ajustarContadorVentas)
+		$db->query("UPDATE ajuste_contador_venta_web SET pendiente = false, detalle = COALESCE(detalle || ' | ', '') || 'Cerrado: la Caja web ya emitió documentos' WHERE id = 1 AND pendiente IS TRUE");
+		return false;
+	}
+
 	// ====================== Timbre (TED → PDF417) ======================
 
 	/** Código de barras del TED: PNG (PDF) o data URI del PNG (ticket HTML). null si no hay TED. */

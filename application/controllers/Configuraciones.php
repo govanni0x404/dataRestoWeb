@@ -39,6 +39,9 @@ class Configuraciones extends CI_Controller {
         $data['tiene_clave_admin'] = (string)($data['config']['pass_admin'] ?? '') !== '';
         unset($data['config']['pass_admin']);
         $data['documentos_dte'] = $this->Mconfiguraciones->get_documentos_dte();
+        // v1.114.0: base recién subida desde el POS (la Caja web aún no emite): aviso bajo Folios electrónicos
+        $this->load->model('Mdte');
+        $data['base_recien_subida'] = $this->Mdte->baseRecienSubida($tenantDb);
         $data['empresa'] = $this->Mconfiguraciones->get_empresa();
         $data['bodegas'] = $this->Mconfiguraciones->get_bodegas();
         $data['opciones'] = $this->Mconfiguraciones->get_opciones($data['config']);

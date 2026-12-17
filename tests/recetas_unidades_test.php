@@ -102,7 +102,7 @@ foreach ((json($b)['aaData'] ?? array()) as $x) if ((int)$x['id_receta'] === $id
 revisar('la receta queda con costo de insumos $2.600 al grabar', $rec && (float)$rec['costo_insumos'] === 2600.0, json_encode($rec));
 revisar('y su margen calculado (precio neto $10.000 - porción $1.300 = $8.700)', $rec && abs((float)$rec['margen_ganancia'] - 8700) < 1, json_encode($rec ? $rec['margen_ganancia'] : null));
 
-echo "Producción:\n";
+echo "Insumo elaborado:\n";
 list($c, $r, $b) = grabarInsumo(array('cbarra' => 'MAS' . $sufijo, 'nombre_insumo' => 'MASA PRUEBA ' . $sufijo,
 	'id_umedida_inventario' => $id['kg'], 'umedida_inventario' => 1, 'id_umedida_receta' => $id['gr'], 'umedida_receta' => 1000));
 $masa = (int)($r['id_insumo'] ?? 0);
@@ -123,20 +123,11 @@ $prod = function ($gramos) use ($harina, $masa, $bodega, $sufijo) {
 		'costo_total' => 0, 'observaciones' => 'Prueba', 'nombre_insumo_elaborado' => 'MASA PRUEBA ' . $sufijo,
 		'insumos' => array(array('id_insumo' => $harina, 'id_bodega' => $bodega, 'cantidad' => $gramos, 'nombre_insumo' => 'HARINA'))))));
 };
-list($c, $b) = $prod(3000);
-revisar('3000 gr (3 kg) con 2 kg de stock: no alcanza y lo dice en kilos', empty(json($b)['success']) && strpos($b, 'Requerido: 3') !== false, substr($b, 0, 200));
-list($c, $b) = $prod(500);
-revisar('producir con 500 gr de harina', !empty(json($b)['success']), substr($b, 0, 300));
-revisar('cuesta $5.000 (medio kilo), no $5.000.000', abs((float)(json($b)['costo_total'] ?? 0) - 5000) < 0.01, substr($b, 0, 200));
-list(, $b) = pedir(BASE . '/Produccion/obtenerStockActual', array('id_insumo' => $harina, 'id_bodega' => $bodega));
-revisar('quedan 1,5 kg de harina (se descontó medio kilo, no 500 kilos)', abs((float)(json($b)['stock_actual'] ?? 0) - 1.5) < 0.001, substr($b, 0, 200));
-$m = insumo($masa);
-revisar('la masa queda como sub receta (SI) con costo $5.000 el kilo', $m && $m['esreceta'] === 't' && abs((float)$m['costo_neto_ppp'] - 5000) < 0.01,
-	json_encode($m ? array($m['esreceta'], $m['costo_neto_ppp']) : null));
-
-echo "Receta de producción:\n";
+echo "Receta de producción (v1.113.0: sin ella no se produce):\n";
 list(, $b) = pedir(BASE . '/Produccion/recetaParaProducir', array('id_insumo' => $masa));
 revisar('sin receta de producción responde vacío', array_key_exists('receta', (array)json($b)) && json($b)['receta'] === null, substr($b, 0, 200));
+list($c, $b) = $prod(500);
+revisar('sin receta de producción no deja producir', empty(json($b)['success']) && strpos($b, 'no tiene receta de producci') !== false, substr($b, 0, 200));
 list($c, $b) = pedir(BASE . '/RecetaProduccion/grabarRecetaProduccion', array('receta' => array('id_receta_produccion' => 0,
 	'nombre_receta_produccion' => 'MASA ' . $sufijo, 'id_insumo' => $masa, 'id_bodega' => $bodega, 'cantidad' => 2, 'id_umedida' => $id['kg'], 'vigente' => 'true')));
 $idRp = (int)(json($b)[0]['id_receta_produccion'] ?? (json($b)['id_receta_produccion'] ?? 0));
@@ -150,4 +141,16 @@ if ($idRp) {
 	revisar('al producir se carga con su insumo y las unidades para convertir', $rp && (float)$rp['cantidad'] === 2.0 && $l && (int)$l['id_insumo'] === $harina
 		&& (int)$l['id_umedida'] === $id['kg'] && (float)$l['m_receta'] === 1000.0, substr($b, 0, 400));
 }
+echo "Producción:\n";
+list($c, $b) = $prod(3000);
+revisar('3000 gr (3 kg) con 2 kg de stock: no alcanza y lo dice en kilos', empty(json($b)['success']) && strpos($b, 'Requerido: 3') !== false, substr($b, 0, 200));
+list($c, $b) = $prod(500);
+revisar('producir con 500 gr de harina', !empty(json($b)['success']), substr($b, 0, 300));
+revisar('cuesta $5.000 (medio kilo), no $5.000.000', abs((float)(json($b)['costo_total'] ?? 0) - 5000) < 0.01, substr($b, 0, 200));
+list(, $b) = pedir(BASE . '/Produccion/obtenerStockActual', array('id_insumo' => $harina, 'id_bodega' => $bodega));
+revisar('quedan 1,5 kg de harina (se descontó medio kilo, no 500 kilos)', abs((float)(json($b)['stock_actual'] ?? 0) - 1.5) < 0.001, substr($b, 0, 200));
+$m = insumo($masa);
+revisar('la masa queda como sub receta (SI) con costo $5.000 el kilo', $m && $m['esreceta'] === 't' && abs((float)$m['costo_neto_ppp'] - 5000) < 0.01,
+	json_encode($m ? array($m['esreceta'], $m['costo_neto_ppp']) : null));
+
 terminar('recetas y unidades');

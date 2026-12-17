@@ -949,6 +949,14 @@ Vacío = la bodega de venta de la sucursal (tabla de arriba)."); ?></h3></div>
                                                         </tbody>
                                                     </table>
                                                 </div>
+                                                <?php if (!empty($base_recien_subida)) : ?>
+                                                    <!-- v1.114.0: base recién subida desde el POS -->
+                                                    <div class="alert alert-warning" id="avisoBaseRecienSubida" style="margin-top:10px">
+                                                        <strong><i class="fa fa-exclamation-triangle"></i> Base recién subida desde el POS.</strong>
+                                                        Con la primera boleta, el sistema consulta los folios y adelanta solo el contador de ventas para no repetir los números del POS. No hace falta hacer nada.<br>
+                                                        <strong>Importante:</strong> desde que la web empiece a vender, el POS del local no debe seguir emitiendo con este mismo terminal. Si lo hace, el proveedor rechazará boletas por número repetido.
+                                                    </div>
+                                                <?php endif; ?>
                                             </div>
                                         </div>
                                     </div>
