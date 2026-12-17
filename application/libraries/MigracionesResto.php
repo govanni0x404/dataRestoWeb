@@ -509,6 +509,7 @@ class MigracionesResto
 			'habilitadas' => $this->habilitadas, 'pendientes' => $pendientes, 'tabla' => $tabla,
 			'freno' => $freno['intentos'] > 0 ? array('intentos' => $freno['intentos'], 'faltan' => $freno['faltan']) : null,
 			'filas' => $filas,
+			'con_error' => $this->conError($filas),   // v1.118.0
 			// La base dice estar en una versión más nueva que la última migración de este sistema (la actualizó otra copia
 			// del sistema o se restauró de otra): las de aquí con número menor no se aplican solas (Regla 8)
 			'adelantada' => $actual !== null && (int)$actual > $this->objetivo,
@@ -658,6 +659,94 @@ class MigracionesResto
 			$db->db_debug = $debugAntes;
 		}
 		return $res;
+	}
+
+	/**
+	 * v1.118.0 (pedido del usuario): el SQL que ejecutaría una migración en esta base, para copiarlo y correrlo a mano.
+	 * Corre su up() en una conexión aparte, dentro de una transacción que termina en ROLLBACK (MigracionSqlDb): anota lo
+	 * que ejecuta y deshace todo. No cambia la base ni la versión. Nunca lanza.
+	 *
+	 * @return array ok, archivo, sentencias[], sql (todo junto), error, salida
+	 */
+	public function sqlDe($db, $archivo)
+	{
+		$res = array('ok' => false, 'archivo' => (string)$archivo, 'base' => is_object($db) ? (string)$db->database : '',
+			'sentencias' => array(), 'sql' => '', 'error' => '', 'salida' => '');
+		$todos = $this->archivos();
+		$v = array_search((string)$archivo, $todos, true);
+		if ($v === false) {
+			$res['error'] = 'La migración no está en la carpeta de este sistema';
+			return $res;
+		}
+		if (!is_object($db) || (string)$db->dbdriver !== 'postgre') {
+			$res['error'] = 'Sin conexión a la base';
+			return $res;
+		}
+		require_once APPPATH . 'libraries/MigracionSqlDb.php';
+		$sqlDb = new MigracionSqlDb(array(
+			'dsn' => '', 'hostname' => $db->hostname, 'port' => $db->port, 'username' => $db->username, 'password' => $db->password,
+			'database' => $db->database, 'dbdriver' => 'postgre', 'dbprefix' => $db->dbprefix, 'pconnect' => false,
+			'db_debug' => false, 'cache_on' => false, 'char_set' => $db->char_set, 'dbcollat' => $db->dbcollat, 'schema' => $db->schema,
+			'save_queries' => false,
+		));
+		$dbAntes = isset($this->CI->db) ? $this->CI->db : null;
+		$forgeAntes = isset($this->CI->dbforge) ? $this->CI->dbforge : null;
+		$cambiado = false;
+		ob_start();
+		try {
+			if (!$sqlDb->empezar()) throw new RuntimeException('No se pudo abrir la conexión para armar el SQL');
+			$this->CI->db = $sqlDb;
+			$cambiado = true;
+			$this->CI->dbforge = $this->CI->load->dbforge($sqlDb, true);
+			$this->CI->load->library('migration');   // define CI_Migration, la clase base de cada archivo
+			include_once $this->carpeta . $archivo;
+			$clase = 'Migration_' . ucfirst(strtolower(substr(basename($archivo, '.php'), 15)));
+			if (!class_exists($clase, false)) throw new RuntimeException("el archivo no define la clase $clase");
+			$m = new $clase();
+			if (!method_exists($m, 'up')) throw new RuntimeException("$clase no tiene up()");
+			$m->up();
+			$res['ok'] = true;
+		} catch (Throwable $e) {
+			// Si la migración se cortó, igual se muestra lo anotado hasta ahí
+			$res['error'] = $e->getMessage();
+		} finally {
+			$res['salida'] = mb_substr(trim((string)ob_get_clean()), 0, 2000);
+			if ($cambiado) {
+				if ($dbAntes === null) unset($this->CI->db); else $this->CI->db = $dbAntes;
+				if ($forgeAntes === null) unset($this->CI->dbforge); else $this->CI->dbforge = $forgeAntes;
+			}
+			try { $sqlDb->terminar(); } catch (Throwable $e) { /* nada */ }
+		}
+		$res['sentencias'] = $sqlDb->sentencias;
+		$partes = array();
+		foreach ($sqlDb->sentencias as $q) {
+			$q = rtrim(trim($q), " \t\n\r;");
+			if ($q !== '') $partes[] = $q . ';';
+		}
+		$res['sql'] = $partes ? "-- " . $archivo . "\n-- SQL armado con el estado de la base " . (string)$db->database . " el " . date('d-m-Y H:i')
+			. "\n-- Trae solo lo que le falta a esta base ahora. Si ya lo ejecutaste, vuelve a generarlo antes de repetirlo.\n\n" . implode("\n\n", $partes) . "\n" : '';
+		return $res;
+	}
+
+	/**
+	 * v1.118.0: migraciones cuyo último intento en esta base terminó en error (con la tabla de bitácora o, lo anterior,
+	 * el registro del servidor). $filas viene de resumenBase, lo más nuevo primero.
+	 */
+	private function conError(array $filas)
+	{
+		$visto = array();
+		$out = array();
+		$archivos = $this->archivos();
+		foreach ($filas as $f) {
+			$a = (string)($f['archivo'] ?? '');
+			if ($a === '' || isset($visto[$a])) continue;
+			$visto[$a] = true;
+			if (($f['resultado'] ?? '') !== 'error') continue;
+			$out[] = array('archivo' => $a, 'version' => (string)($f['version'] ?? ''), 'fecha' => (string)($f['fecha'] ?? ''),
+				'origen' => (string)($f['origen'] ?? ''), 'mensaje' => mb_substr((string)($f['mensaje'] ?? ''), 0, 2000),
+				'existe' => in_array($a, $archivos, true));
+		}
+		return $out;
 	}
 
 	/** Una línea JSON por evento en application/logs/migraciones_AAAAMM.log (y los errores también en el log de CI). */

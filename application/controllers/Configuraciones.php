@@ -696,6 +696,20 @@ class Configuraciones extends CI_Controller {
         }, true);
     }
 
+    /**
+     * v1.118.0 (pedido del usuario): el SQL de una migración (POST archivo), para copiarlo y ejecutarlo directo en la base.
+     * MigracionesResto::sqlDe lo arma en una transacción que termina en ROLLBACK: no cambia nada.
+     */
+    public function sqlMigracion() {
+        $this->responderJson(function () {
+            list($db) = $this->soloDatamauleMigraciones();
+            $archivo = trim((string)$this->input->post('archivo'));
+            if ($archivo === '' || !preg_match('/^\d{14}_\w+\.php$/', $archivo)) throw new Exception('Elige una migración', 400);
+            if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+            return $this->migracionesresto->sqlDe($db, $archivo);
+        }, true);
+    }
+
     // ==================== COMANDAS A COCINA (04-12-2026, ver libraries/Kds_resto.php) ====================
     // Por destino de impresión: si la comanda sale en papel (impresora del POS), en el monitor de cocina (KDS), en los
     // dos o en ninguno. Guarda en las mismas columnas que Herramientas > Monitor de cocina (dimpresion.kds_activo_web y

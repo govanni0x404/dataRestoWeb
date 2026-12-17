@@ -810,6 +810,7 @@
                 $av.addClass('alert-info').html('Pendientes: ' + $.map(pend, function (p) { return '<code>' + esc(p.archivo) + '</code>'; }).join(', ')).show();
             }
             $('#btnAplicarMigraciones').prop('disabled', !r.habilitadas || !(pend.length || falt.length));
+            pintarErrores(r.con_error || []);
 
             var $t = $('#cuerpoMigraciones').empty();
             if (!filas.length) {
@@ -842,6 +843,54 @@
             $('#migNota').html('<i class="fa fa-info-circle"></i> ' + (r.tabla
                 ? filas.length + ' registro(s), lo más nuevo primero.'
                 : 'Esta base todavía no tiene la tabla de bitácora (llega con la migración 20261204060000): se muestra lo que hay en el registro del servidor.'));
+        }
+        // ---- v1.118.0 (pedido del usuario): migraciones con error y su SQL para copiar ----
+        function pintarErrores(lista) {
+            var $c = $('#cuerpoMigErrores').empty();
+            $('#migErrores').toggleClass('hay', lista.length > 0);
+            $('#migErroresCuenta').text(lista.length).toggleClass('error', lista.length > 0).toggleClass('ok', !lista.length);
+            if (!lista.length) { $c.append('<div class="emp-nota"><i class="fa fa-check"></i> Ninguna migración tiene error en esta base.</div>'); return; }
+            $.each(lista, function (i, m) {
+                var $b = $('<div class="mig-error">');
+                var $fila = $('<div class="mig-error-fila">')
+                    .append($('<span class="mig-archivo">').text(m.archivo))
+                    .append($('<small>').text(fecha(m.fecha) + (ORIGEN[m.origen] ? ' · ' + ORIGEN[m.origen] : '')));
+                var $ver = $('<button type="button" class="btn btn-default btn-sm"><i class="fa fa-code"></i> Ver SQL</button>');
+                if (!m.existe) $ver.prop('disabled', true).attr('title', 'Este archivo ya no está en la carpeta de migraciones del sistema');
+                $fila.append($ver);
+                $b.append($fila);
+                if (m.mensaje) $b.append($('<pre class="mig-error-msg">').text(m.mensaje));
+                var $sql = $('<div class="mig-sql">').hide();
+                $b.append($sql);
+                $ver.on('click', function () {
+                    if ($sql.is(':visible')) { $sql.slideUp(120); $ver.html('<i class="fa fa-code"></i> Ver SQL'); return; }
+                    $ver.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Armando…');
+                    $.ajax({ url: URL + 'sqlMigracion', type: 'POST', dataType: 'json', data: { archivo: m.archivo } }).done(function (r) {
+                        $sql.empty();
+                        if (r.sql) {
+                            var $ta = $('<textarea readonly spellcheck="false">').val(r.sql);
+                            var $copiar = $('<button type="button" class="btn btn-success btn-sm"><i class="fa fa-clipboard"></i> Copiar SQL</button>').on('click', function () {
+                                $ta[0].select();
+                                var listo = function () { toastr.success('SQL copiado. Pégalo en pgAdmin o psql conectado a la base ' + (r.base || '') + '.'); };
+                                if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(r.sql).then(listo, function () { document.execCommand('copy'); listo(); });
+                                else { document.execCommand('copy'); listo(); }
+                            });
+                            $sql.append($ta).append($('<div class="mig-sql-barra">').append($copiar)
+                                .append($('<span>').text(r.sentencias.length + ' sentencia(s). Después de ejecutarlo, usa Reaplicar para que quede anotada como aplicada.')));
+                        } else {
+                            $sql.append($('<div class="emp-nota">').html(r.ok ? '<i class="fa fa-check"></i> No hay nada que ejecutar: esta base ya tiene lo que hace la migración. Usa Reaplicar para que quede anotada como aplicada.'
+                                : '<i class="fa fa-info-circle"></i> La migración no llegó a armar SQL.'));
+                        }
+                        if (r.error) $sql.append($('<pre class="mig-error-msg">').text('Al armarlo, la migración se detuvo: ' + r.error + (r.sql ? '\nEl SQL de arriba llega hasta ese punto.' : '')));
+                        $sql.slideDown(120);
+                        $ver.html('<i class="fa fa-eye-slash"></i> Ocultar SQL');
+                    }).fail(function (x) {
+                        toastr.error((x.responseJSON && x.responseJSON.error) || 'No se pudo armar el SQL');
+                        $ver.html('<i class="fa fa-code"></i> Ver SQL');
+                    }).always(function () { $ver.prop('disabled', false); });
+                });
+                $c.append($b);
+            });
         }
         // ---- Reaplicar (04-12-2026) ----
         function pintarSistema(lista, abrir) {

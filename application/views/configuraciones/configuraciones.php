@@ -86,7 +86,11 @@ if (!function_exists('cfg_opciones')) {
                         <form id="configForm" method="post" action="<?php echo site_url('Configuraciones/guardar'); ?>" novalidate>
                             <!-- Tab General. v1.29.1: cada opción con un texto corto y su botón (i) con la explicación completa -->
                             <div id="general" class="tab active">
-                                <div class="config-grid">
+                                <!-- v1.118.0 (pedido del usuario: "ordenar y cambiar el diseño"): las tarjetas de General van en tres secciones con título.
+                                     Solo se movieron de lugar: los campos, sus nombres y lo que guardan no cambian. -->
+                                <section class="cfg-seccion">
+                                    <div class="cfg-seccion-titulo"><i class="fa fa-shopping-cart"></i><div><b>Caja y ventas</b><small>Cómo se vende, agregados, promos, descuentos y pago con tarjeta</small></div></div>
+                                    <div class="config-grid">
                                         <div class="config-card">
                                             <div class="panel-heading">
                                                 <h3 class="panel-title"><i class="fa fa-th"></i>Modo de la Caja web</h3>
@@ -140,6 +144,131 @@ if (!function_exists('cfg_opciones')) {
                                         </div>
                                         <?php endif; ?>
 
+                                        <!-- v1.93.0: "Un usuario en un solo equipo" ya no es opción (siempre activa); sus sesiones abiertas están en Usuarios -->
+                                        <?php if (array_key_exists('sushi_por_pieza_web', $config)) :
+                                            $__sushi = function ($k) use ($config) { return in_array($config[$k] ?? null, array(true, 't', 1, '1'), true); }; ?>
+                                        <!-- v1.32.0: promos de sushi (migración 20261123110000) -->
+                                        <div class="config-card">
+                                            <div class="panel-heading">
+                                                <h3 class="panel-title"><i class="fa fa-th"></i>Promos de sushi</h3>
+                                            </div>
+                                            <div class="panel-body">
+                                                <?php if (array_key_exists('promos_sushi_web', $config)) : ?>
+                                                <!-- v1.36.0: botón Promos Sushi en la Carta (las promos normales salen siempre) -->
+                                                <div class="cfg-fila"><label><input type="checkbox" name="promos_sushi_web" value="1" <?php echo $__sushi('promos_sushi_web') ? 'checked' : ''; ?>> Usar promos de sushi por roll</label><?php cfg_info("Marcada: en la Carta sale el botón \"Promos Sushi\" para armar promos de sushi por roll.\nSin marcar: ese botón no sale. Las promos normales (botón \"Promos\", ej. Completo + Bebida a un precio) salen siempre."); ?></div>
+                                                <?php endif; ?>
+                                                <div class="cfg-fila"><label><input type="checkbox" name="sushi_por_pieza_web" value="1" <?php echo $__sushi('sushi_por_pieza_web') ? 'checked' : ''; ?>> Armar promos por pieza</label><?php cfg_info("Además de las promos por roll, permite crear promos por pieza (ej. 30 piezas repartidas como el cliente quiera).
+Pocos locales lo usan.
+Apagada: en Carta > Promos Sushi solo se crean promos por roll. Las promos por pieza que ya existen se siguen vendiendo."); ?></div>
+                                                <div class="cfg-fila"><label><input type="checkbox" name="sushi_bases_web" value="1" <?php echo $__sushi('sushi_bases_web') ? 'checked' : ''; ?>> Preguntar la base (arroz, etc.)</label><?php cfg_info("Marcada: en la promo se pueden agregar bases y en la Caja se pregunta la base de cada roll.
+Sin marcar: no se pregunta la base (las bases que ya tengan las promos no se ofrecen)."); ?></div>
+                                                <div class="cfg-fila"><label><input type="checkbox" name="sushi_salsas_web" value="1" <?php echo $__sushi('sushi_salsas_web') ? 'checked' : ''; ?>> Salsas aparte de los extras</label><?php cfg_info("Marcada: la promo tiene una sección de Salsas (soya, teriyaki…) separada de los Extras, cada una con su propio máximo.
+Sin marcar: solo Extras.
+En la Caja las salsas y los extras siempre son opcionales."); ?></div>
+                                            </div>
+                                        </div>
+                                        <?php endif; ?>
+
+                                        <div class="config-card">
+                                            <div class="panel-heading">
+                                                <h3 class="panel-title"><i class="fa fa-percent"></i>Descuentos</h3>
+                                            </div>
+                                            <div class="panel-body">
+                                                <div class="form-group">
+                                                    <label class="cfg-titulo">Descuento máximo (%) <?php cfg_info("El porcentaje más alto de descuento que se puede dar en una venta en la Caja (venta directa, mesas y delivery).\nEj: 10 = hasta un 10%.\n0 = no se permite ningún descuento.\n100 = sin límite."); ?></label>
+                                                    <input type="number" step="0.01" class="form-control" name="por_maximodescuento" min="0" max="100" placeholder="100 = sin límite" value="<?php echo $config['por_maximodescuento'] ?? ''; ?>">
+                                                </div>
+                                                <div class="cfg-fila"><label><input type="checkbox" name="requiere_cliente_descuento" value="1" <?php echo ($config['requiere_cliente_descuento'] ?? false) ? 'checked' : ''; ?>> Descuento solo con cliente</label><?php cfg_info("Para hacer un descuento hay que elegir un cliente con nombre (no \"Público general\"), así queda registrado a quién se le hizo."); ?></div>
+                                            </div>
+                                        </div>
+
+                                        <div class="config-card">
+                                            <div class="panel-heading">
+                                                <h3 class="panel-title"><i class="fa fa-cutlery"></i>Otros del restaurante</h3>
+                                            </div>
+                                            <div class="panel-body">
+                                                <?php if (array_key_exists('usar_comision_web', $config)) : ?>
+                                                <!-- v1.24.1: comisión opcional en el precio de los productos (Productos y Lista de Precios); v1.38.1: en General (antes estaba escondida en Valores por defecto) -->
+                                                <div class="cfg-fila"><label><input type="checkbox" name="usar_comision_web" value="1" <?php echo in_array($config['usar_comision_web'] ?? null, array(true, 't', 1, '1'), true) ? 'checked' : ''; /* v1.38.1: la base la entrega como 't' (antes salía siempre desmarcada) */ ?>> Recuadro de comisión en los precios</label><?php cfg_info("Marcada: al grabar el precio de un producto (Carta y Lista de precios) aparece el recuadro de comisión.\nSin marcar: el recuadro no aparece y la comisión queda en 0."); ?></div>
+                                                <?php endif; ?>
+                                                <div class="form-group">
+                                                    <label class="cfg-titulo">Mesa de venta directa <?php cfg_info("Número de la mesa \"técnica\" que el sistema usa por dentro para la venta directa. No aparece en la lista de mesas de la Caja.\nEs obligatoria: sin una mesa que exista, la Caja no deja hacer ventas directas.\nNo la cambies si no sabes cuál es."); ?></label>
+                                                    <input type="text" class="form-control" name="id_mesa_venta_directa" value="<?php echo $config['id_mesa_venta_directa'] ?? ''; ?>">
+                                                </div>
+                                                <div class="form-group">
+                                                    <label class="cfg-titulo">Impresora de la caja <?php cfg_info("Ahí salen las boletas, facturas, comprobantes (anulación, pago de créditos), el cierre y el informe X.\nAhí también va conectada la gaveta de dinero.\nSe imprime directo por el agente de impresión del computador de la caja."); ?></label>
+                                                    <?php $impCierre = trim((string)($config['nombre_impresora_cierre'] ?? '')); ?>
+                                                    <select class="form-control" name="nombre_impresora_cierre">
+                                                        <!-- v1.25.2: sin "LA DE LA CAJA" (era la impresora que deja el POS de escritorio, que la web no deja
+                                                             elegir y a veces no existe): la caja usa siempre la que se elige aquí -->
+                                                        <?php if ($impCierre === '') : ?><option value="" selected disabled>-- Elige la impresora --</option><?php endif; ?>
+                                                        <?php foreach ($opciones['dimpresion'] as $nomImp) : ?>
+                                                            <option value="<?php echo htmlspecialchars($nomImp, ENT_QUOTES, 'UTF-8'); ?>" <?php echo strcasecmp($nomImp, $impCierre) === 0 ? 'selected' : ''; ?>><?php echo htmlspecialchars($nomImp, ENT_QUOTES, 'UTF-8'); ?></option>
+                                                        <?php endforeach; ?>
+                                                        <?php if ($impCierre !== '' && !in_array(strtoupper($impCierre), array_map('strtoupper', $opciones['dimpresion']), true)) : ?>
+                                                            <option value="<?php echo htmlspecialchars($impCierre, ENT_QUOTES, 'UTF-8'); ?>" selected><?php echo htmlspecialchars($impCierre, ENT_QUOTES, 'UTF-8'); ?> (no existe)</option>
+                                                        <?php endif; ?>
+                                                    </select>
+                                                    <!-- v1.21.0: probar la gaveta de dinero (va conectada a la impresora) sin ir a la Caja -->
+                                                    <div class="cfg-fila cfg-boton"><button type="button" class="btn btn-orange" id="btnProbarGaveta"><i class="fa fa-inbox"></i> Probar gaveta</button><?php cfg_info("Abre la gaveta de dinero conectada a la impresora de arriba, para ver que funciona.\nHazlo desde el computador de la caja, con el agente de impresión abierto."); ?></div>
+                                                    <?php if (array_key_exists('abrir_gaveta_solo_por_pago_efectivo', $config)) : ?>
+                                                    <!-- v1.24.18: la gaveta se abre sola al cobrar. Columna del POS de escritorio: vacía = activa -->
+                                                    <div class="cfg-fila"><label><input type="checkbox" name="abrir_gaveta_solo_por_pago_efectivo" value="1" <?php echo ($config['abrir_gaveta_solo_por_pago_efectivo'] === null || in_array($config['abrir_gaveta_solo_por_pago_efectivo'], array(true, 't', 1, '1'), true)) ? 'checked' : ''; ?>> Abrir la gaveta solo con pagos en efectivo</label><?php cfg_info("La gaveta se abre sola al cobrar.\nMarcada: solo si parte del pago es en efectivo.\nSin marcar: en todos los cobros (también tarjeta, transferencia…)."); ?></div>
+                                                    <?php endif; ?>
+                                                </div>
+                                                <!-- 18-11-2026: se quitaron "Imprimir documentos en el equipo de la caja" y "con el diseño de la página":
+                                                     todos los locales imprimen por el agente (impresionWeb.exe) y como imagen, siempre encendidas -->
+                                                <?php if (array_key_exists('imprimir_numero_atencion_web', $config)) : ?>
+                                                <div class="cfg-fila"><label><input type="checkbox" name="imprimir_numero_atencion_web" value="1" <?php echo in_array($config['imprimir_numero_atencion_web'] ?? null, array(true, 't', 1, '1'), true) ? 'checked' : ''; ?>> Imprimir número de atención</label><?php cfg_info("Muestra Atención 1, Atención 2, etc. en boletas, comprobantes y comandas de venta directa y del tótem.
+Desmarcada, el número queda oculto en las impresiones. También se aplica al volver a imprimir ventas anteriores."); ?></div>
+                                                <?php endif; ?>
+                                                <?php if (array_key_exists('impresion_texto_web', $config)) : ?>
+                                                <!-- v1.40.0 (pedido del usuario): para el local que reclame que imprime lento -->
+                                                <div class="cfg-fila"><label><input type="checkbox" name="impresion_texto_web" value="1" <?php echo in_array($config['impresion_texto_web'] ?? null, array(true, 't', 1, '1'), true) ? 'checked' : ''; ?>> Imprimir en modo texto (más rápido)</label><?php cfg_info("Sin marcar (lo normal): boletas, precuentas y comandas salen como imagen, con el diseño de la página (letra grande, recuadros).\nMarcada: salen en texto, directo al agente de impresión. Es más rápido, pero con letra normal o alta (sin letra grande ni recuadros).\nÚsala solo si el local reclama que imprime lento."); ?></div>
+                                                <?php endif; ?>
+                                                <?php if (array_key_exists('comanda_dibujada_web', $config)) : ?>
+                                                <!-- v1.60.0 (pedido del usuario): comandas en texto parecidas a la de imagen, con el servicio de impresión 3.0; v1.60.1: también boletas, facturas y comprobantes -->
+                                                <div class="cfg-fila" style="margin-left:22px"><label><input type="checkbox" name="comanda_dibujada_web" value="1" <?php echo in_array($config['comanda_dibujada_web'] ?? null, array(true, 't', 1, '1'), true) ? 'checked' : ''; ?>> Letra dibujada en comandas y documentos</label><?php cfg_info("Solo cuenta con \"Imprimir en modo texto\" marcada.\nMarcada: lo grande sale con letra de verdad (con acentos), parecido a la impresión como imagen.\n- Comandas: destino, mesa, productos, notas y agregados.\n- Boletas, facturas y comprobantes: nombre del local, documento y número, TOTAL.\n- Precuenta: nombre del local, mesa y TOTAL. Los montos siguen alineados como siempre y el timbre no cambia.\nNecesita el servicio de impresión 3.0 (impresionWeb.exe) en cada equipo que imprime: con el anterior esas líneas no salen.\nSin marcar: el modo texto de siempre."); ?></div>
+                                                <?php endif; ?>
+                                                <?php if (array_key_exists('imprimir_comandas_app', $config)) : ?>
+                                                <!-- 14-11-2026: comandas de la app de garzones impresas por la Caja web (solo locales sin POS de escritorio) -->
+                                                <div class="cfg-fila"><label><input type="checkbox" name="imprimir_comandas_app" value="1" <?php echo ($config['imprimir_comandas_app'] ?? null) === true || ($config['imprimir_comandas_app'] ?? null) === 't' ? 'checked' : ''; ?>> Imprimir las comandas de la app de garzones</label><?php cfg_info("La Caja web imprime los pedidos que llegan desde la app de garzones, cada producto en su destino de impresión (cocina, barra…).\nTambién las precuentas que se piden desde la app: salen en la impresora de la precuenta de la Caja, con su mismo diseño.\nBasta con que haya una caja abierta (de cualquier usuario): se imprimen cada 3 segundos mientras alguien tenga la web abierta en cualquier pantalla, por el programa de impresión de ese equipo (como la Caja). Sin nadie conectado, solo si el local tiene un agente conectado a la cola y en el servidor corre la tarea automática (php index.php Caja trabajarApp, cada minuto).\nCon la caja cerrada quedan esperando y salen al abrirla.\nMárcala solo si el local NO usa el POS de escritorio: si no, cada comanda y precuenta sale dos veces."); ?></div>
+                                                <?php endif; ?>
+                                                <?php if (array_key_exists('imprimir_comandas_app_forzar', $config)) : ?>
+                                                <!-- 16-11-2026: celulares que mandan el pedido con "imprimir": 0 (la API2 lo graba como ya impreso) -->
+                                                <div class="cfg-fila" style="margin-left:22px"><label><input type="checkbox" name="imprimir_comandas_app_forzar" value="1" <?php echo ($config['imprimir_comandas_app_forzar'] ?? null) === true || ($config['imprimir_comandas_app_forzar'] ?? null) === 't' ? 'checked' : ''; ?>> También los pedidos marcados sin imprimir</label><?php cfg_info("La app de garzones (también la versión 3.0) manda los pedidos diciendo que no se imprima: sin esta casilla esas comandas no salen.\nMarcada: igual se imprimen.\nOjo: si algún celular imprime él mismo por Bluetooth, esos pedidos saldrían dos veces."); ?></div>
+                                                <?php endif; ?>
+                                                <div class="cfg-fila"><label><input type="checkbox" name="imprimir_comprobante_anulacion" value="1" <?php echo ($config['imprimir_comprobante_anulacion'] ?? false) ? 'checked' : ''; ?>> Imprimir comprobante al anular</label><?php cfg_info("Al anular una venta en la Caja, sale un comprobante con el documento, el monto, quién la anuló y el motivo."); ?></div>
+                                            </div>
+                                        </div>
+
+                                        <!-- 19-11-2026: usuario y clave de la API del programa de pago (máquinas POS de Mantención > Pago electrónico) -->
+                                        <?php if (array_key_exists('pago_electronico_usuario_api', $config)) : ?>
+                                        <div class="config-card">
+                                            <div class="panel-heading">
+                                                <h3 class="panel-title"><i class="fa fa-credit-card"></i>Pago electrónico <?php cfg_info("Usuario y clave del programa de pago de las cajas. Van en cada cobro a la máquina POS (menú Pago electrónico)."); ?></h3>
+                                            </div>
+                                            <div class="panel-body">
+                                                <div class="form-group">
+                                                    <label class="cfg-titulo">Usuario API <?php cfg_info("El usuario que te entregó el proveedor del programa de pago."); ?></label>
+                                                    <input type="text" class="form-control" name="pago_electronico_usuario_api" maxlength="60" autocomplete="off" placeholder="DATAMAULE"
+                                                        value="<?php echo htmlspecialchars((string)($config['pago_electronico_usuario_api'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
+                                                </div>
+                                                <div class="form-group" style="margin-bottom:0">
+                                                    <label class="cfg-titulo">Clave API <?php cfg_info("La clave del programa de pago. Por seguridad no se muestra: vacía = se mantiene la guardada."); ?></label>
+                                                    <input type="password" class="form-control" name="pago_electronico_clave_api" maxlength="200" autocomplete="new-password"
+                                                        placeholder="<?php echo !empty($pago_electronico_tiene_clave) ? '•••••• (guardada; vacía = se mantiene)' : ''; ?>">
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <?php endif; ?>
+
+                                    </div>
+                                </section>
+
+                                <section class="cfg-seccion">
+                                    <div class="cfg-seccion-titulo"><i class="fa fa-cutlery"></i><div><b>Mesas, cocina y garzones</b><small>Pantalla de cocina, reservas, garzones y propinas</small></div></div>
+                                    <div class="config-grid">
                                         <?php if (array_key_exists('usar_cocina_web', $config)) :
                                             $__activa = function ($k) use ($config) { return in_array($config[$k] ?? null, array(true, 't', 1, '1'), true); }; ?>
                                         <!-- v1.29.0: pantalla de cocina y reservas (migración 20261121140000) -->
@@ -205,54 +334,6 @@ Entre 1 y 24. Por defecto 1."); ?></label>
                                         </style>
                                         <?php endif; ?>
 
-                                        <!-- v1.93.0: "Un usuario en un solo equipo" ya no es opción (siempre activa); sus sesiones abiertas están en Usuarios -->
-
-                                        <?php if (array_key_exists('sushi_por_pieza_web', $config)) :
-                                            $__sushi = function ($k) use ($config) { return in_array($config[$k] ?? null, array(true, 't', 1, '1'), true); }; ?>
-                                        <!-- v1.32.0: promos de sushi (migración 20261123110000) -->
-                                        <div class="config-card">
-                                            <div class="panel-heading">
-                                                <h3 class="panel-title"><i class="fa fa-th"></i>Promos de sushi</h3>
-                                            </div>
-                                            <div class="panel-body">
-                                                <?php if (array_key_exists('promos_sushi_web', $config)) : ?>
-                                                <!-- v1.36.0: botón Promos Sushi en la Carta (las promos normales salen siempre) -->
-                                                <div class="cfg-fila"><label><input type="checkbox" name="promos_sushi_web" value="1" <?php echo $__sushi('promos_sushi_web') ? 'checked' : ''; ?>> Usar promos de sushi por roll</label><?php cfg_info("Marcada: en la Carta sale el botón \"Promos Sushi\" para armar promos de sushi por roll.\nSin marcar: ese botón no sale. Las promos normales (botón \"Promos\", ej. Completo + Bebida a un precio) salen siempre."); ?></div>
-                                                <?php endif; ?>
-                                                <div class="cfg-fila"><label><input type="checkbox" name="sushi_por_pieza_web" value="1" <?php echo $__sushi('sushi_por_pieza_web') ? 'checked' : ''; ?>> Armar promos por pieza</label><?php cfg_info("Además de las promos por roll, permite crear promos por pieza (ej. 30 piezas repartidas como el cliente quiera).
-Pocos locales lo usan.
-Apagada: en Carta > Promos Sushi solo se crean promos por roll. Las promos por pieza que ya existen se siguen vendiendo."); ?></div>
-                                                <div class="cfg-fila"><label><input type="checkbox" name="sushi_bases_web" value="1" <?php echo $__sushi('sushi_bases_web') ? 'checked' : ''; ?>> Preguntar la base (arroz, etc.)</label><?php cfg_info("Marcada: en la promo se pueden agregar bases y en la Caja se pregunta la base de cada roll.
-Sin marcar: no se pregunta la base (las bases que ya tengan las promos no se ofrecen)."); ?></div>
-                                                <div class="cfg-fila"><label><input type="checkbox" name="sushi_salsas_web" value="1" <?php echo $__sushi('sushi_salsas_web') ? 'checked' : ''; ?>> Salsas aparte de los extras</label><?php cfg_info("Marcada: la promo tiene una sección de Salsas (soya, teriyaki…) separada de los Extras, cada una con su propio máximo.
-Sin marcar: solo Extras.
-En la Caja las salsas y los extras siempre son opcionales."); ?></div>
-                                            </div>
-                                        </div>
-                                        <?php endif; ?>
-
-                                        <?php if (array_key_exists('delivery_habilitado', $config)) : ?>
-                                        <!-- 18-11-2026: Delivery en la Caja (migración 20261118100000; sin ella la tarjeta no aparece) -->
-                                        <div class="config-card">
-                                            <div class="panel-heading">
-                                                <h3 class="panel-title"><i class="fa fa-motorcycle"></i>Delivery</h3>
-                                            </div>
-                                            <div class="panel-body">
-                                                <div class="cfg-fila"><label><input type="checkbox" name="delivery_habilitado" value="1" <?php echo ($config['delivery_habilitado'] ?? null) === true || ($config['delivery_habilitado'] ?? null) === 't' ? 'checked' : ''; ?>> Usar delivery en la Caja</label><?php cfg_info("Agrega a la Caja la pestaña Delivery (aparte de Venta directa y Mesas), con los datos de entrega del cliente.\nSe puede cobrar al tiro o al entregar."); ?></div>
-                                                <div class="form-group">
-                                                    <label class="cfg-titulo">Costo de envío <?php cfg_info("Lo que se cobra por el envío en cada delivery (el mismo valor para todos).\n0 = no se cobra envío."); ?></label>
-                                                    <input type="number" min="0" step="1" class="form-control" name="delivery_costo_envio" value="<?php echo (int)($config['delivery_costo_envio'] ?? 0); ?>">
-                                                </div>
-                                                <div class="form-group">
-                                                    <label class="cfg-titulo">Producto del envío <?php cfg_info("El SII pide que todo lo cobrado sea una línea del documento.\nCrea un producto (ej. \"DESPACHO\"), elígelo aquí y el envío se suma solo a cada delivery con el costo de arriba.\nSin producto, no se cobra envío."); ?></label>
-                                                    <select class="form-control" name="delivery_id_producto_envio">
-<?php cfg_opciones($opciones['producto'] ?? array(), $config['delivery_id_producto_envio'] ?? 0, 'SIN ENVÍO'); ?>
-                                                    </select>
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <?php endif; ?>
-
                                         <div class="config-card">
                                             <div class="panel-heading">
                                                 <h3 class="panel-title"><i class="fa fa-money"></i>Propinas</h3>
@@ -276,63 +357,29 @@ En la Caja las salsas y los extras siempre son opcionales."); ?></div>
                                             </div>
                                         </div>
 
+                                    </div>
+                                </section>
+
+                                <section class="cfg-seccion">
+                                    <div class="cfg-seccion-titulo"><i class="fa fa-lock"></i><div><b>Cierre, claves y usuarios</b><small>Qué sale en el cierre, cuándo se pide clave y de dónde sale el rol</small></div></div>
+                                    <div class="config-grid">
                                         <div class="config-card">
                                             <div class="panel-heading">
-                                                <h3 class="panel-title"><i class="fa fa-cutlery"></i>Otros del restaurante</h3>
+                                                <h3 class="panel-title"><i class="fa fa-print"></i>Cierre de caja</h3>
                                             </div>
                                             <div class="panel-body">
-                                                <?php if (array_key_exists('usar_comision_web', $config)) : ?>
-                                                <!-- v1.24.1: comisión opcional en el precio de los productos (Productos y Lista de Precios); v1.38.1: en General (antes estaba escondida en Valores por defecto) -->
-                                                <div class="cfg-fila"><label><input type="checkbox" name="usar_comision_web" value="1" <?php echo in_array($config['usar_comision_web'] ?? null, array(true, 't', 1, '1'), true) ? 'checked' : ''; /* v1.38.1: la base la entrega como 't' (antes salía siempre desmarcada) */ ?>> Recuadro de comisión en los precios</label><?php cfg_info("Marcada: al grabar el precio de un producto (Carta y Lista de precios) aparece el recuadro de comisión.\nSin marcar: el recuadro no aparece y la comisión queda en 0."); ?></div>
+                                                <div class="cfg-subtitulo">Qué sale en el cierre impreso <?php cfg_info("Las secciones que lleva el informe de cierre de caja."); ?></div>
+                                                <label><input type="checkbox" name="ver_ingresos_egresos_cierre_caja" value="1" <?php echo ($config['ver_ingresos_egresos_cierre_caja'] ?? true) ? 'checked' : ''; ?>> Ingresos y egresos de dinero</label>
+                                                <label><input type="checkbox" name="ver_creditos_a_clientes_cierre_caja" value="1" <?php echo ($config['ver_creditos_a_clientes_cierre_caja'] ?? true) ? 'checked' : ''; ?>> Créditos a clientes</label>
+                                                <label><input type="checkbox" name="ver_cortesias_cierre_caja" value="1" <?php echo ($config['ver_cortesias_cierre_caja'] ?? true) ? 'checked' : ''; ?>> Cortesías</label>
+                                                <label><input type="checkbox" name="ver_anulaciones_eliminaciones_cierre_caja" value="1" <?php echo ($config['ver_anulaciones_eliminaciones_cierre_caja'] ?? true) ? 'checked' : ''; ?>> Anulaciones y eliminaciones</label>
+                                                <hr>
+                                                <div class="cfg-fila"><label><input type="checkbox" name="mostrar_recaudacion_cierre_no_efectivo" value="1" <?php echo ($config['mostrar_recaudacion_cierre_no_efectivo'] ?? true) ? 'checked' : ''; ?>> Completar solos los pagos con tarjeta y otros</label><?php cfg_info("Al cerrar, los montos de tarjeta, transferencia y otras formas que no son efectivo vienen escritos con lo que dice el sistema.\nSin marcar: el cajero los escribe él mismo, sumando sus comprobantes (cierre ciego)."); ?></div>
+                                                <div class="cfg-fila"><label><input type="checkbox" name="cierre_caja_manual" value="1" <?php echo ($config['cierre_caja_manual'] ?? true) ? 'checked' : ''; ?>> Abrir el informe detallado (PDF) al cerrar</label><?php cfg_info("Al cerrar la caja se abre en otra pestaña el informe completo en PDF, para guardarlo o imprimirlo."); ?></div>
+                                                <div class="cfg-fila"><label><input type="checkbox" name="imprimir_cierre_caja_impresora_termica" value="1" <?php echo ($config['imprimir_cierre_caja_impresora_termica'] ?? true) ? 'checked' : ''; ?>> Imprimir el cierre en la impresora de la caja</label><?php cfg_info("Al cerrar, el cierre sale impreso en papel en la impresora de la caja."); ?></div>
+                                                <?php if (array_key_exists('cierre_sin_dte_pendiente_web', $config)) : ?>
+                                                <div class="cfg-fila"><label><input type="checkbox" name="cierre_sin_dte_pendiente_web" value="1" <?php echo in_array($config['cierre_sin_dte_pendiente_web'] ?? null, array(true, 't', 1, '1'), true) ? 'checked' : ''; ?>> No cerrar la caja con documentos pendientes de envío al SII</label><?php cfg_info("Pendiente de envío: una boleta o factura electrónica que se cobró pero no tomó folio (sin internet, el proveedor no respondió, etc.).\nMarcada: la caja no se cierra hasta reenviarlos (Caja > Ventas > Reenviar).\nSin marcar: la caja se cierra igual, avisando cuántos quedan; después se reenvían desde Opciones > Documentos > Pendientes de envío (un indicador rojo muestra cuántos quedan)."); ?></div>
                                                 <?php endif; ?>
-                                                <div class="form-group">
-                                                    <label class="cfg-titulo">Mesa de venta directa <?php cfg_info("Número de la mesa \"técnica\" que el sistema usa por dentro para la venta directa. No aparece en la lista de mesas de la Caja.\nEs obligatoria: sin una mesa que exista, la Caja no deja hacer ventas directas.\nNo la cambies si no sabes cuál es."); ?></label>
-                                                    <input type="text" class="form-control" name="id_mesa_venta_directa" value="<?php echo $config['id_mesa_venta_directa'] ?? ''; ?>">
-                                                </div>
-                                                <div class="form-group">
-                                                    <label class="cfg-titulo">Impresora de la caja <?php cfg_info("Ahí salen las boletas, facturas, comprobantes (anulación, pago de créditos), el cierre y el informe X.\nAhí también va conectada la gaveta de dinero.\nSe imprime directo por el agente de impresión del computador de la caja."); ?></label>
-                                                    <?php $impCierre = trim((string)($config['nombre_impresora_cierre'] ?? '')); ?>
-                                                    <select class="form-control" name="nombre_impresora_cierre">
-                                                        <!-- v1.25.2: sin "LA DE LA CAJA" (era la impresora que deja el POS de escritorio, que la web no deja
-                                                             elegir y a veces no existe): la caja usa siempre la que se elige aquí -->
-                                                        <?php if ($impCierre === '') : ?><option value="" selected disabled>-- Elige la impresora --</option><?php endif; ?>
-                                                        <?php foreach ($opciones['dimpresion'] as $nomImp) : ?>
-                                                            <option value="<?php echo htmlspecialchars($nomImp, ENT_QUOTES, 'UTF-8'); ?>" <?php echo strcasecmp($nomImp, $impCierre) === 0 ? 'selected' : ''; ?>><?php echo htmlspecialchars($nomImp, ENT_QUOTES, 'UTF-8'); ?></option>
-                                                        <?php endforeach; ?>
-                                                        <?php if ($impCierre !== '' && !in_array(strtoupper($impCierre), array_map('strtoupper', $opciones['dimpresion']), true)) : ?>
-                                                            <option value="<?php echo htmlspecialchars($impCierre, ENT_QUOTES, 'UTF-8'); ?>" selected><?php echo htmlspecialchars($impCierre, ENT_QUOTES, 'UTF-8'); ?> (no existe)</option>
-                                                        <?php endif; ?>
-                                                    </select>
-                                                    <!-- v1.21.0: probar la gaveta de dinero (va conectada a la impresora) sin ir a la Caja -->
-                                                    <div class="cfg-fila cfg-boton"><button type="button" class="btn btn-orange" id="btnProbarGaveta"><i class="fa fa-inbox"></i> Probar gaveta</button><?php cfg_info("Abre la gaveta de dinero conectada a la impresora de arriba, para ver que funciona.\nHazlo desde el computador de la caja, con el agente de impresión abierto."); ?></div>
-                                                    <?php if (array_key_exists('abrir_gaveta_solo_por_pago_efectivo', $config)) : ?>
-                                                    <!-- v1.24.18: la gaveta se abre sola al cobrar. Columna del POS de escritorio: vacía = activa -->
-                                                    <div class="cfg-fila"><label><input type="checkbox" name="abrir_gaveta_solo_por_pago_efectivo" value="1" <?php echo ($config['abrir_gaveta_solo_por_pago_efectivo'] === null || in_array($config['abrir_gaveta_solo_por_pago_efectivo'], array(true, 't', 1, '1'), true)) ? 'checked' : ''; ?>> Abrir la gaveta solo con pagos en efectivo</label><?php cfg_info("La gaveta se abre sola al cobrar.\nMarcada: solo si parte del pago es en efectivo.\nSin marcar: en todos los cobros (también tarjeta, transferencia…)."); ?></div>
-                                                    <?php endif; ?>
-                                                </div>
-                                                <!-- 18-11-2026: se quitaron "Imprimir documentos en el equipo de la caja" y "con el diseño de la página":
-                                                     todos los locales imprimen por el agente (impresionWeb.exe) y como imagen, siempre encendidas -->
-                                                <?php if (array_key_exists('imprimir_numero_atencion_web', $config)) : ?>
-                                                <div class="cfg-fila"><label><input type="checkbox" name="imprimir_numero_atencion_web" value="1" <?php echo in_array($config['imprimir_numero_atencion_web'] ?? null, array(true, 't', 1, '1'), true) ? 'checked' : ''; ?>> Imprimir número de atención</label><?php cfg_info("Muestra Atención 1, Atención 2, etc. en boletas, comprobantes y comandas de venta directa y del tótem.
-Desmarcada, el número queda oculto en las impresiones. También se aplica al volver a imprimir ventas anteriores."); ?></div>
-                                                <?php endif; ?>
-                                                <?php if (array_key_exists('impresion_texto_web', $config)) : ?>
-                                                <!-- v1.40.0 (pedido del usuario): para el local que reclame que imprime lento -->
-                                                <div class="cfg-fila"><label><input type="checkbox" name="impresion_texto_web" value="1" <?php echo in_array($config['impresion_texto_web'] ?? null, array(true, 't', 1, '1'), true) ? 'checked' : ''; ?>> Imprimir en modo texto (más rápido)</label><?php cfg_info("Sin marcar (lo normal): boletas, precuentas y comandas salen como imagen, con el diseño de la página (letra grande, recuadros).\nMarcada: salen en texto, directo al agente de impresión. Es más rápido, pero con letra normal o alta (sin letra grande ni recuadros).\nÚsala solo si el local reclama que imprime lento."); ?></div>
-                                                <?php endif; ?>
-                                                <?php if (array_key_exists('comanda_dibujada_web', $config)) : ?>
-                                                <!-- v1.60.0 (pedido del usuario): comandas en texto parecidas a la de imagen, con el servicio de impresión 3.0; v1.60.1: también boletas, facturas y comprobantes -->
-                                                <div class="cfg-fila" style="margin-left:22px"><label><input type="checkbox" name="comanda_dibujada_web" value="1" <?php echo in_array($config['comanda_dibujada_web'] ?? null, array(true, 't', 1, '1'), true) ? 'checked' : ''; ?>> Letra dibujada en comandas y documentos</label><?php cfg_info("Solo cuenta con \"Imprimir en modo texto\" marcada.\nMarcada: lo grande sale con letra de verdad (con acentos), parecido a la impresión como imagen.\n- Comandas: destino, mesa, productos, notas y agregados.\n- Boletas, facturas y comprobantes: nombre del local, documento y número, TOTAL.\n- Precuenta: nombre del local, mesa y TOTAL. Los montos siguen alineados como siempre y el timbre no cambia.\nNecesita el servicio de impresión 3.0 (impresionWeb.exe) en cada equipo que imprime: con el anterior esas líneas no salen.\nSin marcar: el modo texto de siempre."); ?></div>
-                                                <?php endif; ?>
-                                                <?php if (array_key_exists('imprimir_comandas_app', $config)) : ?>
-                                                <!-- 14-11-2026: comandas de la app de garzones impresas por la Caja web (solo locales sin POS de escritorio) -->
-                                                <div class="cfg-fila"><label><input type="checkbox" name="imprimir_comandas_app" value="1" <?php echo ($config['imprimir_comandas_app'] ?? null) === true || ($config['imprimir_comandas_app'] ?? null) === 't' ? 'checked' : ''; ?>> Imprimir las comandas de la app de garzones</label><?php cfg_info("La Caja web imprime los pedidos que llegan desde la app de garzones, cada producto en su destino de impresión (cocina, barra…).\nTambién las precuentas que se piden desde la app: salen en la impresora de la precuenta de la Caja, con su mismo diseño.\nBasta con que haya una caja abierta (de cualquier usuario): se imprimen cada 3 segundos mientras alguien tenga la web abierta en cualquier pantalla, por el programa de impresión de ese equipo (como la Caja). Sin nadie conectado, solo si el local tiene un agente conectado a la cola y en el servidor corre la tarea automática (php index.php Caja trabajarApp, cada minuto).\nCon la caja cerrada quedan esperando y salen al abrirla.\nMárcala solo si el local NO usa el POS de escritorio: si no, cada comanda y precuenta sale dos veces."); ?></div>
-                                                <?php endif; ?>
-                                                <?php if (array_key_exists('imprimir_comandas_app_forzar', $config)) : ?>
-                                                <!-- 16-11-2026: celulares que mandan el pedido con "imprimir": 0 (la API2 lo graba como ya impreso) -->
-                                                <div class="cfg-fila" style="margin-left:22px"><label><input type="checkbox" name="imprimir_comandas_app_forzar" value="1" <?php echo ($config['imprimir_comandas_app_forzar'] ?? null) === true || ($config['imprimir_comandas_app_forzar'] ?? null) === 't' ? 'checked' : ''; ?>> También los pedidos marcados sin imprimir</label><?php cfg_info("La app de garzones (también la versión 3.0) manda los pedidos diciendo que no se imprima: sin esta casilla esas comandas no salen.\nMarcada: igual se imprimen.\nOjo: si algún celular imprime él mismo por Bluetooth, esos pedidos saldrían dos veces."); ?></div>
-                                                <?php endif; ?>
-                                                <div class="cfg-fila"><label><input type="checkbox" name="imprimir_comprobante_anulacion" value="1" <?php echo ($config['imprimir_comprobante_anulacion'] ?? false) ? 'checked' : ''; ?>> Imprimir comprobante al anular</label><?php cfg_info("Al anular una venta en la Caja, sale un comprobante con el documento, el monto, quién la anuló y el motivo."); ?></div>
                                             </div>
                                         </div>
 
@@ -371,6 +418,60 @@ Desmarcada, el número queda oculto en las impresiones. También se aplica al vo
                                             </div>
                                         </div>
 
+                                        <!-- v1.24.3: se quitó "Máximo de agregados por producto en la Caja": la Caja web ya no tiene límite -->
+                                        <div class="config-card">
+                                            <div class="panel-heading">
+                                                <h3 class="panel-title"><i class="fa fa-shield"></i>Pedir clave de administrador para</h3>
+                                            </div>
+                                            <div class="panel-body">
+                                                <div class="cfg-fila"><label><input type="checkbox" name="requerir_usuario_admin_credito" value="1" <?php echo ($config['requerir_usuario_admin_credito'] ?? false) ? 'checked' : ''; ?>> Ventas a crédito</label><?php cfg_info("Para vender fiado (a crédito a un cliente), la Caja pide la clave de un administrador."); ?></div>
+                                                <div class="cfg-fila"><label><input type="checkbox" name="requerir_usuario_admin_cortesia" value="1" <?php echo ($config['requerir_usuario_admin_cortesia'] ?? false) ? 'checked' : ''; ?>> Cortesías</label><?php cfg_info("Para regalar una venta (cortesía, sin cobro), la Caja pide la clave de un administrador."); ?></div>
+                                                <div class="cfg-fila"><label><input type="checkbox" name="requerir_usuario_admin_descuento" value="1" <?php echo ($config['requerir_usuario_admin_descuento'] ?? false) ? 'checked' : ''; ?>> Descuentos</label><?php cfg_info("Para hacer un descuento en la Caja, se pide la clave de un administrador."); ?></div>
+                                                <div class="cfg-fila"><label><input type="checkbox" name="boton_apertura_caja_solo_admin" value="1" <?php echo ($config['boton_apertura_caja_solo_admin'] ?? false) ? 'checked' : ''; ?>> Abrir la gaveta a mano</label><?php cfg_info("Para abrir la gaveta con el botón de la Caja (sin una venta), se pide la clave de un administrador.\nAl cobrar se sigue abriendo sola."); ?></div>
+                                            </div>
+                                        </div>
+
+                                        <!-- v1.115.0: de dónde sale el rol de cada usuario (migración 20261225100000) -->
+                                        <?php if (array_key_exists('rol_intranet_web', $config)) : ?>
+                                        <div class="config-card">
+                                            <div class="panel-heading">
+                                                <h3 class="panel-title"><i class="fa fa-users"></i>Usuarios y permisos</h3>
+                                            </div>
+                                            <div class="panel-body">
+                                                <div class="cfg-fila"><label><input type="checkbox" name="rol_intranet_web" value="1" <?php echo ($config['rol_intranet_web'] ?? false) ? 'checked' : ''; ?>> Permisos según el rol de la intranet</label><?php cfg_info("Encendido: cada usuario trabaja con el rol que tiene en la intranet (1 Gerencia, 2 Administración, 3 Cajero, 4 Garzón: los mismos números de la tabla de roles) y con los permisos de ese rol en Privilegios.\nApagado: con el rol del usuario de esta base al que la intranet lo asocia, como el POS.\nLas bases nuevas parten encendidas; las que ya vendían en la web, apagadas.\nEl cambio se aplica la próxima vez que cada usuario entre."); ?></div>
+                                            </div>
+                                        </div>
+                                        <?php endif; ?>
+
+                                    </div>
+                                </section>
+
+                                <!-- v1.118.0 (pedido del usuario: "no borrar, sino ocultar"): Delivery e Informes por correo quedan ocultos. Siguen en el
+                                     formulario (hidden), así al grabar se guarda lo que ya tenían y no se apaga nada (losAcacios usa los informes).
+                                     Para que vuelvan a verse, quitar el atributo hidden. -->
+                                <div class="cfg-oculto" hidden>
+                                        <?php if (array_key_exists('delivery_habilitado', $config)) : ?>
+                                        <!-- 18-11-2026: Delivery en la Caja (migración 20261118100000; sin ella la tarjeta no aparece) -->
+                                        <div class="config-card">
+                                            <div class="panel-heading">
+                                                <h3 class="panel-title"><i class="fa fa-motorcycle"></i>Delivery</h3>
+                                            </div>
+                                            <div class="panel-body">
+                                                <div class="cfg-fila"><label><input type="checkbox" name="delivery_habilitado" value="1" <?php echo ($config['delivery_habilitado'] ?? null) === true || ($config['delivery_habilitado'] ?? null) === 't' ? 'checked' : ''; ?>> Usar delivery en la Caja</label><?php cfg_info("Agrega a la Caja la pestaña Delivery (aparte de Venta directa y Mesas), con los datos de entrega del cliente.\nSe puede cobrar al tiro o al entregar."); ?></div>
+                                                <div class="form-group">
+                                                    <label class="cfg-titulo">Costo de envío <?php cfg_info("Lo que se cobra por el envío en cada delivery (el mismo valor para todos).\n0 = no se cobra envío."); ?></label>
+                                                    <input type="number" min="0" step="1" class="form-control" name="delivery_costo_envio" value="<?php echo (int)($config['delivery_costo_envio'] ?? 0); ?>">
+                                                </div>
+                                                <div class="form-group">
+                                                    <label class="cfg-titulo">Producto del envío <?php cfg_info("El SII pide que todo lo cobrado sea una línea del documento.\nCrea un producto (ej. \"DESPACHO\"), elígelo aquí y el envío se suma solo a cada delivery con el costo de arriba.\nSin producto, no se cobra envío."); ?></label>
+                                                    <select class="form-control" name="delivery_id_producto_envio">
+<?php cfg_opciones($opciones['producto'] ?? array(), $config['delivery_id_producto_envio'] ?? 0, 'SIN ENVÍO'); ?>
+                                                    </select>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <?php endif; ?>
+
                                         <div class="config-card">
                                             <div class="panel-heading">
                                                 <h3 class="panel-title"><i class="fa fa-envelope-o"></i>Informes por correo</h3>
@@ -405,93 +506,69 @@ Desmarcada, el número queda oculto en las impresiones. También se aplica al vo
                                                 <?php endif; ?>
                                             </div>
                                         </div>
-
-                                        <div class="config-card">
-                                            <div class="panel-heading">
-                                                <h3 class="panel-title"><i class="fa fa-print"></i>Cierre de caja</h3>
-                                            </div>
-                                            <div class="panel-body">
-                                                <div class="cfg-subtitulo">Qué sale en el cierre impreso <?php cfg_info("Las secciones que lleva el informe de cierre de caja."); ?></div>
-                                                <label><input type="checkbox" name="ver_ingresos_egresos_cierre_caja" value="1" <?php echo ($config['ver_ingresos_egresos_cierre_caja'] ?? true) ? 'checked' : ''; ?>> Ingresos y egresos de dinero</label>
-                                                <label><input type="checkbox" name="ver_creditos_a_clientes_cierre_caja" value="1" <?php echo ($config['ver_creditos_a_clientes_cierre_caja'] ?? true) ? 'checked' : ''; ?>> Créditos a clientes</label>
-                                                <label><input type="checkbox" name="ver_cortesias_cierre_caja" value="1" <?php echo ($config['ver_cortesias_cierre_caja'] ?? true) ? 'checked' : ''; ?>> Cortesías</label>
-                                                <label><input type="checkbox" name="ver_anulaciones_eliminaciones_cierre_caja" value="1" <?php echo ($config['ver_anulaciones_eliminaciones_cierre_caja'] ?? true) ? 'checked' : ''; ?>> Anulaciones y eliminaciones</label>
-                                                <hr>
-                                                <div class="cfg-fila"><label><input type="checkbox" name="mostrar_recaudacion_cierre_no_efectivo" value="1" <?php echo ($config['mostrar_recaudacion_cierre_no_efectivo'] ?? true) ? 'checked' : ''; ?>> Completar solos los pagos con tarjeta y otros</label><?php cfg_info("Al cerrar, los montos de tarjeta, transferencia y otras formas que no son efectivo vienen escritos con lo que dice el sistema.\nSin marcar: el cajero los escribe él mismo, sumando sus comprobantes (cierre ciego)."); ?></div>
-                                                <div class="cfg-fila"><label><input type="checkbox" name="cierre_caja_manual" value="1" <?php echo ($config['cierre_caja_manual'] ?? true) ? 'checked' : ''; ?>> Abrir el informe detallado (PDF) al cerrar</label><?php cfg_info("Al cerrar la caja se abre en otra pestaña el informe completo en PDF, para guardarlo o imprimirlo."); ?></div>
-                                                <div class="cfg-fila"><label><input type="checkbox" name="imprimir_cierre_caja_impresora_termica" value="1" <?php echo ($config['imprimir_cierre_caja_impresora_termica'] ?? true) ? 'checked' : ''; ?>> Imprimir el cierre en la impresora de la caja</label><?php cfg_info("Al cerrar, el cierre sale impreso en papel en la impresora de la caja."); ?></div>
-                                                <?php if (array_key_exists('cierre_sin_dte_pendiente_web', $config)) : ?>
-                                                <div class="cfg-fila"><label><input type="checkbox" name="cierre_sin_dte_pendiente_web" value="1" <?php echo in_array($config['cierre_sin_dte_pendiente_web'] ?? null, array(true, 't', 1, '1'), true) ? 'checked' : ''; ?>> No cerrar la caja con documentos pendientes de envío al SII</label><?php cfg_info("Pendiente de envío: una boleta o factura electrónica que se cobró pero no tomó folio (sin internet, el proveedor no respondió, etc.).\nMarcada: la caja no se cierra hasta reenviarlos (Caja > Ventas > Reenviar).\nSin marcar: la caja se cierra igual, avisando cuántos quedan; después se reenvían desde Opciones > Documentos > Pendientes de envío (un indicador rojo muestra cuántos quedan)."); ?></div>
-                                                <?php endif; ?>
-                                            </div>
-                                        </div>
-
-                                        <div class="config-card">
-                                            <div class="panel-heading">
-                                                <h3 class="panel-title"><i class="fa fa-percent"></i>Descuentos</h3>
-                                            </div>
-                                            <div class="panel-body">
-                                                <div class="form-group">
-                                                    <label class="cfg-titulo">Descuento máximo (%) <?php cfg_info("El porcentaje más alto de descuento que se puede dar en una venta en la Caja (venta directa, mesas y delivery).\nEj: 10 = hasta un 10%.\n0 = no se permite ningún descuento.\n100 = sin límite."); ?></label>
-                                                    <input type="number" step="0.01" class="form-control" name="por_maximodescuento" min="0" max="100" placeholder="100 = sin límite" value="<?php echo $config['por_maximodescuento'] ?? ''; ?>">
-                                                </div>
-                                                <div class="cfg-fila"><label><input type="checkbox" name="requiere_cliente_descuento" value="1" <?php echo ($config['requiere_cliente_descuento'] ?? false) ? 'checked' : ''; ?>> Descuento solo con cliente</label><?php cfg_info("Para hacer un descuento hay que elegir un cliente con nombre (no \"Público general\"), así queda registrado a quién se le hizo."); ?></div>
-                                            </div>
-                                        </div>
-
-                                        <!-- v1.24.3: se quitó "Máximo de agregados por producto en la Caja": la Caja web ya no tiene límite -->
-                                        <div class="config-card">
-                                            <div class="panel-heading">
-                                                <h3 class="panel-title"><i class="fa fa-shield"></i>Pedir clave de administrador para</h3>
-                                            </div>
-                                            <div class="panel-body">
-                                                <div class="cfg-fila"><label><input type="checkbox" name="requerir_usuario_admin_credito" value="1" <?php echo ($config['requerir_usuario_admin_credito'] ?? false) ? 'checked' : ''; ?>> Ventas a crédito</label><?php cfg_info("Para vender fiado (a crédito a un cliente), la Caja pide la clave de un administrador."); ?></div>
-                                                <div class="cfg-fila"><label><input type="checkbox" name="requerir_usuario_admin_cortesia" value="1" <?php echo ($config['requerir_usuario_admin_cortesia'] ?? false) ? 'checked' : ''; ?>> Cortesías</label><?php cfg_info("Para regalar una venta (cortesía, sin cobro), la Caja pide la clave de un administrador."); ?></div>
-                                                <div class="cfg-fila"><label><input type="checkbox" name="requerir_usuario_admin_descuento" value="1" <?php echo ($config['requerir_usuario_admin_descuento'] ?? false) ? 'checked' : ''; ?>> Descuentos</label><?php cfg_info("Para hacer un descuento en la Caja, se pide la clave de un administrador."); ?></div>
-                                                <div class="cfg-fila"><label><input type="checkbox" name="boton_apertura_caja_solo_admin" value="1" <?php echo ($config['boton_apertura_caja_solo_admin'] ?? false) ? 'checked' : ''; ?>> Abrir la gaveta a mano</label><?php cfg_info("Para abrir la gaveta con el botón de la Caja (sin una venta), se pide la clave de un administrador.\nAl cobrar se sigue abriendo sola."); ?></div>
-                                            </div>
-                                        </div>
-
-                                        <!-- v1.115.0: de dónde sale el rol de cada usuario (migración 20261225100000) -->
-                                        <?php if (array_key_exists('rol_intranet_web', $config)) : ?>
-                                        <div class="config-card">
-                                            <div class="panel-heading">
-                                                <h3 class="panel-title"><i class="fa fa-users"></i>Usuarios y permisos</h3>
-                                            </div>
-                                            <div class="panel-body">
-                                                <div class="cfg-fila"><label><input type="checkbox" name="rol_intranet_web" value="1" <?php echo ($config['rol_intranet_web'] ?? false) ? 'checked' : ''; ?>> Permisos según el rol de la intranet</label><?php cfg_info("Encendido: cada usuario trabaja con el rol que tiene en la intranet (1 Gerencia, 2 Administración, 3 Cajero, 4 Garzón: los mismos números de la tabla de roles) y con los permisos de ese rol en Privilegios.\nApagado: con el rol del usuario de esta base al que la intranet lo asocia, como el POS.\nLas bases nuevas parten encendidas; las que ya vendían en la web, apagadas.\nEl cambio se aplica la próxima vez que cada usuario entre."); ?></div>
-                                            </div>
-                                        </div>
-                                        <?php endif; ?>
-
-                                        <!-- 19-11-2026: usuario y clave de la API del programa de pago (máquinas POS de Mantención > Pago electrónico) -->
-                                        <?php if (array_key_exists('pago_electronico_usuario_api', $config)) : ?>
-                                        <div class="config-card">
-                                            <div class="panel-heading">
-                                                <h3 class="panel-title"><i class="fa fa-credit-card"></i>Pago electrónico <?php cfg_info("Usuario y clave del programa de pago de las cajas. Van en cada cobro a la máquina POS (menú Pago electrónico)."); ?></h3>
-                                            </div>
-                                            <div class="panel-body">
-                                                <div class="form-group">
-                                                    <label class="cfg-titulo">Usuario API <?php cfg_info("El usuario que te entregó el proveedor del programa de pago."); ?></label>
-                                                    <input type="text" class="form-control" name="pago_electronico_usuario_api" maxlength="60" autocomplete="off" placeholder="DATAMAULE"
-                                                        value="<?php echo htmlspecialchars((string)($config['pago_electronico_usuario_api'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
-                                                </div>
-                                                <div class="form-group" style="margin-bottom:0">
-                                                    <label class="cfg-titulo">Clave API <?php cfg_info("La clave del programa de pago. Por seguridad no se muestra: vacía = se mantiene la guardada."); ?></label>
-                                                    <input type="password" class="form-control" name="pago_electronico_clave_api" maxlength="200" autocomplete="new-password"
-                                                        placeholder="<?php echo !empty($pago_electronico_tiene_clave) ? '•••••• (guardada; vacía = se mantiene)' : ''; ?>">
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <?php endif; ?>
                                 </div>
                             </div>
 
                             <!-- Tab Otras Configuraciones -->
                             <div id="otras" class="tab">
-                                <!-- v1.67.1: dos columnas fijas: Compras a todo el ancho y Ventas | Inventario lado a lado (con el mosaico
-                                     por columnas, Inventario quedaba bajo Ventas y la derecha vacía) -->
-                                <div class="row t-dos-columnas">
+                                <!-- v1.118.0 (pedido del usuario: "ordenar y cambiar el diseño"): una tarjeta bajo otra, a todo el ancho:
+                                     Ventas (lo que más se usa) con sus campos en columnas, Compras e Inventario -->
+                                <div class="cfg-pila">
+                                    <div class="col-md-12">
+                                        <div class="config-card">
+                                            <div class="panel-heading">
+                                                <h3 class="panel-title"><i class="fa fa-shopping-bag"></i>Ventas <?php cfg_info("Lo que viene elegido solo en la Caja. El cajero lo puede cambiar en cada venta."); ?></h3>
+                                            </div>
+                                            <div class="panel-body">
+                                                <div class="cfg-campos">
+                                                <div class="form-group">
+                                                    <label class="cfg-titulo">Cliente de las boletas <?php cfg_info("El cliente \"Público general\": el que va en las ventas cuando el cajero no elige a nadie."); ?></label>
+                                                    <select class="form-control" name="id_cliente_publico">
+<?php cfg_opciones($opciones['cliente'], $config['id_cliente_publico'] ?? 0, 'EL PRIMER CLIENTE (N° más bajo)'); ?>
+</select>
+                                                </div>
+                                                <div class="form-group">
+                                                    <label class="cfg-titulo">Lista de precios normal <?php cfg_info("La lista de precios que usa la Caja. Cambiar a otra lista en una venta pide la clave de administrador."); ?></label>
+                                                    <select class="form-control" name="id_lpreciopublico">
+<?php cfg_opciones($opciones['lprecio'], $config['id_lpreciopublico'] ?? 0, 'LA PRIMERA LISTA (N° más bajo)'); ?>
+</select>
+                                                </div>
+                                                <div class="form-group">
+                                                    <label class="cfg-titulo">Documento de venta <?php cfg_info("El documento que viene elegido al cobrar (ej. boleta)."); ?></label>
+                                                    <select class="form-control" name="id_docventa_defecto">
+<?php cfg_opciones($opciones['tdocumento'], $config['id_docventa_defecto'] ?? 0, 'SIN DEFINIR'); ?>
+</select>
+                                                </div>
+                                                <div class="form-group">
+                                                    <label class="cfg-titulo">Forma de pago <?php cfg_info("La forma de pago que viene elegida al cobrar (ej. efectivo)."); ?></label>
+                                                    <select class="form-control" name="id_fpago_defecto">
+<?php cfg_opciones($opciones['fpago'], $config['id_fpago_defecto'] ?? 0, 'SIN DEFINIR'); ?>
+</select>
+                                                </div>
+                                                <div class="form-group">
+                                                    <label class="cfg-titulo">Forma de pago que da vuelto <?php cfg_info("Solo los pagos con esta forma pueden tener vuelto (normalmente efectivo).\nCon tarjeta o transferencia no se puede pagar de más."); ?></label>
+                                                    <select class="form-control" name="vueltofpago">
+<?php cfg_opciones($opciones['fpago'], $config['vueltofpago'] ?? 0, 'LA QUE SE LLAME EFECTIVO'); ?>
+</select>
+                                                </div>
+                                                <div class="form-group">
+                                                    <label class="cfg-titulo">Comprobante interno <?php cfg_info("El documento sin valor tributario que usa la Caja para cortesías y ventas internas.\nSiempre está disponible, aunque no haya facturación electrónica."); ?></label>
+                                                    <select class="form-control" name="id_tdocumento_ticket">
+<?php cfg_opciones($opciones['tdocumento'], $config['id_tdocumento_ticket'] ?? 0, 'SIN DEFINIR'); ?>
+</select>
+                                                </div>
+                                                <div class="form-group">
+                                                    <label class="cfg-titulo">Impuesto IVA <?php cfg_info("Cuál de los impuestos es el IVA. Con él se calculan el neto y el IVA de las boletas y facturas."); ?></label>
+                                                    <select class="form-control" name="id_impuesto_iva">
+<?php cfg_opciones($opciones['impuesto'], $config['id_impuesto_iva'] ?? 0, 'SIN DEFINIR'); ?>
+</select>
+                                                </div>
+                                                </div>
+                                                <hr>
+                                                <div class="cfg-fila"><label><input type="checkbox" name="permitir_retiro_fondo_fijo" value="1" <?php echo ($config['permitir_retiro_fondo_fijo'] ?? false) ? 'checked' : ''; ?>> Permitir retirar el fondo de la caja</label><?php cfg_info("Marcada: en un retiro de dinero se puede sacar también el fondo con que se abrió la caja.\nSin marcar: el fondo siempre queda en la caja."); ?></div>
+                                            </div>
+                                        </div>
+                                    </div>
                                     <div class="col-md-12">
                                         <div class="config-card">
                                             <div class="panel-heading">
@@ -554,65 +631,12 @@ Desmarcada, el número queda oculto en las impresiones. También se aplica al vo
                                             </div>
                                         </div>
                                     </div>
-                                    <div class="col-md-6">
-                                        <div class="config-card">
-                                            <div class="panel-heading">
-                                                <h3 class="panel-title"><i class="fa fa-shopping-bag"></i>Ventas <?php cfg_info("Lo que viene elegido solo en la Caja. El cajero lo puede cambiar en cada venta."); ?></h3>
-                                            </div>
-                                            <div class="panel-body">
-                                                <div class="form-group">
-                                                    <label class="cfg-titulo">Cliente de las boletas <?php cfg_info("El cliente \"Público general\": el que va en las ventas cuando el cajero no elige a nadie."); ?></label>
-                                                    <select class="form-control" name="id_cliente_publico">
-<?php cfg_opciones($opciones['cliente'], $config['id_cliente_publico'] ?? 0, 'EL PRIMER CLIENTE (N° más bajo)'); ?>
-</select>
-                                                </div>
-                                                <div class="form-group">
-                                                    <label class="cfg-titulo">Lista de precios normal <?php cfg_info("La lista de precios que usa la Caja. Cambiar a otra lista en una venta pide la clave de administrador."); ?></label>
-                                                    <select class="form-control" name="id_lpreciopublico">
-<?php cfg_opciones($opciones['lprecio'], $config['id_lpreciopublico'] ?? 0, 'LA PRIMERA LISTA (N° más bajo)'); ?>
-</select>
-                                                </div>
-                                                <div class="form-group">
-                                                    <label class="cfg-titulo">Documento de venta <?php cfg_info("El documento que viene elegido al cobrar (ej. boleta)."); ?></label>
-                                                    <select class="form-control" name="id_docventa_defecto">
-<?php cfg_opciones($opciones['tdocumento'], $config['id_docventa_defecto'] ?? 0, 'SIN DEFINIR'); ?>
-</select>
-                                                </div>
-                                                <div class="form-group">
-                                                    <label class="cfg-titulo">Forma de pago <?php cfg_info("La forma de pago que viene elegida al cobrar (ej. efectivo)."); ?></label>
-                                                    <select class="form-control" name="id_fpago_defecto">
-<?php cfg_opciones($opciones['fpago'], $config['id_fpago_defecto'] ?? 0, 'SIN DEFINIR'); ?>
-</select>
-                                                </div>
-                                                <div class="form-group">
-                                                    <label class="cfg-titulo">Forma de pago que da vuelto <?php cfg_info("Solo los pagos con esta forma pueden tener vuelto (normalmente efectivo).\nCon tarjeta o transferencia no se puede pagar de más."); ?></label>
-                                                    <select class="form-control" name="vueltofpago">
-<?php cfg_opciones($opciones['fpago'], $config['vueltofpago'] ?? 0, 'LA QUE SE LLAME EFECTIVO'); ?>
-</select>
-                                                </div>
-                                                <div class="form-group">
-                                                    <label class="cfg-titulo">Comprobante interno <?php cfg_info("El documento sin valor tributario que usa la Caja para cortesías y ventas internas.\nSiempre está disponible, aunque no haya facturación electrónica."); ?></label>
-                                                    <select class="form-control" name="id_tdocumento_ticket">
-<?php cfg_opciones($opciones['tdocumento'], $config['id_tdocumento_ticket'] ?? 0, 'SIN DEFINIR'); ?>
-</select>
-                                                </div>
-                                                <div class="form-group">
-                                                    <label class="cfg-titulo">Impuesto IVA <?php cfg_info("Cuál de los impuestos es el IVA. Con él se calculan el neto y el IVA de las boletas y facturas."); ?></label>
-                                                    <select class="form-control" name="id_impuesto_iva">
-<?php cfg_opciones($opciones['impuesto'], $config['id_impuesto_iva'] ?? 0, 'SIN DEFINIR'); ?>
-</select>
-                                                </div>
-                                                <hr>
-                                                <div class="cfg-fila"><label><input type="checkbox" name="permitir_retiro_fondo_fijo" value="1" <?php echo ($config['permitir_retiro_fondo_fijo'] ?? false) ? 'checked' : ''; ?>> Permitir retirar el fondo de la caja</label><?php cfg_info("Marcada: en un retiro de dinero se puede sacar también el fondo con que se abrió la caja.\nSin marcar: el fondo siempre queda en la caja."); ?></div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-6">
+                                    <div class="col-md-12">
                                         <div class="config-card">
                                             <div class="panel-heading">
                                                 <h3 class="panel-title"><i class="fa fa-cutlery"></i>Inventario</h3>
                                             </div>
-                                            <div class="panel-body">
+                                            <div class="panel-body cfg-casillas">
                                                 <div class="cfg-fila"><label><input type="checkbox" name="inventario_cierre_caja" value="1" <?php echo ($config['inventario_cierre_caja'] ?? false) ? 'checked' : ''; ?>> Contar insumos al cerrar la caja</label><?php cfg_info("Al cerrar la caja, el cajero cuenta los insumos marcados \"Inventario en cierre de turno\" (en Insumos) y el stock se ajusta a lo contado."); ?></div>
                                                 <!-- v1.94.0: "Descontar insumos al enviar la comanda" ya no es opción: en las mesas es siempre así; la venta directa, al pagar -->
                                                 <?php if (array_key_exists('produccion_sin_stock_web', $config)) : ?>
@@ -670,7 +694,11 @@ Desmarcada, el número queda oculto en las impresiones. También se aplica al vo
                                  (bodegas, lista, impresora de la caja) y a qué sucursal pertenece cada recinto y cada bodega.
                                  Se guarda al cambiar (los select no tienen name: no viajan con Grabar). models/Msucursales.php -->
                             <div id="sucursales" class="tab">
-                                <div class="row">
+                                <!-- v1.118.0: "Acceso de usuarios" era una tarjeta solo con texto; ahora es un aviso arriba -->
+                                <p class="t-config-intro cfg-nota"><i class="fa fa-info-circle"></i>La sucursal de cada usuario se define en la intranet: cajeros, garzones y demás roles trabajan solo en la suya. Gerencia y los usuarios marcados como administrador pueden cambiar de sucursal en el menú y ver Todas en los reportes. Lo de esta pestaña se guarda al cambiarlo.</p>
+                                <!-- v1.118.0 (pedido del usuario: "ordenar y cambiar el diseño"): Sucursales e Impresoras a todo el ancho,
+                                     Recintos | Bodegas lado a lado y Bodegas equivalentes al final -->
+                                <div class="cfg-pila">
                                     <div class="col-md-12">
                                         <div class="config-card">
                                             <div class="panel-heading emp-cabecera">
@@ -688,8 +716,20 @@ Desmarcada, el número queda oculto en las impresiones. También se aplica al vo
                                             </div>
                                         </div>
                                     </div>
-                                </div>
-                                <div class="row t-dos-columnas">
+                                    <div class="col-md-12">
+                                        <div class="config-card">
+                                            <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-print"></i>Impresoras por sucursal <?php cfg_info("La misma impresora lógica (COCINA, BARRA…) puede ser otra impresora en cada local.\nRuta Windows, IP y puerto vacíos = los del destino (Mantención > Destinos de impresión).\nSale en: Papel, Monitor (monitor de cocina), las dos o Ninguno, solo para esta sucursal. Vacío = como el destino (Comandas a cocina).\nLos equipos con el agente de impresión de cada local toman solo los trabajos de su sucursal (Destino de impresión > Agente)."); ?></h3></div>
+                                            <div class="panel-body">
+                                                <div class="table-responsive emp-tabla">
+                                                    <table class="table table-hover">
+                                                        <thead><tr><th>Destino</th><th>Sucursal</th><th>Ruta Windows</th><th style="width:150px">IP</th><th style="width:90px">Puerto</th><th style="width:190px">Sale en</th><th style="width:90px"></th></tr></thead>
+                                                        <tbody id="cuerpoSucImpresoras"></tbody>
+                                                    </table>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="cfg-par">
                                     <div class="col-md-6">
                                         <div class="config-card">
                                             <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-th-large"></i>Recintos <?php cfg_info("Cada recinto (y sus mesas) se ve solo en la Caja, la app de garzones, reservas y cocina de su sucursal.\nSin sucursal: se ve en todas."); ?></h3></div>
@@ -721,25 +761,9 @@ Desmarcada, el número queda oculto en las impresiones. También se aplica al vo
                                             </div>
                                         </div>
                                     </div>
-                                </div>
-                                <div class="row">
-                                    <div class="col-md-12">
-                                        <div class="config-card">
-                                            <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-print"></i>Impresoras por sucursal <?php cfg_info("La misma impresora lógica (COCINA, BARRA…) puede ser otra impresora en cada local.\nRuta Windows, IP y puerto vacíos = los del destino (Mantención > Destinos de impresión).\nSale en: Papel, Monitor (monitor de cocina), las dos o Ninguno, solo para esta sucursal. Vacío = como el destino (Comandas a cocina).\nLos equipos con el agente de impresión de cada local toman solo los trabajos de su sucursal (Destino de impresión > Agente)."); ?></h3></div>
-                                            <div class="panel-body">
-                                                <div class="table-responsive emp-tabla">
-                                                    <table class="table table-hover">
-                                                        <thead><tr><th>Destino</th><th>Sucursal</th><th>Ruta Windows</th><th style="width:150px">IP</th><th style="width:90px">Puerto</th><th style="width:190px">Sale en</th><th style="width:90px"></th></tr></thead>
-                                                        <tbody id="cuerpoSucImpresoras"></tbody>
-                                                    </table>
-                                                </div>
-                                            </div>
-                                        </div>
                                     </div>
-                                </div>
-                                <!-- 05-12-2026 (decisiones 3 y 4): bodegas independientes por sucursal y sucursales de cada usuario -->
-                                <div class="row t-dos-columnas">
-                                    <div class="col-md-6">
+                                    <!-- 05-12-2026 (decisiones 3 y 4): bodegas independientes por sucursal -->
+                                    <div class="col-md-12">
                                         <div class="config-card">
                                             <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-exchange"></i>Bodegas equivalentes <?php cfg_info("Para sucursales con bodegas independientes (por ejemplo su propio Bar y su propia Cocina).
 En la sucursal de la fila, lo que en la carta sale de la bodega de otra sucursal sale de la bodega elegida aquí.
@@ -754,22 +778,16 @@ Vacío = la bodega de venta de la sucursal (tabla de arriba)."); ?></h3></div>
                                             </div>
                                         </div>
                                     </div>
-                                    <div class="col-md-6">
-                                        <div class="config-card">
-                                            <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-users"></i>Acceso de usuarios</h3></div>
-                                            <div class="panel-body">
-                                                <p>La sucursal de cada usuario se define en la intranet: cajeros, garzones y demás roles trabajan solo en la suya.</p>
-                                                <p>Gerencia y los usuarios marcados como administrador pueden cambiar de sucursal en el menú y ver Todas en los reportes.</p>
-                                            </div>
-                                        </div>
-                                    </div>
                                 </div>
                             </div>
                             <?php endif; ?>
 
                             <!-- Tab Facturación Electrónica -->
                             <div id="facturacion" class="tab">
-                                <div class="row t-dos-columnas">
+                                <!-- v1.118.0 (pedido del usuario: "ordenar y cambiar el diseño"): de a pares lo que va junto (facturación y su
+                                     acceso; datos del SII e impresión), Folios a todo el ancho y las direcciones técnicas del POS al final -->
+                                <div class="cfg-pila">
+                                    <div class="cfg-par">
                                     <div class="col-md-6">
                                         <div class="config-card">
                                             <div class="panel-heading">
@@ -812,49 +830,8 @@ Vacío = la bodega de venta de la sucursal (tabla de arriba)."); ?></h3></div>
                                                 </div>
                                             </div>
                                         </div>
-                                        <div class="config-card">
-                                            <div class="panel-heading">
-                                                <h3 class="panel-title"><i class="fa fa-print"></i>Impresión de documentos</h3>
-                                            </div>
-                                            <div class="panel-body">
-                                                <!-- v1.65.3 (pedido del usuario): sin "Impresora de documentos" (ya está Impresora de la caja) ni "Ancho del papel" (cada
-                                                     computador lo elige en la Caja, 80 o 58 mm). Las columnas quedan: un valor ya guardado se sigue respetando (Mcaja). -->
-                                                <div class="cfg-fila"><label><input type="checkbox" name="imprimir_pdf_dte" value="1" <?php echo ($config['imprimir_pdf_dte'] ?? false) ? 'checked' : ''; ?>> Imprimir la boleta o factura al cobrar</label><?php cfg_info("Marcada: al cobrar, la boleta o factura sale impresa sola.\nSin marcar: no se imprime sola (se puede reimprimir desde Opciones > Documentos)."); ?></div>
-                                                <div class="form-group">
-                                                    <label class="cfg-titulo">Copias de cada documento <?php cfg_info("Cuántas veces se imprime cada boleta o factura (de 1 a 5)."); ?></label>
-                                                    <input type="number" class="form-control" name="copias_dte" value="<?php echo $config['copias_dte'] ?? 1; ?>">
-                                                </div>
-                                                <div class="cfg-fila"><label><input type="checkbox" name="imprimir_copia_cedible" value="1" <?php echo ($config['imprimir_copia_cedible'] ?? false) ? 'checked' : ''; ?>> Imprimir copia cedible</label><?php cfg_info("En las facturas a crédito sale además la copia \"CEDIBLE\", la que se usa para cobrarla o venderla (factoring)."); ?></div>
-                                                <div class="cfg-fila"><label><input type="checkbox" name="enviar_dte_sii" value="1" <?php echo ($config['enviar_dte_sii'] ?? false) ? 'checked' : ''; ?>> Enviar los documentos al SII</label><?php cfg_info("Marcada: cada boleta y factura electrónica se manda al SII al emitirla.\nSin marcar: no se envía (solo para pruebas)."); ?></div>
-                                                <div class="form-group">
-                                                    <label class="cfg-titulo">Tiempo de espera (segundos) <?php cfg_info("Cuánto espera la Caja la respuesta del proveedor de facturación antes de darse por vencida. 20 es lo normal."); ?></label>
-                                                    <input type="number" class="form-control" name="timeout" value="<?php echo $config['timeout'] ?? 20; ?>">
-                                                </div>
-                                            </div>
-                                        </div>
                                     </div>
                                     <div class="col-md-6">
-                                        <div class="config-card">
-                                            <div class="panel-heading">
-                                                <h3 class="panel-title"><i class="fa fa-certificate"></i>Datos del SII <?php cfg_info("Los datos de la resolución del SII que autorizó a la empresa a emitir documentos electrónicos. Salen impresos en las boletas y facturas."); ?></h3>
-                                            </div>
-                                            <div class="panel-body">
-                                                <div class="form-group">
-                                                    <label class="cfg-titulo">Comuna SII <?php cfg_info("La comuna de la oficina del SII de la empresa (sale en los documentos)."); ?></label>
-                                                    <select class="form-control" id="cboIdComunaSii" name="id_comuna_sii" data-selected="<?php echo $config['id_comuna_sii'] ?? 0; ?>">
-                                                        <option value="0">Seleccione la comuna</option>
-                                                    </select>
-                                                </div>
-                                                <div class="form-group">
-                                                    <label class="cfg-titulo">N° de resolución SII <?php cfg_info("El número de la resolución que autorizó la facturación electrónica (0 si es de prueba)."); ?></label>
-                                                    <input type="text" class="form-control" name="resolucion_sii" value="<?php echo $config['resolucion_sii'] ?? ''; ?>">
-                                                </div>
-                                                <div class="form-group">
-                                                    <label class="cfg-titulo">Año de la resolución <?php cfg_info("El año de esa resolución."); ?></label>
-                                                    <input type="number" class="form-control" name="anio_resolucion_sii" value="<?php echo $config['anio_resolucion_sii'] ?? ''; ?>">
-                                                </div>
-                                            </div>
-                                        </div>
                                         <div class="config-card">
                                             <div class="panel-heading">
                                                 <h3 class="panel-title"><i class="fa fa-cloud"></i>Acceso facturación (<span id="lblProveedorDte"><?php echo $esDatamaule ? 'datamaule.cl' : 'Cloud Apps'; ?></span>)</h3>
@@ -901,29 +878,54 @@ Vacío = la bodega de venta de la sucursal (tabla de arriba)."); ?></h3></div>
                                                 </div>
                                             </div>
                                         </div>
+                                    </div>
+                                    </div>
+                                    <div class="cfg-par">
+                                    <div class="col-md-6">
                                         <div class="config-card">
                                             <div class="panel-heading">
-                                                <h3 class="panel-title"><i class="fa fa-globe"></i>Direcciones del POS de escritorio <?php cfg_info("Direcciones que usa solo el programa de escritorio para traer el PDF, el código QR y los folios. La Caja web no las usa. No las cambies si no sabes para qué son."); ?></h3>
+                                                <h3 class="panel-title"><i class="fa fa-certificate"></i>Datos del SII <?php cfg_info("Los datos de la resolución del SII que autorizó a la empresa a emitir documentos electrónicos. Salen impresos en las boletas y facturas."); ?></h3>
                                             </div>
                                             <div class="panel-body">
                                                 <div class="form-group">
-                                                    <label class="cfg-titulo">Ruta API Get PDF</label>
-                                                    <input type="text" class="form-control" name="ruta_api_get_pdf" value="<?php echo $config['ruta_api_get_pdf'] ?? ''; ?>">
+                                                    <label class="cfg-titulo">Comuna SII <?php cfg_info("La comuna de la oficina del SII de la empresa (sale en los documentos)."); ?></label>
+                                                    <select class="form-control" id="cboIdComunaSii" name="id_comuna_sii" data-selected="<?php echo $config['id_comuna_sii'] ?? 0; ?>">
+                                                        <option value="0">Seleccione la comuna</option>
+                                                    </select>
                                                 </div>
                                                 <div class="form-group">
-                                                    <label class="cfg-titulo">Ruta API Get QR</label>
-                                                    <input type="text" class="form-control" name="ruta_api_get_qr" value="<?php echo $config['ruta_api_get_qr'] ?? ''; ?>">
+                                                    <label class="cfg-titulo">N° de resolución SII <?php cfg_info("El número de la resolución que autorizó la facturación electrónica (0 si es de prueba)."); ?></label>
+                                                    <input type="text" class="form-control" name="resolucion_sii" value="<?php echo $config['resolucion_sii'] ?? ''; ?>">
                                                 </div>
                                                 <div class="form-group">
-                                                    <label class="cfg-titulo">Ruta DTE Código QR</label>
-                                                    <input type="text" class="form-control" name="ruta_dte_qr" value="<?php echo $config['ruta_dte_qr'] ?? ''; ?>">
-                                                </div>
-                                                <div class="form-group">
-                                                    <label class="cfg-titulo">Ruta Consulta Folio DTE</label>
-                                                    <input type="text" class="form-control" name="url_consulta_folio_dte" value="<?php echo $config['url_consulta_folio_dte'] ?? ''; ?>">
+                                                    <label class="cfg-titulo">Año de la resolución <?php cfg_info("El año de esa resolución."); ?></label>
+                                                    <input type="number" class="form-control" name="anio_resolucion_sii" value="<?php echo $config['anio_resolucion_sii'] ?? ''; ?>">
                                                 </div>
                                             </div>
                                         </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="config-card">
+                                            <div class="panel-heading">
+                                                <h3 class="panel-title"><i class="fa fa-print"></i>Impresión de documentos</h3>
+                                            </div>
+                                            <div class="panel-body">
+                                                <!-- v1.65.3 (pedido del usuario): sin "Impresora de documentos" (ya está Impresora de la caja) ni "Ancho del papel" (cada
+                                                     computador lo elige en la Caja, 80 o 58 mm). Las columnas quedan: un valor ya guardado se sigue respetando (Mcaja). -->
+                                                <div class="cfg-fila"><label><input type="checkbox" name="imprimir_pdf_dte" value="1" <?php echo ($config['imprimir_pdf_dte'] ?? false) ? 'checked' : ''; ?>> Imprimir la boleta o factura al cobrar</label><?php cfg_info("Marcada: al cobrar, la boleta o factura sale impresa sola.\nSin marcar: no se imprime sola (se puede reimprimir desde Opciones > Documentos)."); ?></div>
+                                                <div class="form-group">
+                                                    <label class="cfg-titulo">Copias de cada documento <?php cfg_info("Cuántas veces se imprime cada boleta o factura (de 1 a 5)."); ?></label>
+                                                    <input type="number" class="form-control" name="copias_dte" value="<?php echo $config['copias_dte'] ?? 1; ?>">
+                                                </div>
+                                                <div class="cfg-fila"><label><input type="checkbox" name="imprimir_copia_cedible" value="1" <?php echo ($config['imprimir_copia_cedible'] ?? false) ? 'checked' : ''; ?>> Imprimir copia cedible</label><?php cfg_info("En las facturas a crédito sale además la copia \"CEDIBLE\", la que se usa para cobrarla o venderla (factoring)."); ?></div>
+                                                <div class="cfg-fila"><label><input type="checkbox" name="enviar_dte_sii" value="1" <?php echo ($config['enviar_dte_sii'] ?? false) ? 'checked' : ''; ?>> Enviar los documentos al SII</label><?php cfg_info("Marcada: cada boleta y factura electrónica se manda al SII al emitirla.\nSin marcar: no se envía (solo para pruebas)."); ?></div>
+                                                <div class="form-group">
+                                                    <label class="cfg-titulo">Tiempo de espera (segundos) <?php cfg_info("Cuánto espera la Caja la respuesta del proveedor de facturación antes de darse por vencida. 20 es lo normal."); ?></label>
+                                                    <input type="number" class="form-control" name="timeout" value="<?php echo $config['timeout'] ?? 20; ?>">
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
                                     </div>
                                     <div class="col-md-12">
                                         <div class="config-card">
@@ -969,6 +971,31 @@ Vacío = la bodega de venta de la sucursal (tabla de arriba)."); ?></h3></div>
                                                         <strong>Importante:</strong> desde que la web empiece a vender, el POS del local no debe seguir emitiendo con este mismo terminal. Si lo hace, el proveedor rechazará boletas por número repetido.
                                                     </div>
                                                 <?php endif; ?>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-12">
+                                        <div class="config-card">
+                                            <div class="panel-heading">
+                                                <h3 class="panel-title"><i class="fa fa-globe"></i>Direcciones del POS de escritorio <?php cfg_info("Direcciones que usa solo el programa de escritorio para traer el PDF, el código QR y los folios. La Caja web no las usa. No las cambies si no sabes para qué son."); ?></h3>
+                                            </div>
+                                            <div class="panel-body">
+                                                <div class="form-group">
+                                                    <label class="cfg-titulo">Ruta API Get PDF</label>
+                                                    <input type="text" class="form-control" name="ruta_api_get_pdf" value="<?php echo $config['ruta_api_get_pdf'] ?? ''; ?>">
+                                                </div>
+                                                <div class="form-group">
+                                                    <label class="cfg-titulo">Ruta API Get QR</label>
+                                                    <input type="text" class="form-control" name="ruta_api_get_qr" value="<?php echo $config['ruta_api_get_qr'] ?? ''; ?>">
+                                                </div>
+                                                <div class="form-group">
+                                                    <label class="cfg-titulo">Ruta DTE Código QR</label>
+                                                    <input type="text" class="form-control" name="ruta_dte_qr" value="<?php echo $config['ruta_dte_qr'] ?? ''; ?>">
+                                                </div>
+                                                <div class="form-group">
+                                                    <label class="cfg-titulo">Ruta Consulta Folio DTE</label>
+                                                    <input type="text" class="form-control" name="url_consulta_folio_dte" value="<?php echo $config['url_consulta_folio_dte'] ?? ''; ?>">
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
@@ -1052,6 +1079,14 @@ Vacío = la bodega de venta de la sucursal (tabla de arriba)."); ?></h3></div>
                                                 <div id="migAdelantada" class="alert alert-warning" style="display:none"></div>
                                                 <div id="migFuturas" class="alert alert-warning" style="display:none"></div>
                                                 <div id="migAviso" class="alert" style="display:none"></div>
+                                                <!-- v1.118.0 (pedido del usuario): migraciones con error y su SQL, para copiarlo y ejecutarlo directo en la base -->
+                                                <div class="mig-errores" id="migErrores">
+                                                    <div class="mig-errores-cabecera">
+                                                        <h4><i class="fa fa-exclamation-triangle"></i> Migraciones con error <span class="emp-chip" id="migErroresCuenta">0</span></h4>
+                                                        <?php cfg_info("Las migraciones cuyo último intento en esta base falló.\nVer SQL arma, con el estado actual de la base, lo que esa migración ejecutaría: se puede copiar y ejecutar directo en la base (pgAdmin o psql).\nArmarlo no cambia nada: la migración corre en una transacción que al final se deshace.\nDespués de ejecutarlo, usa Reaplicar o Aplicar pendientes para que quede anotada como aplicada."); ?>
+                                                    </div>
+                                                    <div id="cuerpoMigErrores"></div>
+                                                </div>
                                                 <!-- 04-12-2026: reaplicar migraciones (las casillas no tienen name: no viajan con Grabar) -->
                                                 <div id="migSistema" class="mig-sistema" style="display:none">
                                                     <div class="mig-sistema-cabecera">
@@ -1413,6 +1448,77 @@ Vacío = la bodega de venta de la sucursal (tabla de arriba)."); ?></h3></div>
         .t-config .tab > .row.t-dos-columnas > .col-md-6 { flex: 1 1 0; min-width: 0; width: auto; display: block; }
         .t-config .tab > .row.t-dos-columnas > .col-md-12 { flex: 0 0 100%; width: 100%; display: block; }
     }
+    /* ===== v1.118.0 (pedido del usuario: "ordenar y cambiar el diseño" de General, Valores por defecto, Sucursales y Facturación) ===== */
+    /* Encabezado de cada tarjeta: título en texto normal con el ícono en un cuadrito */
+    .t-config .config-card > .panel-heading { background: var(--t-superficie, #fff); padding: 12px 16px; }
+    .t-config .config-card .panel-title { display: flex; align-items: center; gap: 9px; font-size: 14px; font-weight: 700; color: var(--t-texto, #1f2937);
+        text-transform: none; letter-spacing: 0; }
+    .t-config .config-card .panel-title > i:first-child { flex: 0 0 auto; width: 30px; height: 30px; margin: 0; border-radius: 9px; display: inline-flex;
+        align-items: center; justify-content: center; font-size: 14px; background: var(--t-primario-suave, #E8F5EC); color: var(--t-enlace, var(--t-primario)); }
+    .t-config .config-card .panel-title .cfg-info { margin-left: 2px; }
+    .t-config .config-card .emp-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    /* Las casillas de opciones como interruptores (mismo aspecto que en el resto del sistema). Siguen siendo casillas:
+       guardan igual. Solo las de las filas de opciones (.cfg-fila), no las de las tablas */
+    .t-config .cfg-fila > label { align-items: center; }
+    .t-config .cfg-fila > label > input[type="checkbox"] {
+        -webkit-appearance: none; appearance: none; flex: 0 0 36px; width: 36px; height: 21px; margin: 0; border-radius: 999px; cursor: pointer;
+        background: #CBD5E1 radial-gradient(circle at 10.5px 50%, #fff 7.5px, transparent 8px) no-repeat;
+        box-shadow: inset 0 0 0 1px rgba(15, 23, 42, .06); transition: background-color .18s;
+    }
+    .t-config .cfg-fila > label > input[type="checkbox"]:checked {
+        background: var(--t-primario, #15803D) radial-gradient(circle at 25.5px 50%, #fff 7.5px, transparent 8px) no-repeat;
+    }
+    .t-config .cfg-fila > label > input[type="checkbox"]:focus-visible { outline: 2px solid var(--t-primario, #15803D); outline-offset: 2px; }
+    .t-config .cfg-fila > label > input[type="checkbox"]:disabled { opacity: .5; cursor: not-allowed; }
+    @media (prefers-reduced-motion: reduce) { .t-config .cfg-fila > label > input[type="checkbox"] { transition: none; } }
+    /* General: secciones con título */
+    /* Dentro de cada sección, filas parejas de tres tarjetas (el mosaico por columnas dejaba una columna vacía) */
+    .t-config .cfg-seccion > .config-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; align-items: start; column-count: auto; margin-bottom: 18px; }
+    .t-config .cfg-seccion > .config-grid > .config-card { margin: 0 !important; }
+    .t-config .cfg-seccion > .config-grid > style { display: none; }
+    @media (max-width: 1199px) { .t-config .cfg-seccion > .config-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 767px) { .t-config .cfg-seccion > .config-grid { grid-template-columns: minmax(0, 1fr); } }
+    .t-config .cfg-seccion + .cfg-seccion { margin-top: 8px; }
+    .t-config .cfg-seccion-titulo { display: flex; align-items: center; gap: 12px; margin: 2px 0 14px; padding-bottom: 10px; border-bottom: 1px dashed var(--t-borde); }
+    .t-config .cfg-seccion-titulo > i { flex: 0 0 auto; width: 36px; height: 36px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+        background: var(--t-primario, #15803D); color: #fff; font-size: 15px; }
+    .t-config .cfg-seccion-titulo b { display: block; font-size: 15px; color: var(--t-texto, #1f2937); }
+    .t-config .cfg-seccion-titulo small { display: block; font-size: 12px; color: var(--t-texto-tenue); margin-top: 1px; }
+    /* Valores por defecto, Sucursales y Facturación: una tarjeta bajo otra y, donde van juntas, de a dos */
+    .t-config .cfg-pila > [class*="col-md-"], .t-config .cfg-par > [class*="col-md-"] { float: none; width: auto; padding: 0; min-height: 0; }
+    .t-config .cfg-pila > .col-md-12 > .config-card, .t-config .cfg-par > [class*="col-md-"] > .config-card { margin: 0 0 18px; }
+    .t-config .cfg-par { display: flex; gap: 18px; align-items: stretch; }
+    .t-config .cfg-par > [class*="col-md-"] { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+    .t-config .cfg-par > [class*="col-md-"] > .config-card { flex: 1 1 auto; align-self: stretch; }
+    .t-config .cfg-pila > .col-md-12 > .config-card { align-self: auto; }
+    @media (max-width: 991px) { .t-config .cfg-par { display: block; } }
+    /* Campos en columnas (Ventas) y casillas de a dos (Inventario) */
+    .t-config .cfg-campos { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0 18px; }
+    .t-config .cfg-casillas { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 0 18px; }
+    .t-config .cfg-casillas::before, .t-config .cfg-casillas::after { display: none; content: none; }   /* clearfix de .panel-body */
+    .t-config .cfg-nota { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 16px; padding: 10px 14px; border-radius: 10px; font-size: 13px;
+        background: var(--t-fondo-alt, #F8FAFC); border: 1px solid var(--t-borde); color: var(--t-texto-suave); }
+    .t-config .cfg-nota i { margin-top: 2px; color: var(--t-enlace, var(--t-primario)); }
+
+    /* v1.118.0: Migraciones con error y su SQL */
+    .t-config .mig-errores { border: 1px solid var(--t-borde); border-radius: 12px; padding: 12px 14px; margin: 0 0 16px; background: var(--t-superficie, #fff); }
+    .t-config .mig-errores.hay { border-color: #FCA5A5; background: #FFF7F7; }
+    .t-config .mig-errores-cabecera { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .t-config .mig-errores-cabecera h4 { margin: 0; font-size: 13px; font-weight: 700; text-transform: none; letter-spacing: 0; color: var(--t-texto); }
+    .t-config .mig-errores-cabecera h4 i { color: #B91C1C; margin-right: 4px; }
+    .t-config .mig-errores:not(.hay) .mig-errores-cabecera h4 i { color: var(--t-primario); }
+    .t-config .mig-error { border-top: 1px solid var(--t-borde-suave, #eee); padding: 10px 0; }
+    .t-config .mig-error:first-child { border-top: 0; }
+    .t-config .mig-error-fila { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .t-config .mig-error-fila .mig-archivo { font-weight: 700; font-family: monospace; font-size: 12.5px; flex: 1 1 260px; word-break: break-all; }
+    .t-config .mig-error-fila small { color: var(--t-texto-tenue); }
+    .t-config pre.mig-error-msg { margin: 6px 0 0; padding: 8px 10px; border-radius: 8px; border: 1px solid #FECACA; background: #FEF2F2; color: #991B1B;
+        font-size: 12px; white-space: pre-wrap; word-break: break-word; max-height: 110px; overflow: auto; }
+    .t-config .mig-sql { margin-top: 10px; }
+    .t-config .mig-sql textarea { width: 100%; min-height: 220px; font-family: monospace; font-size: 12px; line-height: 1.45; border: 1px solid var(--t-borde);
+        border-radius: 8px; padding: 10px 12px; background: #0f172a; color: #e2e8f0; resize: vertical; }
+    .t-config .mig-sql-barra { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; font-size: 12px; color: var(--t-texto-suave); }
+    .t-config .mig-sql-barra .btn { margin: 0; }
     @media (max-width: 1199px) { .t-config .config-grid { column-count: 2; } }
     @media (max-width: 767px) {
         .t-config .config-grid { column-count: 1; }
