@@ -25,6 +25,14 @@ $(function () {
             $sel.append($g);
         });
     }
+    // v1.116.3 (pedido del usuario: "no puedo hacer un traspaso a la misma bodega de donde sale"): en «Entra a» no sale la
+    // bodega elegida en «Sale de»; si ya estaba elegida como destino, el destino vuelve a «Elige la bodega de destino»
+    var listaDestino = [];
+    function filtrarDestino() {
+        var origen = String($('#trOrigen').val() || '0'), $d = $('#trDestino'), antes = String($d.val() || '0');
+        opciones($d, $.grep(listaDestino, function (b) { return String(b.id) !== origen; }), 'Elige la bodega de destino');
+        $d.val(antes !== origen && $d.find('option[value="' + antes + '"]').length ? antes : '0');
+    }
     function pintarHistorial(h) {
         var $t = $('#trHistorial').empty();
         if (!h || !h.length) { $t.append('<tr><td colspan="6" class="text-center text-muted">Aún no hay traspasos</td></tr>'); return; }
@@ -49,7 +57,8 @@ $(function () {
             if (!r.disponible) $('#trAviso').text('Falta actualizar la base (migración de sucursales). Avísale a Datamaule.').show();
             $('#trSucursal').text(r.sucursal ? '· ' + r.sucursal : '');
             opciones($('#trOrigen'), r.origen, 'Elige la bodega de origen');
-            opciones($('#trDestino'), r.destino, 'Elige la bodega de destino');
+            listaDestino = r.destino || [];
+            filtrarDestino();
             cargarInsumos();
             pintarHistorial(r.historial);
         }).fail(function (x) { $('#trAviso').text(error(x, 'No se pudieron cargar las bodegas')).show(); });
@@ -111,6 +120,7 @@ $(function () {
     $('#trAgregar').on('click', agregar);
     $('#trLineas').on('click', 'button', function () { lineas.splice($(this).data('i'), 1); pintarLineas(); });
     $('#trOrigen').on('change', function () {
+        filtrarDestino();
         // El stock mostrado es el del origen: al cambiarlo se vuelve a empezar
         if (lineas.length) { lineas = []; pintarLineas(); }
         cargarInsumos();

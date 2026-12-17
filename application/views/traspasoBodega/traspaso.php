@@ -16,7 +16,8 @@
     .tr-vista .tr-insumo .bi-boton { right: 0; bottom: 0; height: 38px; }
     .tr-vista .tr-insumo .select2-container { width: 100% !important; }
     .tr-vista .tr-lista { border: 1px solid var(--t-borde, #e5e7eb); border-radius: 10px; margin-bottom: 0; }
-    .tr-vista .tr-lista table { margin: 0; }
+    .tr-vista .tr-lista table { margin: 0; table-layout: fixed; width: 100%; }   /* v1.116.3: columnas repartidas parejas */
+    .tr-vista .tr-lista td.tr-nombre { word-break: break-word; }
     .tr-vista .tr-lista th, .tr-vista .tr-lista td { text-align: center !important; vertical-align: middle !important; }
     .tr-vista .tr-lista thead th { background: var(--t-fondo-alt, #f5f5f5); border-bottom: 1px solid var(--t-borde, #e5e7eb); font-size: 12px; text-transform: uppercase; letter-spacing: .3px; }
     .tr-vista .tr-lista td.tr-nombre { font-weight: 600; }
@@ -90,8 +91,8 @@
                  botón Traspasar a la derecha, con el total de insumos al lado -->
             <div class="table-responsive tr-lista">
                 <table class="table table-condensed">
-                    <thead><tr><th>Insumo</th><th style="width:150px">Unidad</th><th style="width:160px">Stock en origen</th>
-                        <th style="width:160px">Cantidad</th><th style="width:70px">Quitar</th></tr></thead>
+                    <thead><tr><th style="width:34%">Insumo</th><th style="width:18%">Unidad</th><th style="width:18%">Stock en origen</th>
+                        <th style="width:18%">Cantidad</th><th style="width:12%">Quitar</th></tr></thead>
                     <tbody id="trLineas"><tr class="tr-vacio"><td colspan="5" class="text-center text-muted">Busca y agrega los insumos que se traspasan</td></tr></tbody>
                 </table>
             </div>
