@@ -90,6 +90,7 @@ function ListadoDeRecinto() {
             {
                 mData: "nombre_dimpresion",
                 className: "text-center",
+                visible: false,   // v1.113.3 (pedido del usuario): oculto, la Caja web no lo usa
                 render: function (v) { return v ? $('<div>').text(v).html() : '—'; }
             },
             {

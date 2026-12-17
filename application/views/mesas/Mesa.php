@@ -65,6 +65,44 @@
         color: var(--t-oscuro-peligro, #A63A2B) !important; border-color: var(--t-peligro-borde, #F2C9C1) !important; }
     .tv-mesa.vd { border-style: dashed; border-color: var(--t-aviso-borde, #D97706); }
     @media (max-width: 480px) { .tv-lista { grid-template-columns: repeat(2, 1fr); } }
+
+    /* ===== v1.113.3 (pedido del usuario): nuevo diseño ===== */
+    /* Botón secundario de la cabecera: blanco con borde verde (el principal es "Crear Nueva Mesa") */
+    .t-lista .mesa-btn-secundario { background: #fff; border: 1px solid var(--t-primario, #15803D); color: var(--t-primario, #15803D); font-weight: 700; }
+    .t-lista .mesa-btn-secundario:hover, .t-lista .mesa-btn-secundario:focus { background: var(--t-primario, #15803D); color: #fff; }
+    /* "Nuevo" al lado de la etiqueta, como en Compras */
+    .t-form-modal .mesa-label-fila { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
+    .t-form-modal .mesa-label-fila label { margin: 0; }
+    .t-form-modal .mesa-nuevo { border: 0; background: transparent; padding: 0 2px; font-size: 12px; font-weight: 700; color: var(--t-primario, #15803D); cursor: pointer; }
+    .t-form-modal .mesa-nuevo:hover, .t-form-modal .mesa-nuevo:focus { text-decoration: underline; outline: none; }
+    /* Cambiar varias mesas: pasos numerados y tarjetas de mesa */
+    #ModalTipoVarias .tv-paso { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 13px; font-weight: 700; color: var(--t-texto, #111827); }
+    #ModalTipoVarias .tv-paso b { width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+        background: var(--t-primario, #15803D); color: #fff; font-size: 12px; }
+    #ModalTipoVarias .tv-bloque { margin-bottom: 18px; }
+    #ModalTipoVarias .tv-herramientas { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 12px 20px; align-items: start; padding: 12px 14px; }
+    #ModalTipoVarias .tv-grupo { display: flex; align-items: flex-end; flex-wrap: nowrap; gap: 8px; }
+    #ModalTipoVarias .tv-grupo-titulo { flex: 0 0 100%; }
+    #ModalTipoVarias .tv-grupo { flex-wrap: wrap; }
+    #ModalTipoVarias .tv-lista { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)) !important; }
+    #ModalTipoVarias .tv-grupo + .tv-grupo { padding-left: 20px; border-left: 1px solid var(--t-borde, #E5E7EB); }
+    #ModalTipoVarias .tv-grupo-titulo { width: 100%; margin: 0 0 2px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .3px; color: var(--t-texto-suave, #6B7280); }
+    #ModalTipoVarias .tv-campo label { font-size: 11px !important; margin-bottom: 3px; }
+    #ModalTipoVarias .tv-campo .form-control { height: 34px; }
+    #ModalTipoVarias .tv-herramientas .btn { height: 34px; font-weight: 600; }
+    #ModalTipoVarias .tv-herramientas .btn-sec { background: #fff; border: 1px solid var(--t-primario, #15803D); color: var(--t-primario, #15803D); }
+    #ModalTipoVarias .tv-herramientas .btn-sec:hover { background: var(--t-primario-suave, #EAF6EE); }
+    #ModalTipoVarias .tv-lista { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; padding: 10px; max-height: 300px; }
+    #ModalTipoVarias .tv-mesa { position: relative; padding: 10px 12px 10px 36px; border-radius: 10px; transition: border-color .12s, background .12s; }
+    #ModalTipoVarias .tv-mesa input { position: absolute; left: 12px; top: 12px; width: 16px; height: 16px; margin: 0; }
+    #ModalTipoVarias .tv-mesa.marcada { box-shadow: 0 0 0 1px var(--t-primario, #15803D) inset; }
+    #ModalTipoVarias .modal-footer { display: flex; align-items: center; gap: 8px; }
+    #ModalTipoVarias .tv-contador { margin: 0 auto 0 0; padding: 4px 12px; border-radius: 999px; background: var(--t-fondo-alt, #F3F4F6); font-weight: 700; color: var(--t-texto-suave, #6B7280); }
+    #ModalTipoVarias .tv-contador.hay { background: var(--t-primario-suave, #EAF6EE); color: var(--t-primario, #15803D); }
+    @media (max-width: 767px) {
+        #ModalTipoVarias .tv-herramientas { grid-template-columns: 1fr; }
+        #ModalTipoVarias .tv-grupo + .tv-grupo { padding-left: 0; border-left: 0; padding-top: 12px; border-top: 1px solid var(--t-borde, #E5E7EB); }
+    }
 </style>
 <div class="content-header">
     <div class="header-icon">
@@ -96,13 +134,13 @@
                         <div class="t-acciones">
                             <button onclick="AbrirModalNuevaMesa()" type="button" class="btn btn-primary btn-crear-nuevo"><i class="fa fa-plus"></i> Crear Nueva Mesa</button>
                             <!-- v1.21.0: cambiar el tipo de muchas mesas de una vez (no una por una) -->
-                            <button onclick="AbrirModalTipoVarias()" type="button" class="btn btn-info" id="btnTipoVarias" style="display:none"><i class="fa fa-exchange"></i> Cambiar varias mesas a otro tipo</button>
+                            <button onclick="AbrirModalTipoVarias()" type="button" class="btn btn-default mesa-btn-secundario" id="btnTipoVarias" style="display:none"><i class="fa fa-exchange"></i> Cambiar varias mesas a otro tipo</button>
                         </div>
                     </div>
                     <?php $this->load->view('sucursalAviso.php'); ?>
                     <p class="t-lista-ayuda"><i class="fa fa-hand-pointer-o"></i> Haga clic en una fila para ver o editar el registro.</p>
                     <div class="table-responsive t-lista-tabla">
-                        <table id="tablaMesas" class="display responsive" style="width: 100%">
+                        <table id="tablaMesas" class="display responsive tabla-ajustada" style="width: 100%">
                             <thead>
                                 <tr>
                                     <th class="text text-center">ID</th>

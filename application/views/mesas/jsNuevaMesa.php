@@ -28,9 +28,11 @@
                                 <input type="number" class="form-control input-sm" name="cantidadMesas" id="cantidadMesas" requerido="si" value="1" min="1" placeholder="Ingrese cantidad de mesas" />
                             </div>
                             <div class="col-md-12" id="divTipoMesa" style="display:none;">
-                                <label for="tipoMesa">TIPO DE MESA
-                                    <sup><a onclick="AbrirCrearTipoMesa('editar')">Nuevo</a></sup>
-                                </label>
+                                <!-- v1.113.3 (pedido del usuario): "Nuevo" como en Compras -->
+                                <div class="mesa-label-fila">
+                                    <label for="tipoMesa">TIPO DE MESA</label>
+                                    <button type="button" class="mesa-nuevo" onclick="AbrirCrearTipoMesa('editar')" title="Crear un tipo de mesa nuevo"><i class="fa fa-plus"></i> Nuevo</button>
+                                </div>
                                 <select class="form-control input-sm" name="tipoMesa" id="tipoMesa"></select>
                                 <p class="help-block" style="font-size:12px;margin:4px 0 0">Así sale en la Caja: <b id="tipoMesaVista"></b>. Los tipos se crean en Mesas &rsaquo; Tipos de mesa.</p>
                             </div>
@@ -220,40 +222,46 @@
                 <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
                 <h4 class="modal-title text text-center"><i class="fa fa-exchange"></i> CAMBIAR VARIAS MESAS A OTRO TIPO</h4>
             </div>
+            <!-- v1.113.3 (pedido del usuario): nuevo diseño, en dos pasos; mismos ids -->
             <div class="modal-body">
-                <fieldset>
-                    <div class="col-md-12">
-                        <label for="tvTipoNuevo">NUEVO TIPO PARA LAS MESAS MARCADAS *
-                            <sup><a onclick="AbrirCrearTipoMesa('varias')">Nuevo</a></sup>
-                        </label>
-                        <select class="form-control input-sm" id="tvTipoNuevo"></select>
+                <div class="tv-bloque">
+                    <div class="mesa-label-fila">
+                        <p class="tv-paso"><b>1</b> Elige el nuevo tipo</p>
+                        <button type="button" class="mesa-nuevo" onclick="AbrirCrearTipoMesa('varias')" title="Crear un tipo de mesa nuevo"><i class="fa fa-plus"></i> Nuevo</button>
                     </div>
-                    <div class="col-md-12">
-                        <label>MESAS A CAMBIAR</label>
-                        <div class="tv-herramientas">
-                            <div>
-                                <label for="tvDesde">Desde la mesa</label>
+                    <select class="form-control input-sm" id="tvTipoNuevo" aria-label="Nuevo tipo para las mesas marcadas"></select>
+                </div>
+                <div class="tv-bloque" style="margin-bottom:0">
+                    <p class="tv-paso"><b>2</b> Marca las mesas que cambian</p>
+                    <div class="tv-herramientas">
+                        <div class="tv-grupo">
+                            <p class="tv-grupo-titulo">Por número</p>
+                            <div class="tv-campo">
+                                <label for="tvDesde">Desde</label>
                                 <input type="number" min="1" class="form-control input-sm" id="tvDesde">
                             </div>
-                            <div>
-                                <label for="tvHasta">Hasta la mesa</label>
+                            <div class="tv-campo">
+                                <label for="tvHasta">Hasta</label>
                                 <input type="number" min="1" class="form-control input-sm" id="tvHasta">
                             </div>
-                            <button type="button" class="btn btn-info btn-sm" id="tvMarcarRango"><i class="fa fa-check-square-o"></i> Marcar ese rango</button>
-                            <div>
+                            <button type="button" class="btn btn-sec btn-sm" id="tvMarcarRango"><i class="fa fa-check-square-o"></i> Marcar</button>
+                        </div>
+                        <div class="tv-grupo">
+                            <p class="tv-grupo-titulo">Por tipo actual</p>
+                            <div class="tv-campo">
                                 <label for="tvFiltroTipo">Ver solo</label>
                                 <select class="form-control input-sm" id="tvFiltroTipo" style="width:auto"></select>
                             </div>
-                            <button type="button" class="btn btn-info btn-sm" id="tvTodas"><i class="fa fa-check"></i> Marcar las que se ven</button>
+                            <button type="button" class="btn btn-sec btn-sm" id="tvTodas"><i class="fa fa-check"></i> Marcar las que se ven</button>
                             <button type="button" class="btn btn-default btn-sm" id="tvNinguna"><i class="fa fa-times"></i> Desmarcar todas</button>
                         </div>
-                        <div class="tv-lista" id="tvLista"></div>
-                        <p class="tv-contador" id="tvContador"></p>
-                        <p class="help-block" style="font-size:12px;margin:4px 0 0">Si a una mesa le pusieron un nombre propio en el plano de la Caja, en la Caja sigue saliendo ese nombre.</p>
                     </div>
-                </fieldset>
+                    <div class="tv-lista" id="tvLista" style="margin-top:10px"></div>
+                    <p class="help-block" style="font-size:12px;margin:8px 0 0">Si a una mesa le pusieron un nombre propio en el plano de la Caja, en la Caja sigue saliendo ese nombre.</p>
+                </div>
             </div>
             <div class="modal-footer">
+                <span class="tv-contador" id="tvContador"></span>
                 <button type="button" class="btn btn-primary" id="tvGrabar"><i class="fa fa-check"></i> Cambiar mesas marcadas</button>
                 <button type="button" class="btn btn-default" data-dismiss="modal">Salir</button>
             </div>
@@ -269,7 +277,7 @@
         function nombreTipo(id) { var t = tipoPorId(id) || (id ? null : tipoMesaDefecto(tipos)); return t ? t.nombre : 'Sin tipo'; }
         function contar() {
             var n = $('#tvLista input:checked').length;
-            $('#tvContador').text(n === 0 ? 'No hay mesas marcadas' : (n === 1 ? '1 mesa marcada' : n + ' mesas marcadas'));
+            $('#tvContador').text(n === 0 ? 'No hay mesas marcadas' : (n === 1 ? '1 mesa marcada' : n + ' mesas marcadas')).toggleClass('hay', n > 0);
             $('#tvLista .tv-mesa').each(function () { $(this).toggleClass('marcada', $(this).find('input').prop('checked')); });
         }
         function filtrar() {

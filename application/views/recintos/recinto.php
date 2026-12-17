@@ -87,7 +87,7 @@
                   <th class="text text-center">ID</th>
                   <th class="text text-center">RECINTO</th>
                   <th class="text text-center">ESTADO</th>
-                  <th class="text text-center">DESTINO DE IMPRESIÓN</th>
+                  <th class="text text-center">DESTINO DE IMPRESION</th>
                   <th class="text text-center">SUCURSAL</th>
                 </tr>
               </thead>

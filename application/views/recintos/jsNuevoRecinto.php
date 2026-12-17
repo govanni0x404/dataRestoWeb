@@ -28,7 +28,9 @@
 								<label for="nombreRecinto">RECINTO *</label>
 								<input type="text" class="form-control input-sm input-sm" maxlength='50' onkeypress="return sololetrasyNumeros(event)" onpaste="return false;" ondrop="return false;" autocomplete="off" name="nombreRecinto" id="nombreRecinto" requerido="si" value="" placeholder="Nombre Recinto" />
 							</div>
-							<div class="col-md-12">
+							<!-- v1.113.3 (pedido del usuario): oculto; la Caja web no usa el destino del recinto. Queda en la página para
+							     conservar el valor guardado al editar -->
+							<div class="col-md-12" style="display:none">
 								<label for="cboIdDestinoDeImpresion">DESTINO DE IMPRESION *</label>
 								<select id="cboIdDestinoDeImpresion" nombre="cboIdDestinoDeImpresion" class="form-control input-sm" style="width:100%" requerido="si"></select>
 							</div>

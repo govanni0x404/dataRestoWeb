@@ -96,6 +96,7 @@ function ListadoDeMesas() {
             {
                 mData: "disponible",
                 className: "text-center",
+                visible: false,   // v1.113.3 (pedido del usuario): no se muestra (el estado de la mesa se ve en la Caja)
                 render: function(data) {
                     // Postgres entrega 't'/'f' como texto: 'f' también es "verdadero" en JS
                     data = (data === true || data === 't' || data === 'true' || data === 1);
