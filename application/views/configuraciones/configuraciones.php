@@ -157,6 +157,16 @@ if (!function_exists('cfg_opciones')) {
                                                 <?php if (array_key_exists('usar_monitor_cocina_web', $config)) : ?>
                                                 <div class="cfg-fila"><label><input type="checkbox" name="usar_monitor_cocina_web" value="1" <?php echo $__activa('usar_monitor_cocina_web') ? 'checked' : ''; ?>> Usar monitor de cocina (KDS)</label><?php cfg_info("Habilita Monitor de cocina, Comandas a cocina y el seguimiento en Caja cuando el monitor está vinculado.\nPara ocultarlos, cambia a Papel los destinos que envían al monitor, incluidas las impresoras por sucursal, y desvincula el monitor.\nLa pantalla Cocina del menú tiene su propia casilla."); ?></div>
                                                 <?php endif; ?>
+                                                <?php if (array_key_exists('cocina_horas_web', $config)) : ?>
+                                                <!-- v1.112.0 (pedido del usuario): cuánto tiempo se ven las comandas en la pantalla de cocina -->
+                                                <div class="form-group">
+                                                    <label class="cfg-titulo" for="cocinaHoras">Mostrar comandas en cocina (horas) <?php cfg_info("La pantalla Cocina muestra lo enviado en estas últimas horas que todavía no está Listo.
+Pasado ese tiempo la comanda sale sola, aunque nadie la marque.
+También salen solas: una mesa al pagarse y una venta directa anulada por completo con nota de crédito.
+Entre 1 y 24. Por defecto 1."); ?></label>
+                                                    <input type="number" min="1" max="24" step="1" class="form-control" id="cocinaHoras" name="cocina_horas_web" value="<?php echo max(1, min(24, (int)($config['cocina_horas_web'] ?? 1) ?: 1)); ?>">
+                                                </div>
+                                                <?php endif; ?>
                                                 <div class="form-group">
                                                     <label class="cfg-titulo" for="minBloqueoReserva">Bloquear la mesa reservada (minutos antes) <?php cfg_info("Desde esos minutos antes de la hora de la reserva, la mesa sale \"Reservada\" en la Caja y no acepta pedidos.\nSe desbloquea al marcar que el cliente llegó (tocando la mesa en la Caja), que no vino o que se canceló, o cuando pasa 1 hora de la hora reservada.\n0 = no bloquear."); ?></label>
                                                     <input type="number" min="0" max="720" step="5" class="form-control" id="minBloqueoReserva" name="minutos_bloqueo_reserva_web" value="<?php echo (int)($config['minutos_bloqueo_reserva_web'] ?? 60); ?>">

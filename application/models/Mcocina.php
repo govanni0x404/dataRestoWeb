@@ -8,14 +8,17 @@ defined('BASEPATH') or exit('No direct script access allowed');
  * - Venta directa: detalle_venta de ventas directas no anuladas (cada venta = una comanda).
  * - v1.53.0: una mesa pagada sale de la pantalla aunque no la marquen "Listo" (ya comieron). Con pago de una parte, sale
  *   solo lo cobrado (queda en el pedido hijo, pagado). El delivery y la venta directa se pagan antes y siguen saliendo.
- * - Solo lo de las últimas HORAS horas, lo que no está anulado, y lo que sale en la comanda impresa (los menús salen por
+ * - v1.112.0: una venta directa anulada por completo con nota(s) de crédito sale de la pantalla; las notas de crédito
+ *   (ventas en negativo) nunca se muestran.
+ * - Solo lo de las últimas horas (Configuraciones > Cocina y reservas, configuracion.cocina_horas_web; 1 por defecto,
+ *   antes eran 6 fijas), lo que no está anulado, y lo que sale en la comanda impresa (los menús salen por
  *   sus productos elegidos; un producto del menú con "Imprimir" apagado no sale).
  * - Destino: el de impresión de cada producto (COCINA, BARRA...). La pantalla filtra por uno o muestra todos.
  * - "Listo" se guarda en cocina_listo_web (tabla propia): no toca las columnas de cocina del POS de escritorio.
  */
 class Mcocina extends CI_Model
 {
-	const HORAS = 6;
+	const HORAS = 1;   // v1.112.0 (pedido del usuario): por defecto 1 hora (antes 6); se cambia en Configuraciones
 	const TZ = 'America/Santiago';
 
 	private function db()
@@ -49,13 +52,26 @@ class Mcocina extends CI_Model
 	 * @param int $idDestino 0 = todos los destinos
 	 * @return array [['clave', 'origen', 'titulo', 'detalle', 'segundos', 'lineas' => [['id', 'cantidad', 'nombre', 'nota', 'destino']]]]
 	 */
+	/**
+	 * v1.112.0: cuántas horas hacia atrás mira la pantalla (Configuraciones > Cocina y reservas). Sin la columna
+	 * (migración 20261224100000 sin correr) o con un valor raro, 1 hora.
+	 */
+	public function horas($db = null)
+	{
+		$db = $db ?: $this->db();
+		if (!$db->field_exists('cocina_horas_web', 'configuracion')) return self::HORAS;
+		$r = $db->query('SELECT cocina_horas_web AS h FROM configuracion LIMIT 1')->row();
+		$h = $r ? (int)$r->h : 0;
+		return $h >= 1 && $h <= 24 ? $h : self::HORAS;
+	}
+
 	public function pendientes($idDestino = 0)
 	{
 		$db = $this->db();
 		if (!$this->disponible()) return array();
 		$db->query('SET TIME ZONE ' . $db->escape(self::TZ));
 		$idDestino = (int)$idDestino;
-		$desde = date('Y-m-d H:i:s', time() - self::HORAS * 3600);
+		$desde = date('Y-m-d H:i:s', time() - $this->horas($db) * 3600);
 		$destinoProducto = 'COALESCE(NULLIF(p.id_dimpresion, 0), NULLIF(f.id_dimpresion, 0), 0)';
 		// v1.30.0: un producto con "Imprimir también en otro destino" se ve en los dos (ej. COCINA y PARRILLA)
 		$conDestino2 = $db->field_exists('id_dimpresion2_web', 'producto');
@@ -125,6 +141,11 @@ class Mcocina extends CI_Model
 			LEFT JOIN dimpresion dp ON dp.id_dimpresion = $destinoProducto
 			WHERE v.fecha_transaccion >= ? AND COALESCE(v.venta_directa, false) AND COALESCE(v.id_mesa, 0) = 0
 				AND COALESCE(v.mensaje_pedido, '') NOT LIKE 'ANULADA%' AND dv.es_menu IS NOT TRUE $sinPromoV
+				AND v.total > 0 AND dv.cantidad > 0
+				AND (COALESCE(v.folio, 0) = 0 OR COALESCE((SELECT sum(-nc.total) FROM venta nc
+					WHERE nc.id_tdocumento_referencia = v.id_tdocumento AND nc.folio_referencia = v.folio
+						AND nc.fecha_referencia = v.fecha_transaccion::date AND nc.total < 0
+						AND COALESCE(nc.mensaje_pedido, '') NOT LIKE 'ANULADA%'), 0) < v.total)
 				AND NOT EXISTS (SELECT 1 FROM cocina_listo_web k WHERE k.origen = 'v' AND k.id_detalle = dv.id_detalle_venta)
 				$filtroV$sucV
 			ORDER BY v.fecha_transaccion, dv.id_detalle_venta", array($desde))->result();

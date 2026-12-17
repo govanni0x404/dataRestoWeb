@@ -272,6 +272,7 @@ class Configuraciones extends CI_Controller {
         // v1.35.1: cuántos agregados extra con cobro y máximo por categoría de agregados (migración 20261124150000)
         $numeric_fields[] = 'agregados_max_extras_web';
         $numeric_fields[] = 'agregados_max_categoria_web';
+        $numeric_fields[] = 'cocina_horas_web';   // v1.112.0: horas que mira la pantalla de cocina (migración 20261224100000)
         foreach ($numeric_fields as $f) {
             if (isset($post[$f]) && $post[$f] !== '') {
                 $update_config[$f] = intval($post[$f]);
@@ -299,6 +300,7 @@ class Configuraciones extends CI_Controller {
         // 18-11-2026: el costo de envío no puede ser negativo
         if (isset($update_config['delivery_costo_envio'])) $update_config['delivery_costo_envio'] = max(0, $update_config['delivery_costo_envio']);
         if (isset($update_config['minutos_bloqueo_reserva_web'])) $update_config['minutos_bloqueo_reserva_web'] = max(0, min(720, $update_config['minutos_bloqueo_reserva_web']));
+        if (isset($update_config['cocina_horas_web'])) $update_config['cocina_horas_web'] = max(1, min(24, $update_config['cocina_horas_web']));
         if (isset($update_config['cant_agregados'])) $update_config['cant_agregados'] = max(1, min(20, $update_config['cant_agregados']));
 
         // TEXTO / OTROS (nombres exactos según la BD)
