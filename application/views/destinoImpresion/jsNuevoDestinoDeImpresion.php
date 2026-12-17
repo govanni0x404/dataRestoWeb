@@ -17,117 +17,84 @@
 					</ul>
 					<div class="tab-pane fade active in" id="tabDatosUsuarios">
 						<!-- CAMPOS DE REGISTRO  -->
-						<div class="t-card-titulo">Identificación</div>
-						<fieldset>
-							<div class="col-md-4 " style="display:none" data-id-auto="1">
-								<label for="idDestinoDeImpresion">ID</label>
-								<input type="number" disabled class="form-control input-sm input-sm" name="idDestinoDeImpresion" id="idDestinoDeImpresion" requerido="no" value="">
-							</div>
-						</fieldset>
-						<fieldset>
-							<div class="col-md-12">
-								<label for="nombreDestinoDeImpresion">NOMBRE DESTINO IMPRESION *</label>
-								<input type="text" class="form-control input-sm input-sm" maxlength='50' onkeypress="return sololetrasyNumeros(event)" onpaste="return false;" ondrop="return false;" autocomplete="off" name="nombreDestinoDeImpresion" id="nombreDestinoDeImpresion" requerido="si" value="" placeholder="Nombre Destino De Impresion" />
-							</div>
-
-							<div class="col-md-12">
-								<label for="rutaImpresora">RUTA DE LA IMPRESORA/IP *</label>
-								<input type="text" class="form-control input-sm input-sm" maxlength='50' inputmode="decimal" autocomplete="off" name="rutaImpresora" id="rutaImpresora" requerido="si" value="" placeholder="Ej: 192.168.100.10"
-									oninput="var p = this.selectionStart; this.value = this.value.replace(/,/g, '.').replace(/[^A-Za-z0-9.\/\\_-]/g, ''); try { this.setSelectionRange(p, p); } catch (e) {}" />
-								<small class="text-muted">La IP va con puntos: 192.168.100.10 (la coma del teclado numérico se cambia sola por punto)</small>
-							</div>
-						</fieldset>
-						<fieldset>
-							<div class="col-md-6 ">
-								<label for="PuertoImpresora">PUERTO</label>
-								<input type="text" class="form-control input-sm input-sm" maxlength='50' onkeypress="return soloNumeros(event)" onpaste="return false;" ondrop="return false;" autocomplete="off" name="PuertoImpresora" id="PuertoImpresora" requerido="si" value="" placeholder="Puerto Destino De Impresion" />
-							</div>
-
-							<div class="col-md-6 ">
-								<label for="RutaWindowsImpresora">RUTA PARA WINDOWS *</label>
-								<input type="text" class="form-control input-sm input-sm" maxlength='50' onkeypress="return rutas(event)" onpaste="return false;" ondrop="return false;" autocomplete="off" name="RutaWindowsImpresora" id="RutaWindowsImpresora" requerido="si" value="" placeholder="Ruta Windows Destino De Impresion" />
-							</div>
-						</fieldset>
-						<div class="t-card-titulo">Opciones de impresión</div>
-						<fieldset>
-							<div class="col-sm-6">
-								<div class=" btn-group" role="group" aria-label="...">
-									<div class="checkbox checkbox-success checkbox-circle">
-										<input id="ckImpresionGraficaWindows" type="checkbox">
-										<label for="ckImpresionGraficaWindows">
-											IMPRESION GRAFICA PARA WINDOWS
-										</label>
-									</div>
+						<!-- v1.116.0 (pedido del usuario: "modifica y ordena el diseño"): 3 recuadros (Destino, Impresora y Opciones), las
+						     opciones como interruptores con su explicación y el tamaño de fuente junto al nombre. Mismos ids para el JS. -->
+						<div class="di-seccion">
+							<div class="di-titulo"><i class="fa fa-tag"></i> Destino</div>
+							<fieldset>
+								<div class="col-md-4 " style="display:none" data-id-auto="1">
+									<label for="idDestinoDeImpresion">ID</label>
+									<input type="number" disabled class="form-control input-sm input-sm" name="idDestinoDeImpresion" id="idDestinoDeImpresion" requerido="no" value="">
 								</div>
-							</div>
-
-							<div class="col-sm-6">
-								<div class=" btn-group" role="group" aria-label="...">
-									<div class="checkbox checkbox-success checkbox-circle">
-										<input id="ckPermitirImpresionLocal" type="checkbox">
-										<label for="ckPermitirImpresionLocal">
-											PERMITIR IMPRESION LOCAL (MODO POS)
-										</label>
-									</div>
+								<div class="col-sm-8">
+									<label for="nombreDestinoDeImpresion">Nombre *</label>
+									<input type="text" class="form-control input-sm input-sm" maxlength='50' onkeypress="return sololetrasyNumeros(event)" onpaste="return false;" ondrop="return false;" autocomplete="off" name="nombreDestinoDeImpresion" id="nombreDestinoDeImpresion" requerido="si" value="" placeholder="Ej: COCINA" />
 								</div>
-							</div>
-
-							<div class="col-sm-6">
-								<div class=" btn-group" role="group" aria-label="...">
-									<div class="checkbox checkbox-success checkbox-circle">
-										<input id="ckUsarLogoPrecuenta" type="checkbox">
-										<label for="ckUsarLogoPrecuenta">
-											USAR LOGO PRECUENTA (MODO POS)
-										</label>
-									</div>
+								<div class="col-sm-4">
+									<label for="cboZiseFont">Tamaño de fuente</label>
+									<select id="cboZiseFont" nombre="cboZiseFont" class="form-control input-sm" style="width:100%" requerido="si"></select>
 								</div>
-							</div>
-						</fieldset>
-						<fieldset>
-							<div class="col-sm-6">
-								<div class=" btn-group" role="group" aria-label="...">
-									<div class="checkbox checkbox-success checkbox-circle">
-										<input id="ckNoImprimirComprobantes" type="checkbox">
-										<label for="ckNoImprimirComprobantes">
-											NO IMPRIMIR COMPROBANTE
-										</label>
-									</div>
+							</fieldset>
+						</div>
+
+						<!-- v1.115.3 (pedido del usuario): la impresora se escribe como quiera: solo el nombre, //127.0.0.1/impresora o
+						     127.0.0.1/impresora. Se acepta pegar, espacios y guiones; el servidor la guarda en una sola forma
+						     (Mcola_impresion::normalizarRuta). Si se escribe en el campo de la IP, el servidor la pasa aquí. -->
+						<div class="di-seccion">
+							<div class="di-titulo"><i class="fa fa-print"></i> Impresora</div>
+							<fieldset>
+								<div class="col-sm-12">
+									<label for="RutaWindowsImpresora">Ruta para Windows *</label>
+									<input type="text" class="form-control input-sm input-sm" maxlength='50' autocomplete="off" name="RutaWindowsImpresora" id="RutaWindowsImpresora" requerido="si" value="" placeholder="Ej: POS80  o  //127.0.0.1/POS80" />
+									<small class="di-ayuda">Sirve el nombre (<b>POS80</b>), <b>//127.0.0.1/POS80</b>, <b>127.0.0.1/POS80</b> o <b>\\127.0.0.1\POS80</b>. Se guarda como <b>\\127.0.0.1\POS80</b>.</small>
 								</div>
-							</div>
-
-							<div class="col-sm-6">
-								<div class=" btn-group" role="group" aria-label="...">
-									<div class="checkbox checkbox-success checkbox-circle">
-										<input id="CkReemplazarPorDestinoRecinto" type="checkbox">
-										<label for="CkReemplazarPorDestinoRecinto">
-											REEMPLAZAR POR DESTINO DEL RECINTO
-										</label>
-									</div>
+								<div class="col-sm-8">
+									<label for="rutaImpresora">IP <span class="di-opcional">(solo si es de red)</span></label>
+									<input type="text" class="form-control input-sm input-sm" maxlength='50' inputmode="decimal" autocomplete="off" name="rutaImpresora" id="rutaImpresora" requerido="no" value="" placeholder="Ej: 192.168.100.10"
+										oninput="var p = this.selectionStart; this.value = this.value.replace(/,/g, '.').replace(/[^A-Za-z0-9 .\/\\_-]/g, ''); try { this.setSelectionRange(p, p); } catch (e) {}" />
 								</div>
-							</div>
-
-							<div class="col-sm-6">
-								<div class=" btn-group" role="group" aria-label="...">
-									<div class="checkbox checkbox-success checkbox-circle">
-										<input id="CkPermitirImpresionPrecuenta" type="checkbox">
-										<label for="CkPermitirImpresionPrecuenta">
-											PERMITIR IMPRESION PRECUENTA (TABLET)
-										</label>
-									</div>
+								<div class="col-sm-4">
+									<label for="PuertoImpresora">Puerto</label>
+									<input type="text" class="form-control input-sm input-sm" maxlength='5' onkeypress="return soloNumeros(event)" autocomplete="off" name="PuertoImpresora" id="PuertoImpresora" requerido="no" value="" placeholder="Ej: 9100" />
 								</div>
+							</fieldset>
+						</div>
+
+						<div class="di-seccion">
+							<div class="di-titulo"><i class="fa fa-sliders"></i> Opciones de impresión</div>
+							<div class="op-switches di-opciones">
+								<label class="op-switch">
+									<input id="ckImpresionGraficaWindows" type="checkbox">
+									<span class="op-switch-pista" aria-hidden="true"></span>
+									<span class="op-switch-texto"><b><i class="fa fa-picture-o"></i> Impresión gráfica para Windows</b><small>Imprime como imagen; permite elegir el tamaño de fuente.</small></span>
+								</label>
+								<label class="op-switch">
+									<input id="ckPermitirImpresionLocal" type="checkbox">
+									<span class="op-switch-pista" aria-hidden="true"></span>
+									<span class="op-switch-texto"><b><i class="fa fa-desktop"></i> Impresión local (modo POS)</b><small>Imprime desde el equipo de la caja.</small></span>
+								</label>
+								<label class="op-switch">
+									<input id="ckUsarLogoPrecuenta" type="checkbox">
+									<span class="op-switch-pista" aria-hidden="true"></span>
+									<span class="op-switch-texto"><b><i class="fa fa-image"></i> Logo en la precuenta (modo POS)</b><small>Pone el logo del local en la precuenta. No va con la impresión gráfica.</small></span>
+								</label>
+								<label class="op-switch">
+									<input id="CkPermitirImpresionPrecuenta" type="checkbox">
+									<span class="op-switch-pista" aria-hidden="true"></span>
+									<span class="op-switch-texto"><b><i class="fa fa-tablet"></i> Precuenta desde la tablet</b><small>La app de garzones puede imprimir la precuenta aquí.</small></span>
+								</label>
+								<label class="op-switch">
+									<input id="CkReemplazarPorDestinoRecinto" type="checkbox">
+									<span class="op-switch-pista" aria-hidden="true"></span>
+									<span class="op-switch-texto"><b><i class="fa fa-exchange"></i> Usar el destino del recinto</b><small>Imprime en la impresora asignada al recinto de la mesa.</small></span>
+								</label>
+								<label class="op-switch">
+									<input id="ckNoImprimirComprobantes" type="checkbox">
+									<span class="op-switch-pista" aria-hidden="true"></span>
+									<span class="op-switch-texto"><b><i class="fa fa-ban"></i> No imprimir comprobante</b><small>Este destino no imprime nada (por ejemplo, sin impresora).</small></span>
+								</label>
 							</div>
-
-
-						</fieldset>
-						<div class="t-card-titulo">Formato</div>
-						<fieldset>
-							<div class="col-md-6 ">
-								<label for="size_font">TAMAÑO FUENTE</label>
-								<select id="cboZiseFont" nombre="cboZiseFont" class="form-control input-sm" style="width:100%" requerido="si">
-
-								</select>
-							</div>
-						</fieldset>
+						</div>
 
 						<!-- FIN CAMPOS DE REGISTRO  -->
 					</div>
@@ -177,8 +144,8 @@
                 image: base_url+ 'assets/img/errorGif.gif'
             });
 			return;
-		} if ($('#RutaWindowsImpresora').val() === '') {
-			showAppAlert('error',"No Ingreso La Ruta De Impresion!", {
+		} if ($.trim($('#RutaWindowsImpresora').val()) === '' && $.trim($('#rutaImpresora').val()) === '') {
+			showAppAlert('error',"Escribe la impresora en Ruta para Windows (ej. POS80 o //127.0.0.1/POS80)", {
                 duration: 5000,
                 image: base_url+ 'assets/img/errorGif.gif'
             });
@@ -187,8 +154,9 @@
 			IdDestinoDeImpresion = $('#idDestinoDeImpresion').val();
 			NombreDestinoDeImpresion = $('#nombreDestinoDeImpresion').val().toUpperCase().replace(/[,.'"$#%&]+/g, '');
 			// La IP lleva puntos (192.168.1.50): antes se borraban y quedaba "1921681150", que no sirve para imprimir
-			rutaImpresora = $('#rutaImpresora').val().toUpperCase().replace(/[,'"$#%&]+/g, '');
-			RutaWindowsImpresora = $('#RutaWindowsImpresora').val();
+			// v1.115.3: sin pasar a mayúsculas (puede traer el nombre de la impresora); el servidor limpia y ordena las dos
+			rutaImpresora = $.trim($('#rutaImpresora').val()).replace(/[,'"$#%&]+/g, '');
+			RutaWindowsImpresora = $.trim($('#RutaWindowsImpresora').val());
 			PuertoImpresora = $('#PuertoImpresora').val();
 			size_font = $('#cboZiseFont').val();
 			if ($('#ckImpresionGraficaWindows').is(":checked")) {

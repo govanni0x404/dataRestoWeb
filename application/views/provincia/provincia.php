@@ -62,7 +62,7 @@
                     </div>
                     <p class="t-lista-ayuda"><i class="fa fa-hand-pointer-o"></i> Haga clic en una fila para ver o editar el registro.</p>
                     <div class="table-responsive t-lista-tabla">
-                        <table id="tablaProvincias" class="display responsive" style="width: 100%">
+                        <table id="tablaProvincias" class="display responsive tabla-ajustada" style="width: 100%">
                             <thead>
                                 <tr>
                                     <th class="text text-center">ID</th>

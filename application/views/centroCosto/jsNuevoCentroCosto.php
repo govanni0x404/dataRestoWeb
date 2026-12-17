@@ -28,16 +28,18 @@
                 <input type="text" class="form-control input-sm input-sm" maxlength='50' onkeypress="return sololetrasyNumeros(event)" onpaste="return false;" ondrop="return false;" autocomplete="off" name="nombreCentroCosto" id="nombreCentroCosto" requerido="si" value="" placeholder="Nombre Centro De Costo" />
               </div>
             </fieldset>
+            <!-- v1.115.3 (pedido del usuario: "ordena eso"): Es ingreso como interruptor a todo el ancho, con lo que significa -->
             <fieldset>
-              <div class="col-md-6">
-                <div class="btn-group" role="group" aria-label="...">
-                  <div class="checkbox checkbox-success">
-                    <br>
+              <div class="col-sm-12">
+                <div class="op-switches">
+                  <label class="op-switch">
                     <input id="ckEsIngreso" type="checkbox">
-                    <label for="ckEsIngreso">
-                      ES INGRESO
-                    </label>
-                  </div>
+                    <span class="op-switch-pista" aria-hidden="true"></span>
+                    <span class="op-switch-texto">
+                      <b><i class="fa fa-arrow-circle-down"></i> Es ingreso</b>
+                      <small>Encendido: los movimientos con este centro de costo son dinero que entra a la caja. Apagado: es dinero que sale (egreso).</small>
+                    </span>
+                  </label>
                 </div>
               </div>
             </fieldset>

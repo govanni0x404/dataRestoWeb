@@ -20,9 +20,13 @@
     .tm-opciones label { display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 7px 12px; border: 1px solid var(--t-borde); border-radius: var(--t-radio-sm);
         background: var(--t-fondo-alt); font-size: 13px; font-weight: 600; color: var(--t-texto); cursor: pointer; }
     .tm-opciones input { margin: 0; }
-    .tm-vista { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 1px dashed var(--t-borde); border-radius: var(--t-radio-sm); background: var(--t-fondo-alt); }
-    .tm-vista span { font-size: 12px; color: var(--t-texto-suave); text-transform: uppercase; letter-spacing: .3px; }
-    .tm-vista b { font-size: 18px; color: var(--t-texto-fuerte); }
+    /* v1.115.3 (pedido del usuario: "modifica y ordena el diseño"): opciones como interruptores con su explicación y la
+       vista previa centrada, como una mesa del plano */
+    #modalTipoMesa .op-switches { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+    .tm-vista { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px; border: 1px dashed var(--t-borde); border-radius: var(--t-radio-sm); background: var(--t-fondo-alt); }
+    .tm-vista span { font-size: 11.5px; font-weight: 700; color: var(--t-texto-suave); text-transform: uppercase; letter-spacing: .3px; }
+    .tm-vista b { display: inline-block; min-width: 120px; padding: 10px 18px; text-align: center; font-size: 18px; color: var(--t-texto-fuerte);
+        background: #fff; border: 1px solid var(--t-borde); border-radius: 10px; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
     #modalTipoMesa .modal-footer .btn i { margin-right: 4px; }
     #modalTipoMesa .modal-header { border-top: 3px solid var(--t-primario); }
 </style>
@@ -46,15 +50,22 @@
                             <input type="text" class="form-control" name="prefijo" id="tmPrefijo" maxlength="20" placeholder="Ej: D (vacío = Mesa 1)">
                         </div>
                         <div class="col-sm-12">
-                            <div class="tm-opciones">
-                                <label><input type="checkbox" id="tmEspacio"> Con espacio antes del número</label>
-                                <label><input type="checkbox" id="tmVigente" checked> Vigente</label>
+                            <div class="op-switches">
+                                <label class="op-switch">
+                                    <input type="checkbox" id="tmEspacio">
+                                    <span class="op-switch-pista" aria-hidden="true"></span>
+                                    <span class="op-switch-texto"><b>Espacio antes del número</b><small>Sin espacio: Mesa D1. Con espacio: Mesa EVENT 1.</small></span>
+                                </label>
+                                <label class="op-switch">
+                                    <input type="checkbox" id="tmVigente" checked>
+                                    <span class="op-switch-pista" aria-hidden="true"></span>
+                                    <span class="op-switch-texto"><b>Vigente</b><small>Apagado: no se puede elegir para mesas nuevas.</small></span>
+                                </label>
                             </div>
                             <p class="help-block" id="tmAvisoDefecto" style="display:none"><i class="fa fa-star"></i> Es el tipo <b>por defecto</b>: las mesas nuevas y las que no tienen otro tipo son de él. Puedes cambiarle el nombre o el texto, pero no desactivarlo.</p>
-                            <p class="help-block">Sin espacio: <b>Mesa D1</b>. Con espacio: <b>Mesa EVENT 1</b>. Un tipo no vigente no se puede elegir para mesas nuevas.</p>
                         </div>
                         <div class="col-sm-12">
-                            <div class="tm-vista"><span>Así sale la mesa 1</span><b id="tmVista">Mesa 1</b></div>
+                            <div class="tm-vista"><span>Vista previa de la mesa 1</span><b id="tmVista">Mesa 1</b></div>
                         </div>
                     </fieldset>
                 </div>

@@ -60,7 +60,7 @@
                         <button onclick="AbrirModalNuevaFamilia()" type="button" class="btn btn-primary"><i class="fa fa-plus"></i> Crear Nueva Familia</button>
                     </div>
           <div class="table-responsive t-tabla">
-            <table id="tablaFamilias" class="display responsive" style="width: 100%">
+            <table id="tablaFamilias" class="display responsive tabla-ajustada" style="width: 100%">
               <thead>
                 <tr>
                   <th class="text text-center" style='height:10px'>ID</th>

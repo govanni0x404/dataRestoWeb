@@ -30,6 +30,15 @@ $fechaActual = date('Y-m-d');
     .mov-bodega .form-control.input-sm { height: 38px; font-size: 14px; }
     .mov-bodega .mov-fila .btn { height: 38px; padding: 0 18px; }
     .mov-bodega textarea.form-control { height: auto; }
+    /* v1.116.0: la unidad en su propio campo (.campo-unidad, tema-f.css); observaciones con contador */
+    .mov-bodega .mov-fila > .mov-unidad-col { flex: 0 1 180px; }
+    .mov-bodega .mov-obs { margin-top: 16px; }
+    .mov-bodega .mov-obs-cab { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+    .mov-bodega .mov-obs-cab label i { margin-right: 4px; color: var(--t-primario); }
+    .mov-bodega .mov-obs-cab label small { font-weight: 400; color: var(--t-texto-tenue); }
+    .mov-bodega .mov-obs-cuenta { font-size: 12px; color: var(--t-texto-tenue); }
+    .mov-bodega #txtObservaciones { min-height: 64px; padding: 10px 12px; font-size: 14px; line-height: 1.45; resize: vertical;
+        border: 1px solid var(--t-borde); border-radius: var(--t-radio-sm, 8px); }
     .mov-bodega #tableEntradaBodega { margin-bottom: 0; }
     /* v1.91.0: valorizado */
     .mov-bodega tr.mov-total th { font-weight: 700; border-top: 2px solid var(--t-borde-suave); }
@@ -79,26 +88,28 @@ $fechaActual = date('Y-m-d');
                     style="width:100%" requerido="si"></select>
             </div>
 
+            <!-- v1.116.0 (pedido del usuario): la unidad en su propio campo al lado del insumo, con el diseño común
+                 (.campo-unidad en tema-f.css); #UmedidaInsumo sigue siendo el mismo campo para el JS -->
+            <div class="campo-unidad mov-unidad-col">
+                <label for="UmedidaInsumo">Unidad</label>
+                <div class="campo-unidad-caja" title="Unidad de medida del insumo">
+                    <i class="fa fa-balance-scale"></i>
+                    <input disabled type="text" tabindex="-1" name="UmedidaInsumo" id="UmedidaInsumo" requerido="si" value=""
+                        placeholder="Elige un insumo" aria-label="Unidad de medida" />
+                </div>
+            </div>
+
             <div>
                 <label class="label1" for="txtStockActual">Stock actual</label>
                 <input type="number" disabled class="text-right form-control input-sm input-sm"
                     name="txtStockActual" id="txtStockActual" requerido="no" value="">
             </div>
 
-            <div>
+            <div class="mov-cantidad">
                 <label for="CantidadNew">Cantidad</label>
                 <input min="0" type="number" class="form-control input-sm input-sm" maxlength='28'
-                    /*onkeypress="return sololetrasyNumeros(event)" */ onpaste="return false;"
-                    ondrop="return false;" autocomplete="off" name="CantidadNew"
-                    id="CantidadNew" requerido="si" value="" />
-            </div>
-
-            <div>
-                <label for="UmedidaInsumo">U.Medida</label>
-                <input disabled min="0" type="text" class="form-control input-sm input-sm"
-                    maxlength='28' /*onkeypress="return sololetrasyNumeros(event)" */
-                    onpaste="return false;" ondrop="return false;" autocomplete="off"
-                    name="UmedidaInsumo" id="UmedidaInsumo" requerido="si" value="" />
+                    onpaste="return false;" ondrop="return false;" autocomplete="off" name="CantidadNew"
+                    id="CantidadNew" requerido="si" value="" placeholder="0" />
             </div>
 
             <div class="mov-boton">
@@ -141,13 +152,16 @@ $fechaActual = date('Y-m-d');
             <p class="mov-nota-valor">Valor neto (sin IVA): cantidad × costo promedio del insumo, el de sus compras. Se guarda con el costo de hoy.</p>
         </fieldset>
 
-        <div style="margin-top: 14px;">
-            <label for="txtObservaciones">Observaciones</label>
-            <textarea id="txtObservaciones"
-                    class="form-control input-sm"
-                    rows="3"
-                    maxlength="250"
-                    placeholder="Ingrese observaciones de la entrada a bodega"></textarea>
+        <!-- v1.115.3 (pedido del usuario): observaciones con su contador; la base acepta 1.000 caracteres (esbodega.observaciones)
+             y antes la pantalla cortaba en 250 -->
+        <div class="mov-obs">
+            <div class="mov-obs-cab">
+                <label for="txtObservaciones"><i class="fa fa-commenting-o"></i> Observaciones <small>(opcional)</small></label>
+                <span class="mov-obs-cuenta" id="cuentaObservaciones">0 / 1.000</span>
+            </div>
+            <textarea id="txtObservaciones" class="form-control" rows="2" maxlength="1000"
+                oninput="document.getElementById('cuentaObservaciones').textContent = this.value.length.toLocaleString('es-CL') + ' / 1.000'"
+                placeholder="Ej: factura 1234, producto dañado, ajuste de inventario…"></textarea>
         </div>
 
         <input type="number" class="form-control" style="display: none;" name="id_rol"

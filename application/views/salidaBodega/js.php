@@ -125,7 +125,7 @@ function agregarProductoALaGrilla() {
 
         }).done(function() {
             //sumarTotalesTabla();
-            $("#txtObservaciones").val("");
+            $("#txtObservaciones").val("").trigger("input");
         })
         .fail(function() {
             showAppAlert('error',"Se produjo un error al realizar la consulta", {
@@ -252,7 +252,7 @@ function grabarSalidaBodega() {
                         });
                         $("#detalleSalidaBodega").empty();
                         movRecalcularTotal();
-                        $("#txtObservaciones").val("");
+                        $("#txtObservaciones").val("").trigger("input");
                     },
                     error: function (xhr, status, error) {
                         showAppAlert('error',"No se pudo grabar el detalle: " + error, {

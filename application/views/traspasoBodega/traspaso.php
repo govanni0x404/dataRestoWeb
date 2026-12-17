@@ -10,6 +10,13 @@
     .tr-vista .tr-resultados button:hover, .tr-vista .tr-resultados button.activo { background: rgba(0,0,0,.06); }
     .tr-vista .tr-resultados small { opacity: .7; margin-left: 6px; }
     .tr-vista .tr-sub { font-size: 12px; opacity: .75; }
+    /* v1.115.3 (pedido del usuario): el insumo se elige en un combo con buscador (select2), con el botón verde del buscador de
+       insumos al lado; la unidad de medida va pegada a la cantidad */
+    .tr-vista .tr-insumo { position: relative; padding-right: 50px; }
+    .tr-vista .tr-insumo .bi-boton { right: 0; bottom: 0; height: 38px; }
+    .tr-vista .tr-insumo .select2-container { width: 100% !important; }
+    .tr-vista .tr-stock-campo, .tr-vista .tr-stock-campo[readonly] { background: var(--t-fondo-alt, #f5f5f5); font-weight: 700; cursor: default; }
+    .tr-vista .tr-fila .campo-unidad-caja, .tr-vista .tr-fila .form-control { height: 38px; }
 </style>
 <div class="content-header">
     <div class="header-icon"><i class="fa fa-exchange"></i></div>
@@ -43,10 +50,20 @@
                 </div>
             </div>
             <div class="tr-fila">
-                <div class="tr-buscador" style="flex: 3 1 320px">
-                    <label class="tr-etiqueta" for="trBuscar">Insumo</label>
-                    <input type="text" class="form-control" id="trBuscar" autocomplete="off" placeholder="Nombre, código de barras o N° del insumo">
-                    <div class="tr-resultados" id="trResultados"></div>
+                <div class="tr-insumo" style="flex: 3 1 300px">
+                    <label class="tr-etiqueta" for="trInsumo">Insumo</label>
+                    <select id="trInsumo" class="form-control" style="width:100%" disabled><option value="0">Primero elige la bodega de origen</option></select>
+                    <button type="button" class="bi-boton" id="trBuscarInsumo" title="Buscar insumo (por nombre, código o grupo)" aria-label="Buscar insumo" disabled><i class="fa fa-th-large"></i></button>
+                </div>
+                <!-- v1.116.0 (pedido del usuario): la unidad una sola vez, en su campo al lado del insumo (diseño común .campo-unidad),
+                     y el stock de la bodega de origen en un campo que no se edita -->
+                <div class="campo-unidad" style="flex: 1 1 150px">
+                    <label class="tr-etiqueta">Unidad</label>
+                    <div class="campo-unidad-caja" title="Unidad de medida del insumo"><i class="fa fa-balance-scale"></i><span id="trUnidad" data-vacio="Elige un insumo"></span></div>
+                </div>
+                <div style="flex: 1 1 140px">
+                    <label class="tr-etiqueta" for="trStockOrigen">Stock en origen</label>
+                    <input type="text" class="form-control text-right tr-stock-campo" id="trStockOrigen" readonly tabindex="-1" placeholder="—">
                 </div>
                 <div style="flex: 1 1 140px">
                     <label class="tr-etiqueta" for="trCantidad">Cantidad</label>

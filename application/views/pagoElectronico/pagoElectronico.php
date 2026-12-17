@@ -54,6 +54,19 @@
     #modalPagoElectronico .modal-footer .btn { margin: 0; }
     #modalPagoElectronico .modal-footer .btn i { margin-right: 4px; }
     #btnProbarPos { margin-right: auto !important; }
+    /* v1.115.3 (pedido del usuario: "ordena y cambia el diseño"): ventana más angosta, la máquina y Vigente arriba y los datos
+       en dos columnas parejas dentro de un recuadro */
+    #modalPagoElectronico .modal-dialog { width: 820px; }
+    #modalPagoElectronico .pe-grid { align-items: start; }
+    #modalPagoElectronico .pe-vigente label.op-switch { padding: 9px 12px; text-transform: none; letter-spacing: 0; }
+    #modalPagoElectronico .pe-vigente .op-switch-texto b { font-size: 13px; }
+    #modalPagoElectronico .pe-datos { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px;
+        padding: 14px; border: 1px solid var(--t-borde); border-radius: 10px; background: var(--t-fondo-alt); }
+    #modalPagoElectronico .pe-datos > .pe-c { grid-column: auto; }
+    #modalPagoElectronico .pe-datos > .pe-c6 { grid-column: 1 / -1; }
+    #modalPagoElectronico .pe-sep { border-top: 0; padding-top: 6px; margin-top: 0; }
+    #modalPagoElectronico .pe-sep i.fa-list-alt { margin-right: 6px; color: var(--t-primario); }
+    @media (max-width: 600px) { #modalPagoElectronico .pe-datos { grid-template-columns: 1fr; } }
     /* v1.55.0: envío directo a la máquina (Mercado Pago y TUU) */
     .pe-chip.dir { background: #fff7e6; color: #8a5a00; border: 1px solid #f1d9a6; }
     #modalPagoElectronico .pe-directo label.pe-casilla { display: flex; align-items: flex-start; gap: 10px; height: auto; padding: 10px 12px; margin: 0;
@@ -143,9 +156,13 @@
                             <label for="peModelo">Máquina de pago</label>
                             <select class="form-control" name="modelo" id="peModelo" required></select>
                         </div>
-                        <div class="pe-c pe-c2">
-                            <label>Estado <i class="fa fa-info-circle pe-i" title="Para cobrar con una tarjeta marcada como Pago electrónico, la caja necesita una máquina vigente."></i></label>
-                            <div class="pe-formas"><label><input type="checkbox" name="vigente" id="peVigente" value="1" checked> Vigente</label></div>
+                        <div class="pe-c pe-c2 pe-vigente">
+                            <label>Estado</label>
+                            <label class="op-switch" title="Para cobrar con una tarjeta marcada como Pago electrónico, la caja necesita una máquina vigente.">
+                                <input type="checkbox" name="vigente" id="peVigente" value="1" checked>
+                                <span class="op-switch-pista" aria-hidden="true"></span>
+                                <span class="op-switch-texto"><b>Vigente</b><small>La Caja cobra con ella</small></span>
+                            </label>
                         </div>
                         <div class="pe-c pe-c6 pe-directo" id="grupoDirecto" style="display:none">
                             <label class="pe-casilla"><input type="checkbox" name="envio_directo" id="peDirecto" value="1">
@@ -153,10 +170,11 @@
                                 <small>No usa el programa de pago del equipo: el sistema habla con la máquina por internet y guarda el registro.</small></span>
                             </label>
                         </div>
+                        <div class="pe-datos">
                         <div class="pe-c pe-c6 pe-sep" id="peTituloDatos">Datos de la petición <i class="fa fa-info-circle pe-i" title="Deben ser iguales a los del panel del programa de pago (ApiPagoElectronico). Si alguno no es igual, la Caja muestra cuál."></i></div>
                         <div class="pe-c pe-c1 pe-solo-programa">
                             <label for="peSucursal">ID de sucursal <i class="fa fa-info-circle pe-i" title="El ID_SUCURSAL del programa."></i></label>
-                            <input type="text" class="form-control" name="id_sucursal_pos" id="peSucursal" maxlength="30" required>
+                            <input type="text" class="form-control" name="id_sucursal_pos" id="peSucursal" maxlength="30" placeholder="Ej: 1" required>
                         </div>
                         <div class="pe-c pe-c1 pe-solo-programa">
                             <label for="peCaja">Nombre de caja <i class="fa fa-info-circle pe-i" title="El NOMBRE_CAJA del programa."></i></label>
@@ -168,7 +186,7 @@
                         </div>
                         <div class="pe-c pe-c3">
                             <label for="peTerminal">Terminal ID <i class="fa fa-info-circle pe-i" data-de="#ayudaTerminal"></i></label>
-                            <input type="text" class="form-control" name="terminal_id" id="peTerminal" maxlength="100" required>
+                            <input type="text" class="form-control" name="terminal_id" id="peTerminal" maxlength="100" placeholder="El ID de la máquina" required>
                             <p class="help-block pe-oculta" id="ayudaTerminal"></p>
                         </div>
                         <div class="pe-c pe-c6" id="grupoApiKey" style="display:none">
@@ -179,6 +197,7 @@
                             </div>
                             <p class="help-block pe-oculta" id="ayudaApiKey"></p>
                         </div>
+                        </div><!-- /.pe-datos -->
                     </div>
                     <div id="registroDirecto" style="display:none"></div>
                 </div>

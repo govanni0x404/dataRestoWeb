@@ -86,6 +86,15 @@ class DestinoDeImpresion extends CI_Controller
 			echo json_encode(array('error' => 'Datos inválidos: falta el nombre del destino de impresión'));
 			return;
 		}
+		// v1.115.3: la ruta de Windows se guarda en una sola forma (nombre solo, o \\\\equipo\\impresora); si la ruta se escribió en
+		// el campo de la IP y la de Windows quedó vacía, se pasa a su lugar (en la IP no sirve para imprimir)
+		$this->load->model('Mcola_impresion');
+		$ruta = Mcola_impresion::normalizarRuta($d['ruta_windows'] ?? '');
+		$ipTexto = trim((string)($d['ip'] ?? ''));
+		if ($ruta === '' && $ipTexto !== '' && !Mcola_impresion::pareceIp($ipTexto) && !preg_match('/^\d{1,3}$/', $ipTexto)) {
+			$ruta = Mcola_impresion::normalizarRuta($ipTexto);
+			$d['ip'] = '';
+		}
 		$ip = $this->limpiarIp((string)($d['ip'] ?? ''));
 		if (is_array($ip)) {
 			echo json_encode($ip);
@@ -96,12 +105,16 @@ class DestinoDeImpresion extends CI_Controller
 			echo json_encode(array('error' => 'El puerto debe ser un número entre 1 y 65535 (las impresoras de red usan 9100)'));
 			return;
 		}
+		if ($ruta === '' && !(Mcola_impresion::pareceIp($ip) && (int)$puerto > 0)) {
+			echo json_encode(array('error' => 'Escribe la impresora en Ruta para Windows: su nombre (POS80) o su ruta (\\\\127.0.0.1\\POS80), o la IP y el puerto de una impresora de red.'));
+			return;
+		}
 		$id = intval($d['id_dimpresion'] ?? 0);
 		$miData = array(
 			'nombre_dimpresion' => $d['nombre_dimpresion'],
 			'ip' => $ip,
 			'puerto' => $puerto,
-			'ruta_windows' => trim((string)($d['ruta_windows'] ?? '')),
+			'ruta_windows' => $ruta,
 			// 14-11-2026: casillas que no llegan = false (antes se grababa NULL)
 			'impresion_grafica_windows' => $this->siNo($d['impresion_grafica_windows'] ?? null),
 			'permite_precuenta' => $this->siNo($d['permite_precuenta'] ?? null),

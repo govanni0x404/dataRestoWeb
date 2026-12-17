@@ -64,25 +64,35 @@ class Mtraspaso extends CI_Model
 	}
 
 	/** Insumos vigentes por nombre, código de barras o id, con su stock en la bodega de origen. */
-	public function buscarInsumos($texto, $idBodega)
+	/**
+	 * v1.115.3 (pedido del usuario: "añade el buscador en el select" y el botón verde): con $todos = true devuelve todos los
+	 * insumos vigentes (con su stock en la bodega de origen, código y grupo) para el combo con buscador y el buscador de
+	 * insumos; sin él, como antes, los que coinciden con el texto (hasta 30).
+	 */
+	public function buscarInsumos($texto, $idBodega, $todos = false)
 	{
 		$db = $this->db();
 		if ((int)$idBodega > 0 && !bodega_permitida($db, $idBodega)) return array();
 		$texto = trim((string)$texto);
-		if ($texto === '') return array();
+		if ($texto === '' && !$todos) return array();
 		$binds = array((int)$idBodega);
-		$donde = array();
-		foreach (array_slice(preg_split('/\s+/', mb_strtolower($texto)), 0, 5) as $p) {
-			$donde[] = "(lower(i.nombre_insumo) LIKE ? OR lower(COALESCE(i.cbarra, '')) LIKE ? OR i.id_insumo::text = ?)";
-			array_push($binds, '%' . $p . '%', '%' . $p . '%', $p);
+		$donde = array('i.vigente IS NOT FALSE');
+		if ($texto !== '') {
+			foreach (array_slice(preg_split('/\s+/', mb_strtolower($texto)), 0, 5) as $p) {
+				$donde[] = "(lower(i.nombre_insumo) LIKE ? OR lower(COALESCE(i.cbarra, '')) LIKE ? OR i.id_insumo::text = ?)";
+				array_push($binds, '%' . $p . '%', '%' . $p . '%', $p);
+			}
 		}
 		$res = array();
-		foreach ($this->q($db, "SELECT i.id_insumo, i.nombre_insumo, COALESCE(u.nombre_umedida, '') AS umedida,
+		foreach ($this->q($db, "SELECT i.id_insumo, i.nombre_insumo, COALESCE(i.cbarra, '') AS cbarra, COALESCE(g.nombre_grupo_insumo, '') AS grupo,
+				COALESCE(u.nombre_umedida, '') AS umedida,
 				trunc(round(COALESCE((SELECT sum(s.saldo) FROM stock_insumo s WHERE s.id_insumo = i.id_insumo AND s.id_bodega = ?), 0)::numeric, 9), 3) AS stock
 			FROM insumo i LEFT JOIN umedida u ON u.id_umedida = i.id_umedida_inventario
-			WHERE i.vigente IS NOT FALSE AND " . implode(' AND ', $donde) . '
-			ORDER BY i.nombre_insumo, i.id_insumo LIMIT 30', $binds)->result() as $r) {
-			$res[] = array('id' => (int)$r->id_insumo, 'nombre' => (string)$r->nombre_insumo, 'umedida' => (string)$r->umedida, 'stock' => (float)$r->stock);
+				LEFT JOIN grupo_insumo g ON g.id_grupo_insumo = i.id_grupo_insumo
+			WHERE " . implode(' AND ', $donde) . '
+			ORDER BY i.nombre_insumo, i.id_insumo LIMIT ' . ($todos ? 5000 : 30), $binds)->result() as $r) {
+			$res[] = array('id' => (int)$r->id_insumo, 'nombre' => (string)$r->nombre_insumo, 'umedida' => (string)$r->umedida, 'stock' => (float)$r->stock,
+				'cbarra' => (string)$r->cbarra, 'grupo' => (string)$r->grupo);
 		}
 		return $res;
 	}

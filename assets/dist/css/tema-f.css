@@ -227,3 +227,21 @@ html body .navbar-top-links .dropdown-user > li > a > i:first-child { display: i
     .main-header:has(.navbar-top-links > .dropdown.open > .dropdown-user) { position: relative; z-index: 1041; }
     .main-header .top-nav:has(.navbar-top-links > .dropdown.open > .dropdown-user) { z-index: 101; }
 }
+
+/* v1.116.0 (pedido del usuario: la unidad de medida "al lado, con diseño", igual en Entradas, Salidas, Compras y Traspasos):
+   campo de solo lectura con la unidad del insumo. Uso: <div class="campo-unidad"><label>Unidad</label>
+   <div class="campo-unidad-caja"><i class="fa fa-balance-scale"></i><input disabled …> o <span>…</span></div></div>.
+   Sin insumo elegido (input vacío o span .vacia) se ve gris. */
+.campo-unidad-caja { display: flex; align-items: center; justify-content: center; gap: 7px; height: 38px; padding: 0 12px; border-radius: var(--t-radio-sm, 8px);
+    border: 1px solid var(--t-primario-borde, #A7D7B5); background: var(--t-primario-suave, #E8F5EC); color: var(--t-primario-osc, #14532D);
+    font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .3px; white-space: nowrap; overflow: hidden; }
+.campo-unidad-caja i { flex: 0 0 auto; font-size: 13px; opacity: .85; }
+.campo-unidad-caja input, .campo-unidad-caja input:disabled, .campo-unidad-caja input[disabled] { flex: 1 1 auto; min-width: 0; width: 100%; height: auto; padding: 0; margin: 0;
+    border: 0 !important; background: transparent !important; box-shadow: none !important; color: inherit; font: inherit; text-transform: inherit;
+    letter-spacing: inherit; text-align: center; cursor: default; opacity: 1; -webkit-text-fill-color: currentColor; }
+.campo-unidad-caja span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.campo-unidad-caja:has(input:placeholder-shown), .campo-unidad-caja.vacia { border-color: var(--t-borde, #E5E7EB); background: var(--t-fondo-alt, #F3F4F6);
+    color: var(--t-texto-tenue, #9CA3AF); font-weight: 600; text-transform: none; letter-spacing: 0; }
+.campo-unidad-caja:has(> span:empty) { border-color: var(--t-borde, #E5E7EB); background: var(--t-fondo-alt, #F3F4F6);
+    color: var(--t-texto-tenue, #9CA3AF); font-weight: 600; text-transform: none; letter-spacing: 0; }
+.campo-unidad-caja > span:empty::before { content: attr(data-vacio); }

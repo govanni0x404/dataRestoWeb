@@ -49,7 +49,8 @@
 								<label for="idBodega">ID</label>
 								<input type="number" disabled class="form-control input-sm input-sm" name="idBodega" id="idBodega" requerido="no" value="" />
 							</div>
-							<div class="col-md-10 ">
+							<!-- v1.115.3 (pedido del usuario): el campo usa todo el ancho; con col-md-10 quedaba un hueco a la derecha -->
+							<div class="col-md-12 ">
 								<label for="nombreBodega">NOMBRE BODEGA *</label>
 								<input type="text" class="form-control input-sm input-sm" maxlength='50' onkeypress="return sololetrasyNumeros(event)" onpaste="return false;" ondrop="return false;" autocomplete="off" name="nombreBodega" id="nombreBodega" requerido="si" value="" placeholder="Nombre Bodega" />
 							</div>

@@ -29,6 +29,7 @@ $hayFormato = in_array('formato_dte', $columnas, true);
         color: var(--t-texto-suave); text-transform: uppercase; letter-spacing: .3px; margin: 0 0 8px; }
     .t-form-modal .modal-footer .btn i { margin-right: 4px; }
     .td-codigo { display: flex; gap: 6px; }
+    .td-codigo .btn { flex: 0 0 auto; min-width: 40px; }
     .td-nota { display: block; font-size: 11px; color: var(--t-texto-tenue); margin: -4px 0 8px 2px; }
     .td-req { color: #c0392b; }
 </style>
@@ -65,7 +66,7 @@ $hayFormato = in_array('formato_dte', $columnas, true);
                     <p class="t-lista-ayuda"><i class="fa fa-hand-pointer-o"></i>
                         <?php echo $esAdmin ? 'Haga clic en una fila para ver o editar el documento.' : 'Haga clic en una fila para ver el documento. Solo gerencia puede modificarlos.' ?></p>
                     <div class="table-responsive t-lista-tabla">
-                        <table id="tablaDocumentos" class="display" style="width: 100%">
+                        <table id="tablaDocumentos" class="display tabla-ajustada" style="width: 100%">
                             <thead>
                                 <tr>
                                     <th class="text-center">ID</th>
@@ -102,8 +103,10 @@ $hayFormato = in_array('formato_dte', $columnas, true);
                         <input type="text" class="form-control input-sm" id="tdNombre" maxlength="50" autocomplete="off" placeholder="Ej: BOLETA ELECTRONICA">
                     </div>
                 </fieldset>
+                <!-- v1.115.3 (pedido del usuario: "ordena el diseño"): sin Formato DTE o sin Folio automático (columnas que no
+                     todas las bases tienen) el campo de al lado usa la fila completa, en vez de dejar media fila vacía -->
                 <fieldset>
-                    <div class="col-xs-12 col-sm-6">
+                    <div class="col-xs-12 <?php echo $hayFormato ? 'col-sm-6' : ''; ?>">
                         <label for="tdCodSii">Cód. SII <span class="td-req">*</span></label>
                         <div class="td-codigo">
                             <input type="number" class="form-control input-sm" id="tdCodSii" min="0" max="999" step="1" inputmode="numeric" placeholder="0">
@@ -129,7 +132,7 @@ $hayFormato = in_array('formato_dte', $columnas, true);
                         </div>
                         <small class="td-nota">Se marca sola según el código SII (33, 34, 39, 41, 46, 52, 56 y 61 son electrónicos).</small>
                     </div>
-                    <div class="col-xs-12 col-sm-6">
+                    <div class="col-xs-12 <?php echo $hayFolioAuto ? 'col-sm-6' : ''; ?>">
                         <div class="checkbox checkbox-success">
                             <input id="tdRequiereCliente" type="checkbox">
                             <label for="tdRequiereCliente">Requerir cliente</label>

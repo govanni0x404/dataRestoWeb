@@ -22,6 +22,8 @@ class TraspasoBodega extends CI_Controller
 		$this->load->view('menuTop.php', $data);
 		$this->load->view('traspasoBodega/traspaso.php');
 		$this->load->view('menuFooter.php');
+		// v1.115.3: el botón verde abre el mismo buscador de insumos de Recetas y Kardex (sin costos)
+		$this->load->view('recetas/buscadorInsumos', array('mostrarCostoBuscador' => false));
 		$this->load->view('traspasoBodega/js.php');
 	}
 
@@ -37,7 +39,8 @@ class TraspasoBodega extends CI_Controller
 	public function insumos()
 	{
 		$this->ejecutar(function () {
-			return array('insumos' => $this->Mtraspaso->buscarInsumos((string)$this->input->get('texto'), (int)$this->input->get('bodega')));
+			return array('insumos' => $this->Mtraspaso->buscarInsumos((string)$this->input->get('texto'), (int)$this->input->get('bodega'),
+				(string)$this->input->get('todos') === '1'));
 		});
 	}
 

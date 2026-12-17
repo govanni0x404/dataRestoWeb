@@ -49,6 +49,30 @@
     .ca-op .ca-actual.esta { background: var(--t-primario-suave); border-color: var(--t-primario-borde); color: var(--t-primario-osc); font-weight: 700; }
     .ca-pie { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; margin-top: 8px; font-size: 13px; color: var(--t-texto-suave); }
     .ca-pie b { color: var(--t-texto-fuerte); }
+    /* v1.115.3 (pedido del usuario: "centra la info"): las columnas de la lista van centradas, sin huecos de un lado */
+    /* (theme.css alinea a la derecha las columnas con números: html body table .col-n; esta regla es más específica) */
+    html body .ca-tabla table th, html body .ca-tabla table td { text-align: center !important; }
+    .ca-tabla .ca-botones { justify-content: center; }
+    /* v1.115.3 (pedido del usuario: "mejora y ordena el diseño"): ventana Productos con filtros rotulados en una fila,
+       barra de marcar/desmarcar con el contador al lado y la lista como tarjetas */
+    #modalAsignarAg .ca-intro { margin: 0 0 14px; padding: 10px 12px; border-radius: 10px; background: var(--t-fondo-alt); font-size: 13px; color: var(--t-texto-suave); }
+    #modalAsignarAg .ca-intro i { margin-right: 5px; color: var(--t-primario); }
+    #modalAsignarAg .ca-filtros2 { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-bottom: 12px; }
+    #modalAsignarAg .ca-filtros2 label { display: block; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .3px; color: var(--t-texto-suave); margin: 0 0 4px; }
+    #modalAsignarAg .ca-filtros2 .ca-buscar { position: relative; }
+    #modalAsignarAg .ca-filtros2 .ca-buscar i { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--t-texto-tenue); }
+    #modalAsignarAg .ca-filtros2 .ca-buscar input { padding-left: 32px; }
+    #modalAsignarAg .ca-barra { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 8px 10px; margin-bottom: 8px;
+        border: 1px solid var(--t-borde); border-radius: 10px; background: var(--t-fondo-alt); }
+    #modalAsignarAg .ca-barra .btn-group .btn i { margin-right: 4px; }
+    #modalAsignarAg .ca-barra .ca-cuenta { font-size: 13px; color: var(--t-texto-suave); }
+    #modalAsignarAg .ca-barra .ca-cuenta b { color: var(--t-texto-fuerte); }
+    #modalAsignarAg .ca-lista { padding: 6px; background: #fff; }
+    #modalAsignarAg .ca-op { border: 1px solid var(--t-borde); border-radius: 8px; margin-bottom: 6px; padding: 10px 12px; }
+    #modalAsignarAg .ca-op:last-child { margin-bottom: 0; border-bottom: 1px solid var(--t-borde); }
+    #modalAsignarAg .ca-op.marcado { border-color: var(--t-primario-borde); }
+    #modalAsignarAg .ca-cambios { font-size: 12.5px; text-align: right; margin-top: 6px; color: var(--t-texto-suave); min-height: 18px; }
+    @media (max-width: 600px) { #modalAsignarAg .ca-filtros2 { grid-template-columns: 1fr; } }
     @media (max-width: 767px) {
         .ca-panel .ca-acciones, .ca-panel .ca-acciones .btn { width: 100%; }
         .ca-tabla { padding: 10px; }
@@ -164,23 +188,29 @@
                 <h4 class="modal-title" id="tituloAsignarAg">Productos de la categoría</h4>
             </div>
             <div class="modal-body">
-                <p class="ca-ayuda" style="padding:0 0 10px">Marca los productos que van en esta categoría y presiona <b>Guardar</b>.
+                <p class="ca-intro"><i class="fa fa-info-circle"></i>Marca los productos que van en esta categoría y presiona <b>Guardar</b>.
                     Los que ya están en otra categoría se cambian a esta. Desmarca uno para dejarlo sin categoría.</p>
-                <div class="ca-filtros">
-                    <div class="ca-buscar"><i class="fa fa-search"></i><input type="text" class="form-control" id="caBuscar" placeholder="Buscar producto (ej. pollo)"></div>
-                    <select class="form-control" id="caFiltroProducto"><option value="1">Los que son agregados</option><option value="0">Todos los productos</option></select>
-                    <select class="form-control" id="caFiltroEstado">
-                        <option value="todos">Todos</option>
-                        <option value="sin">Sin categoría</option>
-                        <option value="esta">En esta categoría</option>
-                    </select>
+                <div class="ca-filtros2">
+                    <div><label for="caBuscar">Buscar</label>
+                        <div class="ca-buscar"><i class="fa fa-search"></i><input type="text" class="form-control" id="caBuscar" placeholder="Nombre del producto (ej. pollo)"></div></div>
+                    <div><label for="caFiltroProducto">Mostrar</label>
+                        <select class="form-control" id="caFiltroProducto"><option value="1">Los que son agregados</option><option value="0">Todos los productos</option></select></div>
+                    <div><label for="caFiltroEstado">Categoría</label>
+                        <select class="form-control" id="caFiltroEstado">
+                            <option value="todos">Todas</option>
+                            <option value="sin">Sin categoría</option>
+                            <option value="esta">En esta categoría</option>
+                        </select></div>
                 </div>
-                <div class="ca-filtros">
-                    <button type="button" class="btn btn-default btn-sm" id="caMarcarVisibles"><i class="fa fa-check-square-o"></i> Marcar los que se ven</button>
-                    <button type="button" class="btn btn-default btn-sm" id="caDesmarcarVisibles"><i class="fa fa-square-o"></i> Desmarcar los que se ven</button>
+                <div class="ca-barra">
+                    <div class="btn-group">
+                        <button type="button" class="btn btn-default btn-sm" id="caMarcarVisibles"><i class="fa fa-check-square-o"></i> Marcar los que se ven</button>
+                        <button type="button" class="btn btn-default btn-sm" id="caDesmarcarVisibles"><i class="fa fa-square-o"></i> Desmarcar los que se ven</button>
+                    </div>
+                    <span class="ca-cuenta" id="caContador"></span>
                 </div>
                 <div class="ca-lista" id="caLista"></div>
-                <div class="ca-pie"><span id="caContador"></span><span id="caCambios"></span></div>
+                <div class="ca-cambios" id="caCambios"></div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-default" data-dismiss="modal"><i class="fa fa-times"></i> Cancelar</button>

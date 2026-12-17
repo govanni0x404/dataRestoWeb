@@ -60,7 +60,7 @@
                         <button onclick="AbrirModalNuevaFamiliaReceta()" type="button" class="btn btn-primary"><i class="fa fa-plus"></i> Crear Nueva Familia Receta</button>
                     </div>
                     <div class="table-responsive t-tabla">
-                        <table id="tablaFamiliasReceta" class="display responsive" style="width: 100%">
+                        <table id="tablaFamiliasReceta" class="display responsive tabla-ajustada" style="width: 100%">
                             <thead>
                                 <tr>
                                     <th class="text text-center" style='height:10px'>ID</th>

@@ -4,7 +4,8 @@ $date = new DateTime('now');
 $date->modify('last day of this month');
 $fechaActual = date('Y-m-d');
 ?>
-<div class="container compras-page">
+<!-- v1.115.3 (pedido del usuario: "elimina ese espacio"): sin la clase container de Bootstrap (1170 px fijos y centrados), Compras usa todo el ancho como las demás pantallas -->
+<div class="compras-page">
     <div class="content-header">
     <div class="header-icon">
         <i class="pe-7s-cart"></i>
@@ -86,20 +87,25 @@ $fechaActual = date('Y-m-d');
                     </div>
                 </div>
                 <div class="panel-body">
-                    <fieldset>
-                        <div class="col-md-4">
+                    <!-- v1.116.0 (pedido del usuario: "añade la unidad del insumo, con diseño igual"): la unidad en su propio campo
+                         al lado del producto, con el diseño común (.campo-unidad en tema-f.css) -->
+                    <fieldset class="compras-detalle">
+                        <div class="col-md-4 c-producto">
                             <label for="cboProductosCompra">Producto</label>
                             <!-- <sup><a onclick="AbrirModalNuevoInsumo()">Nuevo</a></sup> -->
                             <select id="cboProductosCompra" nombre="cboProductosCompra"
                                 class="form-control input-sm" style="width:100%" requerido="si"></select>
                         </div>
 
-                        <div class="col-md-2">
-                            <!-- v1.113.0 (pedido del usuario): la unidad como etiqueta al lado de "Cantidad" (antes un recuadro gris) -->
-                            <div class="compras-label-fila">
-                                <label for="CantidadComprada">Cantidad</label>
-                                <span class="compras-unidad" id="spanUnidadCantidad"></span>
+                        <div class="col-md-2 campo-unidad c-unidad">
+                            <label>Unidad</label>
+                            <div class="campo-unidad-caja" title="Unidad de medida del insumo">
+                                <i class="fa fa-balance-scale"></i><span id="spanUnidadCantidad" data-vacio="Elige un producto"></span>
                             </div>
+                        </div>
+
+                        <div class="col-md-2">
+                            <label for="CantidadComprada">Cantidad</label>
                             <input min="0" type="number" class="form-control input-sm" maxlength='28'
                                 onpaste="return false;" ondrop="return false;" autocomplete="off" 
                                 name="CantidadComprada" id="CantidadComprada" requerido="si" value="" />
@@ -119,7 +125,7 @@ $fechaActual = date('Y-m-d');
                                 name="TotalBruto" id="TotalBruto" requerido="si" value="" />
                         </div>
 
-                        <div class="col-md-2">
+                        <div class="col-md-2 c-agregar">
                             <label style="visibility: hidden;">Acción</label>
                             <button id="btnAgregarALista" type="button"
                                 class="btn btn-primary btn-block"><i class=""></i> Agregar</button>
@@ -182,6 +188,14 @@ $fechaActual = date('Y-m-d');
     .compras-page .panel-body > fieldset { display: flex; flex-wrap: wrap; align-items: flex-end; margin: 0 -15px; min-width: 0; }
     .compras-page .panel-body > fieldset > [class*="col-"] { float: none; margin-bottom: 10px; }
     @media (max-width: 991px) { .compras-page .panel-body > fieldset > [class*="col-md-"] { width: 100%; } }
+    /* v1.116.0: Producto, Unidad, Cantidad, Bruto unitario, Total bruto y Agregar en una fila pareja */
+    @media (min-width: 992px) {
+        .compras-page .compras-detalle > [class*="col-md-"] { width: auto; flex: 1 1 0; min-width: 0; }
+        .compras-page .compras-detalle > .c-producto { flex: 2.2 1 0; }
+        .compras-page .compras-detalle > .c-unidad { flex: 1.1 1 0; }
+        .compras-page .compras-detalle > .c-agregar { flex: 0 0 150px; }
+    }
+    .compras-page .compras-detalle .campo-unidad-caja { height: 36px; }
     .compras-page .panel-body label { font-size: 12px; text-transform: uppercase; letter-spacing: .3px; color: var(--t-texto-suave); font-weight: 700; margin-bottom: 5px; }
     .compras-page .panel-body sup a { cursor: pointer; font-weight: 600; text-transform: none; margin-left: 4px; }
     /* v1.113.0: etiqueta con botón "Nuevo" a la derecha */

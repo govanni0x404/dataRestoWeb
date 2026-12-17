@@ -50,6 +50,29 @@ class Mcola_impresion extends CI_Model
 	}
 
 
+	/**
+	 * v1.115.3 (pedido del usuario: "si pongo solo el nombre de la impresora, //127.0.0.1/impresora o 127.0.0.1/impresora,
+	 * que todas sirvan"): deja la ruta de Windows de un destino en una sola forma al guardarla.
+	 *   "POS80"                                 -> "POS80"              (solo el nombre: la impresora de este equipo)
+	 *   "//127.0.0.1/POS80", "127.0.0.1/POS80",
+	 *   "\\127.0.0.1\POS80", "\\127.0.0.1/POS80/" -> "\\127.0.0.1\POS80" (ruta de red de Windows)
+	 * Quita comillas y espacios de más. Al imprimir se usa el último pedazo (nombreImpresora), así que todas sirven igual.
+	 */
+	public static function normalizarRuta($ruta, $largo = 50)
+	{
+		$ruta = trim(preg_replace('/\s+/u', ' ', str_replace(array('"', "'"), '', (string)$ruta)));
+		$partes = array_values(array_filter(array_map('trim', preg_split('#[\\\\/]+#', $ruta)), 'strlen'));
+		if (!$partes) return '';
+		$ruta = count($partes) === 1 ? $partes[0] : '\\\\' . implode('\\', $partes);
+		return mb_substr($ruta, 0, $largo);
+	}
+
+	/** ¿Es una IP (192.168.1.50) y no el nombre o la ruta de una impresora? */
+	public static function pareceIp($t)
+	{
+		return (bool)preg_match('/^\d{1,3}(\.\d{1,3}){3}$/', trim((string)$t));
+	}
+
 	/** Nombre de impresora de Windows a partir de la ruta del destino: "//equipo/COCINA" => "COCINA". */
 	public static function nombreImpresora($ruta)
 	{

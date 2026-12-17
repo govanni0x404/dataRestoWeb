@@ -2,7 +2,8 @@
 // 05-12-2026 (multisucursal): Bodega > Traspasos (TraspasoBodega::datos / insumos / grabar). Cantidades con coma decimal (v1.64.0).
 $(function () {
     var URL = '<?php echo base_url() ?>index.php/TraspasoBodega/';
-    var lineas = [], resultados = [], activo = -1, elegido = null, timer = null, buscandoN = 0, grabando = false;
+    // v1.115.3: el insumo se elige en un combo con buscador (todos los insumos con su stock en la bodega de origen)
+    var lineas = [], insumos = {}, elegido = null, cargandoN = 0, grabando = false;
     function esc(t) { return $('<span>').text(t == null ? '' : String(t)).html(); }
     // v1.64.0: como en Chile, la coma es decimal (1,5 = uno y medio) y el punto separa miles (1.250,5); sin coma, el punto es decimal
     function num(v) {
@@ -48,31 +49,46 @@ $(function () {
             $('#trSucursal').text(r.sucursal ? '· ' + r.sucursal : '');
             opciones($('#trOrigen'), r.origen, 'Elige la bodega de origen');
             opciones($('#trDestino'), r.destino, 'Elige la bodega de destino');
+            cargarInsumos();
             pintarHistorial(r.historial);
         }).fail(function (x) { $('#trAviso').text(error(x, 'No se pudieron cargar las bodegas')).show(); });
     }
-    function buscar() {
-        var texto = $.trim($('#trBuscar').val()), origen = $('#trOrigen').val();
-        if (texto.length < 2 || origen === '0') { $('#trResultados').hide().empty(); resultados = []; return; }
-        var n = ++buscandoN;
-        $.ajax({ url: URL + 'insumos', dataType: 'json', cache: false, global: false, data: { texto: texto, bodega: origen } }).done(function (r) {
-            if (n !== buscandoN) return;
-            resultados = r.insumos || [];
-            activo = resultados.length ? 0 : -1;
-            var $r = $('#trResultados').empty();
-            $.each(resultados, function (i, x) {
-                $r.append($('<button type="button">').toggleClass('activo', i === activo).data('i', i)
-                    .html(esc(x.nombre) + '<small>' + esc(x.umedida) + ' · stock ' + fmt(x.stock) + '</small>'));
-            });
-            if (!resultados.length) $r.append('<div class="text-muted" style="padding:6px 10px">Sin resultados</div>');
-            $r.show();
-        });
+    function limpiarElegido() {
+        elegido = null;
+        $('#trUnidad').text('');
+        $('#trStockOrigen').val('');
+        $('#trCantidad').val('').prop('disabled', true);
+        $('#trAgregar').prop('disabled', true);
     }
-    function elegir(i) {
-        elegido = resultados[i] || null;
-        if (!elegido) return;
-        $('#trBuscar').val(elegido.nombre);
-        $('#trResultados').hide();
+    function cargarInsumos() {
+        var origen = $('#trOrigen').val(), $s = $('#trInsumo');
+        insumos = {};
+        limpiarElegido();
+        if (!origen || origen === '0') {
+            $s.html('<option value="0">Primero elige la bodega de origen</option>').select2('val', '0').select2('enable', false);
+            $('#trBuscarInsumo').prop('disabled', true);
+            return;
+        }
+        var n = ++cargandoN;
+        $s.html('<option value="0">Cargando insumos…</option>').select2('val', '0').select2('enable', false);
+        $.ajax({ url: URL + 'insumos', dataType: 'json', cache: false, global: false, data: { todos: 1, bodega: origen } }).done(function (r) {
+            if (n !== cargandoN) return;
+            var html = '<option value="0">Elige o busca el insumo (nombre o código)</option>';
+            $.each(r.insumos || [], function (i, x) {
+                insumos[x.id] = x;
+                // Los atributos los lee el buscador de insumos (recetas/buscadorInsumos.php)
+                html += '<option value="' + x.id + '" nombreInsumo="' + esc(x.nombre) + '" cbarra="' + esc(x.cbarra) + '" grupo="' + esc(x.grupo)
+                    + '" umedida="' + esc(x.umedida) + '">' + esc(x.nombre) + (x.cbarra ? ' (' + esc(x.cbarra) + ')' : '') + '</option>';
+            });
+            $s.html(html).select2('val', '0').select2('enable', true);
+            $('#trBuscarInsumo').prop('disabled', false);
+        }).fail(function (x) { if (n === cargandoN) { $s.html('<option value="0">No se pudieron cargar los insumos</option>'); aviso(error(x, 'No se pudieron cargar los insumos')); } });
+    }
+    function elegir(id) {
+        elegido = insumos[id] || null;
+        if (!elegido) { limpiarElegido(); return; }
+        $('#trUnidad').text(elegido.umedida || 'UNIDAD');
+        $('#trStockOrigen').val(fmt(elegido.stock)).toggleClass('text-danger', !(elegido.stock > 0));
         $('#trCantidad').prop('disabled', false).val('').focus();
         $('#trAgregar').prop('disabled', false);
     }
@@ -83,30 +99,21 @@ $(function () {
         var ya = $.grep(lineas, function (l) { return l.id_insumo === elegido.id; })[0];
         if (ya) ya.cantidad = Math.round((ya.cantidad + c) * 1000000) / 1000000;
         else lineas.push({ id_insumo: elegido.id, nombre: elegido.nombre, umedida: elegido.umedida, stock: elegido.stock, cantidad: c });
-        elegido = null;
-        $('#trBuscar').val('').focus();
-        $('#trCantidad').val('').prop('disabled', true);
-        $('#trAgregar').prop('disabled', true);
+        limpiarElegido();
+        $('#trInsumo').select2('val', '0');
         pintarLineas();
+        setTimeout(function () { $('#trInsumo').select2('open'); }, 50);
     }
 
-    $('#trBuscar').on('input', function () { elegido = null; $('#trAgregar').prop('disabled', true); clearTimeout(timer); timer = setTimeout(buscar, 250); })
-        .on('keydown', function (e) {
-            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-                if (!resultados.length) return;
-                activo = (activo + (e.key === 'ArrowDown' ? 1 : -1) + resultados.length) % resultados.length;
-                $('#trResultados button').removeClass('activo').eq(activo).addClass('activo');
-                e.preventDefault();
-            } else if (e.key === 'Enter' && activo >= 0) { elegir(activo); e.preventDefault(); }
-        });
-    $('#trResultados').on('click', 'button', function () { elegir($(this).data('i')); });
+    $('#trInsumo').select2({ width: '100%' }).on('change', function () { elegir(Number($(this).val())); });
+    $('#trBuscarInsumo').on('click', function () { if (window.abrirBuscadorInsumos) abrirBuscadorInsumos('#trInsumo', '#trCantidad', this); });
     $('#trCantidad').on('keydown', function (e) { if (e.key === 'Enter') { agregar(); e.preventDefault(); } });
     $('#trAgregar').on('click', agregar);
     $('#trLineas').on('click', 'button', function () { lineas.splice($(this).data('i'), 1); pintarLineas(); });
     $('#trOrigen').on('change', function () {
         // El stock mostrado es el del origen: al cambiarlo se vuelve a empezar
         if (lineas.length) { lineas = []; pintarLineas(); }
-        $('#trBuscar').val(''); $('#trResultados').hide();
+        cargarInsumos();
     });
     $('#trGrabar').on('click', function () {
         if (grabando || !lineas.length) return;
@@ -121,6 +128,7 @@ $(function () {
                 if (window.toastr) toastr.success('Traspaso N° ' + r.id_traspaso + ' grabado');
                 lineas = []; $('#trObs').val('');
                 pintarHistorial(r.historial);
+                cargarInsumos();   // v1.115.3: el stock del combo cambió
             }).fail(function (x) { aviso(error(x, 'No se pudo grabar el traspaso')); }).always(function () { grabando = false; pintarLineas(); });
         };
         var texto = lineas.length + ' insumo(s) salen de "' + $('#trOrigen option:selected').text() + '" y entran a "' + $('#trDestino option:selected').text() + '".';

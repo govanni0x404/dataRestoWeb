@@ -60,7 +60,7 @@
                         <button onclick="AbrirModalNuevoImpuesto()" type="button" class="btn btn-primary"><i class="fa fa-plus"></i> Crear Nuevo Impuesto</button>
                     </div>
                     <div class="table-responsive t-tabla">
-                        <table id="tablaImpuestos" class="display responsive" style="width: 100%">
+                        <table id="tablaImpuestos" class="display responsive tabla-ajustada" style="width: 100%">
                             <thead>
                                 <tr>
                                     <th class="text text-center" style='height:10px'>ID</th>

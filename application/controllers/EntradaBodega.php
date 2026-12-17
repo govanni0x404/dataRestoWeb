@@ -52,7 +52,8 @@ class EntradaBodega extends CI_Controller
         'id_bodega' => $d['id_bodega'],
         'entrada_a_bodega' => true,
         'id_usuario' => $this->session->userdata('id_usuario'),
-        'observaciones' => (string)($d['observaciones'] ?? ''),
+        // v1.115.3: la columna (esbodega.observaciones) es de 1.000 caracteres; lo que pase se corta en vez de dar error
+        'observaciones' => mb_substr(trim((string)($d['observaciones'] ?? '')), 0, 1000),
       );
 
       $r = $this->MentradaBodega->grabarEntradaBodega($miData);

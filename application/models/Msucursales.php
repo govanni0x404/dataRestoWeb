@@ -245,7 +245,9 @@ class Msucursales extends CI_Model
 		$idSucursal = $this->sucursalValida($db, $idSucursal, false);
 		$idDimpresion = (int)$idDimpresion;
 		if (!$this->q($db, 'SELECT 1 FROM dimpresion WHERE id_dimpresion = ?', array($idDimpresion))->row()) throw new Exception('El destino ya no existe. Recarga la página.', 404);
-		$ruta = mb_substr(trim((string)$ruta), 0, 250);
+		// v1.115.3: misma forma que en Destino de impresión (nombre solo o \\\\equipo\\impresora)
+		$this->load->model('Mcola_impresion');
+		$ruta = Mcola_impresion::normalizarRuta($ruta, 250);
 		$ip = trim((string)$ip);
 		if ($ip !== '' && !filter_var($ip, FILTER_VALIDATE_IP) && !preg_match('/^[A-Za-z0-9.-]{1,60}$/', $ip)) throw new Exception('La IP no es válida', 400);
 		$puerto = (int)$puerto;
