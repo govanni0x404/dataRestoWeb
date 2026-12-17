@@ -3893,6 +3893,48 @@ class Mcaja extends CI_Model
 		return $filas;
 	}
 
+	/**
+	 * v1.109.1 (pedido del usuario: "al abrir el módulo deben salir los de la caja, y si se marca un check muestre todos los
+	 * documentos realizados hacia atrás"): Opciones > Reimprimir. Sin $anteriores, los documentos de la caja abierta; con él,
+	 * los de todas las cajas: los 300 más nuevos, o los que coinciden con $buscar (folio, documento o cliente). Todos los tipos.
+	 * Un pendiente de envío al SII o una venta anulada vienen marcados (no se reimprimen).
+	 */
+	public function documentosParaReimprimir($idCaja, $anteriores, $buscar)
+	{
+		$db = $this->conexion();
+		$enNc = $this->sqlEn($this->idsNotaCredito($db));
+		$enElec = $this->sqlEn(self::COD_SII_ELECTRONICOS);
+		$w = array('true');
+		$b = array();
+		if (!$anteriores) { $w[] = 'v.id_caja = ?'; $b[] = (int)$idCaja; }
+		$buscar = trim((string)$buscar);
+		if ($buscar !== '') {
+			if (ctype_digit($buscar)) { $w[] = '(v.folio = ? OR COALESCE(v.folio_dte, 0) = ?)'; $b[] = (int)$buscar; $b[] = (int)$buscar; }
+			else { $w[] = '(td.nombre_tdocumento ILIKE ? OR c.nombre_cliente ILIKE ?)'; $b[] = '%' . $buscar . '%'; $b[] = '%' . $buscar . '%'; }
+		}
+		$filas = $this->q($db, "SELECT v.id_venta, v.id_caja, to_char(v.fecha_transaccion, '" . ($anteriores ? 'DD/MM/YY HH24:MI' : 'HH24:MI') . "') AS fecha,
+				td.nombre_tdocumento, v.folio, v.total, COALESCE(c.nombre_cliente, '') AS nombre_cliente,
+				(COALESCE(v.mensaje_pedido, '') LIKE 'ANULADA%') AS anulada, (v.es_cortesia IS TRUE) AS cortesia,
+				(v.id_tdocumento $enNc) AS es_nc,
+				(COALESCE(td.cod_sii, 0) $enElec AND COALESCE(v.folio_dte, 0) = 0) AS pendiente_dte,
+				COALESCE(tr.nombre_tdocumento || ' N° ' || v.folio_referencia, '') AS referencia
+			FROM venta v
+			JOIN tdocumento td ON td.id_tdocumento = v.id_tdocumento
+			LEFT JOIN tdocumento tr ON tr.id_tdocumento = v.id_tdocumento_referencia AND v.id_tdocumento $enNc
+			LEFT JOIN cliente c ON c.id_cliente = v.id_cliente
+			WHERE " . implode(' AND ', $w) . "
+			ORDER BY v.id_venta DESC LIMIT 300", $b)->result_array();
+		foreach ($filas as &$f) {
+			foreach (array('anulada', 'cortesia', 'es_nc', 'pendiente_dte') as $k) $f[$k] = $f[$k] === 't' || $f[$k] === true;
+			foreach (array('id_venta', 'id_caja', 'folio') as $k) $f[$k] = (int)$f[$k];
+			$f['total'] = (int)round((float)$f['total']);
+			if ($f['anulada']) $f['pendiente_dte'] = false;
+			$f['otra_caja'] = $f['id_caja'] !== (int)$idCaja;
+		}
+		unset($f);
+		return $filas;
+	}
+
 	/** v1.108.0: quién puede autorizar una anulación (igual que la Caja): administradores y si hay clave de administración. */
 	public function autorizadoresAnulacion()
 	{

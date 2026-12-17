@@ -2457,10 +2457,12 @@
 		<div class="modal-content">
 			<div class="modal-header btn-success">
 				<button type="button" class="close" data-dismiss="modal" aria-label="Cerrar">&times;</button>
-				<h4 class="modal-title" id="reiTitulo"><i class="fa fa-print"></i> Reimprimir documentos de esta caja</h4>
+				<h4 class="modal-title" id="reiTitulo"><i class="fa fa-print"></i> Reimprimir documentos</h4>
 			</div>
 			<div class="modal-body">
 				<div class="doc-filtros">
+					<!-- v1.109.1: al abrir, los de esta caja; con el check, también los de cajas anteriores -->
+					<label class="anu-anteriores"><input type="checkbox" id="reiAnteriores"> Mostrar también cajas anteriores</label>
 					<div class="caja-buscar doc-buscar">
 						<i class="fa fa-search"></i>
 						<input type="text" id="reiBuscar" class="form-control" placeholder="Buscar por folio, cliente o documento" autocomplete="off">
@@ -2470,7 +2472,7 @@
 				<div class="doc-cuerpo">
 					<div class="doc-lista" tabindex="0" role="region" aria-label="Documentos de esta caja">
 						<table class="table table-hover no-alinear" id="tablaReimprimir">
-							<thead><tr><th>Hora</th><th>Documento</th><th>Folio</th><th>Cliente</th><th class="caja-num">Total</th><th class="text-center">Acciones</th></tr></thead>
+							<thead><tr><th id="reiColFecha">Hora</th><th>Documento</th><th>Folio</th><th>Cliente</th><th class="caja-num">Total</th><th class="text-center">Acciones</th></tr></thead>
 							<tbody></tbody>
 						</table>
 					</div>

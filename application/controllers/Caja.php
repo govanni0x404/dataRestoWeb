@@ -1584,6 +1584,16 @@ class Caja extends CI_Controller
 		}, true);
 	}
 
+	/** v1.109.1: Opciones > Reimprimir: documentos de esta caja (anteriores=1: también de cajas anteriores; buscar: folio, documento o cliente). */
+	public function documentosReimprimir()
+	{
+		$this->ejecutar(function () {
+			$anteriores = (string)$this->input->get('anteriores') === '1';
+			return array('anteriores' => $anteriores, 'documentos' => $this->Mcaja->documentosParaReimprimir($this->cajaRequerida()->id_caja,
+				$anteriores, mb_substr((string)$this->input->get('buscar'), 0, 60)));
+		});
+	}
+
 	/** v1.109.0: Opciones > Anular: documentos de esta caja (anteriores=1: también de cajas anteriores; buscar: folio, documento o cliente). */
 	public function documentosAnular()
 	{

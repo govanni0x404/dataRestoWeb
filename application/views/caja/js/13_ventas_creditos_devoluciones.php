@@ -83,21 +83,31 @@
 			});
 		}
 		/**
-		 * v1.109.0 (pedido del usuario: "al reenviar debe preguntar si lo desea imprimir o no, porque a veces son varios y no los
-		 * quieren imprimir"): confirma el reenvío con una casilla "Imprimir al emitir" (marcada para uno, sin marcar para varios).
+		 * v1.109.0 / v1.109.1 (pedido del usuario: "debe preguntar si imprimir el documento o no, pero enviarlos en ambas
+		 * opciones"): dos botones, "Reenviar e imprimir" y "Reenviar sin imprimir" (los dos envían al SII; solo cambia si se
+		 * imprime el documento con su folio), y Cancelar. En v1.109.0 era una casilla que los estilos de SweetAlert ocultaban.
 		 * seguir(imprimir) recibe lo elegido.
 		 */
+		var reenvioSeguir = null;
 		function preguntarReenvio(n, detalle, seguir) {
+			reenvioSeguir = seguir;
+			var btn = function (imprimir, icono, texto, color) {
+				return '<button type="button" class="reenvio-opcion" data-imprimir="' + (imprimir ? 1 : 0) + '" style="display:block;width:100%;margin:8px 0 0;'
+					+ 'padding:12px 16px;border:0;border-radius:8px;font-size:15px;font-weight:700;color:#fff;background:' + color + ';box-shadow:none">'
+					+ '<i class="fa ' + icono + '" style="margin-right:6px"></i>' + texto + '</button>';
+			};
 			swal({ title: n === 1 ? 'Reenviar al SII' : 'Reenviar ' + n + ' documentos al SII',
-				text: detalle + '<label class="swal-imprimir" style="display:block;margin-top:14px;font-weight:600;cursor:pointer">'
-					+ '<input type="checkbox" id="swalImprimir"' + (n === 1 ? ' checked' : '') + ' style="margin-right:6px">'
-					+ (n === 1 ? 'Imprimir el documento al emitirlo' : 'Imprimir los documentos que se emitan') + '</label>',
-				type: 'warning', html: true, showCancelButton: true, confirmButtonText: 'Reenviar', cancelButtonText: 'Cancelar' }, function (ok) {
-				if (!ok) return;
-				var imprimir = $('#swalImprimir').is(':checked');
-				setTimeout(function () { seguir(imprimir); }, 200);
-			});
+				text: detalle + '<div style="margin-top:16px">'
+					+ btn(true, 'fa-print', n === 1 ? 'Reenviar e imprimir' : 'Reenviar e imprimir los emitidos', 'var(--t-primario, #1E7B3A)')
+					+ btn(false, 'fa-paper-plane', 'Reenviar sin imprimir', 'var(--t-oscuro-info, #2F5BB7)') + '</div>',
+				type: 'warning', html: true, showConfirmButton: false, showCancelButton: true, cancelButtonText: 'Cancelar' }, function () { reenvioSeguir = null; });
 		}
+		$(document).on('click', '.sweet-alert .reenvio-opcion', function () {
+			var seguir = reenvioSeguir, imprimir = Number($(this).data('imprimir')) === 1;
+			reenvioSeguir = null;
+			swal.close();
+			if (seguir) setTimeout(function () { seguir(imprimir); }, 250);
+		});
 		// Imprime una lista de ventas, una tras otra
 		function imprimirVarios(ids) {
 			var cola = ids.slice();
