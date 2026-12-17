@@ -37,11 +37,12 @@ $(function () {
         var $t = $('#trLineas').empty();
         if (!lineas.length) $t.append('<tr class="tr-vacio"><td colspan="5" class="text-center text-muted">Busca y agrega los insumos que se traspasan</td></tr>');
         $.each(lineas, function (i, l) {
-            $t.append($('<tr>').append('<td>' + esc(l.nombre) + '</td><td>' + esc(l.umedida) + '</td><td class="text-right">' + fmt(l.stock) + '</td>')
-                .append($('<td class="text-right">').toggleClass('text-danger', l.cantidad > l.stock).text(fmt(l.cantidad)))
+            $t.append($('<tr>').append('<td class="tr-nombre">' + esc(l.nombre) + '</td><td><span class="tr-chip">' + esc(l.umedida || 'UNIDAD') + '</span></td><td>' + fmt(l.stock) + '</td>')
+                .append($('<td>').toggleClass('text-danger', l.cantidad > l.stock).attr('title', l.cantidad > l.stock ? 'Más que el stock de la bodega de origen' : '').text(fmt(l.cantidad)))
                 .append($('<td class="text-center">').append($('<button type="button" class="btn btn-danger btn-xs" title="Quitar"><i class="fa fa-trash"></i></button>').data('i', i))));
         });
         $('#trGrabar').prop('disabled', !lineas.length || grabando);
+        $('#trResumen').html(lineas.length ? '<b>' + lineas.length + '</b> ' + (lineas.length === 1 ? 'insumo' : 'insumos') + ' para traspasar' : '');
     }
     function cargar() {
         $.ajax({ url: URL + 'datos', dataType: 'json', cache: false }).done(function (r) {
@@ -101,8 +102,7 @@ $(function () {
         else lineas.push({ id_insumo: elegido.id, nombre: elegido.nombre, umedida: elegido.umedida, stock: elegido.stock, cantidad: c });
         limpiarElegido();
         $('#trInsumo').select2('val', '0');
-        pintarLineas();
-        setTimeout(function () { $('#trInsumo').select2('open'); }, 50);
+        pintarLineas();   // v1.116.2 (pedido del usuario): ya no se abre solo el combo de insumos después de agregar
     }
 
     $('#trInsumo').select2({ width: '100%' }).on('change', function () { elegir(Number($(this).val())); });

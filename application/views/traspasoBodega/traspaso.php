@@ -15,6 +15,19 @@
     .tr-vista .tr-insumo { position: relative; padding-right: 50px; }
     .tr-vista .tr-insumo .bi-boton { right: 0; bottom: 0; height: 38px; }
     .tr-vista .tr-insumo .select2-container { width: 100% !important; }
+    .tr-vista .tr-lista { border: 1px solid var(--t-borde, #e5e7eb); border-radius: 10px; margin-bottom: 0; }
+    .tr-vista .tr-lista table { margin: 0; }
+    .tr-vista .tr-lista th, .tr-vista .tr-lista td { text-align: center !important; vertical-align: middle !important; }
+    .tr-vista .tr-lista thead th { background: var(--t-fondo-alt, #f5f5f5); border-bottom: 1px solid var(--t-borde, #e5e7eb); font-size: 12px; text-transform: uppercase; letter-spacing: .3px; }
+    .tr-vista .tr-lista td.tr-nombre { font-weight: 600; }
+    .tr-vista .tr-lista .tr-chip { display: inline-block; padding: 2px 10px; border-radius: 999px; background: var(--t-primario-suave, #E8F5EC); color: var(--t-primario-osc, #14532D);
+        border: 1px solid var(--t-primario-borde, #A7D7B5); font-size: 11.5px; font-weight: 700; }
+    .tr-vista .tr-pie { display: flex; align-items: center; justify-content: flex-end; gap: 14px; flex-wrap: wrap; margin-top: 14px; }
+    .tr-vista .tr-resumen { font-size: 13px; color: var(--t-texto-suave, #6b7280); }
+    .tr-vista .tr-resumen b { color: var(--t-texto-fuerte, #111827); }
+    .tr-vista .tr-boton-traspasar { min-width: 190px; height: 42px; font-size: 15px; font-weight: 700; border-radius: 10px; }
+    .tr-vista .tr-boton-traspasar i { margin-right: 6px; }
+    @media (max-width: 600px) { .tr-vista .tr-boton-traspasar { width: 100%; } }
     .tr-vista .tr-stock-campo, .tr-vista .tr-stock-campo[readonly] { background: var(--t-fondo-alt, #f5f5f5); font-weight: 700; cursor: default; }
     .tr-vista .tr-fila .campo-unidad-caja, .tr-vista .tr-fila .form-control { height: 38px; }
 </style>
@@ -73,14 +86,19 @@
                     <button type="button" class="btn btn-success btn-block" id="trAgregar" disabled><i class="fa fa-plus"></i> Agregar</button>
                 </div>
             </div>
-            <div class="table-responsive">
-                <table class="table table-bordered table-condensed">
-                    <thead><tr><th>Insumo</th><th style="width:90px">Unidad</th><th class="text-right" style="width:140px">Stock en origen</th>
-                        <th class="text-right" style="width:140px">Cantidad</th><th style="width:54px"></th></tr></thead>
+            <!-- v1.116.2 (pedido del usuario: "ordena eso, céntralo y cambia el diseño del botón y lugar"): lista centrada y el
+                 botón Traspasar a la derecha, con el total de insumos al lado -->
+            <div class="table-responsive tr-lista">
+                <table class="table table-condensed">
+                    <thead><tr><th>Insumo</th><th style="width:150px">Unidad</th><th style="width:160px">Stock en origen</th>
+                        <th style="width:160px">Cantidad</th><th style="width:70px">Quitar</th></tr></thead>
                     <tbody id="trLineas"><tr class="tr-vacio"><td colspan="5" class="text-center text-muted">Busca y agrega los insumos que se traspasan</td></tr></tbody>
                 </table>
             </div>
-            <button type="button" class="btn btn-orange" id="trGrabar" disabled><i class="fa fa-check"></i> Traspasar</button>
+            <div class="tr-pie">
+                <span class="tr-resumen" id="trResumen"></span>
+                <button type="button" class="btn btn-success tr-boton-traspasar" id="trGrabar" disabled><i class="fa fa-exchange"></i> Traspasar</button>
+            </div>
         </div>
     </div>
 
