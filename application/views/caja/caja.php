@@ -1268,6 +1268,8 @@
 	.caja-opcion[data-abrir="documentos"] i { background: var(--t-peligro-fondo, #FBE9E6); color: var(--t-oscuro-peligro, #A63A2B); }
 	.caja-opcion[data-abrir="reimprimir"] i { background: var(--t-info-fondo, #E8EEFB); color: var(--t-oscuro-info, #2F5BB7); }
 	.caja-opcion[data-abrir="anular"] i { background: var(--t-oscuro-fondo-alt, #F3EEE7); color: var(--t-oscuro-peligro, #A63A2B); }
+	/* v1.109.2: en la pregunta de reenvío el botón de confirmar no se usa (sus dos botones van en el texto): sin su espacio, Cancelar queda centrado */
+	.sweet-alert.reenvio-swal .sa-confirm-button-container { display: none; }
 	.doc-ayuda { margin: 0 0 12px; font-size: 13px; color: var(--t-texto-suave, #7A6A5E); }
 	.doc-filtros .doc-reenviar-todos { height: 40px; border-radius: 8px; font-weight: 600; }
 	.doc-acciones { white-space: nowrap; }

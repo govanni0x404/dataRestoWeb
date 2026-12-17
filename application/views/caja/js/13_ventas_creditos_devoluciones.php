@@ -100,7 +100,7 @@
 				text: detalle + '<div style="margin-top:16px">'
 					+ btn(true, 'fa-print', n === 1 ? 'Reenviar e imprimir' : 'Reenviar e imprimir los emitidos', 'var(--t-primario, #1E7B3A)')
 					+ btn(false, 'fa-paper-plane', 'Reenviar sin imprimir', 'var(--t-oscuro-info, #2F5BB7)') + '</div>',
-				type: 'warning', html: true, showConfirmButton: false, showCancelButton: true, cancelButtonText: 'Cancelar' }, function () { reenvioSeguir = null; });
+				type: 'warning', html: true, showConfirmButton: false, showCancelButton: true, cancelButtonText: 'Cancelar', customClass: 'reenvio-swal' }, function () { reenvioSeguir = null; });
 		}
 		$(document).on('click', '.sweet-alert .reenvio-opcion', function () {
 			var seguir = reenvioSeguir, imprimir = Number($(this).data('imprimir')) === 1;
