@@ -82,14 +82,15 @@ function ListadoDeRecinto() {
                 className: "text-center"
             },
             {
+                // v1.113.2 (pedido del usuario: "mucho espacio en la tabla"): estado y destino a la vista
                 mData: "vigente",
                 className: "text-center",
-                visible: false
+                render: function (v) { return v === 'SI' ? '<span class="rec-estado si">Vigente</span>' : '<span class="rec-estado no">No vigente</span>'; }
             },
             {
                 mData: "nombre_dimpresion",
                 className: "text-center",
-                visible: false
+                render: function (v) { return v ? $('<div>').text(v).html() : '—'; }
             },
             {
                 // v1.74.0: solo con varias sucursales

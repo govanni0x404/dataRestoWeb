@@ -27,6 +27,24 @@
     .t-form-modal .t-card-titulo { padding-top: 12px; border-top: 1px solid var(--t-borde-suave); }
     .t-form-modal .t-card-titulo:first-child { padding-top: 0; border-top: 0; }
     .t-form-modal .modal-footer .btn i { margin-right: 4px; }
+    /* v1.113.2 (pedido del usuario): "Vigente" como interruptor con su explicación, a todo el ancho */
+    .t-form-modal .rec-vigente { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 0; padding: 12px 14px; cursor: pointer;
+        border: 1px solid var(--t-borde, #E5E7EB); border-radius: var(--t-radio-sm, 8px); background: var(--t-fondo-alt, #F9FAFB);
+        text-transform: none !important; letter-spacing: 0 !important; }
+    .t-form-modal .rec-vigente-texto b { display: block; font-size: 14px; color: var(--t-texto, #111827); }
+    .t-form-modal .rec-vigente-texto small { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--t-texto-suave, #6B7280); }
+    .t-form-modal .rec-switch { position: relative; flex: 0 0 auto; width: 46px; height: 26px; }
+    .t-form-modal .rec-switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+    .t-form-modal .rec-switch span { position: absolute; inset: 0; border-radius: 999px; background: #CBD5E1; transition: background .15s; pointer-events: none; }
+    .t-form-modal .rec-switch span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff;
+        box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .15s; }
+    .t-form-modal .rec-switch input:checked + span { background: var(--t-primario, #15803D); }
+    .t-form-modal .rec-switch input:checked + span::after { transform: translateX(20px); }
+    .t-form-modal .rec-switch input:focus-visible + span { box-shadow: 0 0 0 3px rgba(21,128,61,.3); }
+    /* Estado en la tabla */
+    .rec-estado { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .3px; }
+    .rec-estado.si { background: #DCFCE7; color: #15803D; }
+    .rec-estado.no { background: #F3F4F6; color: #6B7280; }
 </style>
 <div class="content-header">
   <div class="header-icon">
@@ -63,13 +81,13 @@
           <?php $this->load->view('sucursalAviso.php'); ?>
           <p class="t-lista-ayuda"><i class="fa fa-hand-pointer-o"></i> Haga clic en una fila para ver o editar el registro.</p>
           <div class="table-responsive t-lista-tabla">
-            <table id="tablaRecinto" class="display responsive" style="width: 100%">
+            <table id="tablaRecinto" class="display responsive tabla-ajustada" style="width: 100%">
               <thead>
                 <tr>
                   <th class="text text-center">ID</th>
                   <th class="text text-center">RECINTO</th>
-                  <th class="text text-center">VIGENTE</th>
-                  <th class="text text-center">ID DIMPRESION</th>
+                  <th class="text text-center">ESTADO</th>
+                  <th class="text text-center">DESTINO DE IMPRESIÓN</th>
                   <th class="text text-center">SUCURSAL</th>
                 </tr>
               </thead>

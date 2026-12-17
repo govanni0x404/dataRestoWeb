@@ -34,16 +34,15 @@
 							</div>
 						</fieldset>
 						<fieldset>
-							<div class="col-md-6">
-								<div class="btn-group" role="group" aria-label="...">
-									<div class="checkbox checkbox-success">
-										<br>
-										<input id="ckVigente" type="checkbox">
-										<label for="ckVigente">
-											Vigente
-										</label>
-									</div>
-								</div>
+							<!-- v1.113.2 (pedido del usuario): interruptor con explicación (mismo #ckVigente) -->
+							<div class="col-md-12">
+								<label class="rec-vigente" for="ckVigente">
+									<span class="rec-vigente-texto">
+										<b>Vigente</b>
+										<small>Apagado, el recinto y sus mesas no aparecen en la Caja.</small>
+									</span>
+									<span class="rec-switch"><input id="ckVigente" type="checkbox"><span></span></span>
+								</label>
 							</div>
 						</fieldset>
 						<!-- FIN CAMPOS DE REGISTRO  -->
