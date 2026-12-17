@@ -10,11 +10,11 @@ $fechaActual = date('d-m-Y');
         <i class="pe-7s-note2"></i>
     </div>
     <div class="header-title">
-        <h1>Detalle De Operaciones</h1>
+        <h1>Detalle De Ventas</h1>
         <small id="caja"></small>
         <ol class="breadcrumb">
             <li><a href="<?php echo base_url() ?>index.php/Dashboard"><i class="pe-7s-home"></i>Reportes</a></li>
-            <li class="active">Detalle De Operaciones</li>
+            <li class="active">Detalle De Ventas</li>
         </ol>
     </div>
 </div> <!-- /.Content Header (Page header) -->
@@ -103,7 +103,7 @@ $fechaActual = date('d-m-Y');
                 <div class="panel-heading">
                     <div class="panel-title">
                         <i class="pe-7s-note2"></i>
-                        <h4>Detalle de operaciones</h4>
+                        <h4>Detalle de ventas</h4>
                     </div>
                 </div>
                 <div class="table-responsive reporte-tabla">
@@ -152,7 +152,7 @@ $fechaActual = date('d-m-Y');
             <div id="tituloModal" class="modal-header btn-success">
                 <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span
                         aria-hidden="true">&times;</span></button>
-                <h4 id="tituloDetalle" class="modal-title text text-center">Detalle De Operaciones</h4>
+                <h4 id="tituloDetalle" class="modal-title text text-center">Detalle De La Venta</h4>
                 <input type="number" class="form-control" style="display: none;" name="id_del_vale" id="id_del_vale"
                     value="0" min="0" oninput="validity.valid||(value='');">
             </div>

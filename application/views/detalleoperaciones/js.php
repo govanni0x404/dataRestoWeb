@@ -201,7 +201,7 @@
                     'id_usuario': idUsuario
                 },
                 beforeSend: function () {
-                    showTableLoader("Cargando Detalle de Operaciones...");
+                    showTableLoader("Cargando Detalle de Ventas...");
                 },
                 complete: function () {
                     hideTableLoader();
