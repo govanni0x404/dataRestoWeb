@@ -51,7 +51,7 @@
 			if (GARZON) return $.Deferred().resolve().promise();   // v1.77.0: el garzón no ve documentos
 			return $.ajax({ url: base + 'dteResumen', dataType: 'json', cache: false }).done(function (r) {
 				dteTotal = r.total || 0;
-				$('#dteBadgeDocumentos, #dteBadgeSel').text(dteTotal).prop('hidden', !dteTotal);
+				$('#dteBadgeDocumentos, #dteBadgeSel, #dteBadgeMesas').text(dteTotal).prop('hidden', !dteTotal);
 				$('#dteAvisoApertura').prop('hidden', !dteTotal).find('span').text(dteTotal === 1
 					? 'Queda 1 documento pendiente de envío al SII. Al abrir la caja, reenvíalo en Opciones > Pendientes SII.'
 					: 'Quedan ' + dteTotal + ' documentos pendientes de envío al SII. Al abrir la caja, reenvíalos en Opciones > Pendientes SII.');
@@ -579,10 +579,36 @@
 			});
 		}
 
-		$('#lnkMovimientos').on('shown.bs.tab', cargarMovimientos);
+		// v1.110.0: Ingreso / Retiro en la ventana #modalMovimiento (antes la pestaña Ingresos / Retiros, ahora comentada).
+		// Se abre con el tipo elegido y el cursor en el monto; al registrar se cierra y se sigue donde estaba.
+		function tituloMovimiento() {
+			var ingreso = $('input[name=tipoMov]:checked').val() === 'ingreso';
+			$('#movTitulo').html('<i class="fa ' + (ingreso ? 'fa-arrow-down' : 'fa-arrow-up') + '"></i> ' + (ingreso ? 'Ingreso de dinero' : 'Retiro / Gasto'));
+		}
+		function abrirMovimiento(tipo) {
+			$('input[name=tipoMov]').each(function () {
+				this.checked = this.value === tipo;
+				$(this).closest('label').toggleClass('active', this.checked);
+			});
+			tituloMovimiento();
+			$('#montoMov, #obsMov').val('');
+			contarObsMov();
+			$('#modalMovimiento').modal('show');
+			cargarMovimientos();
+		}
+		$('input[name=tipoMov]').on('change', tituloMovimiento);
+		$('#modalMovimiento').on('shown.bs.modal', function () { $('#montoMov').focus(); });
 
+		// v1.109.3: el motivo es un cuadro de varias líneas con límite de 100 (detalle_caja.observacion): se cuenta al escribir y
+		// los saltos de línea se guardan como espacios (el motivo sale en una línea en la lista, el cierre y los informes)
+		function contarObsMov() {
+			var n = $('#obsMov').val().length;
+			$('#obsMovCuenta').text(n + ' / 100').toggleClass('al-limite', n >= 100);
+		}
+		$('#obsMov').on('input', contarObsMov);
 		$('#btnMovimiento').on('click', function () {
-			var datos = { tipo: $('input[name=tipoMov]:checked').val(), monto: Math.round(Number($('#montoMov').val())), observacion: $.trim($('#obsMov').val()) };
+			var datos = { tipo: $('input[name=tipoMov]:checked').val(), monto: Math.round(Number($('#montoMov').val())),
+				observacion: $.trim($('#obsMov').val().replace(/\s+/g, ' ')).slice(0, 100) };
 			if (!(datos.monto > 0)) { swal('Atención', 'Ingresa un monto mayor a cero', 'warning'); return; }
 			if (!datos.observacion) { swal('Atención', 'Indica el motivo', 'warning'); return; }
 			if (datos.tipo !== 'ingreso' && efectivoDisponible !== null && datos.monto > efectivoDisponible) {
@@ -591,9 +617,11 @@
 			}
 			var $b = $(this).prop('disabled', true);
 			post('movimiento', datos).done(function () {
-				toastr.success('Movimiento registrado');
+				toastr.success(datos.tipo === 'ingreso' ? 'Ingreso registrado' : 'Retiro registrado');
 				$('#montoMov, #obsMov').val('');
+				contarObsMov();
 				cargarMovimientos();
+				$('#modalMovimiento').modal('hide');   // v1.110.0: se vuelve donde estaba
 			}).always(function () { $b.prop('disabled', false); });
 		});
 

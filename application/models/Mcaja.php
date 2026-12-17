@@ -2273,7 +2273,8 @@ class Mcaja extends CI_Model
 	{
 		$db = $this->conexion();
 		$monto = (int)$monto;
-		$observacion = trim((string)$observacion);
+		// v1.109.3: el motivo viene de un cuadro de varias líneas: los saltos de línea quedan como espacios
+		$observacion = trim(preg_replace('/\s+/u', ' ', (string)$observacion));
 		if ($monto <= 0) throw new Exception('El monto debe ser mayor a cero', 400);
 		if ($observacion === '') throw new Exception('Indica el motivo del movimiento', 400);
 		$esIngreso = $tipo === 'ingreso';

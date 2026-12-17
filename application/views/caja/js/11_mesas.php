@@ -352,8 +352,10 @@
 			// Las mesas se trabajan en su drawer: en modo solo mesas la pestaña Venta no se muestra nunca
 			// 18-11-2026: salvo tomando o cobrando un delivery, que usa la pantalla de la venta directa
 			$('#lnkVenta').parent().toggle(!soloMesas || !!modoDelivery);
-			// Sin la venta a la vista tampoco se ve su panel Opciones: Ingresos / Retiros, Créditos y Cierre quedan arriba
-			$('.caja-tabs').toggleClass('mostrar-opciones', soloMesas);
+			// Sin la venta a la vista tampoco se ve su panel Opciones. v1.110.0 (pedido del usuario): en vez de pestañas arriba,
+			// los mismos cuadros bajo las mesas (#mesasOpciones). El garzón no los ve (no maneja la caja).
+			$('.caja-tabs').removeClass('mostrar-opciones');
+			$('#mesasOpciones').prop('hidden', !(modoCaja === 'mesas' && !GARZON));
 			if (soloMesas && !modoDelivery && !$('#tabMesas').hasClass('active') && $('#tabVenta').hasClass('active')) $('#lnkMesas').tab('show');
 		}
 		function actualizarModoMesa() {

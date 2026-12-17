@@ -1270,6 +1270,31 @@
 	.caja-opcion[data-abrir="anular"] i { background: var(--t-oscuro-fondo-alt, #F3EEE7); color: var(--t-oscuro-peligro, #A63A2B); }
 	/* v1.109.2: en la pregunta de reenvío el botón de confirmar no se usa (sus dos botones van en el texto): sin su espacio, Cancelar queda centrado */
 	.sweet-alert.reenvio-swal .sa-confirm-button-container { display: none; }
+	/* v1.110.0: ventana Ingreso / Retiro */
+	.modal-dialog.mov-modal { width: 94%; max-width: 980px; }
+	.mov-cuerpo { display: flex; gap: 18px; align-items: stretch; }
+	.mov-form { flex: 0 0 340px; }
+	.mov-form .caja-tipo-mov { display: flex; width: 100%; }
+	.mov-form .caja-tipo-mov .btn { flex: 1; }
+	.mov-gaveta { margin-top: 8px; }
+	.mov-lista { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+	.mov-lista-titulo { margin-bottom: 8px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--t-texto-suave, #7A6A5E); }
+	.mov-tabla { flex: 1; max-height: 52vh; min-height: 220px; overflow: auto; border: 1px solid var(--t-borde, #EADFD2); border-radius: 12px; }
+	.mov-tabla .table { margin: 0; }
+	.mov-tabla thead th { position: sticky; top: 0; z-index: 1; }
+	@media (max-width: 767px) { .mov-cuerpo { flex-direction: column; } .mov-form { flex-basis: auto; } }
+	/* v1.110.0: cuadros de Opciones bajo las mesas (modo solo mesas): una fila de cuadros chicos */
+	.mesas-opciones[hidden] { display: none; }
+	.mesas-opciones { margin-top: 16px; padding: 14px 16px; }
+	.mesas-opciones .caja-opciones { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; }
+	.mesas-opciones .caja-opcion { min-height: 0; padding: 12px 8px; gap: 2px; }
+	.mesas-opciones .caja-opcion i { width: 38px; height: 38px; line-height: 38px; margin-bottom: 4px; font-size: 17px; }
+	.mesas-opciones .caja-opcion b { font-size: 13px; }
+	.mesas-opciones .caja-opcion-badge { top: 6px; right: 6px; }
+	/* v1.109.3: motivo de Ingresos / Retiros */
+	.obs-mov { min-height: 96px; resize: vertical; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.4; padding-top: 8px; }
+	.obs-mov-cuenta { display: block; margin-top: 4px; text-align: right; font-size: 12px; color: var(--t-texto-suave, #7A6A5E); }
+	.obs-mov-cuenta.al-limite { color: var(--t-oscuro-peligro, #A63A2B); font-weight: 600; }
 	.doc-ayuda { margin: 0 0 12px; font-size: 13px; color: var(--t-texto-suave, #7A6A5E); }
 	.doc-filtros .doc-reenviar-todos { height: 40px; border-radius: 8px; font-weight: 600; }
 	.doc-acciones { white-space: nowrap; }
@@ -1856,7 +1881,10 @@
 					if (false): ?>
 					<li class="caja-tab-opcion"><a href="#tabVentas" data-toggle="tab" id="lnkVentas"><i class="pe-7s-note2"></i> Ventas</a></li>
 					<?php endif; ?>
+					<?php /* v1.110.0 (pedido del usuario: "quiero que comentes este panel ... al presionar en retiro o ingreso mejor se abra un
+					   modal"): Ingresos / Retiros se hace en la ventana #modalMovimiento; la pestaña queda comentada */ if (false): ?>
 					<li class="caja-tab-opcion"><a href="#tabMovimientos" data-toggle="tab" id="lnkMovimientos"><i class="pe-7s-cash"></i> Ingresos / Retiros</a></li>
+					<?php endif; ?>
 					<li class="caja-tab-opcion"><a href="#tabCreditos" data-toggle="tab" id="lnkCreditos"><i class="pe-7s-credit"></i> Créditos</a></li>
 					<!-- 19-11-2026: sin pestaña "Cierre" (pedido del usuario): se entra con el botón rojo "Cerrar caja" de la derecha.
 					     El enlace queda oculto porque lo usa el botón para mostrar el cierre. -->
@@ -2136,6 +2164,21 @@
 						</div>
 						<div id="mesasGrilla" tabindex="0" role="region" aria-label="Mesas del recinto"></div>
 					</div>
+					<!-- v1.110.0 (pedido del usuario: "cuando solo esté activo el módulo de mesas, pon las opciones abajo con los
+					     cuadrados, sin que ocupen mucho espacio"): con la Caja en modo solo mesas no se ve el panel Opciones de la
+					     venta directa; estos cuadros hacen lo mismo (js/08_paneles_documentos_favoritos.php, data-abrir) -->
+					<div class="caja-tarjeta mesas-opciones" id="mesasOpciones" hidden>
+						<div class="caja-tarjeta-titulo">Opciones de caja</div>
+						<div class="caja-opciones">
+							<button type="button" class="caja-opcion" data-abrir="ingreso"><i class="fa fa-arrow-down"></i><b>Ingreso</b></button>
+							<button type="button" class="caja-opcion" data-abrir="retiro"><i class="fa fa-arrow-up"></i><b>Retiro</b></button>
+							<button type="button" class="caja-opcion" data-abrir="creditos"><i class="pe-7s-credit"></i><b>Créditos</b></button>
+							<button type="button" class="caja-opcion" data-abrir="cierre"><i class="pe-7s-lock"></i><b>Cierre</b></button>
+							<button type="button" class="caja-opcion" data-abrir="documentos"><i class="fa fa-cloud-upload"></i><b>Pendientes SII</b><span class="caja-opcion-badge dte-badge" id="dteBadgeMesas" title="Documentos pendientes de envío al SII (de todas las cajas)" hidden></span></button>
+							<button type="button" class="caja-opcion" data-abrir="reimprimir"><i class="fa fa-print"></i><b>Reimprimir</b></button>
+							<button type="button" class="caja-opcion" data-abrir="anular"><i class="fa fa-ban"></i><b>Anular</b></button>
+						</div>
+					</div>
 				</div>
 
 				<!-- ===================== DELIVERY (18-11-2026) ===================== -->
@@ -2250,54 +2293,12 @@
 				</div>
 
 				<!-- ===================== MOVIMIENTOS ===================== -->
-				<div class="tab-pane fade" id="tabMovimientos">
-					<div class="row">
-						<div class="col-md-4">
-							<div class="panel panel-success lobidisable">
-								<div class="panel-heading">
-									<div class="panel-title"><h4><i class="pe-7s-plus"></i>Nuevo movimiento<small class="caja-tab-ayuda">Dinero que entra o sale de la caja sin ser venta</small></h4></div>
-									<button type="button" class="btn btn-default btn-sm caja-btn-titulo" id="btnAbrirGaveta" title="Abre el cajón de dinero conectado a la impresora de la caja">
-										<i class="fa fa-inbox"></i> Abrir gaveta
-									</button>
-								</div>
-								<div class="panel-body caja-mov-form">
-									<div class="form-group">
-										<div class="btn-group caja-tipo-mov" data-toggle="buttons">
-											<label class="btn btn-default active"><input type="radio" name="tipoMov" value="ingreso" checked> <i class="fa fa-arrow-down"></i> Ingreso</label>
-											<label class="btn btn-default"><input type="radio" name="tipoMov" value="egreso"> <i class="fa fa-arrow-up"></i> Retiro / Gasto</label>
-										</div>
-									</div>
-									<div class="form-group">
-										<label for="montoMov">Monto</label>
-										<div class="input-group">
-											<span class="input-group-addon">$</span>
-											<input type="number" min="1" step="1" class="form-control" id="montoMov">
-										</div>
-										<small class="text-muted" id="movDisponible"></small>
-									</div>
-									<div class="form-group">
-										<label for="obsMov">Motivo</label>
-										<input type="text" maxlength="100" class="form-control" id="obsMov" placeholder="Ej: pago proveedor de pan">
-									</div>
-									<button class="btn btn-success btn-block" id="btnMovimiento"><i class="fa fa-check"></i> Registrar</button>
-								</div>
-							</div>
-						</div>
-						<div class="col-md-8">
-							<div class="panel panel-success lobidisable">
-								<div class="panel-heading">
-									<div class="panel-title"><h4><i class="pe-7s-cash"></i>Movimientos de la caja<small class="caja-tab-ayuda">Ingresos y retiros registrados en este turno</small></h4></div>
-								</div>
-								<div class="panel-body table-responsive">
-									<table class="table table-bordered table-hover" id="tablaMovimientos">
-										<thead><tr><th>Fecha</th><th>Motivo</th><th class="caja-num">Ingreso</th><th class="caja-num">Retiro</th></tr></thead>
-										<tbody></tbody>
-									</table>
-								</div>
-							</div>
-						</div>
-					</div>
-				</div>
+				<?php /* v1.110.0: la pestaña Ingresos / Retiros queda comentada (era el panel "Nuevo movimiento" + "Movimientos de la caja").
+				   Su formulario y su lista están ahora en la ventana #modalMovimiento, con los mismos id (#montoMov, #obsMov,
+				   #btnMovimiento, #tablaMovimientos, #btnAbrirGaveta): la lógica de js/13_ventas_creditos_devoluciones.php sigue igual.
+				   Para volver a la pestaña: quitar este if (false) y el de lnkMovimientos, y sacar la ventana. */ if (false): ?>
+				<div class="tab-pane fade" id="tabMovimientos"></div>
+				<?php endif; ?>
 
 				<!-- ===================== CIERRE ===================== -->
 				<div class="tab-pane fade" id="tabCierre">
@@ -2445,6 +2446,58 @@
 						<div class="doc-vista-vacia" id="docVistaVacia"><i class="fa fa-file-text-o"></i>Elige un documento para verlo</div>
 						<iframe id="docFrame" title="Vista del documento" style="display:none"></iframe>
 						<!-- v1.109.0: un pendiente no se reimprime (sin folio): se reimprime en Opciones > Reimprimir después de enviarlo -->
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+
+<!-- v1.110.0: Ingreso / Retiro en una ventana (pedido del usuario: "al cerrarlo queda en la misma pestaña de donde lo abrió").
+     Mismo formulario e id que la antigua pestaña Ingresos / Retiros. Lógica en js/13_ventas_creditos_devoluciones.php -->
+<div class="modal fade" id="modalMovimiento" tabindex="-1" role="dialog" aria-labelledby="movTitulo">
+	<div class="modal-dialog mov-modal" role="document">
+		<div class="modal-content">
+			<div class="modal-header btn-success">
+				<button type="button" class="close" data-dismiss="modal" aria-label="Cerrar">&times;</button>
+				<h4 class="modal-title" id="movTitulo"><i class="pe-7s-cash"></i> Ingreso / Retiro de dinero</h4>
+			</div>
+			<div class="modal-body">
+				<div class="mov-cuerpo">
+					<div class="mov-form caja-mov-form">
+						<div class="form-group">
+							<div class="btn-group caja-tipo-mov" data-toggle="buttons">
+								<label class="btn btn-default active"><input type="radio" name="tipoMov" value="ingreso" checked> <i class="fa fa-arrow-down"></i> Ingreso</label>
+								<label class="btn btn-default"><input type="radio" name="tipoMov" value="egreso"> <i class="fa fa-arrow-up"></i> Retiro / Gasto</label>
+							</div>
+						</div>
+						<div class="form-group">
+							<label for="montoMov">Monto</label>
+							<div class="input-group">
+								<span class="input-group-addon">$</span>
+								<input type="number" min="1" step="1" class="form-control" id="montoMov">
+							</div>
+							<small class="text-muted" id="movDisponible"></small>
+						</div>
+						<div class="form-group">
+							<label for="obsMov">Motivo</label>
+							<!-- v1.109.3: cuadro que baja de línea, con el límite de la base (detalle_caja.observacion varchar(100)) -->
+							<textarea maxlength="100" rows="4" class="form-control obs-mov" id="obsMov" placeholder="Ej: pago proveedor de pan" aria-describedby="obsMovCuenta"></textarea>
+							<small class="obs-mov-cuenta" id="obsMovCuenta">0 / 100</small>
+						</div>
+						<button class="btn btn-success btn-block" id="btnMovimiento"><i class="fa fa-check"></i> Registrar</button>
+						<button type="button" class="btn btn-default btn-block mov-gaveta" id="btnAbrirGaveta" title="Abre el cajón de dinero conectado a la impresora de la caja">
+							<i class="fa fa-inbox"></i> Abrir gaveta
+						</button>
+					</div>
+					<div class="mov-lista">
+						<div class="mov-lista-titulo">Movimientos de este turno</div>
+						<div class="mov-tabla">
+							<table class="table table-hover no-alinear" id="tablaMovimientos">
+								<thead><tr><th>Fecha</th><th>Motivo</th><th class="caja-num">Ingreso</th><th class="caja-num">Retiro</th></tr></thead>
+								<tbody></tbody>
+							</table>
+						</div>
 					</div>
 				</div>
 			</div>

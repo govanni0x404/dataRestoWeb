@@ -30,7 +30,8 @@
 			if (cambio) ajustarAltoVenta();
 		}
 		$('.caja-panel-selector').on('click', '[data-panel]', function () { mostrarPanel($(this).data('panel')); });
-		$('#panelOpciones').on('click', '[data-abrir]', function () {
+		// v1.110.0: también los cuadros bajo las mesas (#mesasOpciones, Caja en modo solo mesas)
+		$(document).on('click', '#panelOpciones [data-abrir], #mesasOpciones [data-abrir]', function () {
 			var destino = $(this).data('abrir');
 			// Documentos se abre en una ventana encima: el panel Opciones queda como estaba
 			// v1.61.1: con documentos pendientes de envío, se abre directo en "Pendientes de envío"
@@ -41,15 +42,9 @@
 			// Ventas en espera: ventanas encima, el panel Opciones queda como estaba
 			if (destino === 'espera') { abrirPonerEnEspera(); return; }
 			if (destino === 'esperas') { abrirEsperas(); return; }
-			if (destino === 'ingreso' || destino === 'retiro') {
-				// Deja elegido el tipo de movimiento y el cursor en el monto
-				var tipo = destino === 'ingreso' ? 'ingreso' : 'egreso';
-				$('input[name=tipoMov]').each(function () {
-					this.checked = this.value === tipo;
-					$(this).closest('label').toggleClass('active', this.checked);
-				});
-				$('#lnkMovimientos').one('shown.bs.tab', function () { $('#montoMov').focus(); }).tab('show');
-			} else if (destino === 'creditos') {
+			// v1.110.0 (pedido del usuario): Ingreso y Retiro en una ventana encima: al cerrarla se sigue donde estaba
+			if (destino === 'ingreso' || destino === 'retiro') { abrirMovimiento(destino === 'ingreso' ? 'ingreso' : 'egreso'); return; }
+			if (destino === 'creditos') {
 				$('#lnkCreditos').tab('show');
 			} else if (destino === 'cierre') {
 				$('#lnkCierre').tab('show');
@@ -77,7 +72,7 @@
 			get('documentosEmitidos', { pendientes: 1 }).done(function (r) {
 				docs = r.documentos || [];
 				dteTotal = docs.length;   // el indicador queda igual a lo que se ve
-				$('#dteBadgeDocumentos, #dteBadgeSel').text(dteTotal).prop('hidden', !dteTotal);
+				$('#dteBadgeDocumentos, #dteBadgeSel, #dteBadgeMesas').text(dteTotal).prop('hidden', !dteTotal);
 				if (docActual && !docPorId(docActual)) verDocumento(0);
 				renderDocumentos();
 			}).fail(function () {
