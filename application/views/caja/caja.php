@@ -1284,6 +1284,8 @@
 	.dev-total-texto b { display: block; font-size: 16px; color: var(--t-texto-fuerte, #2A1D17); }
 	.dev-total-texto small { display: block; font-size: 12px; color: var(--t-texto-suave, #7A6A5E); }
 	.dev-total strong { flex: 0 0 auto; font-size: 28px; font-weight: 800; color: var(--t-peligro, #C9372C); }
+	/* v1.111.4: cantidad a devolver corregida (se pasó del máximo) */
+	#devLineas input.dev-cant-error { border-color: #C9372C; box-shadow: 0 0 0 3px rgba(201, 55, 44, .18); }
 	/* v1.111.0: aviso de nota de crédito completa o parcial */
 	.dev-alcance { margin-top: 10px; padding: 10px 14px; border-radius: 10px; border: 1px solid; font-size: 13px; line-height: 1.45; }
 	.dev-alcance[hidden] { display: none; }
@@ -2914,7 +2916,8 @@
 			<div class="modal-footer">
 				<div class="checkbox checkbox-success caja-chk-imprimir">
 					<input type="checkbox" id="chkImprimirVenta" class="chk-imprimir"><label for="chkImprimirVenta"><i class="fa fa-print"></i> Imprimir ticket</label>
-					<select class="cbo-papel" title="Ancho del papel de la impresora"><option value="80">80 mm</option><option value="58">58 mm</option></select>
+					<!-- v1.111.4 (pedido del usuario): ancho de papel oculto en el cobro (queda el que tenga el computador, 80 por defecto) -->
+					<select class="cbo-papel" style="display:none" title="Ancho del papel de la impresora"><option value="80">80 mm</option><option value="58">58 mm</option></select>
 				</div>
 				<div class="checkbox checkbox-success caja-chk-imprimir caja-chk-comanda">
 					<input type="checkbox" id="chkImprimirComanda" class="chk-comanda"><label for="chkImprimirComanda" title="Una comanda por destino de impresión (cocina, barra…) con el mensaje de cada producto"><i class="fa fa-cutlery"></i> Imprimir comanda</label>

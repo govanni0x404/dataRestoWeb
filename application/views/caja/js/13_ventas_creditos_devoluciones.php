@@ -719,7 +719,28 @@
 			$('#devContenido').hide();
 			cargarDevolucion({ id_tdocumento: $('#devDocumento').val(), folio: folio });
 		});
-		$('#devLineas').on('input', '.dev-cant', calcularDevolucion);
+		// v1.111.4 (pedido del usuario): la cantidad se corrige al escribirla: sin ceros a la izquierda ("02"), sin negativos,
+		// entera si el producto se vendió en unidades y nunca mayor que lo que queda por devolver (avisa si se pasa)
+		function corregirCantDev($i, alSalir) {
+			if (!devolucion) return;
+			var l = devolucion.lineas[$i.data('i')];
+			var txt = $.trim(String($i.val()));
+			if (txt === '') { if (alSalir) $i.val(0); return; }
+			var n = Number(txt);
+			if (!isFinite(n) || n < 0) n = 0;
+			if (Math.round(l.cantidad) === l.cantidad) n = Math.floor(n);
+			else n = Math.round(n * 1000) / 1000;
+			if (n > l.disponible) {
+				n = l.disponible;
+				toastr.warning('De ' + l.nombre + ' se puede devolver como máximo ' + l.disponible, '', { timeOut: 2500, preventDuplicates: true });
+				$i.addClass('dev-cant-error');
+				setTimeout(function () { $i.removeClass('dev-cant-error'); }, 900);
+			}
+			// Mientras se escribe un decimal ("0.") no se toca; al salir del campo queda el número limpio
+			if (String(n) !== txt && (alSalir || n !== Number(txt) || /^-|^0\d/.test(txt) || Math.round(l.cantidad) === l.cantidad)) $i.val(n);
+		}
+		$('#devLineas').on('input', '.dev-cant', function () { corregirCantDev($(this), false); calcularDevolucion(); });
+		$('#devLineas').on('blur', '.dev-cant', function () { corregirCantDev($(this), true); calcularDevolucion(); });
 		// v1.111.1: "Devolver todo" marca todas las cantidades; si ya estaba todo marcado, lo quita
 		function marcarDevTodo(marcar) {
 			$('#devLineas .dev-cant:enabled').each(function () { $(this).val(marcar ? devolucion.lineas[$(this).data('i')].disponible : 0); });
