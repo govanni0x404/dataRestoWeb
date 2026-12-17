@@ -703,8 +703,7 @@
 			if (completa) {
 				$a.addClass('completa').html('<b><i class="fa fa-ban"></i> Anulación completa</b>Con esta nota de crédito el documento queda en $0.' + antes);
 			} else {
-				$a.addClass('parcial').html('<b><i class="fa fa-adjust"></i> Devolución parcial</b>Solo por: ' + esc(nombres.join(', '))
-					+ '. Quedan ' + fmt(devolucion.disponible - total) + ' sin devolver, que se pueden devolver después.' + antes);
+				$a.addClass('parcial').html('<b><i class="fa fa-adjust"></i> Devolución parcial</b>Solo por: ' + esc(nombres.join(', ')) + '.' + antes);   // v1.111.2: sin "Quedan $X sin devolver" (pedido del usuario)
 			}
 		}
 
