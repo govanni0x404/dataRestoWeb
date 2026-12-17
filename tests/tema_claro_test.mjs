@@ -83,7 +83,13 @@ async function abrir(elegido) {
 	await esperar(1500);
 	await evaluar(elegido === null ? "localStorage.removeItem('restoWeb.apariencia')" : `localStorage.setItem('restoWeb.apariencia', '${elegido}')`);
 	await cmd('Page.navigate', { url: BASE + '/Dashboard' });
-	await esperar(2500);
+	// Espera a que la página termine de cargar (con una base lenta, como PostgreSQL 10 en Docker, 2,5 s no alcanzaban)
+	await esperar(1000);
+	for (let i = 0; i < 120; i++) {
+		if (await evaluar("document.readyState === 'complete' && !!document.body && !!document.getElementById('restoTemaOscuro')")) break;
+		await esperar(500);
+	}
+	await esperar(500);
 	return evaluar(estado);
 }
 

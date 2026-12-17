@@ -114,6 +114,32 @@ function es_superusuario($CI)
 	return (int)$CI->session->userdata('id_rol_intranet') === 1;
 }
 
+/**
+ * v1.115.0 (pedido del usuario: "en cuanto a los permisos, ¿no debería tomar siempre el mismo orden que el que viene de la
+ * bd?"): el rol con que trabaja la sesión. Con Configuraciones > "Permisos según el rol de la intranet"
+ * (configuracion.rol_intranet_web, migración 20261225100000) se usa el rol que manda la intranet, si existe en la tabla rol
+ * de esta base (mismos números: 1 GERENCIA, 2 ADMINISTRACION, 3 CAJERO, 4 GARZON). Si está apagada, la intranet no manda
+ * rol o manda uno que no está en la tabla rol, se usa el del usuario local, como siempre (usuario.id_rol). Nunca lanza.
+ */
+function rol_efectivo_web($db, $rolLocal, $rolIntranet)
+{
+	$rolLocal = (int)$rolLocal;
+	$rolIntranet = (int)$rolIntranet;
+	if ($rolIntranet <= 0 || $rolIntranet === $rolLocal) return $rolLocal;
+	try {
+		$c = $db->query("SELECT count(*) AS n FROM information_schema.columns WHERE table_schema = 'public'
+			AND table_name = 'configuracion' AND column_name = 'rol_intranet_web'")->row();
+		if (!$c || (int)$c->n === 0) return $rolLocal;
+		$r = $db->query('SELECT (rol_intranet_web IS TRUE) AS si FROM configuracion LIMIT 1')->row();
+		if (!$r || ($r->si !== 't' && $r->si !== true)) return $rolLocal;
+		$existe = $db->query('SELECT 1 FROM rol WHERE id_rol = ?', array($rolIntranet))->row();
+		return $existe ? $rolIntranet : $rolLocal;
+	} catch (Throwable $e) {
+		log_message('error', 'rol_efectivo_web: se usa el rol local: ' . $e->getMessage());
+		return $rolLocal;
+	}
+}
+
 function permisos_web_sensibles()
 {
 	// v1.75.0: canaldeventa (oculto del menú y de Privilegios): fuera del catálogo, solo gerencia entra escribiendo la dirección

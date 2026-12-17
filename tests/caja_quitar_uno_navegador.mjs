@@ -40,10 +40,17 @@ async function probar(agrupar) {
 		}).fail(() => ok(0));
 	})` });
 	await nav.cmd('Page.reload');
-	revisar(modo + 'la Caja carga con el botón Productos', await esperarQue("!!document.querySelector('#btnCatalogo') && jQuery('#btnCatalogo').is(':visible')", 100));
+	revisar(modo + 'la Caja carga con el botón Productos', await esperarQue("!!document.querySelector('#btnCatalogo') && jQuery('#btnCatalogo').is(':visible')", 300));
 	await esperar(800);
-	await js("localStorage.setItem('cajaWeb.cerrarProductosAlElegir', '0'); document.querySelector('#chkCerrarAlElegir').checked = false; document.querySelector('#btnCatalogo').click()");
-	revisar(modo + 'se abre la ventana Productos', await esperarQue("document.querySelector('#modalProductos').classList.contains('in')"));
+	await js("localStorage.setItem('cajaWeb.cerrarProductosAlElegir', '0'); document.querySelector('#chkCerrarAlElegir').checked = false");
+	// El botón se ve antes de que llegue el catálogo, y mientras no llega no abre nada (abrirCatalogo: if (!catalogo) return).
+	// Con una base lenta (PostgreSQL 10 en Docker) el primer clic llegaba antes: se vuelve a presionar, como una persona.
+	let abierta = false;
+	for (let i = 0; i < 40 && !abierta; i++) {
+		await js("document.querySelector('#modalProductos').classList.contains('in') || document.querySelector('#btnCatalogo').click()");
+		abierta = await esperarQue("document.querySelector('#modalProductos').classList.contains('in')", 4);
+	}
+	revisar(modo + 'se abre la ventana Productos', abierta);
 	await esperar(400);
 	// Un producto simple: sin opciones, sin tamaños y no pesable (no tiene "+ opciones" y no es tarjeta de grupo)
 	const id = await js(`(() => { const b = [...document.querySelectorAll('#productos .caja-producto[data-id]')].find(x => !x.querySelector('.opciones') && !x.dataset.grupo);

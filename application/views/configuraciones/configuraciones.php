@@ -452,6 +452,18 @@ Desmarcada, el número queda oculto en las impresiones. También se aplica al vo
                                             </div>
                                         </div>
 
+                                        <!-- v1.115.0: de dónde sale el rol de cada usuario (migración 20261225100000) -->
+                                        <?php if (array_key_exists('rol_intranet_web', $config)) : ?>
+                                        <div class="config-card">
+                                            <div class="panel-heading">
+                                                <h3 class="panel-title"><i class="fa fa-users"></i>Usuarios y permisos</h3>
+                                            </div>
+                                            <div class="panel-body">
+                                                <div class="cfg-fila"><label><input type="checkbox" name="rol_intranet_web" value="1" <?php echo ($config['rol_intranet_web'] ?? false) ? 'checked' : ''; ?>> Permisos según el rol de la intranet</label><?php cfg_info("Encendido: cada usuario trabaja con el rol que tiene en la intranet (1 Gerencia, 2 Administración, 3 Cajero, 4 Garzón: los mismos números de la tabla de roles) y con los permisos de ese rol en Privilegios.\nApagado: con el rol del usuario de esta base al que la intranet lo asocia, como el POS.\nLas bases nuevas parten encendidas; las que ya vendían en la web, apagadas.\nEl cambio se aplica la próxima vez que cada usuario entre."); ?></div>
+                                            </div>
+                                        </div>
+                                        <?php endif; ?>
+
                                         <!-- 19-11-2026: usuario y clave de la API del programa de pago (máquinas POS de Mantención > Pago electrónico) -->
                                         <?php if (array_key_exists('pago_electronico_usuario_api', $config)) : ?>
                                         <div class="config-card">

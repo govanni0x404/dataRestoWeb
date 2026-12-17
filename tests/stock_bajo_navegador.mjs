@@ -68,7 +68,7 @@ try {
 	})` });
 	await nav.cmd('Page.reload');
 	let listo = false;
-	for (let i = 0; i < 80 && !listo; i++) { await esperar(250); listo = await nav.evaluar("!!document.querySelector('#stockBajo .sb-resumen')"); }
+	for (let i = 0; i < 240 && !listo; i++) { await esperar(250); listo = await nav.evaluar("!!document.querySelector('#stockBajo .sb-resumen')"); }   // hasta 60 s: con PostgreSQL 10 en Docker la Caja puede tardar
 	revisar('la Caja muestra el aviso de stock bajo', listo);
 	const lista = ((await nav.cmd('Runtime.evaluate', { awaitPromise: true, returnByValue: true,
 		expression: `fetch(location.href.replace(/\\/Caja.*$/, '/Caja/stockBajo'), {headers: {'X-Requested-With': 'XMLHttpRequest'}}).then(r => r.json()).then(d => d.insumos)` })).result || {}).value || [];

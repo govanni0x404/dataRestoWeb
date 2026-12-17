@@ -192,6 +192,7 @@ class Configuraciones extends CI_Controller {
             'agregados_categorias_web',  // v1.35.0: categorías de agregados
             'usar_garzones_web',         // v1.77.0: módulo de garzones (migración 20261215100000)
             'garzon_volver_pin_web',     // v1.77.0: el equipo de garzones vuelve al PIN después de enviar el pedido
+            'rol_intranet_web',          // v1.115.0: permisos según el rol de la intranet (migración 20261225100000)
             'acepta',
             'acierto'
         ];

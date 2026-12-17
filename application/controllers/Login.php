@@ -221,6 +221,9 @@ class Login extends CI_Controller
 
 			// Obtener id_rol de forma segura
 			$rolUsuario = isset($datosUsuario->id_rol) ? $datosUsuario->id_rol : 0;
+			// v1.115.0: con "Permisos según el rol de la intranet" encendida, el rol que manda la intranet (si existe en la tabla rol)
+			$this->load->helper(array('tenant', 'permisos_web'));
+			$rolUsuario = rol_efectivo_web(get_tenant_db($this), $rolUsuario, (int)$check_user->id_rol);
 
 			$idCliente = $con['id_cliente_intranet'] > 0 ? (int)$con['id_cliente_intranet'] : (int)$check_user->id_cliente;
 			if ($this->esVerdadero($check_user->autoriza_cambio_conexion)) {
@@ -377,6 +380,9 @@ class Login extends CI_Controller
 				$datosUsuario=$this->Mlogin->getNombreUsuario($check_user->id_usuario_cliente);
 				// El rol es el del usuario en la base de la empresa (el id_rol que trae la API es de la intranet)
 				$rolUsuario = isset($datosUsuario->id_rol) ? $datosUsuario->id_rol : 0;
+				// v1.115.0: salvo con "Permisos según el rol de la intranet" encendida en la empresa nueva (ver new_user)
+				$this->load->helper(array('tenant', 'permisos_web'));
+				$rolUsuario = rol_efectivo_web(get_tenant_db($this), $rolUsuario, (int)$check_user->id_rol);
 
 				$data = array(
 					'is_logued_in'        => TRUE,
