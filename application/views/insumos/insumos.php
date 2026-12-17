@@ -35,7 +35,7 @@
 					</div>
 				</div>
 				<div class="table-responsive" style="margin-top:10px; padding:5px;">
-					<table id="tableInsumos" class="display responsive" style="width: 100%">
+					<table id="tableInsumos" class="display responsive tabla-ajustada" style="width: 100%">
 						<thead>
 							<tr>
 								<th class="text text-center">ID INSUMO</th>

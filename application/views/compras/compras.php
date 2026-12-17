@@ -35,8 +35,11 @@ $fechaActual = date('Y-m-d');
                 <div class="panel-body">
                     <fieldset>
                         <div class="col-md-3">
-                            <label for="cboProveedorCompra">Proveedor</label>
-                            <sup><a onclick="AbrirModalNuevoProveedor()">Nuevo</a></sup>
+                            <!-- v1.113.0 (pedido del usuario): "Nuevo" como botón al lado de la etiqueta -->
+                            <div class="compras-label-fila">
+                                <label for="cboProveedorCompra">Proveedor</label>
+                                <button type="button" class="compras-nuevo" onclick="AbrirModalNuevoProveedor()" title="Crear un proveedor nuevo"><i class="fa fa-plus"></i> Nuevo</button>
+                            </div>
                             <select id="cboProveedorCompra" nombre="cboProveedorCompra" class="form-control input-sm"
                             style="width:100%" requerido="si"></select>
                         </div>
@@ -92,13 +95,14 @@ $fechaActual = date('Y-m-d');
                         </div>
 
                         <div class="col-md-2">
-                            <label for="CantidadComprada">Cantidad</label>
-                            <div class="input-group">
-                                <input min="0" type="number" class="form-control input-sm" maxlength='28'
-                                    onpaste="return false;" ondrop="return false;" autocomplete="off" 
-                                    name="CantidadComprada" id="CantidadComprada" requerido="si" value="" />
-                                <span class="input-group-addon" id="spanUnidadCantidad"></span>
+                            <!-- v1.113.0 (pedido del usuario): la unidad como etiqueta al lado de "Cantidad" (antes un recuadro gris) -->
+                            <div class="compras-label-fila">
+                                <label for="CantidadComprada">Cantidad</label>
+                                <span class="compras-unidad" id="spanUnidadCantidad"></span>
                             </div>
+                            <input min="0" type="number" class="form-control input-sm" maxlength='28'
+                                onpaste="return false;" ondrop="return false;" autocomplete="off" 
+                                name="CantidadComprada" id="CantidadComprada" requerido="si" value="" />
                         </div>
                         
                         <div class="col-md-2">
@@ -148,27 +152,22 @@ $fechaActual = date('Y-m-d');
                         </table>
                     </div>
 
-                    <div class="compras-total-row">
-                        <div class="compras-total-row__spacer"></div>
-                        <div class="compras-total-row__label">
-                            <label class="control-label">Total Compra:</label>
-                        </div>
-                        <div class="compras-total-row__input">
-                            <div class="input-group">
-                                <span class="input-group-addon">$</span>
-                                <input type="text" disabled
-                                    class="text-right form-control input-sm"
+                    <!-- v1.113.0 (pedido del usuario): total y botón en una sola barra al pie -->
+                    <div class="compras-pie">
+                        <div class="compras-pie-total">
+                            <span class="compras-pie-icono"><i class="fa fa-shopping-cart"></i></span>
+                            <div>
+                                <label class="control-label" for="txtTotalCompra">Total compra</label>
+                                <div class="compras-pie-monto"><span>$</span><input type="text" disabled
+                                    class="form-control input-sm"
                                     name="txtTotalCompra" id="txtTotalCompra"
-                                    requerido="no" value="0">
+                                    requerido="no" value="0"></div>
                             </div>
                         </div>
-                    </div>
-
-                    <div class="t-acciones compras-acciones">
                         <button id="GrabaIngresoDeCompra"
                             type="button"
-                            class="btn btn-primary btn-lg">
-                            <i class="fa fa-check"></i> INGRESAR COMPRA
+                            class="btn btn-primary btn-lg compras-pie-btn">
+                            <i class="fa fa-check"></i> Ingresar compra
                         </button>
                     </div>
                 </div>
@@ -185,10 +184,26 @@ $fechaActual = date('Y-m-d');
     @media (max-width: 991px) { .compras-page .panel-body > fieldset > [class*="col-md-"] { width: 100%; } }
     .compras-page .panel-body label { font-size: 12px; text-transform: uppercase; letter-spacing: .3px; color: var(--t-texto-suave); font-weight: 700; margin-bottom: 5px; }
     .compras-page .panel-body sup a { cursor: pointer; font-weight: 600; text-transform: none; margin-left: 4px; }
+    /* v1.113.0: etiqueta con botón "Nuevo" a la derecha */
+    .compras-page .compras-label-fila { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
+    .compras-page .compras-label-fila label { margin: 0; }
+    .compras-page .compras-nuevo { border: 0; background: transparent; padding: 0 2px; font-size: 12px; font-weight: 700; color: var(--t-primario, #15803D); cursor: pointer; }
+    .compras-page .compras-nuevo:hover, .compras-page .compras-nuevo:focus { text-decoration: underline; outline: none; }
+    /* v1.113.0: la unidad al lado de "Cantidad" */
+    .compras-page .compras-unidad { padding: 1px 8px; border-radius: 999px; background: var(--t-primario-suave, #EAF6EE); color: var(--t-primario, #15803D);
+        font-size: 11px; font-weight: 700; letter-spacing: .3px; white-space: nowrap; }
+    .compras-page .compras-unidad:empty { display: none; }
+    /* v1.113.0: barra del total y el botón */
+    .compras-page .compras-pie { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 18px; padding: 14px 18px;
+        border-radius: var(--t-radio, 12px); background: var(--t-primario-suave, #EAF6EE); border: 1px solid var(--t-primario-borde, #BFE3CB); }
+    .compras-page .compras-pie-total { display: flex; align-items: center; gap: 14px; }
+    .compras-page .compras-pie-icono { width: 46px; height: 46px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #fff; color: var(--t-primario, #15803D); font-size: 19px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+    .compras-page .compras-pie-total .control-label { display: block; margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: .3px; color: var(--t-primario, #15803D); }
+    .compras-page .compras-pie-monto { display: flex; align-items: baseline; gap: 2px; color: var(--t-primario, #15803D); font-size: 26px; font-weight: 800; line-height: 1.1; }
+    .compras-page .compras-pie-monto #txtTotalCompra { width: 220px; height: auto; padding: 0; border: 0; background: transparent; box-shadow: none; font-size: 26px; font-weight: 800; color: var(--t-primario, #15803D); }
+    .compras-page .compras-pie-btn { min-width: 220px; font-weight: 700; }
+    @media (max-width: 767px) { .compras-page .compras-pie-btn { width: 100%; } }
     .compras-page .form-control.input-sm { height: 38px; font-size: 14px; }
-    .compras-page #spanUnidadCantidad { min-width: 44px; font-size: 13px; font-weight: 600; }
-    .compras-page #spanUnidadCantidad:empty { display: none; }
-    .compras-page .input-group:has(#spanUnidadCantidad:empty) .form-control { border-radius: var(--t-radio-sm); }
     .compras-page #btnAgregarALista { height: 38px; }
     .compras-page .panel-heading h4 i { color: var(--t-primario); margin-right: 4px; }
     .compras-page #tableCompra { margin-bottom: 0; }

@@ -85,10 +85,9 @@
 	$('#prProducir').on('click', function () {
 		var s = $('#prProducirInsumo');
 		var con = $.map(datos.insumos, function (i) { return '<option value="' + i.id_insumo + '">' + esc(i.nombre_insumo) + '</option>'; }).join('');
-		var sin = $.map(datos.sin_produccion, function (i) { return '<option value="' + i.id + '">' + esc(i.nombre) + '</option>'; }).join('');
-		s.html('<option value="">Busca el insumo…</option>'
-			+ (con ? '<optgroup label="Con receta de producción">' + con + '</optgroup>' : '')
-			+ (sin ? '<optgroup label="Sin receta (los insumos se agregan a mano)">' + sin + '</optgroup>' : ''));
+		// v1.113.0 (pedido del usuario): solo se producen insumos con receta de producción
+		if (!con) { showAppAlert('info', 'Ningún insumo tiene receta de producción todavía. Créala primero con "Crear receta de producción".'); return; }
+		s.html('<option value="">Busca el insumo…</option>' + con);
 		if ($.fn.select2) s.select2({ dropdownParent: $('#ModalProducir') });
 		s.val('').trigger('change');
 		$('#ModalProducir').modal('show');

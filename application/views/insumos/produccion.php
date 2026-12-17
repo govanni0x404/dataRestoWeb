@@ -89,7 +89,7 @@
 			<div class="modal-body">
 				<label for="prProducirInsumo">¿Qué insumo se produce?</label>
 				<select class="form-control" id="prProducirInsumo" style="width:100%"></select>
-				<p class="help-block">Con receta de producción: después eliges la receta y cuánto producir, y los insumos se cargan solos. Sin receta: los insumos se agregan a mano.</p>
+				<p class="help-block">Solo salen los insumos con receta de producción: después eliges la receta y cuánto producir, y los insumos se cargan solos. Si el insumo no está, crea su receta con "Crear receta de producción".</p>
 			</div>
 			<div class="modal-footer">
 				<button type="button" class="btn btn-default" data-dismiss="modal"><i class="fa fa-times"></i> Salir</button>

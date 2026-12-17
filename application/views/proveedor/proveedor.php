@@ -39,7 +39,7 @@
             </div>
           </div>
           <div class="table-responsive" style="margin-top:10px; padding:5px;">
-            <table id="tablaProveedor" class="display responsive" style="width: 100%">
+            <table id="tablaProveedor" class="display responsive tabla-ajustada" style="width: 100%">
               <thead>
                 <tr>
                   <th class="text text-center" style='height:10px'>N° PROVEEDOR</th>

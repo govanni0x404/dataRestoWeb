@@ -130,3 +130,16 @@
 @media print {
     .tabla-desplazable-aviso { display: none; }
 }
+
+/* v1.113.0 (pedido del usuario: "centrar la información y que no quede mucha diferencia de espacio"): tablas de listado
+   ajustadas. Las columnas toman el ancho de su contenido (sin los anchos fijos de cada pantalla), el espacio que sobra se
+   reparte parejo y todo va centrado. Se usa en Insumos, Clientes, Proveedores y Lista de precios. */
+@media screen {
+    table.dataTable.tabla-ajustada { table-layout: auto !important; }
+    table.dataTable.tabla-ajustada > thead > tr > th,
+    table.dataTable.tabla-ajustada > tbody > tr > td { width: auto !important; min-width: 0 !important; max-width: none !important; text-align: center !important; vertical-align: middle; }
+    /* los títulos pueden bajar de línea: con muchas columnas (Insumos > Más información) todas siguen a la vista */
+    table.dataTable.tabla-ajustada > thead > tr > th { white-space: normal; overflow-wrap: normal; }
+    table.dataTable.tabla-ajustada > tbody > tr > td { white-space: normal; overflow-wrap: anywhere; }
+    .dataTables_wrapper:has(> table.dataTable.tabla-ajustada) { overflow-x: auto; }
+}

@@ -59,10 +59,18 @@ class MlistaDePrecios extends CI_Model
             $id_familia = (int)$id_familia;
             $q = $q . " and f.id_familia=$id_familia";
         }
-        if ((int)$id_lprecio > 0) {
-            $id_lprecio = (int)$id_lprecio;
-            $q = $q . " and dl.id_lprecio=$id_lprecio";
+        // v1.113.0 (pedido del usuario): los precios son los de la lista elegida; con "Todas" los de la lista público
+        // (Configuraciones; si no hay, la primera), así cada producto sale una sola vez y con un precio claro
+        if ((int)$id_lprecio <= 0) {
+            $pub = $this->db->query('SELECT COALESCE(id_lpreciopublico, 0) AS id FROM configuracion LIMIT 1')->row();
+            $id_lprecio = $pub && (int)$pub->id > 0 ? (int)$pub->id : 0;
+            if ($id_lprecio <= 0) {
+                $min = $this->db->query('SELECT COALESCE(min(id_lprecio), 0) AS id FROM lprecio')->row();
+                $id_lprecio = $min ? (int)$min->id : 0;
+            }
         }
+        $id_lprecio = (int)$id_lprecio;
+        $q = $q . " and dl.id_lprecio=$id_lprecio";
 
 
         $consulta = $this->db->query($q);

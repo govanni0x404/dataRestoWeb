@@ -379,7 +379,11 @@
         Unidades.listo(function () {
             $.ajax({ url: url + 'editor', data: { id_insumo: idInsumo }, dataType: 'json', cache: false }).done(function (d) {
                 cp = { id_insumo: Number(idInsumo), nombre: nombre || d.elaborado.nombre_insumo, recetas: $.grep(d.recetas, function (r) { return r.vigente; }) };
-                if (!cp.recetas.length) { AbrirModalProduccion(idInsumo, cp.nombre); return; }
+                // v1.113.0 (pedido del usuario): sin receta de producción no se produce (antes se cargaban los insumos a mano)
+                if (!cp.recetas.length) {
+                    showAppAlert('warning', cp.nombre + ' no tiene receta de producción. Créala primero en Producción > Crear receta de producción.');
+                    return;
+                }
                 var elegida = Number($('#cboMedReceta').val()) || 0;
                 $('#cpReceta').html($.map(cp.recetas, function (r) {
                     return '<option value="' + r.id + '"' + (r.id === elegida ? ' selected' : '') + '>' + esc(r.nombre) + '</option>';

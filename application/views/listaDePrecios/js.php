@@ -46,7 +46,14 @@
         } else {
             $("#cboListaDePrecios").attr("disabled", true);
         }
+        filtrarSolo();
     });
+    // v1.113.0 (pedido del usuario): la tabla muestra siempre los precios de la lista elegida: al cambiar la lista (o
+    // marcar "Todas", que muestra la lista público) se vuelve a cargar sola, sin tener que apretar Filtrar
+    function filtrarSolo() {
+        if ($('#ckTodasLasListasDePrecios').prop('checked') || Number($('#cboListaDePrecios').val()) > 0) $('#btnFiltrar').click();
+    }
+    $(document).on('change', '#cboListaDePrecios', filtrarSolo);
 
     $('#ckTodasLasFamilias').click(function() {
         if ($('#ckTodasLasFamilias').prop('checked') == false) {
@@ -120,7 +127,8 @@
             "ordering": true,
             "filter": true,
             "info": false,
-            "scrollX": true,
+            // v1.113.0: sin scrollX (la cabecera iba en otra tabla y la última columna quedaba cortada); si no cabe, el
+            // contenedor se desplaza (tabla-ajustada en tablas-responsivas.css)
             "autoWidth": false,
             "footer": false,
             "responsive": false,
@@ -242,6 +250,8 @@
             // Sin una elegida antes, queda la última de la lista (como antes)
             $c.val(hay ? String(actual) : $c.find('option:last').val());
             $c.select2();
+            // v1.113.0: al entrar ya se ven los precios de la lista elegida
+            if (!$.fn.dataTable.isDataTable('#tableResumenListaPrecios')) filtrarSolo();
         });
     }
 

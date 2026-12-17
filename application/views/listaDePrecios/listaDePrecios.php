@@ -101,7 +101,7 @@ $fechaActual = date('Y-m-d');
                                     </div>
                                 </div>
                                 <div class="table-responsive lista-precios-tabla-principal">
-                                    <table id="tableResumenListaPrecios" class="display responsive" style="width: 100%">
+                                    <table id="tableResumenListaPrecios" class="display responsive tabla-ajustada" style="width: 100%">
                                         <thead>
                                             <tr>
                                                 <th class="text text-center" style='height:10px'>N° PRODUCTO</th>

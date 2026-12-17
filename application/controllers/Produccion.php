@@ -28,6 +28,14 @@ class Produccion extends CI_Controller
                 return;
             }
             
+            // v1.113.0 (pedido del usuario): no se produce un insumo que no tiene receta de producción vigente
+            if (!$this->Mproduccion->recetaParaProducir((int)($d['id_insumo_elaborado'] ?? 0))) {
+                echo json_encode(array('success' => false,
+                    'message' => (($d['nombre_insumo_elaborado'] ?? '') !== '' ? $d['nombre_insumo_elaborado'] : 'Este insumo')
+                        . ' no tiene receta de producción. Créala primero en Producción > Crear receta de producción.'));
+                return;
+            }
+
             // Iniciar transacción sobre la BD del cliente (la misma conexión cacheada que usa Mproduccion).
             // Antes se usaba $this->db del controlador, que es la conexión por defecto y no la del tenant,
             // así que el rollback por stock insuficiente no deshacía los movimientos ya grabados.
