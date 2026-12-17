@@ -1571,6 +1571,29 @@ class Caja extends CI_Controller
 		}, true);
 	}
 
+	/**
+	 * v1.109.0: Opciones > Pendientes SII > "Anular envío": la boleta o factura que no tomó folio pasa a comprobante interno
+	 * (no va al SII). Pide la autorización de anular venta (403 {autorizacion: true} si falta).
+	 */
+	public function anularEnvioDte()
+	{
+		$this->ejecutar(function () {
+			$this->cajaRequerida();
+			return $this->Mcaja->anularEnvioDte($this->idUsuario(), $this->idRol(), (int)$this->input->post('id_venta'),
+				$this->input->post('motivo'), $this->input->post('autorizacion'));
+		}, true);
+	}
+
+	/** v1.109.0: Opciones > Anular: documentos de esta caja (anteriores=1: también de cajas anteriores; buscar: folio, documento o cliente). */
+	public function documentosAnular()
+	{
+		$this->ejecutar(function () {
+			$anteriores = (string)$this->input->get('anteriores') === '1';
+			return array('anteriores' => $anteriores, 'documentos' => $this->Mcaja->documentosParaAnular($this->cajaRequerida()->id_caja,
+				$anteriores, mb_substr((string)$this->input->get('buscar'), 0, 60)));
+		});
+	}
+
 	/** v1.61.0: documentos de la caja abierta que no tomaron folio (para "Reenviar pendientes" y el aviso del cierre). */
 	public function dtePendientes()
 	{

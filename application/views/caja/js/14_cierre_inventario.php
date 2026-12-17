@@ -213,9 +213,9 @@
 									+ (nombres.length > 8 ? ' y ' + (nombres.length - 8) + ' más' : '') + '. Reenvíalos al SII y vuelve a cerrar.',
 								type: 'warning',
 								showCancelButton: true,
-								confirmButtonText: 'Ver ventas',
+								confirmButtonText: 'Ver pendientes',
 								cancelButtonText: 'Cerrar'
-							}, function (ok) { if (ok) setTimeout(function () { $('#lnkVentas').tab('show'); }, 150); });
+							}, function (ok) { if (ok) setTimeout(abrirDocumentos, 150); });   // v1.109.0: Opciones > Pendientes SII
 							return;
 						}
 						pedirInventarioCierreTras(function (inventario) { continuar(inventario, nombres, conPedido); });
@@ -282,7 +282,7 @@
 					+ (conInventario ? ' El stock de los insumos contados quedará igual a lo que ingresaste.' : '')
 					// v1.61.0: sin la opción de bloqueo, se avisa cuántos documentos quedan sin folio y dónde reenviarlos
 					+ (dtePendientes && dtePendientes.length ? (dtePendientes.length === 1 ? ' Queda 1 documento pendiente de envío al SII (' : ' Quedan ' + dtePendientes.length + ' documentos pendientes de envío al SII (')
-						+ dtePendientes.slice(0, 8).join(', ') + (dtePendientes.length > 8 ? '…' : '') + '): después se reenvían desde Opciones > Documentos > Pendientes de envío.' : ''),
+						+ dtePendientes.slice(0, 8).join(', ') + (dtePendientes.length > 8 ? '…' : '') + '): después se reenvían desde Opciones > Pendientes SII.' : ''),
 				type: 'warning',
 				showCancelButton: true,
 				closeOnConfirm: false,

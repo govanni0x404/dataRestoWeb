@@ -1263,7 +1263,25 @@
 	@media (prefers-reduced-motion: reduce) { .mesa-drawer, .mesa-drawer-fondo { transition: none; } }
 
 	/* ===== Opciones > Documentos emitidos: lista a la izquierda, vista del documento a la derecha ===== */
-	#modalDocumentos .modal-dialog { width: 94%; max-width: 1180px; }
+	#modalDocumentos .modal-dialog, .modal-dialog.doc-modal { width: 94%; max-width: 1180px; }
+	/* v1.109.0: Pendientes SII, Reimprimir y Anular */
+	.caja-opcion[data-abrir="documentos"] i { background: var(--t-peligro-fondo, #FBE9E6); color: var(--t-oscuro-peligro, #A63A2B); }
+	.caja-opcion[data-abrir="reimprimir"] i { background: var(--t-info-fondo, #E8EEFB); color: var(--t-oscuro-info, #2F5BB7); }
+	.caja-opcion[data-abrir="anular"] i { background: var(--t-oscuro-fondo-alt, #F3EEE7); color: var(--t-oscuro-peligro, #A63A2B); }
+	.doc-ayuda { margin: 0 0 12px; font-size: 13px; color: var(--t-texto-suave, #7A6A5E); }
+	.doc-filtros .doc-reenviar-todos { height: 40px; border-radius: 8px; font-weight: 600; }
+	.doc-acciones { white-space: nowrap; }
+	.doc-acciones .btn + .btn { margin-left: 4px; }
+	.doc-no { display: inline-block; max-width: 220px; font-size: 12px; line-height: 1.3; white-space: normal; color: var(--t-texto-suave, #7A6A5E); }
+	.doc-vista-aviso { margin: 0; padding: 8px 10px; border-radius: 8px; font-size: 13px; background: var(--t-aviso-fondo, #FFF4DF); color: var(--t-oscuro-aviso, #9A6B12); }
+	.anu-anteriores { display: flex; align-items: center; gap: 8px; margin: 0; height: 40px; font-weight: 600; color: var(--t-texto-suave, #7A6A5E); cursor: pointer; }
+	.anu-anteriores input { margin: 0; }
+	.anu-lista { height: 62vh; min-height: 320px; }
+	#tablaAnular tbody tr.anu-no > td { color: var(--t-texto-tenue, #A89A8C); }
+	#tablaReimprimir tbody tr { cursor: pointer; }
+	#tablaReimprimir tbody tr.activo > td { background: var(--t-primario-suave, #FBEEE8) !important; }
+	#tablaReimprimir tbody tr.anulada > td { color: var(--t-texto-tenue, #A89A8C); }
+	#reiFrame { flex: 1; min-height: 0; width: 100%; border: 1px solid var(--t-borde, #EADFD2); border-radius: 12px; background: var(--t-superficie, #fff); }
 	.doc-filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 12px; }
 	.doc-filtros .doc-fecha { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 600; color: var(--t-texto-suave, #7A6A5E); }
 	.doc-filtros .doc-fecha input { width: 170px; height: 40px; }
@@ -1296,7 +1314,7 @@
 		.doc-cuerpo { flex-direction: column; height: auto; }
 		.doc-lista { max-height: 45vh; }
 		.doc-vista { flex-basis: auto; }
-		#docFrame { height: 60vh; flex: none; }
+		#docFrame, #reiFrame { height: 60vh; flex: none; }
 	}
 
 	/* ===== Ventas en espera (Opciones) y aviso al salir de la Caja con una venta en curso (10-11-2026) ===== */
@@ -1830,7 +1848,12 @@
 					<!-- 05-12-2026: Cocina: pedidos de venta directa y tótem en el monitor de cocina (KDS); solo si la sucursal de la caja lo tiene vinculado.
 					     Con la cantidad de listos para entregar (js/17_monitor_cocina.php). Antes era una pestaña del panel lateral de la venta -->
 					<li id="navCocina" style="display:none"><a href="#tabCocina" data-toggle="tab" id="lnkCocina" title="Pedidos en cocina"><i class="fa fa-fire" aria-hidden="true"></i> Cocina <span class="badge" id="cocinaBadgeSel" title="Pedidos listos para entregar" style="display:none">0</span></a></li>
+					<?php /* v1.109.0 (pedido del usuario: "esto sácalo, coméntalo por ahora, quizás lo vuelva a usar"): la pestaña Ventas
+					   no se muestra. La reemplazan Opciones > Pendientes SII, Reimprimir y Anular. Para volver a usarla, quitar los
+					   if (false) de aquí y de #tabVentas, y el aviso de js/13_ventas_creditos_devoluciones.php (cargarVentas). */
+					if (false): ?>
 					<li class="caja-tab-opcion"><a href="#tabVentas" data-toggle="tab" id="lnkVentas"><i class="pe-7s-note2"></i> Ventas</a></li>
+					<?php endif; ?>
 					<li class="caja-tab-opcion"><a href="#tabMovimientos" data-toggle="tab" id="lnkMovimientos"><i class="pe-7s-cash"></i> Ingresos / Retiros</a></li>
 					<li class="caja-tab-opcion"><a href="#tabCreditos" data-toggle="tab" id="lnkCreditos"><i class="pe-7s-credit"></i> Créditos</a></li>
 					<!-- 19-11-2026: sin pestaña "Cierre" (pedido del usuario): se entra con el botón rojo "Cerrar caja" de la derecha.
@@ -2014,8 +2037,12 @@
 										<button type="button" class="caja-opcion" data-abrir="retiro"><i class="fa fa-arrow-up"></i><b>Retiro</b><small>Retiros y gastos</small></button>
 										<button type="button" class="caja-opcion" data-abrir="creditos"><i class="pe-7s-credit"></i><b>Créditos</b><small>Ventas a crédito y abonos</small></button>
 										<button type="button" class="caja-opcion" data-abrir="cierre"><i class="pe-7s-lock"></i><b>Cierre</b><small>Contar y cerrar la caja</small></button>
-										<button type="button" class="caja-opcion" data-abrir="documentos"><i class="fa fa-file-text-o"></i><b>Documentos</b><small>Ver, reimprimir y reenviar boletas y facturas</small><span class="caja-opcion-badge dte-badge" id="dteBadgeDocumentos" title="Documentos pendientes de envío al SII (de todas las cajas)" hidden></span></button>
-										<button type="button" class="caja-opcion" data-abrir="ventas"><i class="pe-7s-note2"></i><b>Ventas</b><small>Anular, devolver o reenviar al SII</small><span class="caja-opcion-badge dte-badge" id="dteBadgeVentas" title="Documentos de esta caja pendientes de envío al SII" hidden></span></button>
+										<!-- v1.109.0 (pedido del usuario): 1) Pendientes SII: solo documentos que no tomaron folio (reenviar o anular
+										     envío); 2) Reimprimir: los documentos de esta caja; 3) Anular: con nota de crédito. Lógica en
+										     js/08_paneles_documentos_favoritos.php (1 y 2) y js/13_ventas_creditos_devoluciones.php (3) -->
+										<button type="button" class="caja-opcion" data-abrir="documentos"><i class="fa fa-cloud-upload"></i><b>Pendientes SII</b><small>Reenviar o anular el envío de boletas y facturas</small><span class="caja-opcion-badge dte-badge" id="dteBadgeDocumentos" title="Documentos pendientes de envío al SII (de todas las cajas)" hidden></span></button>
+										<button type="button" class="caja-opcion" data-abrir="reimprimir"><i class="fa fa-print"></i><b>Reimprimir</b><small>Documentos de esta caja</small></button>
+										<button type="button" class="caja-opcion" data-abrir="anular"><i class="fa fa-ban"></i><b>Anular</b><small>Documentos con nota de crédito</small></button>
 									</div>
 								</div>
 							</div>
@@ -2168,6 +2195,7 @@
 					</div>
 				</div>
 
+				<?php /* v1.109.0: pestaña Ventas comentada (ver lnkVentas arriba) */ if (false): ?>
 				<div class="tab-pane fade" id="tabVentas">
 					<div class="panel panel-success lobidisable">
 						<div class="panel-heading">
@@ -2190,6 +2218,7 @@
 						</div>
 					</div>
 				</div>
+				<?php endif; ?>
 
 				<!-- ===================== CRÉDITOS (pago de créditos de clientes) ===================== -->
 				<div class="tab-pane fade" id="tabCreditos">
@@ -2376,42 +2405,115 @@
 	</div>
 </div>
 
-<!-- Opciones > Documentos: documentos tributarios emitidos (tdocumento.cod_sii > 10) de un día, para verlos y reimprimirlos -->
+<!-- Opciones > Pendientes SII (v1.109.0; antes Documentos emitidos): documentos de la Caja web que no tomaron folio, para reenviarlos o anular su envío -->
 <div class="modal fade" id="modalDocumentos" tabindex="-1" role="dialog" aria-labelledby="docTitulo">
 	<div class="modal-dialog" role="document">
 		<div class="modal-content">
 			<div class="modal-header btn-success">
 				<button type="button" class="close" data-dismiss="modal" aria-label="Cerrar">&times;</button>
-				<h4 class="modal-title" id="docTitulo"><i class="fa fa-file-text-o"></i> Documentos emitidos</h4>
+				<h4 class="modal-title" id="docTitulo"><i class="fa fa-cloud-upload"></i> Pendientes de envío al SII</h4>
 			</div>
 			<div class="modal-body">
+				<p class="doc-ayuda">Boletas, facturas y notas de crédito que no tomaron folio (por internet, el SII o el terminal), de cualquier día y caja.
+					<b>Reenviar</b> los manda al SII otra vez; <b>Anular envío</b> deja la venta como comprobante interno (no va al SII).</p>
 				<div class="doc-filtros">
+					<?php /* v1.109.0: esta ventana es solo para pendientes: sin día ni botón "Pendientes de envío" */ if (false): ?>
 					<label class="doc-fecha">Día <input type="date" id="docFecha" class="form-control"></label>
-					<!-- v1.61.1: los que no tomaron folio, de cualquier día y caja (también las ya cerradas) -->
-					<button type="button" class="btn btn-default doc-pendientes" id="docSoloPendientes" aria-pressed="false" title="Muestra los documentos que no tomaron folio, de cualquier día y caja, para reenviarlos">
+					<button type="button" class="btn btn-default doc-pendientes" id="docSoloPendientes" aria-pressed="false">
 						<i class="fa fa-exclamation-triangle"></i> Pendientes de envío <span class="badge" id="docPendientesN" hidden></span>
+					</button>
+					<?php endif; ?>
+					<button type="button" class="btn btn-info doc-reenviar-todos" id="docReenviarTodos" title="Reenvía al SII, uno tras otro, todos los documentos de la lista">
+						<i class="fa fa-refresh"></i> Reenviar todos (<span id="docReenviarTodosN">0</span>)
 					</button>
 					<div class="caja-buscar doc-buscar">
 						<i class="fa fa-search"></i>
-						<input type="text" id="docBuscar" class="form-control" placeholder="Buscar por folio, cliente o documento" autocomplete="off">
+						<input type="text" id="docBuscar" class="form-control" placeholder="Buscar por cliente, documento o caja" autocomplete="off">
 					</div>
 					<span class="doc-resumen text-muted" id="docResumen"></span>
 				</div>
 				<div class="doc-cuerpo">
 					<div class="doc-lista" tabindex="0" role="region" aria-label="Lista de documentos emitidos">
 						<table class="table table-hover no-alinear" id="tablaDocumentos">
-							<thead><tr><th>Hora</th><th>Documento</th><th>Folio</th><th>Cliente</th><th class="caja-num">Total</th><th class="text-center">Acciones</th></tr></thead>
+							<thead><tr><th>Fecha</th><th>Documento</th><th>Caja</th><th>Cliente</th><th class="caja-num">Total</th><th class="text-center">Acciones</th></tr></thead>
 							<tbody></tbody>
 						</table>
 					</div>
 					<div class="doc-vista">
 						<div class="doc-vista-vacia" id="docVistaVacia"><i class="fa fa-file-text-o"></i>Elige un documento para verlo</div>
 						<iframe id="docFrame" title="Vista del documento" style="display:none"></iframe>
-						<div class="doc-vista-acciones" id="docVistaAcciones" style="display:none">
-							<a class="btn btn-default" id="docPdf" target="_blank" rel="noopener"><i class="fa fa-file-pdf-o"></i> PDF</a>
-							<button type="button" class="btn btn-success" id="docReimprimir"><i class="fa fa-print"></i> Reimprimir</button>
+						<!-- v1.109.0: un pendiente no se reimprime (sin folio): se reimprime en Opciones > Reimprimir después de enviarlo -->
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+
+<!-- v1.109.0: Opciones > Reimprimir: los documentos de la caja abierta (todos los tipos), con la vista a la derecha.
+     Un pendiente de envío al SII no se reimprime hasta enviarlo en Pendientes SII. Lógica en js/08_paneles_documentos_favoritos.php -->
+<div class="modal fade" id="modalReimprimir" tabindex="-1" role="dialog" aria-labelledby="reiTitulo">
+	<div class="modal-dialog doc-modal" role="document">
+		<div class="modal-content">
+			<div class="modal-header btn-success">
+				<button type="button" class="close" data-dismiss="modal" aria-label="Cerrar">&times;</button>
+				<h4 class="modal-title" id="reiTitulo"><i class="fa fa-print"></i> Reimprimir documentos de esta caja</h4>
+			</div>
+			<div class="modal-body">
+				<div class="doc-filtros">
+					<div class="caja-buscar doc-buscar">
+						<i class="fa fa-search"></i>
+						<input type="text" id="reiBuscar" class="form-control" placeholder="Buscar por folio, cliente o documento" autocomplete="off">
+					</div>
+					<span class="doc-resumen text-muted" id="reiResumen"></span>
+				</div>
+				<div class="doc-cuerpo">
+					<div class="doc-lista" tabindex="0" role="region" aria-label="Documentos de esta caja">
+						<table class="table table-hover no-alinear" id="tablaReimprimir">
+							<thead><tr><th>Hora</th><th>Documento</th><th>Folio</th><th>Cliente</th><th class="caja-num">Total</th><th class="text-center">Acciones</th></tr></thead>
+							<tbody></tbody>
+						</table>
+					</div>
+					<div class="doc-vista">
+						<div class="doc-vista-vacia" id="reiVistaVacia"><i class="fa fa-file-text-o"></i>Elige un documento para verlo</div>
+						<iframe id="reiFrame" title="Vista del documento" style="display:none"></iframe>
+						<p class="doc-vista-aviso" id="reiAviso" style="display:none"></p>
+						<div class="doc-vista-acciones" id="reiVistaAcciones" style="display:none">
+							<a class="btn btn-default" id="reiPdf" target="_blank" rel="noopener"><i class="fa fa-file-pdf-o"></i> PDF</a>
+							<button type="button" class="btn btn-success" id="reiReimprimir"><i class="fa fa-print"></i> Reimprimir</button>
 						</div>
 					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+
+<!-- v1.109.0: Opciones > Anular: documentos de esta caja (con el check, también de cajas anteriores) para anularlos con nota de
+     crédito: electrónica para boletas y facturas, interna para comprobantes. Sin folio del SII no se anula: primero se reenvía
+     en Pendientes SII. Al elegir uno se abre la devolución (#modalDevolucion). Lógica en js/13_ventas_creditos_devoluciones.php -->
+<div class="modal fade" id="modalAnularDocs" tabindex="-1" role="dialog" aria-labelledby="anuTitulo">
+	<div class="modal-dialog doc-modal" role="document">
+		<div class="modal-content">
+			<div class="modal-header btn-success">
+				<button type="button" class="close" data-dismiss="modal" aria-label="Cerrar">&times;</button>
+				<h4 class="modal-title" id="anuTitulo"><i class="fa fa-ban"></i> Anular documentos</h4>
+			</div>
+			<div class="modal-body">
+				<p class="doc-ayuda">Se anulan con <b>nota de crédito</b>: electrónica para boletas y facturas, interna para comprobantes. Puedes anular todo o solo algunos productos.</p>
+				<div class="doc-filtros">
+					<label class="anu-anteriores"><input type="checkbox" id="anuAnteriores"> Mostrar también cajas anteriores</label>
+					<div class="caja-buscar doc-buscar">
+						<i class="fa fa-search"></i>
+						<input type="text" id="anuBuscar" class="form-control" placeholder="Buscar por folio, cliente o documento" autocomplete="off">
+					</div>
+					<span class="doc-resumen text-muted" id="anuResumen"></span>
+				</div>
+				<div class="doc-lista anu-lista" tabindex="0" role="region" aria-label="Documentos para anular">
+					<table class="table table-hover no-alinear" id="tablaAnular">
+						<thead><tr><th id="anuColFecha">Hora</th><th>Documento</th><th>Folio</th><th>Cliente</th><th class="caja-num">Total</th><th class="text-center">Anular</th></tr></thead>
+						<tbody></tbody>
+					</table>
 				</div>
 			</div>
 		</div>

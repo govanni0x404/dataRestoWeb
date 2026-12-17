@@ -451,7 +451,7 @@
 			if (dte && !dte.ok) {
 				cargarDteResumen();   // v1.61.1: sube el indicador de pendientes
 				$a.html('<i class="fa fa-exclamation-triangle"></i> Pendiente de envío al SII: ' + esc(dte.mensaje)
-					+ '<br><small>Reenvíalo desde la pestaña Ventas.</small>').show();
+					+ '<br><small>Reenvíalo en Opciones > Pendientes SII.</small>').show();
 			}
 		}
 

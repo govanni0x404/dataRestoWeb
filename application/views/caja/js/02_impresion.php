@@ -132,7 +132,7 @@
 			imprimirTicket(Number(m[1]), bloquearImpresion('Imprimiendo documento…'));
 		});
 		function avisoNoImpreso(texto) {
-			toastr.error(texto + ' Cuando esté listo, reimprímelo en Opciones > Documentos.', 'No se imprimió el documento',
+			toastr.error(texto + ' Cuando esté listo, reimprímelo en Opciones > Reimprimir.', 'No se imprimió el documento',
 				{ timeOut: 15000, extendedTimeOut: 5000, closeButton: true });
 		}
 		// imagen = true: con el diseño de la página, como imagen (si falla, con el formato del agente)
@@ -155,7 +155,7 @@
 					}, function (e) {
 						// No respondió a tiempo: puede haber impreso igual, por eso no se repite
 						if (e && e.tipo === 'tiempo') {
-							toastr.warning(textoPlano(ImpresionLocal.mensaje(e)) + ' Si no salió, reimprímelo en Opciones > Documentos.', 'Impresión', { timeOut: 15000, closeButton: true });
+							toastr.warning(textoPlano(ImpresionLocal.mensaje(e)) + ' Si no salió, reimprímelo en Opciones > Reimprimir.', 'Impresión', { timeOut: 15000, closeButton: true });
 						} else {
 							avisoNoImpreso(textoPlano(ImpresionLocal.mensaje(e)));
 						}

@@ -1246,7 +1246,8 @@ class Mcaja extends CI_Model
 	{
 		$db = $this->conexion();
 		$enElec = $this->sqlEn(self::COD_SII_ELECTRONICOS);
-		// v1.61.1: "Pendientes de envío": los documentos de la Caja web sin folio de CUALQUIER día y caja (aunque esté
+		$enNc = $this->sqlEn($this->idsNotaCredito($db));
+		// v1.61.1: "Pendientes de envío"": los documentos de la Caja web sin folio de CUALQUIER día y caja (aunque esté
 		// cerrada), para encontrarlos después del cierre. La hora va con el día.
 		$filtro = $soloPendientes
 			? "COALESCE(td.cod_sii, 0) $enElec AND COALESCE(v.folio_dte, 0) = 0 AND v.nombre_computador = '" . self::COMPUTADOR . "'
@@ -1256,7 +1257,7 @@ class Mcaja extends CI_Model
 				td.nombre_tdocumento, v.folio, v.total, COALESCE(c.nombre_cliente, '') AS nombre_cliente,
 				(COALESCE(v.mensaje_pedido, '') LIKE 'ANULADA%') AS anulada,
 				(td.cod_sii $enElec AND COALESCE(v.folio_dte, 0) = 0) AS pendiente_sii,
-				(v.nombre_computador = '" . self::COMPUTADOR . "') AS web
+				(v.nombre_computador = '" . self::COMPUTADOR . "') AS web, (v.id_tdocumento $enNc) AS es_nc
 			FROM venta v
 			JOIN tdocumento td ON td.id_tdocumento = v.id_tdocumento
 			LEFT JOIN cliente c ON c.id_cliente = v.id_cliente
@@ -1271,6 +1272,9 @@ class Mcaja extends CI_Model
 			$d['pendiente_sii'] = !$d['anulada'] && ($d['pendiente_sii'] === 't' || $d['pendiente_sii'] === true);
 			// v1.61.0: los de la Caja web se reenvían desde aquí también (de cualquier caja, aunque ya esté cerrada)
 			$d['reenviable'] = $d['pendiente_sii'] && ($d['web'] === 't' || $d['web'] === true);
+			// v1.109.0: "Anular envío" (pasa a comprobante interno): boletas y facturas, no notas de crédito
+			$d['es_nc'] = $d['es_nc'] === 't' || $d['es_nc'] === true;
+			$d['anulable_envio'] = $d['reenviable'] && !$d['es_nc'];
 			unset($d['web']);
 		}
 		unset($d);
@@ -3750,6 +3754,145 @@ class Mcaja extends CI_Model
 		return array('ok' => true, 'folio_anterior' => $antes, 'numero_interno' => $nuevo);
 	}
 
+	/**
+	 * v1.64.0 (sacado de anularVenta en v1.109.0): ¿el último envío al proveedor quedó sin respuesta clara (se cortó o falló su
+	 * servidor)? Entonces el documento pudo quedar emitido en el SII aunque aquí no tenga folio. Sin la tabla de envíos, no.
+	 */
+	private function ultimoEnvioDudoso($db, $idVenta)
+	{
+		if ($this->q($db, "SELECT to_regclass('public.dte_envio_web') IS NOT NULL AS hay")->row()->hay === 'f') return false;
+		$u = $this->q($db, 'SELECT ok, COALESCE(http, 0) AS http, COALESCE(respuesta, \'\') AS respuesta FROM dte_envio_web
+			WHERE id_venta = ? ORDER BY id_envio DESC LIMIT 1', array((int)$idVenta))->row();
+		return $u && $u->ok !== 't' && $u->ok !== true
+			&& ((int)$u->http === 0 || (int)$u->http >= 500 || $u->respuesta === '' || strpos($u->respuesta, 'cURL') === 0);
+	}
+
+	/** v1.109.0: el comprobante interno de la Caja (Configuraciones; si no está elegido, el primero que se llame así). 0 si no hay. */
+	private function idComprobanteInterno($db)
+	{
+		$config = $this->configuracion($db);
+		if (!empty($config['id_comprobante'])) return (int)$config['id_comprobante'];
+		$r = $this->q($db, "SELECT id_tdocumento FROM tdocumento WHERE nombre_tdocumento ILIKE '%COMPROBANTE%' AND nombre_tdocumento NOT ILIKE '%NOTA%'
+			AND COALESCE(cod_sii, 0) = 0 ORDER BY id_tdocumento LIMIT 1")->row();
+		return $r ? (int)$r->id_tdocumento : 0;
+	}
+
+	/**
+	 * v1.109.0 (pedido del usuario: "anular envío ... la boleta o factura que esté pendiente de envío al SII la vuelve comprobante,
+	 * así no queda pendiente de envío y se graba la venta como comprobante"): una boleta o factura de la Caja web que no tomó
+	 * folio pasa a ser comprobante interno, con el folio siguiente del comprobante. La venta no cambia (productos, pagos, stock,
+	 * caja): solo su documento. No va al SII y deja de estar pendiente (el reintento automático ya no la toma).
+	 * No se puede: si ya tiene folio, si es nota de crédito (anula un documento que el SII ya conoce: debe enviarse), si la
+	 * venta está anulada o si el último envío quedó sin respuesta (pudo quedar emitida: primero hay que reenviarla).
+	 * Pide la misma autorización que anular una venta. Queda en el registro de envíos.
+	 */
+	public function anularEnvioDte($idUsuario, $idRol, $idVenta, $motivo, $autorizacion)
+	{
+		$db = $this->conexion();
+		$motivo = trim((string)$motivo);
+		if ($motivo === '') throw new Exception('Indica el motivo', 400);
+		$this->claveAnulacion($db, 'admin_anular_venta', 'anular el envío al SII', $idUsuario, $idRol, $autorizacion);
+		$cols = $this->columnas($db, array('documento_electronico', 'dte_envio_web'));
+		$lock = $this->q($db, 'SELECT pg_try_advisory_lock(?, ?) AS ok', array(self::LOCK_DTE, (int)$idVenta))->row();
+		if (!$lock || ($lock->ok !== 't' && $lock->ok !== true)) throw new Exception('Este documento se está enviando al SII en este momento. Espera unos segundos y vuelve a intentar.', 409);
+		try {
+			$db->trans_begin();
+			try {
+				$v = $this->q($db, 'SELECT v.id_venta, v.id_tdocumento, COALESCE(v.folio_dte, 0) AS folio_dte, COALESCE(v.mensaje_pedido, \'\') AS mensaje_pedido,
+						COALESCE(td.cod_sii, 0) AS cod_sii, td.nombre_tdocumento, v.nombre_computador
+					FROM venta v JOIN tdocumento td ON td.id_tdocumento = v.id_tdocumento WHERE v.id_venta = ? FOR UPDATE OF v', array((int)$idVenta))->row();
+				if (!$v) throw new Exception('Documento no encontrado', 404);
+				if ($v->nombre_computador !== self::COMPUTADOR) throw new Exception('Este documento lo emitió el POS: se corrige allá', 409);
+				if (!in_array((int)$v->cod_sii, self::COD_SII_ELECTRONICOS)) throw new Exception('No es un documento electrónico: no va al SII', 409);
+				if ((int)$v->folio_dte > 0) throw new Exception('El documento ya fue emitido (folio N° ' . (int)$v->folio_dte . '): ya no se puede dejar como comprobante. Para anularlo usa Anular (nota de crédito).', 409);
+				if (strpos($v->mensaje_pedido, 'ANULADA') === 0) throw new Exception('La venta está anulada', 409);
+				if (in_array((int)$v->id_tdocumento, $this->idsNotaCredito($db), true)) {
+					throw new Exception('Una nota de crédito electrónica anula un documento que el SII ya conoce: debe enviarse. Reenvíala.', 409);
+				}
+				if ($this->ultimoEnvioDudoso($db, (int)$idVenta)) {
+					throw new Exception('El último envío de este documento quedó sin respuesta: pudo quedar emitido en el SII. Reenvíalo primero: '
+						. 'si ya estaba emitido toma su folio; si lo rechazan, ahí puedes anular el envío.', 409);
+				}
+				$idComp = $this->idComprobanteInterno($db);
+				$comp = $idComp ? $this->q($db, 'SELECT nombre_tdocumento FROM tdocumento WHERE id_tdocumento = ?', array($idComp))->row() : null;
+				if (!$comp) throw new Exception('No hay comprobante interno configurado (Configuraciones > Documentos)', 409);
+				$folio = $this->siguienteFolio($db, $idComp, $comp->nombre_tdocumento);
+				$this->q($db, 'UPDATE venta SET id_tdocumento = ?, folio = ?, folio_dte = 0, trackid_dte = 0, ted_dte = NULL WHERE id_venta = ?',
+					array($idComp, $folio, (int)$idVenta));
+				// El registro "como el POS" del documento electrónico ya no corresponde (no quedan pendientes de envío)
+				if (isset($cols['documento_electronico']['id_venta'])) $this->q($db, 'DELETE FROM documento_electronico WHERE id_venta = ?', array((int)$idVenta));
+				if (isset($cols['dte_envio_web']['respuesta'])) {
+					$u = $this->q($db, 'SELECT nombre_usuario FROM usuario WHERE id_usuario = ?', array((int)$idUsuario))->row();
+					// http 200 con respuesta: no cuenta como envío "sin respuesta"
+					$this->q($db, 'INSERT INTO dte_envio_web (id_venta, origen, ok, folio, http, ms, mensaje, respuesta) VALUES (?, ?, false, 0, 200, 0, ?, ?)',
+						array((int)$idVenta, 'anulado', mb_substr('Envío al SII anulado por ' . ($u ? $u->nombre_usuario : 'usuario ' . (int)$idUsuario)
+							. ': ' . $v->nombre_tdocumento . ' pasó a ' . $comp->nombre_tdocumento . ' N° ' . $folio . '. Motivo: ' . $motivo, 0, 500), 'anulado'));
+				}
+				$db->trans_commit();
+			} catch (Throwable $e) {
+				$db->trans_rollback();
+				throw $e;
+			}
+		} finally {
+			$this->q($db, 'SELECT pg_advisory_unlock(?, ?)', array(self::LOCK_DTE, (int)$idVenta));
+		}
+		log_message('error', sprintf('Caja web venta %d: envío al SII anulado por usuario %d, %s pasó a %s N° %d', (int)$idVenta, (int)$idUsuario,
+			$v->nombre_tdocumento, $comp->nombre_tdocumento, $folio));
+		return array('ok' => true, 'id_venta' => (int)$idVenta, 'documento_anterior' => $v->nombre_tdocumento, 'documento' => $comp->nombre_tdocumento, 'folio' => $folio);
+	}
+
+	/**
+	 * v1.109.0: Opciones > Anular: documentos de la caja abierta (o, con $anteriores, también de cajas anteriores: los 300 más
+	 * nuevos, o los que coinciden con $buscar: folio, documento o cliente) para anularlos con nota de crédito (la electrónica
+	 * si el documento es electrónico, la interna si es comprobante). Sin notas de crédito ni guías. Dice por qué no se puede
+	 * cuando no se puede (sin folio del SII, anulada, ya devuelta, sin monto).
+	 */
+	public function documentosParaAnular($idCaja, $anteriores, $buscar)
+	{
+		$db = $this->conexion();
+		$idsNc = $this->idsNotaCredito($db);
+		$enNc = $this->sqlEn($idsNc);
+		$enElec = $this->sqlEn(self::COD_SII_ELECTRONICOS);
+		$w = array('NOT v.id_tdocumento ' . $enNc, 'COALESCE(td.cod_sii, 0) NOT IN (50, 52)');
+		$b = array();
+		if (!$anteriores) { $w[] = 'v.id_caja = ?'; $b[] = (int)$idCaja; }
+		$buscar = trim((string)$buscar);
+		if ($buscar !== '') {
+			if (ctype_digit($buscar)) { $w[] = '(v.folio = ? OR COALESCE(v.folio_dte, 0) = ?)'; $b[] = (int)$buscar; $b[] = (int)$buscar; }
+			else { $w[] = '(td.nombre_tdocumento ILIKE ? OR c.nombre_cliente ILIKE ?)'; $b[] = '%' . $buscar . '%'; $b[] = '%' . $buscar . '%'; }
+		}
+		$filas = $this->q($db, "SELECT v.id_venta, v.id_caja, to_char(v.fecha_transaccion, '" . ($anteriores ? 'DD/MM/YY HH24:MI' : 'HH24:MI') . "') AS fecha,
+				td.nombre_tdocumento, v.folio, v.total, COALESCE(c.nombre_cliente, '') AS nombre_cliente,
+				(COALESCE(v.mensaje_pedido, '') LIKE 'ANULADA%') AS anulada, (v.es_cortesia IS TRUE) AS cortesia,
+				(COALESCE(td.cod_sii, 0) $enElec) AS electronico, COALESCE(v.folio_dte, 0) AS folio_dte,
+				(v.nombre_computador = '" . self::COMPUTADOR . "') AS web, COALESCE(nc.devuelto, 0) AS devuelto
+			FROM venta v
+			JOIN tdocumento td ON td.id_tdocumento = v.id_tdocumento
+			LEFT JOIN cliente c ON c.id_cliente = v.id_cliente
+			LEFT JOIN (SELECT id_tdocumento_referencia, folio_referencia, fecha_referencia, sum(-total) AS devuelto
+				FROM venta WHERE id_tdocumento $enNc AND COALESCE(mensaje_pedido, '') NOT LIKE 'ANULADA%'
+				GROUP BY 1, 2, 3) nc ON nc.id_tdocumento_referencia = v.id_tdocumento AND nc.folio_referencia = v.folio
+				AND nc.fecha_referencia = v.fecha_transaccion::date
+			WHERE " . implode(' AND ', $w) . "
+			ORDER BY v.id_venta DESC LIMIT 300", $b)->result_array();
+		foreach ($filas as &$f) {
+			foreach (array('anulada', 'cortesia', 'electronico', 'web') as $k) $f[$k] = $f[$k] === 't' || $f[$k] === true;
+			foreach (array('id_venta', 'id_caja', 'folio', 'folio_dte') as $k) $f[$k] = (int)$f[$k];
+			$f['total'] = (int)round((float)$f['total']);
+			$f['devuelto'] = (int)round((float)$f['devuelto']);
+			$f['pendiente_sii'] = $f['electronico'] && $f['folio_dte'] <= 0 && !$f['anulada'];
+			$f['otra_caja'] = $f['id_caja'] !== (int)$idCaja;
+			$f['nc'] = $f['electronico'] ? 'Nota de crédito electrónica' : 'Nota de crédito interna';
+			$f['no_anular'] = $f['anulada'] ? 'Venta anulada'
+				: ($f['pendiente_sii'] ? ($f['web'] ? 'Sin folio del SII: reenvíalo primero en Pendientes SII' : 'Sin folio del SII: está pendiente en el POS')
+				: ($f['cortesia'] || $f['total'] <= 0 ? 'Sin monto que anular'
+				: ($f['devuelto'] >= $f['total'] ? 'Ya anulada con nota de crédito' : '')));
+			unset($f['web']);
+		}
+		unset($f);
+		return $filas;
+	}
+
 	/** v1.108.0: quién puede autorizar una anulación (igual que la Caja): administradores y si hay clave de administración. */
 	public function autorizadoresAnulacion()
 	{
@@ -3893,16 +4036,9 @@ class Mcaja extends CI_Model
 			// v1.64.0: sin folio, pero el último envío al proveedor quedó sin respuesta clara (se cortó o falló su servidor):
 			// la boleta pudo quedar emitida en el SII. Antes se anulaba igual. Primero hay que reenviarla: si ya estaba emitida,
 			// el proveedor devuelve su folio (mismo número interno) y se usa Devolver; si no, queda emitida o rechazada con claridad.
-			if (in_array((int)$v->cod_sii, self::COD_SII_ELECTRONICOS) && (int)$v->folio_dte <= 0
-				&& $this->q($db, "SELECT to_regclass('public.dte_envio_web') IS NOT NULL AS hay")->row()->hay !== 'f') {
-				$u = $this->q($db, 'SELECT ok, COALESCE(http, 0) AS http, COALESCE(respuesta, \'\') AS respuesta FROM dte_envio_web
-					WHERE id_venta = ? ORDER BY id_envio DESC LIMIT 1', array((int)$v->id_venta))->row();
-				$dudoso = $u && $u->ok !== 't' && $u->ok !== true
-					&& ((int)$u->http === 0 || (int)$u->http >= 500 || $u->respuesta === '' || strpos($u->respuesta, 'cURL') === 0);
-				if ($dudoso) {
-					throw new Exception('El último envío de este documento al SII quedó sin respuesta: pudo quedar emitido. '
-						. 'Reenvíalo primero (Documentos > Reenviar pendientes). Si sale emitido, usa Devolver; si lo rechazan, ahí se puede anular.', 409);
-				}
+			if (in_array((int)$v->cod_sii, self::COD_SII_ELECTRONICOS) && (int)$v->folio_dte <= 0 && $this->ultimoEnvioDudoso($db, (int)$v->id_venta)) {
+				throw new Exception('El último envío de este documento al SII quedó sin respuesta: pudo quedar emitido. '
+					. 'Reenvíalo primero (Opciones > Pendientes SII). Si sale emitido, usa Anular (nota de crédito); si lo rechazan, ahí se puede anular.', 409);
 			}
 			// Anular una NC interna sí se puede (revierte su devolución); una venta con NC vigentes, no
 			$idsNc = $this->idsNotaCredito($db);
@@ -5317,7 +5453,7 @@ class Mcaja extends CI_Model
 			$cobrado = (int)$d->id_venta > 0 && !($d->venta_anulada === 't' || $d->venta_anulada === true);
 			if ($estado === 'entregado' && !$cobrado) throw new Exception('Cobra el delivery antes de marcarlo entregado', 409);
 			if ($estado === 'anulado' && $cobrado) {
-				throw new Exception('Este delivery ya está cobrado: anula primero su boleta en Opciones > Ventas, y después el delivery', 409);
+				throw new Exception('Este delivery ya está cobrado: anula primero su boleta en Opciones > Anular, y después el delivery', 409);
 			}
 			if ($idRepartidor !== null && $idRepartidor > 0 && !$this->q($db, 'SELECT 1 FROM usuario WHERE id_usuario = ? AND vigente IS NOT FALSE', array((int)$idRepartidor))->row()) {
 				throw new Exception('El repartidor elegido ya no existe o no está vigente', 400);

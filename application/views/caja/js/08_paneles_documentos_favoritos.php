@@ -34,7 +34,10 @@
 			var destino = $(this).data('abrir');
 			// Documentos se abre en una ventana encima: el panel Opciones queda como estaba
 			// v1.61.1: con documentos pendientes de envío, se abre directo en "Pendientes de envío"
-			if (destino === 'documentos') { abrirDocumentos(dteTotal > 0); return; }
+			// v1.109.0: 1) Pendientes SII, 2) Reimprimir, 3) Anular: ventanas encima, el panel Opciones queda como estaba
+			if (destino === 'documentos') { abrirDocumentos(); return; }
+			if (destino === 'reimprimir') { abrirReimprimir(); return; }
+			if (destino === 'anular') { abrirAnularDocs(); return; }
 			// Ventas en espera: ventanas encima, el panel Opciones queda como estaba
 			if (destino === 'espera') { abrirPonerEnEspera(); return; }
 			if (destino === 'esperas') { abrirEsperas(); return; }
@@ -50,25 +53,19 @@
 				$('#lnkCreditos').tab('show');
 			} else if (destino === 'cierre') {
 				$('#lnkCierre').tab('show');
-			} else if (destino === 'ventas') {
-				$('#lnkVentas').tab('show');   // la pestaña sigue igual (anular, devolver, reenviar al SII); arriba no se muestra
-			}
+			}   // v1.109.0: el cuadro Ventas (pestaña #tabVentas) ya no está: lo reemplazan Pendientes SII, Reimprimir y Anular
 			// Al volver a la venta queda a la vista el panel de cobro
 			mostrarPanel('pago');
 		});
 
-		// ---------------- documentos emitidos (Opciones > Documentos) ----------------
-		// Documentos tributarios (tdocumento.cod_sii > 10) de un día, de todas las cajas: verlos (el mismo ticket que se
-		// imprime, o el PDF) y reimprimirlos con imprimirTicket, igual que al terminar una venta. Solo lectura.
-		var docs = [], docActual = 0, docSoloPendientes = false;
-		function hoyIso() {
-			var d = new Date();
-			return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
-		}
+		// ---------------- Opciones > Pendientes SII (v1.109.0; antes "Documentos emitidos") ----------------
+		// Pedido del usuario: "ese recuadro es solo para documentos pendientes de envío ... boletas, facturas, notas de crédito".
+		// Los de la Caja web que no tomaron folio, de cualquier día y caja (también las cerradas): verlos, reenviarlos (uno o
+		// todos, preguntando si se imprimen) o anular el envío (la boleta o factura queda como comprobante interno).
+		// Un pendiente no se reimprime: no tiene folio (se reimprime en Opciones > Reimprimir después de enviarlo).
+		var docs = [], docActual = 0;
 		function docPorId(id) { return $.grep(docs, function (d) { return d.id_venta === id; })[0]; }
-		function abrirDocumentos(soloPendientes) {
-			if (!$('#docFecha').val()) $('#docFecha').val(hoyIso());
-			modoPendientes(!!soloPendientes);
+		function abrirDocumentos() {
 			$('#docBuscar').val('');
 			verDocumento(0);
 			$('#modalDocumentos').modal('show');
@@ -77,49 +74,50 @@
 		function cargarDocumentos() {
 			$('#tablaDocumentos tbody').html('<tr><td colspan="6" class="text-center text-muted">Cargando…</td></tr>');
 			$('#docResumen').text('');
-			get('documentosEmitidos', docSoloPendientes ? { pendientes: 1 } : { fecha: $('#docFecha').val() }).done(function (r) {
+			get('documentosEmitidos', { pendientes: 1 }).done(function (r) {
 				docs = r.documentos || [];
-				if (r.fecha && !docSoloPendientes) $('#docFecha').val(r.fecha);
-				if (docSoloPendientes) {   // el indicador queda igual a lo que se ve
-					dteTotal = docs.length;
-					$('#dteBadgeDocumentos, #dteBadgeSel, #docPendientesN').text(dteTotal).prop('hidden', !dteTotal);
-				}
+				dteTotal = docs.length;   // el indicador queda igual a lo que se ve
+				$('#dteBadgeDocumentos, #dteBadgeSel').text(dteTotal).prop('hidden', !dteTotal);
 				if (docActual && !docPorId(docActual)) verDocumento(0);
 				renderDocumentos();
 			}).fail(function () {
 				$('#tablaDocumentos tbody').html('<tr><td colspan="6" class="text-center text-danger">No se pudieron cargar los documentos</td></tr>');
 			});
 		}
+		function docsReenviables() { return $.grep(docs, function (d) { return d.reenviable; }); }
 		function renderDocumentos() {
 			var texto = $.trim($('#docBuscar').val()).toLowerCase();
 			var lista = $.grep(docs, function (d) {
-				return !texto || String(d.folio).indexOf(texto) >= 0 || String(d.nombre_cliente || '').toLowerCase().indexOf(texto) >= 0
-					|| String(d.nombre_tdocumento || '').toLowerCase().indexOf(texto) >= 0;
+				return !texto || String(d.nombre_cliente || '').toLowerCase().indexOf(texto) >= 0
+					|| String(d.nombre_tdocumento || '').toLowerCase().indexOf(texto) >= 0 || String(d.id_caja).indexOf(texto) >= 0;
 			});
-			$('#docResumen').text(lista.length + (lista.length === 1 ? ' documento' : ' documentos') + (texto ? ' de ' + docs.length : ''));
+			var nReenviar = docsReenviables().length;
+			$('#docReenviarTodosN').text(nReenviar);
+			$('#docReenviarTodos').toggle(nReenviar >= 2);
+			$('#docResumen').text(lista.length + (lista.length === 1 ? ' pendiente' : ' pendientes') + (texto ? ' de ' + docs.length : ''));
 			var $t = $('#tablaDocumentos tbody').empty();
 			if (!lista.length) {
 				$t.append('<tr><td colspan="6" class="text-center text-muted">' + (docs.length ? 'Ningún documento coincide con la búsqueda'
-					: docSoloPendientes ? 'No quedan documentos pendientes de envío al SII' : 'No hay boletas ni facturas emitidas ese día') + '</td></tr>');
+					: '<i class="fa fa-check-circle text-success"></i> No hay documentos pendientes de envío al SII') + '</td></tr>');
 				return;
 			}
 			$.each(lista, function (i, d) {
-				$t.append('<tr class="doc-fila' + (d.id_venta === docActual ? ' activo' : '') + (d.anulada ? ' anulada' : '') + '" data-id="' + d.id_venta + '">'
-					+ '<td>' + esc(d.hora) + '</td>'
-					+ '<td>' + esc(d.nombre_tdocumento) + (d.anulada ? ' <span class="label label-danger">Anulada</span>' : '')
-					+ (d.pendiente_sii ? ' <span class="label label-warning" title="' + esc(d.motivo_dte || 'No tomó folio') + '">Pendiente SII</span>'
-						+ (d.motivo_dte ? '<small class="dte-motivo">' + esc(d.motivo_dte) + '</small>' : '') : '') + '</td>'
-					+ '<td>' + esc(d.folio) + '</td><td>' + esc(d.nombre_cliente) + '</td>'
-					+ '<td class="caja-num">' + fmt(d.total) + '</td>'
-					+ '<td class="text-center" style="white-space:nowrap">'
-					+ '<button type="button" class="btn btn-xs btn-default doc-ver" title="Ver"><i class="fa fa-eye"></i></button> '
-					+ '<button type="button" class="btn btn-xs btn-default doc-imprimir" title="Reimprimir"' + (d.anulada ? ' disabled' : '') + '><i class="fa fa-print"></i></button>'
-					// v1.61.0: los pendientes de la Caja web se reenvían desde aquí (aunque su caja ya esté cerrada)
-					+ (d.reenviable ? ' <button type="button" class="btn btn-xs btn-info doc-reenviar" title="Reintentar la emisión ante el SII"><i class="fa fa-refresh"></i> Reenviar</button>'
+				var acciones = d.reenviable
+					? '<button type="button" class="btn btn-xs btn-info doc-reenviar" title="Lo manda al SII otra vez para que tome su folio"><i class="fa fa-refresh"></i> Reenviar</button>'
+						+ (d.anulable_envio
+							? '<button type="button" class="btn btn-xs btn-warning doc-anular-envio" title="La venta queda como comprobante interno y no se envía al SII"><i class="fa fa-ban"></i> Anular envío</button>'
+							: '<button type="button" class="btn btn-xs btn-warning" disabled title="Una nota de crédito electrónica anula un documento que el SII ya conoce: debe enviarse"><i class="fa fa-ban"></i> Anular envío</button>')
 						// v1.107.0: rechazada por número interno repetido (otro sistema usó ese número en el terminal)
-						+ (d.renumerable ? ' <button type="button" class="btn btn-xs btn-warning doc-renumerar" title="Le da un número interno nuevo y la reenvía al SII"><i class="fa fa-sort-numeric-asc"></i> Renumerar y reenviar</button>' : '')
-						+ ' <button type="button" class="btn btn-xs btn-default doc-envios" title="Ver envíos al SII (lo que respondió el proveedor)"><i class="fa fa-history"></i></button>' : '')
-					+ '</td></tr>');
+						+ (d.renumerable ? '<button type="button" class="btn btn-xs btn-default doc-renumerar" title="Le da un número interno nuevo y la reenvía al SII"><i class="fa fa-sort-numeric-asc"></i> Renumerar</button>' : '')
+						+ '<button type="button" class="btn btn-xs btn-default doc-envios" title="Ver envíos al SII (lo que respondió el proveedor)"><i class="fa fa-history"></i></button>'
+					: '<span class="doc-no">Lo emitió el POS: se reenvía allá</span>';
+				$t.append('<tr class="doc-fila' + (d.id_venta === docActual ? ' activo' : '') + '" data-id="' + d.id_venta + '">'
+					+ '<td style="white-space:nowrap">' + esc(d.hora) + '</td>'
+					+ '<td>' + esc(d.nombre_tdocumento) + ' <span class="label label-warning" title="' + esc(d.motivo_dte || 'No tomó folio') + '">Pendiente SII</span>'
+					+ (d.motivo_dte ? '<small class="dte-motivo">' + esc(d.motivo_dte) + '</small>' : '') + '</td>'
+					+ '<td style="white-space:nowrap">N° ' + esc(d.id_caja) + '</td><td>' + esc(d.nombre_cliente) + '</td>'
+					+ '<td class="caja-num">' + fmt(d.total) + '</td>'
+					+ '<td class="text-center doc-acciones">' + acciones + '</td></tr>');
 			});
 		}
 		function verDocumento(id) {
@@ -127,40 +125,113 @@
 			$('#tablaDocumentos tbody tr.doc-fila').each(function () { $(this).toggleClass('activo', Number($(this).data('id')) === id); });
 			$('#docVistaVacia').toggle(!id);
 			$('#docFrame').toggle(!!id).attr('src', id ? base + 'ticket/' + id : 'about:blank');
-			$('#docVistaAcciones').toggle(!!id);
-			if (!id) return;
-			var d = docPorId(id);
-			$('#docPdf').attr('href', base + 'pdf/' + id);
-			$('#docReimprimir').prop('disabled', !!(d && d.anulada));   // una anulada se puede ver, no reimprimir
+		}
+		function refrescarDocumentosYVentas() { cargarDocumentos(); cargarDteResumen(); if ($('#tabVentas').hasClass('active')) cargarVentas(); }
+		$('#docBuscar').on('input', renderDocumentos);
+		$('#tablaDocumentos').on('click', 'tr.doc-fila', function (e) {
+			var id = Number($(this).data('id')), d = docPorId(id), $b = $(e.target).closest('button');
+			if ($b.hasClass('doc-reenviar')) {
+				preguntarReenvio(1, esc(d.nombre_tdocumento) + ' de ' + fmt(d.total) + (d.nombre_cliente ? ' · ' + esc(d.nombre_cliente) : ''), function (imprimir) {
+					reenviarDocumento(id, $b, refrescarDocumentosYVentas, imprimir);
+				});
+				return;
+			}
+			if ($b.hasClass('doc-anular-envio')) { anularEnvioDte(d, refrescarDocumentosYVentas); return; }
+			if ($b.hasClass('doc-renumerar')) { renumerarDocumento(id, $b, refrescarDocumentosYVentas); return; }
+			if ($b.hasClass('doc-envios')) { verEnviosDte(id, refrescarDocumentosYVentas); return; }
+			if ($b.length) return;
+			verDocumento(id);
+		});
+		// "Reenviar todos": los de la lista que se pueden reenviar desde aquí, uno tras otro
+		$('#docReenviarTodos').on('click', function () {
+			var lista = $.map(docsReenviables(), function (d) { return { id_venta: d.id_venta, documento: d.nombre_tdocumento, hora: d.hora }; });
+			if (!lista.length) return;
+			preguntarReenvio(lista.length, 'Se envían uno tras otro. Los que el SII acepte toman su folio; los demás siguen pendientes.', function (imprimir) {
+				reenviarLista(lista, imprimir, $('#docReenviarTodos'), refrescarDocumentosYVentas);
+			});
+		});
+		$('#modalDocumentos').on('hidden.bs.modal', function () { verDocumento(0); });
+
+		// ---------------- Opciones > Reimprimir (v1.109.0) ----------------
+		// Pedido del usuario: "solo para reimprimir ... todos los documentos realizados en la caja, solo en la caja, no cuentas
+		// cajas pasadas". Los documentos de la caja abierta (boletas, facturas, comprobantes, notas de crédito), con la misma
+		// vista que Pendientes SII. Un pendiente de envío al SII no se reimprime hasta enviarlo desde Pendientes SII.
+		var reiVentas = [], reiActual = 0;
+		function reiPorId(id) { return $.grep(reiVentas, function (v) { return Number(v.id_venta) === id; })[0]; }   // ventas trae id_venta como texto
+		function reiBloqueo(v) {
+			if (!v) return '';
+			if (v.pendiente_dte) return 'Pendiente de envío al SII: envíalo primero en Opciones > Pendientes SII y después se reimprime con su folio.';
+			if (v.anulada) return 'La venta está anulada: no se reimprime.';
+			return '';
+		}
+		function abrirReimprimir() {
+			$('#reiBuscar').val('');
+			verReimprimir(0);
+			$('#modalReimprimir').modal('show');
+			cargarReimprimir();
+		}
+		function cargarReimprimir() {
+			$('#tablaReimprimir tbody').html('<tr><td colspan="6" class="text-center text-muted">Cargando…</td></tr>');
+			$('#reiResumen').text('');
+			get('ventas').done(function (r) {
+				reiVentas = r.ventas || [];
+				if (reiActual && !reiPorId(reiActual)) verReimprimir(0);
+				renderReimprimir();
+			}).fail(function () {
+				$('#tablaReimprimir tbody').html('<tr><td colspan="6" class="text-center text-danger">No se pudieron cargar los documentos</td></tr>');
+			});
+		}
+		function renderReimprimir() {
+			var texto = $.trim($('#reiBuscar').val()).toLowerCase();
+			var lista = $.grep(reiVentas, function (v) {
+				return !texto || String(v.folio).indexOf(texto) >= 0 || String(v.nombre_cliente || '').toLowerCase().indexOf(texto) >= 0
+					|| String(v.nombre_tdocumento || '').toLowerCase().indexOf(texto) >= 0;
+			});
+			$('#reiResumen').text(lista.length + (lista.length === 1 ? ' documento' : ' documentos') + (texto ? ' de ' + reiVentas.length : ''));
+			var $t = $('#tablaReimprimir tbody').empty();
+			if (!lista.length) {
+				$t.append('<tr><td colspan="6" class="text-center text-muted">' + (reiVentas.length ? 'Ningún documento coincide con la búsqueda' : 'Aún no hay documentos en esta caja') + '</td></tr>');
+				return;
+			}
+			$.each(lista, function (i, v) {
+				var bloqueo = reiBloqueo(v);
+				$t.append('<tr class="rei-fila' + (Number(v.id_venta) === reiActual ? ' activo' : '') + (v.anulada ? ' anulada' : '') + '" data-id="' + v.id_venta + '">'
+					+ '<td>' + esc(v.hora) + '</td>'
+					+ '<td>' + esc(v.nombre_tdocumento) + (v.cortesia ? ' <span class="label label-warning">Cortesía</span>' : '')
+					+ (v.anulada ? ' <span class="label label-danger">Anulada</span>' : '')
+					+ (v.pendiente_dte ? ' <span class="label label-warning" title="' + esc(v.motivo_dte || 'No tomó folio') + '">Pendiente SII</span>' : '')
+					+ (v.es_nc && v.referencia ? '<br><small class="text-muted">Ref. ' + esc(v.referencia) + '</small>' : '') + '</td>'
+					+ '<td>' + (v.pendiente_dte ? '—' : esc(v.folio)) + '</td><td>' + esc(v.nombre_cliente) + '</td>'
+					+ '<td class="caja-num">' + fmt(v.total) + '</td>'
+					+ '<td class="text-center doc-acciones"><button type="button" class="btn btn-xs btn-default rei-imprimir" title="' + esc(bloqueo || 'Reimprimir') + '"'
+					+ (bloqueo ? ' disabled' : '') + '><i class="fa fa-print"></i> Reimprimir</button></td></tr>');
+			});
+		}
+		function verReimprimir(id) {
+			reiActual = id;
+			$('#tablaReimprimir tbody tr.rei-fila').each(function () { $(this).toggleClass('activo', Number($(this).data('id')) === id); });
+			$('#reiVistaVacia').toggle(!id);
+			$('#reiFrame').toggle(!!id).attr('src', id ? base + 'ticket/' + id : 'about:blank');
+			$('#reiVistaAcciones').toggle(!!id);
+			var bloqueo = reiBloqueo(reiPorId(id));
+			$('#reiAviso').toggle(!!(id && bloqueo)).text(bloqueo);
+			$('#reiPdf').attr('href', id ? base + 'pdf/' + id : '#');
+			$('#reiReimprimir').prop('disabled', !!bloqueo);
 		}
 		function reimprimirDocumento(id, $b) {
-			var d = docPorId(id);
-			if (!id || (d && d.anulada)) return;
+			if (!id || reiBloqueo(reiPorId(id))) return;
 			$b.prop('disabled', true);
 			var listo = bloquearImpresion('Imprimiendo documento…');
 			imprimirTicket(id, function () { $b.prop('disabled', false); listo(); });
 		}
-		function refrescarDocumentosYVentas() { cargarDocumentos(); cargarDteResumen(); if ($('#tabVentas').hasClass('active')) cargarVentas(); }
-		// v1.61.1: "Pendientes de envío" (cualquier día y caja) o los documentos del día elegido
-		function modoPendientes(si) {
-			docSoloPendientes = si;
-			$('#docSoloPendientes').toggleClass('active', si).attr('aria-pressed', si ? 'true' : 'false');
-			$('.doc-filtros').toggleClass('solo-pendientes', si);
-			$('#tablaDocumentos thead th').first().text(si ? 'Fecha' : 'Hora');
-		}
-		$('#docSoloPendientes').on('click', function () { modoPendientes(!docSoloPendientes); verDocumento(0); cargarDocumentos(); });
-		$('#docFecha').on('change', function () { modoPendientes(false); cargarDocumentos(); });
-		$('#docBuscar').on('input', renderDocumentos);
-		$('#tablaDocumentos').on('click', 'tr.doc-fila', function (e) {
+		$('#reiBuscar').on('input', renderReimprimir);
+		$('#tablaReimprimir').on('click', 'tr.rei-fila', function (e) {
 			var id = Number($(this).data('id'));
-			if ($(e.target).closest('.doc-imprimir').length) { reimprimirDocumento(id, $(e.target).closest('.doc-imprimir')); return; }
-			if ($(e.target).closest('.doc-reenviar').length) { reenviarDocumento(id, $(e.target).closest('.doc-reenviar'), refrescarDocumentosYVentas); return; }
-			if ($(e.target).closest('.doc-renumerar').length) { renumerarDocumento(id, $(e.target).closest('.doc-renumerar'), refrescarDocumentosYVentas); return; }
-			if ($(e.target).closest('.doc-envios').length) { verEnviosDte(id, refrescarDocumentosYVentas); return; }
-			verDocumento(id);
+			if ($(e.target).closest('.rei-imprimir').length) { reimprimirDocumento(id, $(e.target).closest('.rei-imprimir')); return; }
+			verReimprimir(id);
 		});
-		$('#docReimprimir').on('click', function () { reimprimirDocumento(docActual, $(this)); });
-		$('#modalDocumentos').on('hidden.bs.modal', function () { verDocumento(0); });
+		$('#reiReimprimir').on('click', function () { reimprimirDocumento(reiActual, $(this)); });
+		$('#modalReimprimir').on('hidden.bs.modal', function () { verReimprimir(0); });
 
 		// ---------------- panel Favoritos ----------------
 		// Productos con «Favorito En Caja» en la Carta (catalogo.productos[].favorito), con el precio de la lista elegida.
