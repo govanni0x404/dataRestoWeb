@@ -4,7 +4,7 @@ $date = new DateTime('now');
 $date->modify('last day of this month');
 $fechaActual = date('Y-m-d');
 ?>
-<link href="<?php echo base_url() ?>assets/dist/css/reportes.css" rel="stylesheet" type="text/css" />
+<link href="<?php echo base_url() ?>assets/dist/css/reportes.css?v=2" rel="stylesheet" type="text/css" />
 <style>
     .stock-ir-kardex { display: inline-block; width: fit-content; align-self: flex-start; margin: 6px 0 4px; padding: 5px 12px; border-radius: 8px; background: rgba(255, 255, 255, .92);
         color: #14532D !important; font-size: 13px; font-weight: 700; text-decoration: none !important; }

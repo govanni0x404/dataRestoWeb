@@ -142,4 +142,12 @@
     table.dataTable.tabla-ajustada > thead > tr > th { white-space: normal; overflow-wrap: normal; }
     table.dataTable.tabla-ajustada > tbody > tr > td { white-space: normal; overflow-wrap: anywhere; }
     .dataTables_wrapper:has(> table.dataTable.tabla-ajustada) { overflow-x: auto; }
+    /* v1.116.4: los totales de abajo también centrados, bajo su columna */
+    table.dataTable.tabla-ajustada > tfoot > tr > th, table.dataTable.tabla-ajustada > tfoot > tr > td { text-align: center !important; }
+    /* v1.116.4 (pedido del usuario: Cierres de caja "no me gusta que se deba desplazar hacia el lado"): tabla compacta para que
+       sus 19 columnas quepan en la pantalla; los títulos bajan de línea y los montos no se parten */
+    table.dataTable.cc-compacta { font-size: 12px; }
+    table.dataTable.cc-compacta > thead > tr > th { padding: 8px 4px !important; font-size: 11px; line-height: 1.25; }
+    table.dataTable.cc-compacta > tbody > tr > td, table.dataTable.cc-compacta > tfoot > tr > th { padding: 8px 4px !important; }
+    table.dataTable.cc-compacta > tbody > tr > td { overflow-wrap: normal; word-break: normal; }
 }

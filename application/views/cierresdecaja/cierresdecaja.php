@@ -5,7 +5,7 @@ $date = new DateTime('now');
 $date->modify('last day of this month');
 ?>
 
-<link href="<?php echo base_url() ?>assets/dist/css/reportes.css" rel="stylesheet" type="text/css" />
+<link href="<?php echo base_url() ?>assets/dist/css/reportes.css?v=2" rel="stylesheet" type="text/css" />
 <div class="content-header rep-encabezado">
 	<div class="header-icon">
 		<i class="pe-7s-lock"></i>
@@ -56,7 +56,7 @@ $date->modify('last day of this month');
 							</div>
 						</div>
 						<div class="table-responsive reporte-tabla">
-							<table id="tableCierresDeCaja" class="display responsive" style="width: 100%">
+							<table id="tableCierresDeCaja" class="display responsive tabla-ajustada cc-compacta" style="width: 100%">
 								<thead>
 									<tr>
 										<th class="text text-center">N° Caja</th>

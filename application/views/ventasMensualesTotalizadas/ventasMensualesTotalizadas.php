@@ -10,7 +10,7 @@ $date = new DateTime('now');
 $date->modify('last day of this month');
 $fechaActual = date('d-m-Y');
 ?>
-<link href="<?php echo base_url() ?>assets/dist/css/reportes.css" rel="stylesheet" type="text/css" />
+<link href="<?php echo base_url() ?>assets/dist/css/reportes.css?v=2" rel="stylesheet" type="text/css" />
 <div class="content-header rep-encabezado">
     <div class="header-icon">
         <i class="pe-7s-graph3"></i>
@@ -58,7 +58,7 @@ $fechaActual = date('d-m-Y');
                     </div>
                 </div>
                 <div class="table-responsive" style="margin-top:10px; padding:5px;">
-                    <table id="tableDetalleDeVentasTotalizadas" class="display responsive" style="width: 100%">
+                    <table id="tableDetalleDeVentasTotalizadas" class="display responsive tabla-ajustada" style="width: 100%">
                         <thead>
                             <tr>
                                 <th class="text text-center">Dia</th>

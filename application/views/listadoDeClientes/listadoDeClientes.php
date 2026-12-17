@@ -21,7 +21,7 @@ $fechaActual = date('d-m-Y');
     }
 
 </style>
-<link href="<?php echo base_url() ?>assets/dist/css/reportes.css" rel="stylesheet" type="text/css" />
+<link href="<?php echo base_url() ?>assets/dist/css/reportes.css?v=2" rel="stylesheet" type="text/css" />
 <div class="content-header rep-encabezado">
     <div class="header-icon">
         <i class="pe-7s-id"></i>
