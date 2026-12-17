@@ -1122,22 +1122,36 @@
                             <?php if ($__showInsumos) : ?>
                                 <li class="active"><a href="<?php echo base_url() ?>index.php/Insumos"><i class="fa fa-leaf"></i>Insumos</a></li>
                             <?php endif; ?>
-                            <?php if ($__showRecetas) : ?>
-                                <li class="active"><a href="<?php echo base_url() ?>index.php/Recetas"><i class="fa fa-book"></i>Recetas</a></li>
-                                <li><a href="<?= site_url('Subrecetas') ?>"><i class="fa fa-list-alt"></i>Subrecetas</a></li>
-                            <?php endif; ?>
-                            <?php if ($__showInsumos) : ?>
-                                <!-- v1.63.0: insumos que tienen receta de producción -->
-                                <li><a href="<?= site_url('InsumosProduccion') ?>"><i class="fa fa-flask"></i>Producción</a></li>
+                            <?php if ($__showRecetas || $__showInsumos) : /* v1.117.0 (pedido del usuario): Recetas, Subrecetas y Producción en un grupo */ ?>
+                                <li class="dropdown">
+                                    <a href="#" class="dropdown-toggle" data-toggle="dropdown"><i class="fa fa-book"></i> Recetas</a>
+                                    <ul class="dropdown-menu">
+                                        <?php if ($__showRecetas) : ?>
+                                            <li class="active"><a href="<?php echo base_url() ?>index.php/Recetas"><i class="fa fa-book"></i>Recetas</a></li>
+                                            <li><a href="<?= site_url('Subrecetas') ?>"><i class="fa fa-list-alt"></i>Subrecetas</a></li>
+                                        <?php endif; ?>
+                                        <?php if ($__showInsumos) : ?>
+                                            <!-- v1.63.0: insumos que tienen receta de producción -->
+                                            <li><a href="<?= site_url('InsumosProduccion') ?>"><i class="fa fa-flask"></i>Producción</a></li>
+                                        <?php endif; ?>
+                                    </ul>
+                                </li>
                             <?php endif; ?>
                             <?php if ($__showCliente) : ?>
                                 <li class="active"><a href="<?php echo base_url() ?>index.php/Cliente"><i class="fa fa-users"></i>Clientes</a></li>
                             <?php endif; ?>
-                            <?php if ($__showProveedor) : ?>
-                                <li class="active"><a href="<?php echo base_url() ?>index.php/Proveedor"><i class="fa fa-truck"></i>Proveedor</a></li>
-                            <?php endif; ?>
-                            <?php if ($__showCompras) : ?>
-                                <li class="active"><a href="<?php echo base_url() ?>index.php/Compras"><i class="fa fa-shopping-basket"></i>Compras</a></li>
+                            <?php if ($__showProveedor || $__showCompras) : /* v1.117.0 (pedido del usuario): Compras y Proveedores en un grupo */ ?>
+                                <li class="dropdown">
+                                    <a href="#" class="dropdown-toggle" data-toggle="dropdown"><i class="fa fa-shopping-basket"></i> Compras</a>
+                                    <ul class="dropdown-menu">
+                                        <?php if ($__showCompras) : ?>
+                                            <li class="active"><a href="<?php echo base_url() ?>index.php/Compras"><i class="fa fa-shopping-basket"></i>Compras</a></li>
+                                        <?php endif; ?>
+                                        <?php if ($__showProveedor) : ?>
+                                            <li class="active"><a href="<?php echo base_url() ?>index.php/Proveedor"><i class="fa fa-truck"></i>Proveedores</a></li>
+                                        <?php endif; ?>
+                                    </ul>
+                                </li>
                             <?php endif; ?>
                             <?php if ($__showListaDePrecios) : ?>
                                 <li class="active"><a href="<?php echo base_url() ?>index.php/ListaDePrecios"><i class="fa fa-tags"></i>Lista de Precios</a></li>
