@@ -20,6 +20,12 @@ $fechaActual = date('d-m-Y');
 </div> <!-- /.Content Header (Page header) -->
 
 <style>
+	/* v1.115.2 (pedido del usuario: "fecha cortada"): reportes.css arma los filtros en columnas de ~210 px y el rango
+	   "17/12/2026 - 17/12/2026" no cabía. La columna de la fecha es más ancha, como en Consultas > Facturación (v1.108.3);
+	   en pantallas chicas siguen uno bajo otro. */
+	@media (min-width: 768px) {
+		.nav.nav-tabs.rep-panel-filtros.dv-filtros { grid-template-columns: 280px repeat(2, minmax(200px, 260px)) max-content; }
+	}
 	/* Modal de detalle (filtros, tarjetas y tablas: assets/dist/css/reportes.css) */
 	#modalVerDetalleDeOperaciones .modal-body > .row > .col-md-12 > .panel { box-shadow: none; margin-bottom: 0; }
 	#modalVerDetalleDeOperaciones fieldset { padding: 14px 8px 4px; overflow: hidden; background: var(--t-fondo-alt, #FBF8F3); border-bottom: 1px solid var(--t-borde, #EADFD2); border-radius: 14px 14px 0 0; }
@@ -44,7 +50,7 @@ $fechaActual = date('d-m-Y');
 <div class="row">
     <div class="col-xs-12 col-sm-12 col-md-12 m-b-20">
         <!-- Nav tabs -->
-        <ul class="nav nav-tabs t-filtros reporte-filtros rep-panel-filtros">
+        <ul class="nav nav-tabs t-filtros reporte-filtros rep-panel-filtros dv-filtros">
             <div class="col-md-3">
                 <br>
                 <div class="control-group">
@@ -178,7 +184,9 @@ $fechaActual = date('d-m-Y');
                                 <div class="col-md-4 ">
                                     <div class="detalle-pago-cab">
                                         <label for="idFormaDePago">FORMA DE PAGO</label>
+                                        <?php if (false) : // v1.115.2 (pedido del usuario): sin "Cambiar forma de pago"; la ventana #ModalCambioFormaDePago queda en la página para volver a usarla ?>
                                         <button type="button" class="detalle-cambiar-pago" onclick="AbrirModalCambioFpago()">CAMBIAR</button>
+                                        <?php endif; ?>
                                     </div>
                                     <input type="text" disabled class="form-control input-sm input-sm"
                                         name="idFormaDePago" id="idFormaDePago" requerido="no" value="">
