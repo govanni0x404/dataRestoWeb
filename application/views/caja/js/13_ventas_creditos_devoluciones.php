@@ -666,15 +666,11 @@
 						+ (l.disponible > 0 ? '' : ' disabled') + '></td>'
 						+ '<td class="caja-num dev-monto">$0</td></tr>');
 				});
-				// Por defecto se devuelve en la misma forma de pago, si fue una sola
-				var $f = $('#devFpago').empty();
-				$.each(catalogo.formas_pago, function (i, f) { if (!f.cortesia) $f.append($('<option>').val(f.id_fpago).text(f.nombre)); });
-				var efectivo = $.grep(catalogo.formas_pago, function (f) { return f.efectivo; })[0];
-				$f.val(r.pagos.length === 1 && $f.find('option[value="' + r.pagos[0].id_fpago + '"]').length ? r.pagos[0].id_fpago : (efectivo ? efectivo.id_fpago : $f.val()));
+				// v1.111.1: sin elegir forma de pago: el servidor devuelve en las mismas con que se cobró
 				$('#devContenido').show();
 				if (r.disponible <= 0) toastr.info('Esta venta ya fue devuelta por completo');
 				// Anular: queda marcado todo lo que se puede devolver
-				if (devAnularTodo && r.disponible > 0) $('#btnDevTodo').click();
+				if (devAnularTodo && r.disponible > 0) marcarDevTodo(true);
 				calcularDevolucion();
 			});
 		}
@@ -682,19 +678,34 @@
 		// Misma regla del servidor: precio con el descuento de la venta; si se devuelve todo lo que queda, lo pagado exacto
 		function calcularDevolucion() {
 			if (!devolucion) return;
-			var subtotal = 0, completa = true, hay = false;
+			var subtotal = 0, completa = true, hay = false, nombres = [];
 			$('#devLineas .dev-cant').each(function () {
 				var l = devolucion.lineas[$(this).data('i')];
 				var cant = Math.min(Math.max(Number($(this).val()) || 0, 0), l.disponible);
 				if (cant + 0.0001 < l.disponible) completa = false;
-				if (cant > 0) hay = true;
+				if (cant > 0) { hay = true; nombres.push((cant !== 1 ? cant + ' x ' : '') + l.nombre); }
 				var bruto = Math.round(l.bruto_un * cant);
 				subtotal += bruto;
 				$(this).closest('tr').find('.dev-monto').text(fmt(Math.round(bruto * devolucion.factor)));
 			});
 			var total = !hay ? 0 : (completa ? devolucion.disponible : Math.min(devolucion.disponible, Math.round(subtotal * devolucion.factor)));
+			// v1.111.1: el botón muestra si está todo marcado (y entonces quita todo)
+			var todo = hay && completa;
+			$('#btnDevTodo').toggleClass('marcado', todo).attr('aria-pressed', todo)
+				.html(todo ? '<i class="fa fa-times"></i> <span>Quitar todo</span>' : '<i class="fa fa-check-square-o"></i> <span>Devolver todo</span>');
 			$('#devTotal').text(fmt(total));
 			$('#btnConfirmarDevolucion').prop('disabled', total <= 0);
+			// v1.111.0: completa = se devuelve todo lo que queda (el documento queda en $0; al SII va como "anula documento");
+			// parcial = solo lo marcado (al SII va como "corrige montos")
+			var $a = $('#devAlcance').prop('hidden', total <= 0).removeClass('completa parcial');
+			if (total <= 0) return;
+			var antes = devolucion.monto_devuelto > 0 ? ' Ya tenía devoluciones por ' + fmt(devolucion.monto_devuelto) + '.' : '';
+			if (completa) {
+				$a.addClass('completa').html('<b><i class="fa fa-ban"></i> Anulación completa</b>Con esta nota de crédito el documento queda en $0.' + antes);
+			} else {
+				$a.addClass('parcial').html('<b><i class="fa fa-adjust"></i> Devolución parcial</b>Solo por: ' + esc(nombres.join(', '))
+					+ '. Quedan ' + fmt(devolucion.disponible - total) + ' sin devolver, que se pueden devolver después.' + antes);
+			}
 		}
 
 		$('#btnDevolucionBuscar').on('click', function () { abrirDevolucion(0); });
@@ -710,9 +721,13 @@
 			cargarDevolucion({ id_tdocumento: $('#devDocumento').val(), folio: folio });
 		});
 		$('#devLineas').on('input', '.dev-cant', calcularDevolucion);
-		$('#btnDevTodo').on('click', function () {
-			$('#devLineas .dev-cant:enabled').each(function () { $(this).val(devolucion.lineas[$(this).data('i')].disponible); });
+		// v1.111.1: "Devolver todo" marca todas las cantidades; si ya estaba todo marcado, lo quita
+		function marcarDevTodo(marcar) {
+			$('#devLineas .dev-cant:enabled').each(function () { $(this).val(marcar ? devolucion.lineas[$(this).data('i')].disponible : 0); });
 			calcularDevolucion();
+		}
+		$('#btnDevTodo').on('click', function () {
+			if (devolucion) marcarDevTodo(!$(this).hasClass('marcado'));
 		});
 
 		$('#btnConfirmarDevolucion').on('click', function () {
@@ -721,7 +736,6 @@
 			if (!motivo) { toastr.warning('Indica el motivo de la devolución'); $('#devMotivo').focus(); return; }
 			var datos = {
 				id_venta: devolucion.id_venta,
-				id_fpago: Number($('#devFpago').val()),
 				motivo: motivo,
 				lineas: []
 			};
@@ -740,8 +754,8 @@
 				$('#btnNuevaVenta').text('Listo');
 				mostrarResultadoDte(r.dte);
 				$('#ventaOkDoc').text(r.documento + (r.folio ? ' N° ' + r.folio : '') + ' · ' + fmt(r.total) + ' en ' + r.forma_pago);
-				var efectivo = $.grep(catalogo.formas_pago, function (f) { return f.efectivo && f.nombre === r.forma_pago; }).length;
-				$('#ventaOkVuelto').text(efectivo ? 'Entregar al cliente: ' + fmt(r.total) : '');
+				// v1.111.1: solo la parte en efectivo se entrega en la mano
+				$('#ventaOkVuelto').text(r.entregar > 0 ? 'Entregar al cliente: ' + fmt(r.entregar) : '');
 				$('#ventaOkTicket').attr('href', base + 'ticket/' + r.id_venta + '?imprimir=1');
 				$('#ventaOkPdf').attr('href', base + 'pdf/' + r.id_venta);
 				$('#modalVentaOk').modal('show');

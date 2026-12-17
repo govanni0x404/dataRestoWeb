@@ -4589,6 +4589,8 @@ class Mcaja extends CI_Model
 	 * el pago negativo baja lo recaudado por esa forma de pago y, si es crédito, la deuda del cliente.
 	 *
 	 * $p = {id_venta, lineas: [{id_detalle_venta, cantidad}], id_fpago, motivo, autorizacion}
+	 * v1.111.1 (pedido del usuario): sin id_fpago (o 0) el dinero sale solo de las formas de pago con que se cobró la
+	 * venta (repartoDevolucion). Con id_fpago se mantiene la regla anterior (una sola forma de pago elegida).
 	 */
 	public function registrarDevolucion($caja, $idUsuario, $idRol, $p)
 	{
@@ -4602,7 +4604,7 @@ class Mcaja extends CI_Model
 		$idFpago = (int)(isset($p['id_fpago']) ? $p['id_fpago'] : 0);
 		$fpagos = array();
 		foreach ($this->catalogoFpago($db, $config) as $f) $fpagos[$f['id_fpago']] = $f;
-		if (!isset($fpagos[$idFpago]) || $fpagos[$idFpago]['cortesia']) throw new Exception('Elige cómo se devuelve el dinero', 400);
+		if ($idFpago > 0 && (!isset($fpagos[$idFpago]) || $fpagos[$idFpago]['cortesia'])) throw new Exception('Elige cómo se devuelve el dinero', 400);
 		$pedidas = array();
 		foreach ((isset($p['lineas']) && is_array($p['lineas']) ? $p['lineas'] : array()) as $l) {
 			$cant = round((float)(isset($l['cantidad']) ? $l['cantidad'] : 0), 3);
@@ -4629,7 +4631,7 @@ class Mcaja extends CI_Model
 			}
 			$idNc = $ncElectronica ? $this->idNotaCreditoElectronica($db) : $this->tipoNotaCredito($db, true);
 			$nombreNc = $ncElectronica ? $this->q($db, 'SELECT nombre_tdocumento FROM tdocumento WHERE id_tdocumento = ?', array($idNc))->row()->nombre_tdocumento : self::NC_NOMBRE;
-			if ($fpagos[$idFpago]['credito'] && (int)$v['id_cliente'] === (int)$config['id_cliente_publico']) {
+			if ($idFpago > 0 && $fpagos[$idFpago]['credito'] && (int)$v['id_cliente'] === (int)$config['id_cliente_publico']) {
 				throw new Exception('Devolver a ' . $fpagos[$idFpago]['nombre'] . ' requiere que la venta tenga cliente', 400);
 			}
 			// Su cuenta corriente: devolver "a crédito" solo baja la deuda de una venta que se hizo a crédito
@@ -4637,12 +4639,12 @@ class Mcaja extends CI_Model
 				? $this->q($db, 'SELECT id_ctacte_cliente, monto, COALESCE(pagado, 0) AS pagado FROM ctacte_cliente
 					WHERE id_venta = ? AND monto > 0 ORDER BY id_ctacte_cliente LIMIT 1 FOR UPDATE', array((int)$v['id_venta']))->row()
 				: null;
-			if ($fpagos[$idFpago]['credito'] && !$ctacte) {
+			if ($idFpago > 0 && $fpagos[$idFpago]['credito'] && !$ctacte) {
 				throw new Exception('La venta no se hizo a crédito: elige otra forma de devolver el dinero', 400);
 			}
 			// 19-11-2026 (auditoría): una venta fiada que el cliente aún debe no se devuelve en efectivo/tarjeta (salía plata de
 			// la caja y la deuda quedaba igual): se devuelve "a crédito", que baja la deuda. Ya pagada, se devuelve como cualquier otra.
-			if ($ctacte && !$fpagos[$idFpago]['credito'] && (int)$ctacte->monto - (int)$ctacte->pagado > 0) {
+			if ($idFpago > 0 && $ctacte && !$fpagos[$idFpago]['credito'] && (int)$ctacte->monto - (int)$ctacte->pagado > 0) {
 				$nombresCredito = array();
 				foreach ($fpagos as $fp) if (!empty($fp['credito'])) $nombresCredito[] = $fp['nombre'];
 				throw new Exception('Esta venta se hizo a crédito y el cliente aún debe $' . number_format((int)$ctacte->monto - (int)$ctacte->pagado, 0, ',', '.')
@@ -4672,6 +4674,8 @@ class Mcaja extends CI_Model
 			$total = $completa ? $v['disponible'] : min($v['disponible'], (int)round($subtotal * $v['factor']));
 			if ($total <= 0) throw new Exception('La venta ya fue devuelta por completo', 409);
 			$descuento = $subtotal - $total;
+			// v1.111.1: de dónde sale el dinero {id_fpago => monto}
+			$partes = $idFpago > 0 ? array($idFpago => $total) : $this->repartoDevolucion($db, $v, $fpagos, $total, $ctacte);
 			// Se devuelve lo pagado: la parte exenta en proporción a las líneas exentas devueltas
 			$subExento = 0;
 			foreach ($lineas as $l) if ($l['exento']) $subExento += $l['bruto'];
@@ -4813,29 +4817,35 @@ class Mcaja extends CI_Model
 
 			$this->registrarStockVenta($db, $cols, $idVenta, $bodegaNc, true);
 
-			// Pago negativo: sale de la forma de pago elegida (y si es crédito, baja la deuda vía trigger)
-			$this->insertar($db, $cols, 'pago_venta', array(
-				'id_cliente' => $v['id_cliente'],
-				'id_venta' => $idVenta,
-				'id_fpago' => $idFpago,
-				'fecha_vencimiento' => $dia,
-				'numero_documento' => '',
-				'valor_compra' => -$total,
-				'paga_con' => -$total,
-				'pagado' => 0,
-				'propina' => 0,
-				'subtotal' => -$total,
-				'monto_pagado' => -$total,
-				'vuelto' => 0,
-				'fecha_movimiento' => $ahora,
-				'fecha_pago' => $dia,
-			), null);
+			// Pago negativo: sale de la forma de pago (y si es crédito, baja la deuda vía trigger).
+			// v1.111.1: una línea por cada forma de pago del reparto
+			$aCredito = 0;
+			foreach ($partes as $idFp => $monto) {
+				if ($monto <= 0) continue;
+				if (!empty($fpagos[$idFp]['credito'])) $aCredito += $monto;
+				$this->insertar($db, $cols, 'pago_venta', array(
+					'id_cliente' => $v['id_cliente'],
+					'id_venta' => $idVenta,
+					'id_fpago' => (int)$idFp,
+					'fecha_vencimiento' => $dia,
+					'numero_documento' => '',
+					'valor_compra' => -$monto,
+					'paga_con' => -$monto,
+					'pagado' => 0,
+					'propina' => 0,
+					'subtotal' => -$monto,
+					'monto_pagado' => -$monto,
+					'vuelto' => 0,
+					'fecha_movimiento' => $ahora,
+					'fecha_pago' => $dia,
+				), null);
+			}
 
 			// Devolución a crédito: baja la deuda de la venta original (la pestaña Créditos y el plazo miran esa línea).
 			// La línea negativa que deja el trigger queda saldada para que la deuda no se descuente dos veces.
-			if ($fpagos[$idFpago]['credito'] && $ctacte) {
+			if ($aCredito > 0 && $ctacte) {
 				$this->q($db, 'UPDATE ctacte_cliente SET pagado = LEAST(monto, COALESCE(pagado, 0) + ?) WHERE id_ctacte_cliente = ?',
-					array($total, (int)$ctacte->id_ctacte_cliente));
+					array($aCredito, (int)$ctacte->id_ctacte_cliente));
 				$this->q($db, 'UPDATE ctacte_cliente SET pagado = monto WHERE id_venta = ? AND monto < 0', array((int)$idVenta));
 			}
 
@@ -4851,8 +4861,75 @@ class Mcaja extends CI_Model
 			$dte = $this->emitirDte($db, $idVenta);
 			if ($dte['ok']) $folio = $dte['folio'];
 		}
+		$nombres = array();
+		$entregar = 0;
+		foreach ($partes as $idFp => $monto) {
+			if ($monto <= 0) continue;
+			$nombres[] = $fpagos[$idFp]['nombre'] . (count($partes) > 1 ? ' $' . number_format($monto, 0, ',', '.') : '');
+			if (!empty($fpagos[$idFp]['efectivo'])) $entregar += $monto;
+		}
 		return array('id_venta' => $idVenta, 'folio' => $folio, 'total' => $total, 'documento' => $nombreNc,
-			'forma_pago' => $fpagos[$idFpago]['nombre'], 'dte' => $dte);
+			'forma_pago' => implode(', ', $nombres), 'entregar' => $entregar, 'dte' => $dte);
+	}
+
+	/**
+	 * v1.111.1: reparte lo que se devuelve entre las formas de pago con que se cobró la venta, sin pasar lo que queda de
+	 * cada una (lo cobrado menos lo devuelto antes en otras NC). Débito, crédito, transferencia o efectivo bajan cada uno
+	 * lo suyo en la caja. Con varias formas de pago, en proporción. La parte a crédito (fiado) solo baja lo que el
+	 * cliente aún debe: si ya pagó la deuda, ese dinero se devuelve en efectivo. Devuelve {id_fpago => monto}.
+	 */
+	private function repartoDevolucion($db, $v, $fpagos, $total, $ctacte)
+	{
+		$efectivo = 0;
+		foreach ($fpagos as $id => $f) if ($f['efectivo'] && !$f['cortesia']) { $efectivo = (int)$id; break; }
+		if (!$efectivo) foreach ($fpagos as $id => $f) if (!$f['cortesia']) { $efectivo = (int)$id; break; }
+
+		$disp = array();
+		foreach ($v['pagos'] as $pg) {
+			$id = (int)$pg['id_fpago'];
+			if (!isset($fpagos[$id]) || $fpagos[$id]['cortesia']) continue;
+			$disp[$id] = (isset($disp[$id]) ? $disp[$id] : 0) + (int)$pg['monto'];
+		}
+		$idsNc = $this->idsNotaCredito($db);
+		if ($disp && $idsNc) {
+			foreach ($this->q($db, 'SELECT pv.id_fpago, COALESCE(sum(-pv.monto_pagado), 0) AS monto
+				FROM venta nc JOIN pago_venta pv ON pv.id_venta = nc.id_venta
+				WHERE nc.id_tdocumento ' . $this->sqlEn($idsNc) . ' AND nc.id_tdocumento_referencia = ? AND nc.folio_referencia = ?
+					AND nc.fecha_referencia = ? AND COALESCE(nc.mensaje_pedido, \'\') NOT LIKE \'ANULADA%\'
+				GROUP BY 1', array((int)$v['id_tdocumento'], (int)$v['folio'], $v['dia']))->result() as $r) {
+				if (isset($disp[(int)$r->id_fpago])) $disp[(int)$r->id_fpago] -= (int)$r->monto;
+			}
+		}
+		// Crédito: hasta lo que el cliente aún debe de esta venta; lo demás (deuda ya pagada) va en efectivo
+		$debe = $ctacte ? max(0, (int)$ctacte->monto - (int)$ctacte->pagado) : 0;
+		foreach ($disp as $id => $m) {
+			if (empty($fpagos[$id]['credito']) || $m <= 0) continue;
+			$queda = min($m, $debe);
+			$debe -= $queda;
+			if ($m > $queda && $efectivo && $efectivo !== $id) $disp[$efectivo] = (isset($disp[$efectivo]) ? $disp[$efectivo] : 0) + ($m - $queda);
+			$disp[$id] = $queda;
+		}
+		$disp = array_filter($disp, function ($m) { return $m > 0; });
+		if (!$disp) return array($efectivo => $total);
+
+		$suma = array_sum($disp);
+		if ($suma <= $total) {
+			// No debería pasar (lo devuelto nunca supera lo pagado); si falta, lo que falta va en efectivo
+			$partes = $disp;
+			if ($total > $suma) $partes[$efectivo] = (isset($partes[$efectivo]) ? $partes[$efectivo] : 0) + ($total - $suma);
+			return $partes;
+		}
+		$partes = array();
+		foreach ($disp as $id => $m) $partes[$id] = min($m, (int)floor($total * $m / $suma));
+		$resto = $total - array_sum($partes);
+		arsort($disp);
+		foreach ($disp as $id => $m) {
+			if ($resto <= 0) break;
+			$extra = min($resto, $m - $partes[$id]);
+			$partes[$id] += $extra;
+			$resto -= $extra;
+		}
+		return array_filter($partes, function ($m) { return $m > 0; });
 	}
 
 	/** Tipos de NC: la interna y las electrónicas (cod_sii 61). */
