@@ -34,8 +34,10 @@ $fechaActual = date('Y-m-d');
                     </div>
                 </div>
                 <div class="panel-body">
-                    <fieldset>
-                        <div class="col-md-3">
+                    <!-- v1.116.1 (pedido del usuario: "que todo quede en una sola línea, el folio más pequeño"): Proveedor, Documento,
+                         Folio, Fecha y Bodega en una fila (en pantallas chicas, uno bajo otro) -->
+                    <fieldset class="compras-cabecera">
+                        <div class="col-md-3 c-proveedor">
                             <!-- v1.113.0 (pedido del usuario): "Nuevo" como botón al lado de la etiqueta -->
                             <div class="compras-label-fila">
                                 <label for="cboProveedorCompra">Proveedor</label>
@@ -45,29 +47,32 @@ $fechaActual = date('Y-m-d');
                             style="width:100%" requerido="si"></select>
                         </div>
 
-                        <div class="col-md-3">
+                        <div class="col-md-3 c-documento">
                             <label for="cboDocumentoCompra">Documento Compra</label>
                             <select id="cboDocumentoCompra" nombre="cboDocumentoCompra" class="form-control input-sm"
                                 style="width:100%" requerido="si"></select>
                         </div>
 
-                        <div class="col-md-3">
-                            <label for="FolioDocumento">Folio Documento</label>
+                        <div class="col-md-3 c-folio">
+                            <!-- v1.116.1 (pedido del usuario: "qué pasa si me equivoqué de folio"): al validar la compra la cabecera se
+                                 bloquea; Cambiar la desbloquea para corregirla y se vuelve a validar -->
+                            <div class="compras-label-fila">
+                                <label for="FolioDocumento">Folio</label>
+                                <button type="button" class="compras-nuevo" id="btnCambiarCabecera" style="display:none" onclick="cambiarCabeceraCompra()" title="Desbloquear proveedor, documento, folio y fecha para corregirlos"><i class="fa fa-pencil"></i> Cambiar</button>
+                            </div>
                             <input min="0" type="number" class="form-control input-sm input-sm" maxlength='28'
                                 onkeypress="return sololetrasyNumeros(event)" onpaste="return false;" ondrop="return false;"
                                 autocomplete="off" name="FolioDocumento" id="FolioDocumento" requerido="si" value=""
-                                placeholder="Folio Documento" />
+                                placeholder="N° folio" />
                         </div>
 
-                        <div class="col-md-3">
+                        <div class="col-md-3 c-fecha">
                             <label for="FechaCompra">Fecha Compra</label>
                             <input type="text" id="FechaCompra" class="form-control input-sm"
                                 value="<?php echo date('d-m-Y'); ?>" />
                         </div>
-                    </fieldset>
                     <?php if (!empty($bodegasCompra)) : /* 05-12-2026 (multisucursal): bodega donde entra la compra */ ?>
-                    <fieldset>
-                        <div class="col-md-3">
+                        <div class="col-md-3 c-bodega">
                             <label for="cboBodegaCompra">Bodega <small class="text-muted"><?php echo htmlspecialchars((string)($sucursalCompra ?? ''), ENT_QUOTES, 'UTF-8'); ?></small></label>
                             <select id="cboBodegaCompra" class="form-control input-sm" style="width:100%">
                                 <?php foreach ($bodegasCompra as $b) : ?>
@@ -75,8 +80,8 @@ $fechaActual = date('Y-m-d');
                                 <?php endforeach; ?>
                             </select>
                         </div>
-                    </fieldset>
                     <?php endif; ?>
+                    </fieldset>
                 </div>
             </div>
 
@@ -190,6 +195,13 @@ $fechaActual = date('Y-m-d');
     @media (max-width: 991px) { .compras-page .panel-body > fieldset > [class*="col-md-"] { width: 100%; } }
     /* v1.116.0: Producto, Unidad, Cantidad, Bruto unitario, Total bruto y Agregar en una fila pareja */
     @media (min-width: 992px) {
+        /* v1.116.1: la cabecera en una fila, con el folio más angosto */
+        .compras-page .compras-cabecera > [class*="col-md-"] { width: auto; flex: 1 1 0; min-width: 0; }
+        .compras-page .compras-cabecera > .c-proveedor { flex: 1.6 1 0; }
+        .compras-page .compras-cabecera > .c-documento { flex: 1.5 1 0; }
+        .compras-page .compras-cabecera > .c-folio { flex: 0.8 1 0; }
+        .compras-page .compras-cabecera > .c-fecha { flex: 0.85 1 0; }
+        .compras-page .compras-cabecera > .c-bodega { flex: 1.3 1 0; }
         .compras-page .compras-detalle > [class*="col-md-"] { width: auto; flex: 1 1 0; min-width: 0; }
         .compras-page .compras-detalle > .c-producto { flex: 2.2 1 0; }
         .compras-page .compras-detalle > .c-unidad { flex: 1.1 1 0; }

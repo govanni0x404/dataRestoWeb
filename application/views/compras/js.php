@@ -55,11 +55,10 @@ function registrarEventosCompras() {
                 return;
             }
     
-            // Si ya está validada la compra, solo cargar la unidad de medida
-            if (compraValidada) {
-                cargarUnidadMedida(idInsumo);
-                return;
-            }
+            // v1.116.1 (pedido del usuario): la unidad sale siempre al elegir el producto, aunque falte la cabecera
+            // (antes, si se elegía antes del proveedor o el folio, no salía hasta volver a elegirlo)
+            cargarUnidadMedida(idInsumo);
+            if (compraValidada) return;
     
             // Si estamos en proceso de validación, no hacer nada
             if (validandoCompra) {
@@ -114,10 +113,7 @@ function registrarEventosCompras() {
             ValidarCompra(function(success) {
                 validandoCompra = false;
 
-                if (success) {
-                    // Si la validación fue exitosa, cargar unidad de medida
-                    cargarUnidadMedida(productoSeleccionado);
-                } else {
+                if (!success) {
                     // Si falló, limpiar la selección
                     setTimeout(function() {
                         $('#cboProductosCompra').val(null).trigger('change');
@@ -371,6 +367,7 @@ function bloquearCabecera() {
     $("#cboDocumentoCompra").attr("disabled", true);
     $("#FolioDocumento").attr("disabled", true);
     $("#FechaCompra").attr("disabled", true);
+    $('#btnCambiarCabecera').show();   // v1.116.1
 }
 
 function desbloquearCabecera() {
@@ -378,7 +375,22 @@ function desbloquearCabecera() {
     $("#cboDocumentoCompra").attr("disabled", false);
     $("#FolioDocumento").attr("disabled", false);
     $("#FechaCompra").attr("disabled", false);
+    $('#btnCambiarCabecera').hide();
     compraValidada = false;
+}
+
+// v1.116.1: ¿están proveedor, documento, folio y fecha?
+function cabeceraCompraCompleta() {
+    var p = $('#cboProveedorCompra').val(), d = $('#cboDocumentoCompra').val(), f = $.trim($('#FolioDocumento').val() || ''), fe = $.trim($('#FechaCompra').val() || '');
+    return !!p && p != 0 && !!d && d != 0 && f !== '' && f !== '0' && fe !== '';
+}
+
+// v1.116.1 (pedido del usuario: "qué pasa si me equivoqué de folio"): desbloquea la cabecera para corregirla. Los productos ya
+// agregados se quedan; la compra se vuelve a validar (folio repetido del mismo proveedor) al agregar otro producto o al grabar.
+function cambiarCabeceraCompra() {
+    desbloquearCabecera();
+    $('#FolioDocumento').focus().select();
+    if (window.toastr) toastr.info('Corrige el proveedor, el documento, el folio o la fecha. Se vuelve a revisar al agregar o al grabar.');
 }
 
 function sumarTotalesTabla() {
@@ -397,6 +409,12 @@ function sumarTotalesTabla() {
 
 function GrabarIngresoDeCompra() {
     console.log("=== FUNCIÓN GrabarIngresoDeCompra INICIADA ===");
+
+    // v1.116.1: si se tocó Cambiar, se vuelve a validar la cabecera antes de grabar
+    if (!compraValidada && $('#detalleCompra tr[data-total]').length > 0 && cabeceraCompraCompleta()) {
+        ValidarCompra(function(success) { if (success) GrabarIngresoDeCompra(); });
+        return;
+    }
     
     if (!compraValidada) {
         console.log("ERROR: compraValidada =", compraValidada);
@@ -475,6 +493,7 @@ function nuevaCompra() {
     $('#FechaCompra').val(fechaFormateada);
 
     ListadoInsumos("");
+    $('#spanUnidadCantidad').text('');
     $('#CantidadComprada').val("0");
     $('#BrutoUnitario').val("0");
     $('#TotalBruto').val("");
@@ -488,6 +507,7 @@ function nuevaCompra() {
 
 function nuevoProducto() {
     ListadoInsumos("");
+    $('#spanUnidadCantidad').text('');   // v1.116.1: sin producto elegido, la unidad vuelve a "Elige un producto"
     $('#CantidadComprada').val("1");
     $('#BrutoUnitario').val("0");
     $('#TotalBruto').val("");
