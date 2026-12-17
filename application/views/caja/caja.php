@@ -1286,7 +1286,8 @@
 	/* v1.110.0: cuadros de Opciones bajo las mesas (modo solo mesas): una fila de cuadros chicos */
 	.mesas-opciones[hidden] { display: none; }
 	.mesas-opciones { margin-top: 16px; padding: 14px 16px; }
-	.mesas-opciones .caja-opciones { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; }
+	/* v1.110.2 (pedido del usuario): cuadros centrados, de ancho fijo */
+	.mesas-opciones .caja-opciones { grid-template-columns: repeat(auto-fit, 150px); justify-content: center; gap: 10px; }
 	.mesas-opciones .caja-opcion { min-height: 0; padding: 12px 8px; gap: 2px; }
 	.mesas-opciones .caja-opcion i { width: 38px; height: 38px; line-height: 38px; margin-bottom: 4px; font-size: 17px; }
 	.mesas-opciones .caja-opcion b { font-size: 13px; }
@@ -2172,8 +2173,7 @@
 						<div class="caja-opciones">
 							<button type="button" class="caja-opcion" data-abrir="ingreso"><i class="fa fa-arrow-down"></i><b>Ingreso</b></button>
 							<button type="button" class="caja-opcion" data-abrir="retiro"><i class="fa fa-arrow-up"></i><b>Retiro</b></button>
-							<button type="button" class="caja-opcion" data-abrir="creditos"><i class="pe-7s-credit"></i><b>Créditos</b></button>
-							<button type="button" class="caja-opcion" data-abrir="cierre"><i class="pe-7s-lock"></i><b>Cierre</b></button>
+							<!-- v1.110.1 (pedido del usuario): sin Créditos ni Cierre (el cierre está arriba, en "Cerrar caja") -->
 							<button type="button" class="caja-opcion" data-abrir="documentos"><i class="fa fa-cloud-upload"></i><b>Pendientes SII</b><span class="caja-opcion-badge dte-badge" id="dteBadgeMesas" title="Documentos pendientes de envío al SII (de todas las cajas)" hidden></span></button>
 							<button type="button" class="caja-opcion" data-abrir="reimprimir"><i class="fa fa-print"></i><b>Reimprimir</b></button>
 							<button type="button" class="caja-opcion" data-abrir="anular"><i class="fa fa-ban"></i><b>Anular</b></button>
@@ -2465,7 +2465,9 @@
 			<div class="modal-body">
 				<div class="mov-cuerpo">
 					<div class="mov-form caja-mov-form">
-						<div class="form-group">
+						<!-- v1.110.1 (pedido del usuario): Ingreso y Retiro separados; el tipo lo fija el cuadro que se presionó
+						     (los radios quedan ocultos porque los usa js/13 para saber el tipo) -->
+						<div class="form-group" hidden>
 							<div class="btn-group caja-tipo-mov" data-toggle="buttons">
 								<label class="btn btn-default active"><input type="radio" name="tipoMov" value="ingreso" checked> <i class="fa fa-arrow-down"></i> Ingreso</label>
 								<label class="btn btn-default"><input type="radio" name="tipoMov" value="egreso"> <i class="fa fa-arrow-up"></i> Retiro / Gasto</label>

@@ -584,6 +584,9 @@
 		function tituloMovimiento() {
 			var ingreso = $('input[name=tipoMov]:checked').val() === 'ingreso';
 			$('#movTitulo').html('<i class="fa ' + (ingreso ? 'fa-arrow-down' : 'fa-arrow-up') + '"></i> ' + (ingreso ? 'Ingreso de dinero' : 'Retiro / Gasto'));
+			// v1.110.1: botón propio de cada tipo
+			$('#btnMovimiento').toggleClass('btn-success', ingreso).toggleClass('btn-danger', !ingreso)
+				.html('<i class="fa fa-check"></i> ' + (ingreso ? 'Registrar ingreso' : 'Registrar retiro'));
 		}
 		function abrirMovimiento(tipo) {
 			$('input[name=tipoMov]').each(function () {
