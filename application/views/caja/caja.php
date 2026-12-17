@@ -3417,7 +3417,8 @@
 				</div>
 			</div>
 			<div class="modal-footer">
-				<div class="checkbox checkbox-success caja-chk-imprimir">
+				<!-- v1.111.3 (pedido del usuario): oculto; la nota de crédito siempre se imprime, en 80 mm (js/13, btnConfirmarDevolucion) -->
+				<div class="checkbox checkbox-success caja-chk-imprimir" style="display:none">
 					<input type="checkbox" id="chkImprimirDev" class="chk-imprimir"><label for="chkImprimirDev"><i class="fa fa-print"></i> Imprimir ticket</label>
 					<select class="cbo-papel" title="Ancho del papel de la impresora"><option value="80">80 mm</option><option value="58">58 mm</option></select>
 				</div>

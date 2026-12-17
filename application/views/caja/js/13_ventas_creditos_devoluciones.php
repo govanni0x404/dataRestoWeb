@@ -758,7 +758,16 @@
 				$('#ventaOkTicket').attr('href', base + 'ticket/' + r.id_venta + '?imprimir=1');
 				$('#ventaOkPdf').attr('href', base + 'pdf/' + r.id_venta);
 				$('#modalVentaOk').modal('show');
-				if (imprimeTicket()) imprimirTicket(r.id_venta, bloquearImpresion('Imprimiendo documento…'));
+				// v1.111.3 (pedido del usuario): la anulación siempre sale impresa y en 80 mm. Si este computador usa 58 mm,
+				// el ancho se pone en 80 solo para esta impresión y después vuelve al que tenía.
+				var papelAntes = papelTicket();
+				var fijarPapel = function (p) { document.cookie = 'caja_papel=' + p + '; path=/; max-age=315360000; SameSite=Lax'; };
+				if (papelAntes !== '80') fijarPapel('80');
+				var listoImp = bloquearImpresion('Imprimiendo documento…');
+				imprimirTicket(r.id_venta, function () {
+					if (papelAntes !== '80') setTimeout(function () { fijarPapel(papelAntes); }, 3000);
+					if (listoImp) listoImp();
+				});
 				if ($('#tabVentas').hasClass('active')) cargarVentas();
 				cargarEstado();
 			}, function () { $b.prop('disabled', false); });
