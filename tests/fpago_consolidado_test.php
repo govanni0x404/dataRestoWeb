@@ -34,8 +34,11 @@ pedir(BASE . '/Login/postLoginWarmup', array());
 echo "Migración:\n";
 revisar('existe fpago.es_consolidado_caja_web', uno("SELECT count(*) FROM information_schema.columns WHERE table_name = 'fpago' AND column_name = 'es_consolidado_caja_web'") === '1');
 revisar('su valor por defecto es marcada (true)', uno("SELECT column_default FROM information_schema.columns WHERE table_name = 'fpago' AND column_name = 'es_consolidado_caja_web'") === 'true');
-$antes = uno("SELECT COALESCE(mostrar_recaudacion_cierre_no_efectivo, true)::text FROM configuracion LIMIT 1");
-revisar('cada forma de pago tomó lo que tenía Configuraciones ("Completar solos…")', uno("SELECT count(*) FROM fpago WHERE (es_consolidado_caja_web IS NOT FALSE)::text <> '$antes'") === '0', "configuración: $antes");
+$efe = (int)uno("SELECT COALESCE(vueltofpago, 0) FROM configuracion LIMIT 1");
+$esEfe = $efe > 0 ? "id_fpago = $efe" : "nombre_fpago ILIKE '%EFECTIVO%'";
+// (No se compara cada forma con la configuración vieja: en una copia de una base en uso el usuario ya pudo cambiarlas)
+// v1.125.1: migración 20261229110000
+revisar('el efectivo viene desmarcado (sigue el cierre ciego)', uno("SELECT count(*) FROM fpago WHERE ($esEfe) AND es_consolidado_caja_web IS NOT FALSE") === '0');
 
 echo "Formas de pago:\n";
 // Una tarjeta (no efectivo, no cortesía, no crédito) para vender y probar
@@ -83,6 +86,15 @@ revisar('desmarcada: la Caja la trae con consolidado = false (el cierre la deja 
 $grabar(1);
 $x = enCaja($tarjeta);
 revisar('marcada: consolidado = true (el cierre trae escrito el monto)', $x && $x['consolidado'] === true, json_encode($x));
+
+list(, $b) = pedir(BASE . '/Caja/estado');
+revisar('con el efectivo desmarcado: efectivo_consolidado = false', (json($b)['caja']['efectivo_consolidado'] ?? null) === false);
+$efeAntes = uno("SELECT string_agg(id_fpago || ':' || (es_consolidado_caja_web IS NOT FALSE), ',') FROM fpago WHERE $esEfe");
+uno("UPDATE fpago SET es_consolidado_caja_web = true WHERE $esEfe");
+list(, $b) = pedir(BASE . '/Caja/estado');
+$cj = json($b)['caja'] ?? array();
+revisar('efectivo marcado: efectivo_consolidado = true y trae el efectivo esperado', ($cj['efectivo_consolidado'] ?? null) === true && isset($cj['efectivo_esperado']), json_encode(array_intersect_key($cj, array('efectivo_consolidado' => 1, 'efectivo_esperado' => 1))));
+foreach (explode(',', $efeAntes) as $par) { list($i, $v) = explode(':', $par); uno("UPDATE fpago SET es_consolidado_caja_web = $v WHERE id_fpago = $i"); }
 
 echo "Configuraciones:\n";
 list(, $html) = pedir(BASE . '/Configuraciones', null, false);

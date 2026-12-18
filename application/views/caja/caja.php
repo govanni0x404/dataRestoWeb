@@ -2498,7 +2498,8 @@
 									</div>
 									<div class="cierre-total"><span>Total declarado</span><b id="lblDeclarado">$0</b></div>
 									<button class="btn btn-danger btn-lg btn-block" id="btnCerrarCaja"><i class="fa fa-lock"></i> Cerrar caja</button>
-									<p class="cierre-ayuda"><i class="fa fa-eye-slash"></i> Cierre ciego: no se muestra cuánto efectivo debería haber; la diferencia queda registrada al cerrar.
+									<p class="cierre-ayuda"><span id="cierreAyudaCiego"><i class="fa fa-eye-slash"></i> Cierre ciego: no se muestra cuánto efectivo debería haber; la diferencia queda registrada al cerrar.</span>
+										<span id="cierreAyudaConsolidado" hidden><i class="fa fa-info-circle"></i> El efectivo viene con lo que dice el sistema (Formas de pago &gt; Es consolidado en caja): si contaste otra cifra, corrígela.</span>
 										Después de cerrar no se pueden registrar más ventas en esta caja.</p>
 								</div>
 							</div>

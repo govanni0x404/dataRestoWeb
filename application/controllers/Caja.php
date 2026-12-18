@@ -2629,6 +2629,9 @@ class Caja extends CI_Controller
 	private function resumenVisible($res)
 	{
 		if ($this->esGerencia() || !is_array($res)) return $res;
+		// v1.125.1: el local marcó el efectivo como "Es consolidado en caja" (Formas de pago): no hay cierre ciego, el cajero
+		// recibe lo que debería haber en la gaveta (lo demás sigue oculto)
+		if (!empty($res['efectivo_consolidado'])) return $res;
 		foreach (array('efectivo_esperado', 'efectivo_ventas', 'propinas_efectivo', 'ventas', 'propinas_desde_caja', 'propinas_aparte') as $k) unset($res[$k]);
 		if (!empty($res['por_forma_pago']) && is_array($res['por_forma_pago'])) {
 			foreach ($res['por_forma_pago'] as $i => $f) {

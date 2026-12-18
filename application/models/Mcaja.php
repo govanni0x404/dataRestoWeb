@@ -1326,6 +1326,20 @@ class Mcaja extends CI_Model
 		return $res;
 	}
 
+	/**
+	 * v1.125.1 (usuario: "tengo en efectivo marcado, pero en caja no sale el dinero en el recuadro de efectivo"): el efectivo
+	 * con "Es consolidado en caja" deja el cierre sin ser ciego: el recuadro "Efectivo contado" trae lo que debería haber.
+	 * Sin la columna, o con el efectivo desmarcado (lo normal), sigue el cierre ciego.
+	 */
+	private function efectivoConsolidado($db, $config)
+	{
+		if (!isset($this->columnas($db, array('fpago'))['fpago']['es_consolidado_caja_web'])) return false;
+		foreach ($this->q($db, 'SELECT id_fpago, nombre_fpago FROM fpago WHERE es_consolidado_caja_web IS NOT FALSE')->result() as $r) {
+			if ($this->esEfectivo($config, $r->id_fpago, $r->nombre_fpago)) return true;
+		}
+		return false;
+	}
+
 	public function resumenCaja($caja)
 	{
 		$db = $this->conexion();
@@ -1437,6 +1451,7 @@ class Mcaja extends CI_Model
 			'propinas_aparte' => $propinas - $propinasDesdeCaja,
 			'efectivo_esperado' => $fondo + $efectivoVentas + $efectivoPropinas - $propinasDesdeCaja + (int)$m->ingresos - (int)$m->egresos,
 			'por_forma_pago' => $porFpago,
+			'efectivo_consolidado' => $this->efectivoConsolidado($db, $config),   // v1.125.1
 		);
 	}
 

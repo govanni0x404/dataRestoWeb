@@ -88,7 +88,7 @@
                             </div>
                         </fieldset>
                         <p class="help-block" id="ayudaPagoElectronico"><b>Pago electrónico:</b> para tarjetas de débito y crédito. Envía el cobro al terminal POS de la caja.</p>
-                        <p class="help-block" id="ayudaConsolidado"><b>Es consolidado en caja:</b> marcada, al cerrar la caja el monto de las ventas con esta forma de pago viene escrito. Desmarcada, viene en 0 y el cajero escribe lo que suman sus comprobantes. No aplica al efectivo (siempre se cuenta).</p>
+                        <p class="help-block" id="ayudaConsolidado"><b>Es consolidado en caja:</b> marcada, al cerrar la caja el monto de las ventas con esta forma de pago viene escrito. Desmarcada, viene en 0 y el cajero escribe lo que suman sus comprobantes. En el <b>efectivo</b>, marcada trae lo que debería haber en la gaveta (deja de ser cierre ciego); desmarcada, el cajero cuenta sin ver la cifra.</p>
                         <!-- FIN CAMPOS DE REGISTRO  -->
                     </div>
                 </div>

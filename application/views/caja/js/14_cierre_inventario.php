@@ -37,8 +37,13 @@
 					fila('Ingresos de caja', r.ingresos, { nota: r.pagos_credito ? 'Incluye los pagos de crédito en efectivo' : '' }),
 					fila('Retiros de caja', r.egresos, { resta: true })
 				], 'Sin ingresos, retiros ni pagos de créditos');
+				// v1.125.1: Formas de pago > efectivo con "Es consolidado en caja": el recuadro trae lo que debería haber (sin cierre ciego)
+				var efectivoSistema = r.efectivo_consolidado === true && r.efectivo_esperado !== undefined && r.efectivo_esperado !== null;
 				var formas = [];
 				$.each(r.por_forma_pago, function (i, f) {
+					// v1.125.1: efectivo con "Es consolidado en caja": se muestra lo cobrado (el recuadro trae lo que debería haber)
+					if (f.efectivo && efectivoSistema && f.monto !== null && f.monto !== undefined) { formas.push(fila(f.nombre, f.monto, { numero: 1, nota: 'Lo trae el sistema',
+						texto: fmt(f.monto) + (f.propina ? ' <small>+ ' + fmt(f.propina) + ' propina</small>' : '') })); return; }
 					if (f.efectivo) { formas.push(fila(f.nombre, 0, { numero: 1, texto: '<span class="cierre-tenue">Se cuenta en caja</span>' })); return; }
 					// 19-11-2026: lo fiado lo pone el sistema (no hay comprobantes que contar)
 					if (f.credito) { formas.push(fila(f.nombre, f.monto + f.propina, { numero: 1, nota: 'A crédito, lo pone el sistema' })); return; }
@@ -60,7 +65,10 @@
 						+ '" value="' + (llenar ? (f.monto + f.propina) : '') + '" placeholder="0" inputmode="numeric" aria-label="' + esc(f.nombre) + '"></div></div>');
 				});
 				$('#pasoComprobantes').prop('hidden', !$d.children().length);
-				$('#efectivoContado').val('');   // lo escribe el cajero (cierre ciego)
+				// lo escribe el cajero (cierre ciego); v1.125.1: con el efectivo consolidado viene escrito lo que debería haber
+				$('#efectivoContado').val(efectivoSistema ? Math.round(Number(r.efectivo_esperado)) : '');
+				$('#cierreAyudaCiego').prop('hidden', efectivoSistema);
+				$('#cierreAyudaConsolidado').prop('hidden', !efectivoSistema);
 				// v1.121.0: el aviso de qué contar dice el fondo y los retiros del turno (ya descontados: no se vuelven a restar)
 				$('#cierreAvisoFondo').text(fmt(r.fondo));
 				$('#cierreAvisoRetiros').prop('hidden', !(Number(r.egresos) > 0)).find('b').text(fmt(r.egresos || 0));

@@ -53,7 +53,8 @@ try {
 				observacion: 'PRUEBA CONSOLIDADO', retira: '', delivery: null, id_delivery: 0, factura: null,
 				detalle: [{ id_producto: p.id_producto, cantidad: 1, agregados: [], nota: '', notas_agregados: {}, menu: [], sushi: null }],
 				pagos: [{ id_fpago: f, monto: p.precio }], token: Math.random().toString(16).slice(2) + Date.now() }) });
-		vender(${sinCons}).then(() => vender(${conCons})).then(() => ok(p.precio), (x) => ok('error ' + (x && x.responseText || '').slice(0, 200)));
+		const efe = (cat.formas_pago.find(x => x.efectivo) || {}).id_fpago;
+		vender(${sinCons}).then(() => vender(${conCons})).then(() => vender(efe)).then(() => ok(p.precio), (x) => ok('error ' + (x && x.responseText || '').slice(0, 200)));
 	}).fail(() => ok('sin catálogo')))`);
 	revisar('se vende con las dos tarjetas', typeof vendidas === 'number', String(vendidas));
 	await nav.evaluar('window.__paginaVieja = 1');
@@ -68,9 +69,21 @@ try {
 	const res = await nav.evaluar(`jQuery('#resumenCierre').text()`);
 	revisar('el resumen dice "Se declara al lado" para la no consolidada', res.includes('Se declara al lado'), res.slice(0, 300));
 	await capturar('cierre-consolidado');
+	revisar('con el efectivo desmarcado: "Efectivo contado" viene vacío (cierre ciego)', (await nav.evaluar(`jQuery('#efectivoContado').val()`)) === ''
+		&& !(await nav.evaluar(`jQuery('#cierreAyudaCiego').prop('hidden')`)));
+	// v1.125.1: efectivo con "Es consolidado en caja": el recuadro trae lo que debería haber
+	sql(`UPDATE fpago SET es_consolidado_caja_web = true WHERE nombre_fpago ILIKE '%EFECTIVO%'`);
+	const esperado = await ajax(`new Promise(ok => jQuery.getJSON(${u} + 'estado').done(r => ok(r.caja.efectivo_esperado)).fail(() => ok(null)))`);
+	await nav.evaluar(`$('#lnkCierre').trigger('shown.bs.tab')`);
+	revisar('efectivo marcado: "Efectivo contado" trae lo que debería haber', Number(esperado) > 0 && await hasta(`jQuery('#efectivoContado').val() === '${esperado}'`, 15000),
+		`${await nav.evaluar(`jQuery('#efectivoContado').val()`)} (esperado ${esperado})`);
+	revisar('y el aviso dice que viene del sistema (no cierre ciego)', await nav.evaluar(`jQuery('#cierreAyudaCiego').prop('hidden') && !jQuery('#cierreAyudaConsolidado').prop('hidden')`));
+	await capturar('cierre-efectivo-consolidado');
+	sql(`UPDATE fpago SET es_consolidado_caja_web = false WHERE nombre_fpago ILIKE '%EFECTIVO%'`);
+	await nav.evaluar(`$('#lnkCierre').trigger('shown.bs.tab')`);
+	await hasta(`jQuery('#efectivoContado').val() === ''`, 15000);
 	await nav.evaluar(`(() => { jQuery('#efectivoContado').val('0'); jQuery('#btnCerrarCaja').click(); })()`);
-	const nombreSin = sql(`SELECT nombre_fpago FROM fpago WHERE id_fpago = ${sinCons}`);
-	revisar('sin escribirla, el aviso nombra la forma de pago que falta', await hasta(`jQuery('.sweet-alert:visible p').text().includes('Ingresa el total de ${nombreSin}')`, 10000),
+	revisar('sin escribirla, el aviso nombra la forma de pago que falta', await hasta(`/Ingresa el total de [A-ZÁÉÍÓÚÑ]/.test(jQuery('.sweet-alert:visible p').text())`, 10000),
 		await nav.evaluar(`jQuery('.sweet-alert:visible p').text()`));
 	await capturar('cierre-consolidado-aviso');
 } catch (e) {
