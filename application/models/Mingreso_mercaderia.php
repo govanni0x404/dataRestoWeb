@@ -98,6 +98,20 @@ class Mingreso_mercaderia extends CI_Model
 		}, $r->result());
 	}
 
+	/**
+	 * v1.122.2: unidad abreviada para la pantalla y el comprobante (KILOGRAMO = kg). Las que no se conocen quedan como
+	 * están. La misma tabla está en js/19_ingreso_mercaderia.php (mercUnidadCorta).
+	 */
+	public static function unidadCorta($nombre)
+	{
+		$n = trim((string)$nombre);
+		$t = array('KILOGRAMO' => 'kg', 'KILOGRAMOS' => 'kg', 'KILO' => 'kg', 'KILOS' => 'kg', 'KG' => 'kg', 'GRAMO' => 'g', 'GRAMOS' => 'g', 'GR' => 'g',
+			'LITRO' => 'L', 'LITROS' => 'L', 'LT' => 'L', 'MILILITRO' => 'ml', 'MILILITROS' => 'ml', 'ML' => 'ml', 'CC' => 'cc',
+			'UNIDAD' => 'un', 'UNIDADES' => 'un', 'UN' => 'un', 'UND' => 'un');
+		$k = mb_strtoupper($n, 'UTF-8');
+		return isset($t[$k]) ? $t[$k] : $n;
+	}
+
 	/** El texto que escribió el cajero, sin el prefijo "Ingreso de mercadería - Caja N° X". */
 	private static function notaDe($obs)
 	{
@@ -175,7 +189,7 @@ class Mingreso_mercaderia extends CI_Model
 			WHERE d.id_esbodega = ? ORDER BY d.id_detalle_esbodega", array((int)$id));
 		$detalle = array();
 		foreach ($d ? $d->result() : array() as $l) {
-			$detalle[] = array('nombre' => $l->nombre, 'umedida' => trim($l->umedida), 'cantidad' => (float)$l->cantidad,
+			$detalle[] = array('nombre' => $l->nombre, 'umedida' => trim($l->umedida), 'um_corta' => self::unidadCorta($l->umedida), 'cantidad' => (float)$l->cantidad,
 				'anterior' => (float)$l->stock_anterior, 'nuevo' => (float)$l->nuevo_stock);
 		}
 		if (!$detalle) return null;

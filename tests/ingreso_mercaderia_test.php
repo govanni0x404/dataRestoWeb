@@ -98,7 +98,7 @@ echo "Comprobante:\n";
 list($c, $html) = pedir(BASE . '/Caja/ingresoMercaderiaTicket/' . $id, null, false);
 revisar('el comprobante abre en el navegador', $c === 200 && strpos($html, 'INGRESO DE MERCADERÍA') !== false && strpos($html, 'N° ' . $id) !== false, "código $c");
 revisar('dice el insumo, lo que llegó, el stock que queda y la nota', strpos($html, 'INSUMO BATERIA') !== false && strpos($html, '+2,5') !== false
-	&& strpos($html, 'Stock queda: ' . rtrim(rtrim(number_format($stockDespues, 3, ',', '.'), '0'), ',')) !== false && strpos($html, 'Proveedor PRUEBA factura 123') !== false,
+	&& preg_match('/Stock queda<\/td><td class="r">' . preg_quote(rtrim(rtrim(number_format($stockDespues, 3, ',', '.'), '0'), ','), '/') . '\b/', $html) && strpos($html, 'Proveedor PRUEBA factura 123') !== false,
 	preg_replace('/\s+/', ' ', strip_tags(substr($html, strpos($html, '<div class="ticket">') ?: 0, 900))));
 list($c) = pedir(BASE . '/Caja/ingresoMercaderiaTicket/999999', null, false);
 revisar('un ingreso que no existe da 404', $c === 404, "código $c");
@@ -112,7 +112,7 @@ $r = json($b);
 revisar('a la impresora: responde lo que hay que imprimir o que va por el navegador', $c === 200 && (isset($r['operaciones']) || !empty($r['navegador']) || !empty($r['ok'])), "código $c: " . substr($b, 0, 200));
 if (isset($r['operaciones'])) {
 	$texto = json_encode($r['operaciones'], JSON_UNESCAPED_UNICODE);
-	revisar('el impreso trae el título y el insumo', stripos($texto, 'INGRESO DE MERCADER') !== false && strpos($texto, 'INSUMO BATERIA') !== false, substr($texto, 0, 300));
+	revisar('el impreso trae el título y el insumo', strpos($texto, 'INGRESO DE') !== false && stripos($texto, 'MERCADER') !== false && strpos($texto, 'INSUMOS RECIBIDOS') !== false && strpos($texto, 'INSUMO BATERIA') !== false, substr($texto, 0, 300));
 }
 
 echo "Configuraciones:\n";

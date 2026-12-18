@@ -1284,24 +1284,65 @@
 	.merc-fila { display: flex; gap: 12px; align-items: flex-end; margin-bottom: 10px; }
 	.merc-fila .merc-bodega { flex: 0 0 240px; }
 	.merc-fila .merc-buscar { flex: 1 1 auto; position: relative; }
+	/* v1.122.2 (pedido del usuario: "el buscador en el select, el diseño y el centrado, que quede ordenado"): buscador con ▾,
+	   columnas con ancho fijo (títulos y valores alineados) y la unidad como etiqueta junto a la cantidad */
+	.merc-fila .merc-bodega .form-control, .merc-combo .form-control { height: 42px; border-radius: 10px; }
+	.merc-combo { position: relative; }
+	.merc-combo .form-control { padding-left: 36px; padding-right: 46px; }
+	.merc-combo-lupa { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--t-texto-suave, #7A6A5E); pointer-events: none; }
+	.merc-combo-btn { position: absolute; right: 5px; top: 5px; bottom: 5px; width: 34px; border: 0; border-radius: 8px; background: var(--t-oscuro-fondo-alt, #F3EEE7);
+		color: var(--t-oscuro-texto, #5A4436); transition: background .15s, transform .15s; }
+	.merc-combo-btn:hover, .merc-combo-btn:focus { background: var(--t-oscuro-primario-suave, #E9F1DF); outline: none; }
+	.merc-combo-btn:disabled { opacity: .5; }
+	.merc-combo.abierto .merc-combo-btn i { transform: rotate(180deg); }
+	.merc-combo.abierto .form-control { border-color: #15803D; box-shadow: 0 0 0 3px rgba(21,128,61,.12); }
 	.merc-fila label { font-size: 12px; font-weight: 700; margin-bottom: 4px; }
-	.merc-sugerencias { position: absolute; left: 0; right: 0; top: 100%; z-index: 20; margin: 2px 0 0; padding: 4px 0; list-style: none; background: #fff;
-		border: 1px solid var(--t-borde, #EADFD2); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.12); max-height: 280px; overflow: auto; }
-	.merc-sugerencias li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 12px; cursor: pointer; font-size: 13px; }
-	.merc-sugerencias li small { color: var(--t-texto-suave, #7A6A5E); white-space: nowrap; }
+	.merc-sugerencias { position: absolute; left: 0; right: 0; top: 100%; z-index: 20; margin: 4px 0 0; padding: 4px; list-style: none; background: #fff;
+		border: 1px solid var(--t-borde, #EADFD2); border-radius: 10px; box-shadow: 0 10px 28px rgba(0,0,0,.14); max-height: 320px; overflow: auto; }
+	.merc-sugerencias li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 7px; cursor: pointer; font-size: 13px; }
+	.merc-sugerencias li .merc-sug-nom { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+	.merc-sugerencias li .merc-sug-cod { font-weight: 400; color: var(--t-texto-suave, #7A6A5E); margin-left: 4px; }
+	.merc-sugerencias li .merc-sug-stock { color: var(--t-texto-suave, #7A6A5E); white-space: nowrap; flex: 0 0 auto; }
+	.merc-sugerencias li.anotado .merc-sug-nom { color: #15803D; }
 	.merc-sugerencias li.activa, .merc-sugerencias li:hover { background: var(--t-oscuro-primario-suave, #E9F1DF); }
-	.merc-sugerencias li.vacia { cursor: default; color: var(--t-texto-suave, #7A6A5E); background: none; }
-	.merc-tabla { max-height: 44vh; min-height: 180px; overflow: auto; border: 1px solid var(--t-borde, #EADFD2); border-radius: 12px; }
-	.merc-tabla .table { margin: 0; }
-	.merc-tabla thead th { position: sticky; top: 0; z-index: 1; background: #FBF8F3; font-size: 12px; }
-	.merc-tabla td { vertical-align: middle !important; }
-	.merc-tabla .merc-cant { width: 110px; text-align: right; font-weight: 700; }
-	.merc-tabla .merc-cant.malo { border-color: #C0392B; background: #FDF0EE; }
-	.merc-tabla .merc-queda { font-weight: 700; color: #15803D; white-space: nowrap; }
-	.merc-tabla .merc-vacio td { text-align: center; color: var(--t-texto-suave, #7A6A5E); padding: 28px 10px; }
+	.merc-sugerencias li.vacia { cursor: default; justify-content: center; color: var(--t-texto-suave, #7A6A5E); background: none; font-size: 12px; }
+	.merc-tabla { max-height: 44vh; min-height: 190px; overflow: auto; border: 1px solid var(--t-borde, #EADFD2); border-radius: 12px; }
+	.merc-tabla .table { margin: 0; table-layout: fixed; width: 100%; }
+	.merc-tabla .merc-w-num { width: 130px; }
+	.merc-tabla .merc-w-cant { width: 170px; }
+	.merc-tabla .merc-w-quitar { width: 46px; }
+	.merc-tabla thead th { position: sticky; top: 0; z-index: 1; background: #FBF8F3; font-size: 11px; font-weight: 700; letter-spacing: .04em;
+		text-transform: uppercase; color: var(--t-texto-suave, #7A6A5E); padding: 10px 12px; border-bottom: 1px solid var(--t-borde, #EADFD2); }
+	.merc-tabla tbody td { vertical-align: middle !important; padding: 10px 12px; border-top: 1px solid #F1EBE3; }
+	.merc-tabla .merc-col-ins { text-align: left; }
+	.merc-tabla td.merc-col-ins b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.merc-tabla td.merc-col-ins small { display: block; color: var(--t-texto-suave, #7A6A5E); font-size: 11px; }
+	.merc-tabla .merc-col-num { text-align: right; white-space: nowrap; }
+	.merc-tabla .merc-col-cant { text-align: center; }
+	.merc-tabla .merc-col-quitar { text-align: center; padding-left: 0; padding-right: 8px; }
+	.merc-tabla .merc-num { font-weight: 600; }
+	.merc-tabla .merc-um, .merc-sugerencias .merc-um { color: var(--t-texto-suave, #7A6A5E); font-size: 12px; }
+	.merc-tabla .merc-queda .merc-num { color: #15803D; font-weight: 700; }
+	.merc-tabla .merc-sin { color: #C9BDAE; }
+	/* Cantidad que llegó: campo y unidad en una sola caja */
+	.merc-cant-caja { display: inline-flex; align-items: stretch; width: 140px; height: 36px; margin: 0; border: 1px solid #D9CEC0; border-radius: 9px;
+		overflow: hidden; background: #fff; cursor: text; font-weight: normal; vertical-align: middle; }
+	.merc-cant-caja:focus-within { border-color: #15803D; box-shadow: 0 0 0 3px rgba(21,128,61,.14); }
+	.merc-cant-caja .merc-cant { flex: 1 1 auto; min-width: 0; border: 0; outline: none; padding: 0 10px; text-align: right; font-size: 15px; font-weight: 700; background: transparent; }
+	.merc-cant-caja .merc-cant-um { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; min-width: 40px; padding: 0 8px;
+		background: var(--t-oscuro-fondo-alt, #F3EEE7); border-left: 1px solid #E5DCCF; color: var(--t-oscuro-texto, #5A4436); font-size: 12px; font-weight: 700; }
+	.merc-cant-caja.malo, .merc-cant-caja:has(.malo) { border-color: #C0392B; background: #FDF0EE; }
+	.merc-quitar { width: 30px; height: 30px; border: 0; border-radius: 50%; background: transparent; color: #C0392B; }
+	.merc-quitar:hover, .merc-quitar:focus { background: #FBE9E6; outline: none; }
+	.merc-tabla .merc-vacio td { text-align: center; color: var(--t-texto-suave, #7A6A5E); padding: 34px 16px; border: 0; }
+	.merc-tabla .merc-vacio i { display: block; font-size: 26px; margin-bottom: 8px; color: #D8C9B5; }
+	.merc-tabla .merc-vacio b { display: block; color: var(--t-oscuro-texto, #5A4436); margin-bottom: 2px; }
+	.merc-tabla .merc-vacio span { font-size: 12px; }
 	.merc-pie { display: flex; gap: 12px; align-items: flex-end; margin-top: 12px; }
 	.merc-pie .merc-nota { flex: 1 1 auto; }
-	.merc-pie .btn { flex: 0 0 auto; min-width: 200px; font-weight: 700; }
+	.merc-pie label { font-size: 12px; font-weight: 700; margin-bottom: 4px; }
+	.merc-pie .form-control { height: 44px; border-radius: 10px; }
+	.merc-pie .btn { flex: 0 0 auto; min-width: 210px; height: 44px; padding: 0 22px; font-size: 16px; font-weight: 700; border-radius: 10px; }
 	.merc-ingresos .btn { padding: 2px 8px; }
 	@media (max-width: 900px) { .merc-cuerpo { flex-direction: column; } .merc-lista { flex-basis: auto; } .merc-fila, .merc-pie { flex-wrap: wrap; } .merc-fila .merc-bodega { flex: 1 1 100%; } }
 	/* v1.109.2: en la pregunta de reenvío el botón de confirmar no se usa (sus dos botones van en el texto): sin su espacio, Cancelar queda centrado */
@@ -2545,13 +2586,19 @@
 							</div>
 							<div class="merc-buscar">
 								<label for="mercBuscar">Insumo</label>
-								<input type="text" class="form-control" id="mercBuscar" autocomplete="off" placeholder="Busca por nombre o código de barras y presiona Enter">
-								<ul class="merc-sugerencias" id="mercSugerencias" hidden></ul>
+								<!-- v1.122.2: lista desplegable con buscador: ▾ muestra todos, al escribir se filtran -->
+								<div class="merc-combo" id="mercCombo">
+									<i class="fa fa-search merc-combo-lupa" aria-hidden="true"></i>
+									<input type="text" class="form-control" id="mercBuscar" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="mercSugerencias" placeholder="Escribe el nombre o código de barras, o ábrela con ▾">
+									<button type="button" class="merc-combo-btn" id="mercBtnLista" title="Ver todos los insumos" aria-label="Ver todos los insumos"><i class="fa fa-chevron-down"></i></button>
+								</div>
+								<ul class="merc-sugerencias" id="mercSugerencias" role="listbox" hidden></ul>
 							</div>
 						</div>
 						<div class="merc-tabla">
 							<table class="table table-hover no-alinear" id="tablaMercaderia">
-								<thead><tr><th>Insumo</th><th class="caja-num">Stock actual</th><th class="caja-num">Llegó</th><th class="caja-num">Queda</th><th></th></tr></thead>
+								<colgroup><col><col class="merc-w-num"><col class="merc-w-cant"><col class="merc-w-num"><col class="merc-w-quitar"></colgroup>
+								<thead><tr><th class="merc-col-ins">Insumo</th><th class="merc-col-num">Stock actual</th><th class="merc-col-cant">Llegó</th><th class="merc-col-num">Queda</th><th class="merc-col-quitar"><span class="sr-only">Quitar</span></th></tr></thead>
 								<tbody></tbody>
 							</table>
 						</div>

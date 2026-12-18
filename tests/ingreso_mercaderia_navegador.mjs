@@ -67,6 +67,15 @@ try {
 	const ins = Number(sql("SELECT id_insumo FROM insumo WHERE nombre_insumo = 'INSUMO BATERIA' LIMIT 1"));
 	const stockAntes = Number(sql(`SELECT COALESCE(sum(saldo), 0) FROM stock_insumo WHERE id_insumo = ${ins} AND id_bodega = ${idBodega}`));
 
+	await capturar('mercaderia-vacia');
+	// v1.122.2: el botón ▾ abre la lista con todos los insumos (como un select con buscador) y vuelve a cerrarla
+	await nav.evaluar(`jQuery('#mercBtnLista').click()`);
+	const todos = Number(await nav.evaluar(`jQuery('#mercSugerencias').prop('hidden') ? -1 : jQuery('#mercSugerencias li[data-id]').length`));
+	const enBase = Number(sql("SELECT count(*) FROM insumo WHERE vigente IS NOT FALSE"));
+	revisar('▾ muestra la lista con todos los insumos', todos === Math.min(enBase, 300), `lista ${todos}, insumos vigentes ${enBase}`);
+	await capturar('mercaderia-lista-todos');
+	await nav.evaluar(`jQuery('#mercBtnLista').click()`);
+	revisar('▾ otra vez la cierra', await nav.evaluar(`jQuery('#mercSugerencias').prop('hidden') === true`));
 	// Buscar por parte del nombre y agregar con Enter
 	await escribir('#mercBuscar', 'insumo bater');
 	const sug = await hasta(`jQuery('#mercSugerencias li[data-id="${ins}"]').length === 1 && !jQuery('#mercSugerencias').prop('hidden')`, 5000);
@@ -84,6 +93,15 @@ try {
 	await escribir(`.merc-cant[data-id="${ins}"]`, '1,5');
 	const queda2 = await nav.evaluar(`jQuery('#tablaMercaderia tr[data-id="${ins}"] .merc-queda').text()`);
 	revisar('"1,5" es uno y medio, y "Queda" muestra el stock nuevo', queda2.startsWith(String(Math.round((stockAntes + 1.5) * 1000) / 1000).replace('.', ',')), `stock ${stockAntes}, queda "${queda2}"`);
+	// v1.122.2: títulos y valores de las columnas alineados (mismo borde derecho en Stock y Queda; Llegó centrado)
+	const alin = await nav.evaluar(`(() => { const th = jQuery('#tablaMercaderia thead th'), td = jQuery('#tablaMercaderia tbody tr[data-id="${ins}"] td');
+		const der = (e) => Math.round(e.getBoundingClientRect().right), centro = (e) => { const r = e.getBoundingClientRect(); return Math.round(r.left + r.width / 2); };
+		const caja = td.eq(2).find('.merc-cant-caja')[0];
+		return JSON.stringify({ stock: der(th[1]) - der(td[1]), llego: centro(th[2]) - centro(caja), queda: der(th[3]) - der(td[3]),
+			um: td.eq(2).find('.merc-cant-um').text(), texto: getComputedStyle(th[1]).textAlign + '/' + getComputedStyle(td[1]).textAlign }); })()`);
+	const a = JSON.parse(alin);
+	revisar('las columnas quedan alineadas con sus títulos', Math.abs(a.stock) <= 1 && Math.abs(a.llego) <= 2 && Math.abs(a.queda) <= 1 && a.texto === 'right/right', alin);
+	revisar('la unidad va abreviada junto a la cantidad', a.um !== '' && a.um.length <= 4, alin);
 	await escribir('#mercNota', 'Proveedor NAVEGADOR');
 	await capturar('mercaderia-ventana');
 
@@ -114,6 +132,11 @@ try {
 	await esperar(800);
 	await capturar('mercaderia-lista');
 	const errores = nav.errores();
+	// El comprobante con diseño (la página que el agente imprime como imagen)
+	await nav.cmd('Emulation.setDeviceMetricsOverride', { width: 420, height: 900, deviceScaleFactor: 1, mobile: false });
+	await nav.cmd('Page.navigate', { url: BASE + '/Caja/ingresoMercaderiaTicket/' + id });
+	revisar('el comprobante con diseño abre', await hasta(`document.querySelector('.ticket') && document.body.innerText.includes('INSUMOS RECIBIDOS')`, 15000));
+	await capturar('mercaderia-comprobante');
 	revisar('sin errores de JavaScript', errores.length === 0, errores.join(' | '));
 } finally {
 	await nav.cerrar();

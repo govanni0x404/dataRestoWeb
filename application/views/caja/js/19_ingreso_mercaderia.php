@@ -19,12 +19,21 @@
 			return /^\d*\.?\d+$/.test(v) || /^\d+\.$/.test(v) ? Number(v) : NaN;
 		}
 		function mercInsumo(id) { return $.grep(merc.insumos, function (i) { return i.id === id; })[0]; }
-		function mercUnidad(i) { return i && i.umedida ? ' ' + esc(i.umedida) : ''; }
+		// v1.122.2: unidad abreviada (KILOGRAMO = kg); el nombre completo queda en el título. La misma tabla está en
+		// Mingreso_mercaderia::unidadCorta (comprobante).
+		var MERC_UM = { KILOGRAMO: 'kg', KILOGRAMOS: 'kg', KILO: 'kg', KILOS: 'kg', KG: 'kg', GRAMO: 'g', GRAMOS: 'g', GR: 'g',
+			LITRO: 'L', LITROS: 'L', LT: 'L', MILILITRO: 'ml', MILILITROS: 'ml', ML: 'ml', CC: 'cc', UNIDAD: 'un', UNIDADES: 'un', UN: 'un', UND: 'un' };
+		function mercUnidadCorta(nombre) { var n = $.trim(nombre || ''); return MERC_UM[n.toUpperCase()] || n; }
+		// Cantidad con su unidad: "15,5 kg"
+		function mercCantUm(n, i) {
+			var um = i && i.umedida ? mercUnidadCorta(i.umedida) : '';
+			return '<span class="merc-num">' + fmtCant(n) + '</span>' + (um ? ' <span class="merc-um" title="' + esc(i.umedida) + '">' + esc(um) + '</span>' : '');
+		}
 
 		function abrirMercaderia() {
 			merc.lineas = [];
 			$('#mercBuscar, #mercNota').val('');
-			$('#mercSugerencias').prop('hidden', true).empty();
+			cerrarMercLista();
 			pintarMercLineas();
 			$('#modalMercaderia').modal('show');
 			cargarMercaderia(0);
@@ -37,6 +46,7 @@
 		function cargarMercaderia(idBodega) {
 			var pedido = ++merc.pedido;
 			$('#mercBuscar').prop('disabled', true).attr('placeholder', 'Cargando insumos…');
+			$('#mercBtnLista').prop('disabled', true);
 			return get('ingresoMercaderia', { id_bodega: idBodega || 0 }).done(function (r) {
 				if (pedido !== merc.pedido) return;
 				merc.insumos = r.insumos || [];
@@ -47,8 +57,9 @@
 				merc.lineas = $.grep(merc.lineas, function (l) { return !!mercInsumo(l.id); });
 				pintarMercLineas();
 				pintarMercIngresos(r.ingresos || []);
+				$('#mercBtnLista').prop('disabled', !r.bodegas || !r.bodegas.length);
 				$('#mercBuscar').prop('disabled', !r.bodegas || !r.bodegas.length)
-					.attr('placeholder', r.bodegas && r.bodegas.length ? 'Busca por nombre o código de barras y presiona Enter' : 'No hay bodegas para esta caja');
+					.attr('placeholder', r.bodegas && r.bodegas.length ? 'Escribe el nombre o código de barras, o ábrela con ▾' : 'No hay bodegas para esta caja');
 				if ($('#modalMercaderia').hasClass('in')) $('#mercBuscar').focus();
 			}).fail(function () {
 				if (pedido === merc.pedido) $('#mercBuscar').prop('disabled', true).attr('placeholder', 'No se pudieron cargar los insumos: cierra y vuelve a abrir');
@@ -57,14 +68,18 @@
 		$('#mercBodega').on('change', function () { cargarMercaderia(Number($(this).val())); });
 
 		// ---- Buscador: nombre (sin importar tildes ni mayúsculas) o código de barras exacto ----
+		// v1.122.2 (pedido del usuario: "el buscador en el select y también el recuadro de búsqueda rápida"): funciona como
+		// una lista desplegable con buscador. El botón ▾ (o un clic en el campo vacío) muestra todos los insumos; al escribir
+		// se filtran; Enter o clic agrega el marcado.
+		var MERC_MAX_LISTA = 300;   // la lista completa muestra hasta 300 (al escribir se encuentra cualquiera)
 		function buscarMercInsumos(texto) {
 			var t = mercSinTildes($.trim(texto));
-			if (!t) return [];
+			if (!t) return merc.insumos.slice(0, MERC_MAX_LISTA);
 			var exacto = $.grep(merc.insumos, function (i) { return i.cbarra !== '' && mercSinTildes(i.cbarra) === t; });
 			if (exacto.length) return exacto;
 			var partes = t.split(/\s+/);
 			var res = $.grep(merc.insumos, function (i) {
-				var n = mercSinTildes(i.nombre);
+				var n = mercSinTildes(i.nombre + ' ' + i.cbarra);
 				return $.grep(partes, function (p) { return n.indexOf(p) < 0; }).length === 0;
 			});
 			// Primero los que empiezan con lo escrito
@@ -72,43 +87,65 @@
 				var ia = mercSinTildes(a.nombre).indexOf(partes[0]) === 0 ? 0 : 1, ib = mercSinTildes(b.nombre).indexOf(partes[0]) === 0 ? 0 : 1;
 				return ia - ib;
 			});
-			return res.slice(0, 30);
+			return res.slice(0, 50);
 		}
+		function mercListaAbierta() { return !$('#mercSugerencias').prop('hidden'); }
+		function cerrarMercLista() { $('#mercSugerencias').prop('hidden', true).empty(); merc.sugeridos = []; $('#mercCombo').removeClass('abierto'); }
 		function pintarMercSugerencias() {
 			var $s = $('#mercSugerencias').empty();
 			var texto = $.trim($('#mercBuscar').val());
-			if (!texto) { $s.prop('hidden', true); return; }
 			merc.sugeridos = buscarMercInsumos(texto);
 			if (merc.activo >= merc.sugeridos.length) merc.activo = merc.sugeridos.length - 1;
 			if (!merc.sugeridos.length) {
-				$s.append('<li class="vacia">No hay insumos con «' + esc(texto) + '»</li>');
+				$s.append('<li class="vacia">' + (texto ? 'No hay insumos con «' + esc(texto) + '»' : 'No hay insumos') + '</li>');
 			}
+			var anotados = {};
+			$.each(merc.lineas, function (n, l) { anotados[l.id] = true; });
 			$.each(merc.sugeridos, function (n, i) {
-				$s.append($('<li>').attr('data-id', i.id).toggleClass('activa', n === merc.activo)
-					.html('<span>' + esc(i.nombre) + '</span><small>Stock: ' + fmtCant(i.stock) + mercUnidad(i) + '</small>'));
+				$s.append($('<li>').attr('data-id', i.id).toggleClass('activa', n === merc.activo).toggleClass('anotado', !!anotados[i.id])
+					.html('<span class="merc-sug-nom">' + (anotados[i.id] ? '<i class="fa fa-check" title="Ya está en la lista"></i> ' : '') + esc(i.nombre)
+						+ (i.cbarra ? ' <small class="merc-sug-cod">' + esc(i.cbarra) + '</small>' : '') + '</span>'
+						+ '<small class="merc-sug-stock">Stock ' + mercCantUm(i.stock, i) + '</small>'));
 			});
+			if (!texto && merc.insumos.length > MERC_MAX_LISTA) {
+				$s.append('<li class="vacia">Se ven ' + MERC_MAX_LISTA + ' de ' + merc.insumos.length + ' insumos: escribe para encontrar los demás</li>');
+			}
 			$s.prop('hidden', false);
+			$('#mercCombo').addClass('abierto');
 		}
-		$('#mercBuscar').on('input', function () { merc.activo = 0; pintarMercSugerencias(); })
+		function abrirMercLista() {
+			if ($('#mercBuscar').prop('disabled')) return;
+			merc.activo = 0;
+			pintarMercSugerencias();
+		}
+		$('#mercBuscar').on('input', function () { merc.activo = 0; if ($.trim($(this).val())) pintarMercSugerencias(); else cerrarMercLista(); })
+			.on('click', function () { if (!mercListaAbierta()) abrirMercLista(); })
 			.on('keydown', function (e) {
 				if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-					if (!merc.sugeridos.length) return;
 					e.preventDefault();
+					if (!mercListaAbierta()) { abrirMercLista(); return; }
+					if (!merc.sugeridos.length) return;
 					merc.activo = (merc.activo + (e.key === 'ArrowDown' ? 1 : -1) + merc.sugeridos.length) % merc.sugeridos.length;
-					pintarMercSugerencias();
+					$('#mercSugerencias li[data-id]').removeClass('activa').eq(merc.activo).addClass('activa');
 					var $a = $('#mercSugerencias li.activa')[0];
 					if ($a && $a.scrollIntoView) $a.scrollIntoView({ block: 'nearest' });
 				} else if (e.key === 'Enter') {
 					e.preventDefault();
 					var i = merc.sugeridos[Math.max(0, merc.activo)];
-					if (i && $.trim($(this).val())) agregarMercInsumo(i.id);
-				} else if (e.key === 'Escape' && !$('#mercSugerencias').prop('hidden')) {
+					if (i && mercListaAbierta()) agregarMercInsumo(i.id);
+				} else if (e.key === 'Escape' && mercListaAbierta()) {
 					e.preventDefault();
 					e.stopPropagation();   // cierra la lista, no la ventana
-					$('#mercSugerencias').prop('hidden', true);
+					cerrarMercLista();
 				}
 			})
-			.on('blur', function () { setTimeout(function () { $('#mercSugerencias').prop('hidden', true); }, 150); });
+			.on('blur', function () { setTimeout(function () { if (!$('#mercBuscar').is(':focus')) cerrarMercLista(); }, 150); });
+		// Botón ▾: abre o cierra la lista completa sin perder el cursor del buscador
+		$('#mercBtnLista').on('mousedown', function (e) { e.preventDefault(); })
+			.on('click', function () {
+				if (mercListaAbierta()) cerrarMercLista(); else { abrirMercLista(); }
+				$('#mercBuscar').focus();
+			});
 		$('#mercSugerencias').on('mousedown', 'li[data-id]', function (e) {
 			e.preventDefault();   // sin perder el foco del buscador antes del clic
 			agregarMercInsumo(Number($(this).data('id')));
@@ -119,8 +156,7 @@
 			if (!mercInsumo(id)) return;
 			if (!$.grep(merc.lineas, function (l) { return l.id === id; }).length) merc.lineas.push({ id: id, cantidad: '' });
 			$('#mercBuscar').val('');
-			merc.sugeridos = [];
-			$('#mercSugerencias').prop('hidden', true).empty();
+			cerrarMercLista();
 			pintarMercLineas();
 			$('#tablaMercaderia .merc-cant[data-id="' + id + '"]').focus().select();
 		}
@@ -128,24 +164,26 @@
 		function pintarMercLineas() {
 			var $t = $('#tablaMercaderia tbody').empty();
 			if (!merc.lineas.length) {
-				$t.append('<tr class="merc-vacio"><td colspan="5"><i class="fa fa-search"></i> Busca un insumo arriba y presiona Enter para agregarlo.</td></tr>');
+				$t.append('<tr class="merc-vacio"><td colspan="5"><i class="fa fa-truck"></i><b>Todavía no hay insumos</b>'
+					+ '<span>Búscalos arriba por nombre o código de barras (o ábrelos con ▾) y presiona Enter.</span></td></tr>');
 			}
 			$.each(merc.lineas, function (n, l) {
-				var i = mercInsumo(l.id);
-				$t.append('<tr data-id="' + i.id + '"><td><b>' + esc(i.nombre) + '</b>' + (i.cbarra ? '<br><small class="text-muted">' + esc(i.cbarra) + '</small>' : '') + '</td>'
-					+ '<td class="caja-num">' + fmtCant(i.stock) + mercUnidad(i) + '</td>'
-					+ '<td class="caja-num"><div class="input-group input-group-sm" style="display:inline-flex;width:auto">'
-					+ '<input type="text" inputmode="decimal" class="form-control merc-cant" data-id="' + i.id + '" value="' + esc(l.cantidad) + '" placeholder="0" aria-label="Cantidad que llegó de ' + esc(i.nombre) + '">'
-					+ (i.umedida ? '<span class="input-group-addon">' + esc(i.umedida) + '</span>' : '') + '</div></td>'
-					+ '<td class="caja-num merc-queda"></td>'
-					+ '<td class="text-right"><button type="button" class="btn btn-link btn-sm text-danger merc-quitar" data-id="' + i.id + '" title="Quitar"><i class="fa fa-times"></i></button></td></tr>');
+				var i = mercInsumo(l.id), um = i.umedida ? mercUnidadCorta(i.umedida) : '';
+				$t.append('<tr data-id="' + i.id + '">'
+					+ '<td class="merc-col-ins"><b>' + esc(i.nombre) + '</b>' + (i.cbarra ? '<small>Cód. ' + esc(i.cbarra) + '</small>' : '') + '</td>'
+					+ '<td class="merc-col-num">' + mercCantUm(i.stock, i) + '</td>'
+					+ '<td class="merc-col-cant"><label class="merc-cant-caja"' + (i.umedida ? ' title="' + esc(i.umedida) + '"' : '') + '>'
+					+ '<input type="text" inputmode="decimal" class="merc-cant" data-id="' + i.id + '" value="' + esc(l.cantidad) + '" placeholder="0" aria-label="Cantidad que llegó de ' + esc(i.nombre) + '">'
+					+ (um ? '<span class="merc-cant-um">' + esc(um) + '</span>' : '') + '</label></td>'
+					+ '<td class="merc-col-num merc-queda"></td>'
+					+ '<td class="merc-col-quitar"><button type="button" class="merc-quitar" data-id="' + i.id + '" title="Quitar" aria-label="Quitar ' + esc(i.nombre) + '"><i class="fa fa-times"></i></button></td></tr>');
 				pintarMercQueda(l);
 			});
 			$('#btnMercGrabar').prop('disabled', !merc.lineas.length);
 		}
 		function pintarMercQueda(l) {
 			var i = mercInsumo(l.id), c = mercNumero(l.cantidad);
-			$('#tablaMercaderia tr[data-id="' + l.id + '"] .merc-queda').html(c > 0 ? fmtCant(i.stock + c) + mercUnidad(i) : '');
+			$('#tablaMercaderia tr[data-id="' + l.id + '"] .merc-queda').html(c > 0 ? mercCantUm(i.stock + c, i) : '<span class="merc-sin">—</span>');
 		}
 		$('#tablaMercaderia')
 			.on('input', '.merc-cant', function () {
@@ -222,11 +260,23 @@
 		}
 		$('#tablaMercIngresos').on('click', '.merc-reimprimir', function () { imprimirIngresoMerc(Number($(this).data('id'))); });
 
-		// Comprobante a la impresora de la caja (por el agente de este equipo o el servidor); si no se puede, desde el navegador
+		// Comprobante a la impresora de la caja (por el agente de este equipo o el servidor); si no se puede, desde el navegador.
+		// v1.122.2: con "diseño de la página" sale como imagen del comprobante (ingresoMercaderiaTicket), igual que el cierre;
+		// si la imagen no se puede hacer, en texto (Ticket_impresion::ingresoMercaderia).
 		function imprimirIngresoMerc(id) {
 			var url = base + 'ingresoMercaderiaTicket/' + id;
+			var prep = conImagen() ? prepararImagen(url) : null;
 			$.ajax({ url: base + 'imprimirIngresoMercaderia', type: 'POST', dataType: 'json', data: { id: id, local: comprobanteLocal() } })
 				.done(function (r) {
+					if (prep && r && r.local && r.destino) {
+						imprimirComoImagen(url, r.destino, 1, function () { return ImpresionLocal.imprimir(r.destino, r.operaciones || []); }, prep)
+							.then(function (res) {
+								toastr.success('Comprobante enviado a la impresora' + (res && res.impresora ? ' (' + res.impresora + ')' : ''), '', { timeOut: 2500 });
+							}, function (e) {
+								toastr.error(textoPlano(ImpresionLocal.mensaje(e)), 'Comprobante sin imprimir', { timeOut: 12000, closeButton: true });
+							});
+						return;
+					}
 					if (imprimirComprobanteLocal(r, 'Comprobante')) return;
 					if (r.ok) { toastr.success('Comprobante enviado a la impresora', '', { timeOut: 2500 }); return; }
 					if (r.detalle && !r.navegador) toastr.error('Comprobante: ' + r.detalle, '', { timeOut: 9000 });

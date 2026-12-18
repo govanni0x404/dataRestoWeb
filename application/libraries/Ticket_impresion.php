@@ -364,30 +364,44 @@ class Ticket_impresion
 	 */
 	public function ingresoMercaderia($c, $papel = 80, $ancho = null)
 	{
+		// v1.122.2 (pedido del usuario: "revisa el diseño de la impresión"): mismo orden que el cierre. Encabezado de la
+		// empresa, recuadro con el título y el N°, datos "Etiqueta  valor", y por cada insumo su nombre en negrita con lo que
+		// llegó y el stock que quedó en dos filas (antes la cantidad saltaba de línea y en 58 mm se cortaba la unidad).
 		get_instance()->load->helper('decimales');
 		$W = $papel == 58 ? 32 : 42;
 		if ($ancho) $W = (int)$ancho;
-		$centro = "\x1ba\x01"; $izq = "\x1ba\x00"; $normal = "\x1d!\x00\x1bE\x00"; $neg = "\x1bE\x01"; $alto = "\x1d!\x01";
+		$centro = "\x1ba\x01"; $izq = "\x1ba\x00"; $normal = "\x1d!\x00\x1bE\x00"; $neg = "\x1bE\x01"; $alto = "\x1d!\x01"; $doble = "\x1d!\x11";
 		$cn = function ($n) { return decimales_max3((float)$n, ',', '.'); };
 		$linea = str_repeat('-', $W) . "\n";
 		$e = $c['empresa'];
 		$b = "\x1b@\x1bt\x13" . $normal;
-		if ($e) $b .= $centro . $neg . $this->lineas($e->nombre_fantasia ?: $e->razon_social, $W) . $normal;
-		$b .= $centro . $linea . $neg . $alto . $this->t('INGRESO DE MERCADERÍA') . $normal . "\n";
-		$b .= $centro . $this->t('N° ' . (int)$c['id']) . "\n";
-		$b .= $linea . $izq;
-		$b .= $this->t('Fecha: ' . $c['fecha']) . "\n";
-		$b .= $this->lineas('Bodega: ' . $c['bodega'], $W);
-		$b .= $this->lineas('Recibe: ' . $c['usuario'] . '  (caja N° ' . (int)$c['id_caja'] . ')', $W);
-		if ($c['nota'] !== '') $b .= $this->lineas('Nota: ' . $c['nota'], $W);
-		$b .= $linea . $neg . $this->fila('Insumo', 'Llegó', $W) . $normal . $linea;
-		foreach ($c['detalle'] as $d) {
-			$um = $d['umedida'] !== '' ? ' ' . $d['umedida'] : '';
-			$b .= $this->lineas($d['nombre'], $W);
-			$b .= $this->fila('  Stock queda: ' . $cn($d['nuevo']) . $um, '+' . $cn($d['cantidad']) . $um, $W);
+		if ($e) {
+			$nombre = trim((string)($e->nombre_fantasia ?: $e->razon_social));
+			$b .= $centro . $neg . $alto . $this->lineas($nombre, $W) . $normal;
+			if ($e->nombre_fantasia && $e->razon_social && strcasecmp(trim($e->razon_social), $nombre) !== 0) $b .= $centro . $this->lineas($e->razon_social, $W);
+			if (!empty($e->rut_empresa)) $b .= $centro . $this->t('RUT ' . number_format((float)$e->rut_empresa, 0, ',', '.') . '-' . $e->dv_empresa) . "\n";
+			$dir = trim((string)(!empty($e->direccion_sucursal) ? $e->direccion_sucursal : $e->direccion_empresa));
+			if ($dir !== '') $b .= $centro . $this->lineas($dir, $W);
 		}
-		$b .= $linea . $neg . $this->fila('Insumos ingresados', (string)count($c['detalle']), $W) . $normal;
-		$b .= "\n\n\n" . $centro . $this->t(str_repeat('_', 24)) . "\n" . $this->t('Firma de quien recibe') . "\n";
+		// Recuadro: en 58 mm el título doble no cabe en una línea (son 21 letras): va en alto
+		$b .= $centro . $linea . $neg . ($W >= 40 ? $doble : $alto) . $this->lineas('INGRESO DE MERCADERÍA', $W >= 40 ? (int)floor($W / 2) : $W) . $normal;
+		$b .= $neg . $alto . $this->t('N° ' . (int)$c['id']) . $normal . "\n";
+		$b .= $linea . $izq;
+		$b .= $this->fila('Fecha', $c['fecha'], $W);
+		$b .= $this->fila('Bodega', $c['bodega'], $W);
+		$b .= $this->fila('Recibe', $c['usuario'], $W);
+		$b .= $this->fila('Caja', 'N° ' . (int)$c['id_caja'], $W);
+		if ($c['nota'] !== '') $b .= $this->lineas('Nota: ' . $c['nota'], $W);
+		$b .= "\n" . $neg . $this->t('INSUMOS RECIBIDOS') . $normal . "\n" . $linea;
+		foreach ($c['detalle'] as $n => $d) {
+			$um = $d['um_corta'] !== '' ? ' ' . $d['um_corta'] : '';
+			if ($n) $b .= "\n";
+			$b .= $neg . $this->lineas($d['nombre'], $W) . $normal;
+			$b .= $neg . $this->fila('  Llegó', '+' . $cn($d['cantidad']) . $um, $W) . $normal;
+			$b .= $this->fila('  Stock queda', $cn($d['nuevo']) . $um, $W);
+		}
+		$b .= $linea . $neg . $alto . $this->fila('INSUMOS', (string)count($c['detalle']), $W) . $normal;
+		$b .= "\n\n\n" . $centro . $this->t(str_repeat('_', min(28, $W - 4))) . "\n" . $this->t('Firma de quien recibe') . "\n";
 		return $b . $izq . "\n\n\n\n\x1dVB\x00";
 	}
 
