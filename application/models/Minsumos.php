@@ -375,8 +375,12 @@ class Minsumos extends CI_Model
     }
 
      $this->load->helper('tenant'); $this->db = get_tenant_db($this);
-    $q = " SELECT i.id_insumo, i.nombre_insumo from insumo i 
-    where i.id_insumo =" . (int)$id;
+    // v1.119.0: pct_impuestos (IVA + adicional) para pasar los valores netos de Compras a valores con IVA
+    $q = " SELECT i.id_insumo, i.nombre_insumo,
+      COALESCE((SELECT o.valor FROM impuesto o WHERE o.id_impuesto = i.id_impto_iva), 0)
+        + COALESCE((SELECT o.valor FROM impuesto o WHERE o.id_impuesto = i.id_impto_adicional), 0) AS pct_impuestos,
+      (SELECT um.nombre_umedida FROM umedida um WHERE um.id_umedida = i.id_umedida_inventario) AS unidad_medida
+    from insumo i where i.id_insumo =" . (int)$id;
     $query = $this->db->query($q)->result();
     return $query;
   }

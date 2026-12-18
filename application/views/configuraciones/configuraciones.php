@@ -588,6 +588,15 @@ Entre 1 y 24. Por defecto 1."); ?></label>
 <?php cfg_opciones($opciones['fpago'], $config['id_fpago_compra'] ?? 0, 'SIN DEFINIR'); ?>
 </select>
                                                     </div>
+                                                    <?php if (array_key_exists('compra_valores_neto_web', $config)) : /* v1.119.0 (migración 20261226100000) */ ?>
+                                                    <div class="col-md-4 form-group">
+                                                        <label class="cfg-titulo">Valores de la compra <?php cfg_info("Cómo vienen los precios al ingresar una compra.\nCon IVA: el valor que se paga, con IVA e impuestos adicionales (como siempre).\nNetos: el valor sin IVA, tal como sale en la factura. El sistema le suma el IVA y el impuesto adicional de cada insumo.\nEn cada compra se puede cambiar. La compra se guarda siempre con IVA, así el stock, los costos y los reportes no cambian."); ?></label>
+                                                        <select class="form-control" name="compra_valores_neto_web">
+                                                            <option value="0"<?php echo (int)($config['compra_valores_neto_web'] ?? 0) === 1 ? '' : ' selected'; ?>>Con IVA</option>
+                                                            <option value="1"<?php echo (int)($config['compra_valores_neto_web'] ?? 0) === 1 ? ' selected' : ''; ?>>Netos (sin IVA)</option>
+                                                        </select>
+                                                    </div>
+                                                    <?php endif; ?>
                                                     <!-- La bodega de compras se elige abajo, en "Bodegas" (antes estaba repetida y una pisaba a la otra) -->
                                                 </div>
                                                 <hr>

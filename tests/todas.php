@@ -48,6 +48,7 @@ if ($copia) {
 	$pruebas['mesas_sin_recinto_test.php'] = array($base, 'COPIA');   // v1.61.2: mesas sin recinto no salen en la Caja (salvo con pedido)
 	$pruebas['mesa_bloqueada_test.php'] = array($base, 'COPIA');   // v1.71.1: mesa bloqueada con pedido: Liberar quita el bloqueo y conserva el pedido
 	$pruebas['menu_id_menu_test.php'] = array($base, 'COPIA');   // v1.61.8: id_menu del menú como el POS (línea principal) y migración
+	if (getenv('PRUEBA_PSQL')) $pruebas['compras_neto_test.php'] = array($base, 'COPIA');   // v1.119.0: compras con valores netos o con IVA (PRUEBA_PSQL)
 	if (getenv('PRUEBA_PSQL')) $pruebas['subrecetas_vinculadas_test.php'] = array($base, 'COPIA');   // v1.104.0: subreceta en una línea que actualiza sus recetas (PRUEBA_PSQL)
 	// Las pruebas de sucursales (una base y dos bases, con intranet ficticia) van aparte: bash tests/bateria_copia.sh --sucursales
 	if (getenv('PRUEBA_PSQL')) $pruebas['correcciones_v164_test.php'] = array($base, 'COPIA');   // v1.64.0: inventario sin negativos, coma decimal, impuestos y maestros
@@ -71,6 +72,7 @@ if ($copia) {
 	if (getenv('PRUEBA_PSQL')) $pruebas['decimales_test.mjs'] = array($base, 'COPIA');   // v1.98.0: ninguna pantalla muestra más de 3 decimales (al final: carga un insumo ficticio)
 	if (getenv('PRUEBA_PSQL')) $pruebas['stock_bajo_navegador.mjs'] = array($base, 'COPIA');   // v1.102.0: aviso de stock bajo de la Caja en una línea y con detalle ordenado
 	if (getenv('PRUEBA_PSQL')) $pruebas['caja_quitar_uno_navegador.mjs'] = array($base, 'COPIA');   // v1.106.0: «−» en la tarjeta de Productos para quitar uno
+	if (getenv('PRUEBA_PSQL')) $pruebas['compras_neto_navegador.mjs'] = array($base, 'COPIA');   // v1.119.0: Compras con Netos: etiquetas, grilla y pie (no graba)
 	if (getenv('PRUEBA_PSQL')) $pruebas['subrecetas_navegador.mjs'] = array($base, 'COPIA');   // v1.104.0: subreceta vinculada en una línea (Subrecetas y Recetas)
 }
 

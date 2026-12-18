@@ -1,6 +1,9 @@
 <script>
 var base_url = "<?php echo base_url(); ?>";
 var compraValidada = false; // Variable para controlar el estado de validación
+// v1.119.0: con qué valores se ingresan los precios: 'bruto' (con IVA, como siempre) o 'neto' (sin IVA). Por defecto, el de Configuraciones.
+var valoresCompra = <?php echo !empty($valoresNeto) ? "'neto'" : "'bruto'"; ?>;
+var pctInsumoCompra = null;   // IVA + adicional (%) del producto elegido
 
 $(document).ready(function() {
     console.log("=== DOCUMENTO LISTO ===");
@@ -38,7 +41,34 @@ $(document).ready(function() {
     console.log("Botón btnAgregarALista encontrado:", $('#btnAgregarALista').length);
 
     registrarEventosCompras();
+    elegirValoresCompra(valoresCompra);
 });
+
+// v1.119.0: Con IVA o Netos. Cambia las etiquetas y el aviso; lo que ya está en la lista se queda como se ingresó.
+function elegirValoresCompra(modo) {
+    valoresCompra = modo === 'neto' ? 'neto' : 'bruto';
+    $('.compras-valores-opciones button').each(function () {
+        var activo = $(this).attr('data-valores') === valoresCompra;
+        $(this).toggleClass('activo', activo).attr('aria-checked', activo ? 'true' : 'false');
+    });
+    var neto = valoresCompra === 'neto';
+    $('#lblUnitarioCompra').text(neto ? 'Neto Unitario' : 'Bruto Unitario');
+    $('#lblTotalCompraLinea').text(neto ? 'Total Neto' : 'Total Bruto');
+    pintarAvisoNeto();
+}
+
+function pintarAvisoNeto() {
+    var $a = $('#avisoNetoCompra');
+    if (valoresCompra !== 'neto') { $a.hide().empty(); return; }
+    var txt = 'Escribe los valores sin IVA, como salen en la factura. ';
+    if (pctInsumoCompra === null) txt += 'Al agregar, el sistema le suma el IVA y el impuesto adicional del insumo.';
+    else if (pctInsumoCompra > 0) txt += 'A este insumo se le suma ' + fmtCompra(pctInsumoCompra) + '% de impuestos (IVA + adicional).';
+    else txt += 'Este insumo no tiene impuestos: el valor neto es el mismo con IVA.';
+    $a.html('<i class="fa fa-info-circle"></i>').append(document.createTextNode(txt)).show();
+}
+
+// v1.119.0: valor con IVA desde el neto (la misma cuenta que hace el servidor al grabar)
+function conImpuestos(neto, pct) { return redondear2(neto * (1 + (pct || 0) / 100)); }
 
 // Variable para controlar si estamos en proceso de validación
 var validandoCompra = false;
@@ -50,10 +80,18 @@ function registrarEventosCompras() {
             var idInsumo = $(this).val();
     
             // Si no hay producto seleccionado, salir
+            pctInsumoCompra = null;
+            pintarAvisoNeto();
             if (!idInsumo || idInsumo == 0) {
                 $('#spanUnidadCantidad').text('');
                 return;
             }
+            $.post(base_url + "index.php/Insumos/ObtenerDatosInsumos", { id_insumo: idInsumo }, function (datos) {
+                try {
+                    var f = $.parseJSON(datos)[0];
+                    if (f && String(f.id_insumo) === String($('#cboProductosCompra').val())) { pctInsumoCompra = numCompra(f.pct_impuestos); pintarAvisoNeto(); }
+                } catch (e) { /* el aviso queda general */ }
+            });
     
             // v1.116.1 (pedido del usuario): la unidad sale siempre al elegir el producto, aunque falte la cabecera
             // (antes, si se elegía antes del proveedor o el folio, no salía hasta volver a elegirlo)
@@ -136,6 +174,10 @@ function registrarEventosCompras() {
         .off('click.compras', '#btnAgregarALista')
         .on('click.compras', '#btnAgregarALista', function() {
             agregarProductoALaGrilla();
+        })
+        .off('click.compras', '.compras-valores-opciones button')
+        .on('click.compras', '.compras-valores-opciones button', function() {
+            elegirValoresCompra($(this).attr('data-valores'));
         })
         .off('click.compras', '#GrabaIngresoDeCompra')
         .on('click.compras', '#GrabaIngresoDeCompra', function() {
@@ -317,7 +359,7 @@ function continuarAgregandoProducto() {
     }
 
     if (BrutoUn == null || BrutoUn <= 0 || isNaN(BrutoUn)) {
-        showAppAlert('error',"Debe indicar el precio bruto del producto!", {
+        showAppAlert('error', valoresCompra === 'neto' ? "Debe indicar el precio neto del producto!" : "Debe indicar el precio bruto del producto!", {
             duration: 5000,
             image: base_url+ 'assets/img/errorGif.gif'
         });
@@ -341,12 +383,18 @@ function continuarAgregandoProducto() {
                 var unidadMedida = v.unidad_medida ? v.unidad_medida : $('#spanUnidadCantidad').text();
                 var esc = function (t) { return $('<div>').text(t == null ? '' : t).html(); };
                 var cant = redondear2(CantidadCompra), unit = redondear2(BrutoUn), tot = redondear2(BrutoTotal);
-                var $tr = $("<tr>").attr('id', rowId).attr({ 'data-id': v.id_insumo, 'data-cant': cant, 'data-unit': unit, 'data-total': tot });
+                // v1.119.0: la línea recuerda con qué valores se ingresó; se muestran el total neto y el total con IVA
+                var pct = numCompra(v.pct_impuestos), neto = valoresCompra === 'neto';
+                var totBruto = neto ? conImpuestos(tot, pct) : tot;
+                var totNeto = neto ? tot : redondear2(tot / (1 + pct / 100));
+                var $tr = $("<tr>").attr('id', rowId).attr({ 'data-id': v.id_insumo, 'data-cant': cant, 'data-unit': unit, 'data-total': tot,
+                    'data-valores': valoresCompra, 'data-bruto': totBruto, 'data-neto': totNeto });
                 $tr.html("<td style='display:none;'>" + esc(v.id_insumo) + "</td>"
                     + "<td class='text-center'>" + esc(v.nombre_insumo) + "</td>"
                     + "<td class='text-center'>" + fmtCompra(cant) + " " + esc(unidadMedida) + "</td>"
-                    + "<td class='text-center'>$" + fmtCompra(unit) + "</td>"
-                    + "<td class='text-center TotalBRUTO'>$" + fmtCompra(tot) + "</td>"
+                    + "<td class='text-center'>$" + fmtCompra(unit) + "<span class='compras-tag-neto'>" + (neto ? 'neto' : 'con IVA') + "</span></td>"
+                    + "<td class='text-center'>$" + fmtCompra(totNeto) + "</td>"
+                    + "<td class='text-center TotalBRUTO'>$" + fmtCompra(totBruto) + "</td>"
                     + "<td class='text-center'><a onclick=\"removeRow('" + rowId + "')\" href='#' class='btn btn-danger btn-icon'><i class='fa fa-trash-o'></i></a></td>");
                 $('#detalleCompra').append($tr);
                 nuevoProducto();
@@ -394,11 +442,15 @@ function cambiarCabeceraCompra() {
 }
 
 function sumarTotalesTabla() {
-    var totalCompra = 0;
+    var totalCompra = 0, netoCompra = 0;
     $('#detalleCompra tr[data-total]').each(function() {
-        totalCompra += Number($(this).attr('data-total')) || 0;
+        totalCompra += Number($(this).attr('data-bruto')) || 0;   // v1.119.0: siempre con IVA (lo que se graba)
+        netoCompra += Number($(this).attr('data-neto')) || 0;
     });
     totalCompra = Math.round(totalCompra);
+    netoCompra = Math.round(netoCompra);
+    $('#txtNetoCompra').text('$' + fmtCompra(netoCompra, 0));
+    $('#txtImpuestosCompra').text('$' + fmtCompra(Math.max(0, totalCompra - netoCompra), 0));
     if (totalCompra > 0) {
         $('#GrabaIngresoDeCompra').attr("disabled", false);
     } else {
@@ -449,8 +501,11 @@ function GrabarIngresoDeCompra() {
 
     // v1.24.19: la compra completa en una sola petición (cabecera + líneas, todo o nada; el servidor calcula el total)
     var detalleCompra = $('#detalleCompra tr[data-id]').map(function () {
-        return { id_insumo: $(this).attr('data-id'), cantidad: $(this).attr('data-cant'),
-            bruto_unitario: $(this).attr('data-unit'), bruto_total: $(this).attr('data-total') };
+        // v1.119.0: con valores netos, el servidor les suma los impuestos del insumo y graba con IVA
+        var l = { id_insumo: $(this).attr('data-id'), cantidad: $(this).attr('data-cant') };
+        if ($(this).attr('data-valores') === 'neto') { l.valores = 'neto'; l.neto_unitario = $(this).attr('data-unit'); l.neto_total = $(this).attr('data-total'); }
+        else { l.bruto_unitario = $(this).attr('data-unit'); l.bruto_total = $(this).attr('data-total'); }
+        return l;
     }).get();
     if (detalleCompra.length === 0) {
         showAppAlert('error', "Debe agregar al menos un producto a la compra!", { duration: 5000, image: base_url + 'assets/img/errorGif.gif' });
@@ -499,6 +554,7 @@ function nuevaCompra() {
     $('#TotalBruto').val("");
     $('#detalleCompra').html("");
     $('#txtTotalCompra').val("0");
+    $('#txtNetoCompra, #txtImpuestosCompra').text('$0');
     
     // Desbloquear cabecera
     desbloquearCabecera();

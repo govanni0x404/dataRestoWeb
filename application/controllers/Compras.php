@@ -17,6 +17,7 @@ class Compras extends CI_Controller
     $data = array(
       'nombreUsuario' => $this->session->userdata('nombre_usuario'),
       'idDocCompra' => $this->documentoCompraDefecto(),
+      'valoresNeto' => $this->valoresNetoDefecto(),   // v1.119.0
     );
     $data += $this->bodegasCompra();   // 05-12-2026 (multisucursal)
     $this->load->view('menuTop.php', $data);
@@ -73,8 +74,10 @@ class Compras extends CI_Controller
       $fila = $n + 1;
       $idInsumo = (int)($v['id_insumo'] ?? 0);
       $cant = round($this->numeroDesdeTexto($v['cantidad'] ?? 0), 2);
-      $unit = round($this->numeroDesdeTexto($v['bruto_unitario'] ?? 0), 2);
-      $tot = round($this->numeroDesdeTexto($v['bruto_total'] ?? 0), 2);
+      // v1.119.0: la línea viene con valores netos (sin IVA) o con IVA, según lo que eligió el usuario en la pantalla
+      $neto = ($v['valores'] ?? '') === 'neto';
+      $unit = round($this->numeroDesdeTexto($v[$neto ? 'neto_unitario' : 'bruto_unitario'] ?? 0), 2);
+      $tot = round($this->numeroDesdeTexto($v[$neto ? 'neto_total' : 'bruto_total'] ?? 0), 2);
       if ($idInsumo <= 0 || !$db->query('SELECT 1 FROM insumo WHERE id_insumo = ?', array($idInsumo))->row()) { $err("Línea $fila: el insumo no existe"); return; }
       if ($cant <= 0) { $err("Línea $fila: la cantidad debe ser mayor que 0"); return; }
       if ($unit < 0 || $tot < 0) { $err("Línea $fila: el precio no puede ser negativo"); return; }
@@ -82,6 +85,12 @@ class Compras extends CI_Controller
       // el unitario se recalcula desde el total (3 x 333 = 999 con factura de $1.000 → unitario 333,33)
       if ($tot <= 0) $tot = round($cant * $unit, 2);
       elseif (abs($tot - round($cant * $unit, 2)) >= 0.01 && abs($tot - round($cant * round($tot / $cant, 2), 2)) < abs($tot - round($cant * $unit, 2))) $unit = round($tot / $cant, 2);
+      if ($neto) {
+        // El servidor pasa el neto a valor con IVA con los impuestos del insumo (IVA + adicional): se graba con IVA, como siempre
+        $f = 1 + $this->Mcompra->impuestosInsumo($db, $idInsumo) / 100;
+        $unit = round($unit * $f, 2);
+        $tot = round($tot * $f, 2);
+      }
       if ($cant >= 100000000 || $unit >= 100000000 || $tot >= 100000000) { $err("Línea $fila: el número es demasiado grande"); return; }
       $lineas[] = array('id_insumo' => $idInsumo, 'cantidad' => $cant, 'bruto_unitario' => $unit, 'bruto_total' => $tot);
     }
@@ -185,6 +194,21 @@ class Compras extends CI_Controller
   }
 
   /** Documento de compra por defecto: Configuraciones > Valores por defecto > Documento de compra (0 = ninguno). */
+  /** v1.119.0: ¿Compras viene con valores netos? (Configuraciones > Valores por defecto > Compras; sin la columna, con IVA) */
+  private function valoresNetoDefecto()
+  {
+    try {
+      $this->load->helper('tenant');
+      $db = get_tenant_db($this);
+      if (!$db->field_exists('compra_valores_neto_web', 'configuracion')) return false;
+      $r = $db->query('SELECT COALESCE(compra_valores_neto_web, 0) AS n FROM configuracion LIMIT 1')->row();
+      return $r && (int)$r->n === 1;
+    } catch (Throwable $e) {
+      log_message('error', 'Compras::valoresNetoDefecto: ' . $e->getMessage());
+      return false;
+    }
+  }
+
   private function documentoCompraDefecto()
   {
     try {

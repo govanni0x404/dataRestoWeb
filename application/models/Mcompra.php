@@ -9,6 +9,19 @@ class Mcompra extends CI_Model
     $this->load->helper('kardex');
   }
 
+  /**
+   * v1.119.0: impuestos del insumo en % (IVA + impuesto adicional), los mismos con que el costo neto se saca del bruto
+   * (aplicarCostoPonderado). Sin impuestos (exento): 0. Con valores netos, el valor con IVA = neto x (1 + % / 100).
+   */
+  public function impuestosInsumo($db, $idInsumo)
+  {
+      $r = $db->query('SELECT COALESCE((SELECT o.valor FROM impuesto o WHERE o.id_impuesto = i.id_impto_iva), 0)
+              + COALESCE((SELECT o.valor FROM impuesto o WHERE o.id_impuesto = i.id_impto_adicional), 0) AS pct
+          FROM insumo i WHERE i.id_insumo = ?', array((int)$idInsumo));
+      $f = $r ? $r->row() : null;
+      return $f ? max(0.0, (float)$f->pct) : 0.0;
+  }
+
   /** 18-11-2026: stock total (todas las bodegas) y costo bruto promedio del insumo, leídos antes de grabar una línea. */
   public function costoAntesDeComprar($idInsumo)
   {

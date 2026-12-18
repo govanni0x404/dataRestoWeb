@@ -87,8 +87,17 @@ $fechaActual = date('Y-m-d');
 
             <div class="panel panel-bd">
                 <div class="panel-heading">
-                    <div class="panel-title">
+                    <!-- v1.119.0 (pedido del usuario: "que el usuario decida con qué valores ingresar la compra"): Con IVA o Netos.
+                         Por defecto, lo de Configuraciones > Valores por defecto > Compras. Cada línea recuerda con qué se ingresó. -->
+                    <div class="panel-title compras-titulo-valores">
                         <h4><i class="fa fa-plus-square-o"></i> Detalle de Productos</h4>
+                        <div class="compras-valores">
+                            <span>Valores</span>
+                            <div class="compras-valores-opciones" role="radiogroup" aria-label="Valores de la compra">
+                                <button type="button" role="radio" data-valores="bruto" title="El valor que se paga, con IVA e impuestos adicionales">Con IVA</button>
+                                <button type="button" role="radio" data-valores="neto" title="El valor sin IVA, como sale en la factura. Se le suma el IVA y el impuesto adicional de cada insumo">Netos (sin IVA)</button>
+                            </div>
+                        </div>
                     </div>
                 </div>
                 <div class="panel-body">
@@ -117,14 +126,14 @@ $fechaActual = date('Y-m-d');
                         </div>
                         
                         <div class="col-md-2">
-                            <label for="BrutoUnitario">Bruto Unitario</label>
+                            <label for="BrutoUnitario" id="lblUnitarioCompra">Bruto Unitario</label>
                             <input min="0" type="number" class="form-control input-sm input-sm" maxlength='28'
                                 onpaste="return false;" ondrop="return false;" autocomplete="off" 
                                 name="BrutoUnitario" id="BrutoUnitario" requerido="si" value="" />
                         </div>
 
                         <div class="col-md-2">
-                            <label for="TotalBruto">Total Bruto</label>
+                            <label for="TotalBruto" id="lblTotalCompraLinea">Total Bruto</label>
                             <input min="0" type="number" class="form-control input-sm input-sm" maxlength='28'
                                 onpaste="return false;" ondrop="return false;" autocomplete="off" 
                                 name="TotalBruto" id="TotalBruto" requerido="si" value="" />
@@ -136,6 +145,7 @@ $fechaActual = date('Y-m-d');
                                 class="btn btn-primary btn-block"><i class=""></i> Agregar</button>
                         </div>
                     </fieldset>
+                    <p class="compras-aviso-neto" id="avisoNetoCompra" style="display:none"></p>
                 </div>
             </div>
 
@@ -151,10 +161,11 @@ $fechaActual = date('Y-m-d');
                             <thead class="btn-success">
                                 <tr>
                                     <th style='display:none;' scope="col">id producto</th>
-                                    <th style="width:40%" class="text-center" scope="col">Producto</th>
-                                    <th style="width:15%" class="text-center" scope="col">Cantidad</th>
-                                    <th style="width:15%" class="text-center" scope="col">Bruto/Un</th>
-                                    <th style="width:15%" class="text-center" scope="col">Total Bruto</th>
+                                    <th style="width:32%" class="text-center" scope="col">Producto</th>
+                                    <th style="width:13%" class="text-center" scope="col">Cantidad</th>
+                                    <th style="width:15%" class="text-center" scope="col">Valor/Un</th>
+                                    <th style="width:15%" class="text-center" scope="col">Total Neto</th>
+                                    <th style="width:15%" class="text-center" scope="col">Total con IVA</th>
                                     <th style="width:10%" scope="col" class="text-center">Quitar</th>
                                 </tr>
                             </thead>
@@ -165,6 +176,11 @@ $fechaActual = date('Y-m-d');
 
                     <!-- v1.113.0 (pedido del usuario): total y botón en una sola barra al pie -->
                     <div class="compras-pie">
+                        <!-- v1.119.0: neto e impuestos de la compra, para compararlos con la factura -->
+                        <div class="compras-pie-desglose">
+                            <div><span>Neto</span><b id="txtNetoCompra">$0</b></div>
+                            <div><span>Impuestos</span><b id="txtImpuestosCompra">$0</b></div>
+                        </div>
                         <div class="compras-pie-total">
                             <span class="compras-pie-icono"><i class="fa fa-shopping-cart"></i></span>
                             <div>
@@ -228,6 +244,22 @@ $fechaActual = date('Y-m-d');
     .compras-page .compras-pie-monto { display: flex; align-items: baseline; gap: 2px; color: var(--t-primario, #15803D); font-size: 26px; font-weight: 800; line-height: 1.1; }
     .compras-page .compras-pie-monto #txtTotalCompra { width: 220px; height: auto; padding: 0; border: 0; background: transparent; box-shadow: none; font-size: 26px; font-weight: 800; color: var(--t-primario, #15803D); }
     .compras-page .compras-pie-btn { min-width: 220px; font-weight: 700; }
+    /* v1.119.0: selector Con IVA / Netos, aviso de impuestos y desglose del pie */
+    .compras-page .compras-titulo-valores { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .compras-page .compras-valores { display: flex; align-items: center; gap: 8px; }
+    .compras-page .compras-valores > span { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .3px; color: var(--t-texto-suave); }
+    .compras-page .compras-valores-opciones { display: inline-flex; border: 1px solid var(--t-borde, #D1D5DB); border-radius: 999px; padding: 2px; background: var(--t-fondo-alt, #F3F4F6); }
+    .compras-page .compras-valores-opciones button { border: 0; background: transparent; padding: 5px 14px; border-radius: 999px; font-size: 13px; font-weight: 700; color: var(--t-texto-suave); cursor: pointer; }
+    .compras-page .compras-valores-opciones button.activo { background: var(--t-primario, #15803D); color: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+    .compras-page .compras-aviso-neto { margin: 2px 0 0; font-size: 13px; color: var(--t-texto-suave); }
+    .compras-page .compras-aviso-neto i { color: var(--t-primario, #15803D); margin-right: 4px; }
+    .compras-page .compras-tag-neto { margin-left: 6px; padding: 0 6px; border-radius: 999px; background: var(--t-fondo-alt, #F3F4F6); font-size: 11px; font-weight: 700; color: var(--t-texto-suave); }
+    .compras-page .compras-pie-desglose { display: flex; gap: 22px; padding-right: 22px; border-right: 1px solid var(--t-primario-borde, #BFE3CB); }
+    .compras-page .compras-pie-desglose div { display: flex; flex-direction: column; }
+    .compras-page .compras-pie-desglose span { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .3px; color: var(--t-primario, #15803D); }
+    .compras-page .compras-pie-desglose b { font-size: 18px; color: var(--t-texto, #111827); }
+    .compras-page .compras-pie-total { margin-right: auto; }
+    @media (max-width: 767px) { .compras-page .compras-pie-desglose { border-right: 0; padding-right: 0; } }
     @media (max-width: 767px) { .compras-page .compras-pie-btn { width: 100%; } }
     .compras-page .form-control.input-sm { height: 38px; font-size: 14px; }
     .compras-page #btnAgregarALista { height: 38px; }
