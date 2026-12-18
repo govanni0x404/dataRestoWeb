@@ -41,6 +41,12 @@ pedir(BASE . '/Login/postLoginWarmup', array());
 echo "Configuraciones:\n";
 list(, $html) = pedir(BASE . '/Configuraciones', null, false);
 revisar('la casilla "No cerrar la caja con documentos pendientes de envío al SII" está en Configuraciones', strpos($html, 'name="cierre_sin_dte_pendiente_web"') !== false);
+// v1.125.3 (pedido del usuario): viene encendida por defecto (migración 20261229130000)
+revisar('y viene marcada por defecto', (bool)preg_match('/name="cierre_sin_dte_pendiente_web" value="1"\s+checked/', $html));
+if ($ps = getenv('PRUEBA_PSQL')) {
+	$def = trim((string)shell_exec($ps . " -At -c \"SELECT column_default FROM information_schema.columns WHERE table_name = 'configuracion' AND column_name = 'cierre_sin_dte_pendiente_web'\" 2>&1"));
+	revisar('la columna nace encendida (DEFAULT true)', $def === 'true', $def);
+}
 pedir(BASE . '/Configuraciones/guardar', array('cierre_sin_dte_pendiente_web' => '0'));
 
 list(, $b) = pedir(BASE . '/Caja/estado');
