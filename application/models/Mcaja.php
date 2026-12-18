@@ -60,14 +60,14 @@ class Mcaja extends CI_Model
 			ORDER BY c.id_caja DESC LIMIT 1", array(self::COMPUTADOR))->row();
 	}
 
-	/** v1.81.3: Configuraciones > "Imprimir las comandas de la app de garzones" encendida (consulta liviana). */
+	/**
+	 * v1.81.3: "Imprimir las comandas de la app de garzones" encendida. v1.124.2 (pedido del usuario: "eso quítalo, que
+	 * por defecto siempre vaya marcado, si algún día la necesito te aviso"): ya no hay casilla: siempre encendida
+	 * (la columna imprimir_comandas_app queda en la base pero no se lee).
+	 */
 	public function comandasAppActivas()
 	{
-		$db = $this->conexion();
-		$c = $this->columnas($db, array('configuracion'));
-		if (!isset($c['configuracion']['imprimir_comandas_app'])) return false;
-		$r = $this->q($db, 'SELECT (imprimir_comandas_app IS TRUE) AS ok FROM configuracion LIMIT 1')->row();
-		return $r && ($r->ok === 't' || $r->ok === true);
+		return true;
 	}
 
 	public function cajaAbierta($idUsuario)
@@ -1427,7 +1427,8 @@ class Mcaja extends CI_Model
 	public static function explicacionDiferencia($d)
 	{
 		if (empty($d['cerrada']) || empty($d['formas'])) return array();
-		if (isset($d['config']['cierre_explicacion']) && !$d['config']['cierre_explicacion']) return array();
+		// v1.124.1 (pedido del usuario): viene apagada; solo con Configuraciones > "Explicar la diferencia" marcada
+		if (empty($d['config']['cierre_explicacion'])) return array();
 		$m = function ($n) { return '$' . number_format(abs((int)$n), 0, ',', '.'); };
 		$r = $d['resumen'];
 		$efectivo = null; $otras = array(); $total = 0;
@@ -7627,7 +7628,7 @@ class Mcaja extends CI_Model
 		// Si la base no tiene la columna, se mantiene lo que la caja hacía antes de existir la opción
 		$siFalta = array('inventario_cierre', 'llenar_no_efectivo', 'cierre_detallado', 'cierre_ingresos', 'cierre_creditos',
 			'cierre_cortesias', 'cierre_anulaciones', 'retiro_fondo', 'imprimir_documento', 'usar_propina', 'propina_mesas', 'agrupar_productos',
-			'propinas_tarjeta_caja', 'ingreso_mercaderia', 'cierre_documentos', 'cierre_familias', 'cierre_explicacion');
+			'propinas_tarjeta_caja', 'ingreso_mercaderia', 'cierre_documentos', 'cierre_familias');   // v1.124.1: cierre_explicacion sin la columna = apagada
 		$config = array_fill_keys(array_values($mapa), 0) + array_fill_keys(array_values($flags), false)
 			+ array_fill_keys(array_values($textos), '');
 		// Compatibilidad con pestañas de Caja anteriores. v1.86.0 (pedido del usuario): ya no hay bloqueo por mesas abiertas.
@@ -7678,11 +7679,12 @@ class Mcaja extends CI_Model
 		// impresion_local_caja queda en la base pero ya no se lee.
 		$config['impresion_local'] = true;
 		// 14-11-2026: imprimir las comandas de la app de garzones (migración 20261114130000; NULL o sin la columna = apagada)
-		$config['comandas_app'] = false;
-		if (in_array('imprimir_comandas_app', $existentes, true)) {
-			$ca = $this->q($db, 'SELECT (imprimir_comandas_app IS TRUE) AS ok FROM configuracion LIMIT 1')->row();
-			if ($ca) $config['comandas_app'] = $ca->ok === 't' || $ca->ok === true;
-		}
+		// v1.124.2 (pedido del usuario: "eso quítalo, que siempre vaya marcado"): imprimir las comandas y precuentas de la
+		// app de garzones y también los pedidos que el celular marca "sin imprimir", siempre (se quitaron las dos casillas
+		// de Configuraciones; imprimir_comandas_app e imprimir_comandas_app_forzar quedan en la base pero ya no se leen).
+		// Ojo: un local que además use el POS de escritorio las tendría dos veces (el POS también las imprime).
+		$config['comandas_app'] = true;
+
 		// Boletas, precuentas y comandas con el diseño de la página, como imagen por el agente. 18-11-2026: siempre encendida
 		// (se quitó la casilla; documentos_en_navegador ya no se lee). Si la imagen falla, sale con el formato del agente.
 		$config['documentos_navegador'] = true;
@@ -7692,11 +7694,8 @@ class Mcaja extends CI_Model
 			if ($it && ($it->ok === 't' || $it->ok === true)) $config['documentos_navegador'] = false;
 		}
 		// 16-11-2026: también los pedidos que el celular manda con "imprimir": 0 (migración 20261116110000; NULL = apagada)
-		$config['comandas_app_forzar'] = false;
-		if ($config['comandas_app'] && in_array('imprimir_comandas_app_forzar', $existentes, true)) {
-			$cf = $this->q($db, 'SELECT (imprimir_comandas_app_forzar IS TRUE) AS ok FROM configuracion LIMIT 1')->row();
-			if ($cf) $config['comandas_app_forzar'] = $cf->ok === 't' || $cf->ok === true;
-		}
+		$config['comandas_app_forzar'] = true;   // v1.124.2: siempre (ver comandas_app)
+
 		// Bases sin la opción: se mantiene la facturación electrónica disponible
 		if (!in_array('habilitar_facturacion_electronica', $existentes)) $config['facturacion_electronica'] = true;
 		$config['admin_descuento'] = $config['admin_descuento'] || $config['admin_descuento_clave'];

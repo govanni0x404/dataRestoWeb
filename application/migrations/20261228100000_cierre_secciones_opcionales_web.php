@@ -12,6 +12,7 @@ defined('BASEPATH') or exit('No direct script access allowed');
  *  - configuracion.ver_ventas_familia_cierre_web: sección "Ventas por familia".
  *  - configuracion.ver_explicacion_diferencia_cierre_web: "¿Por qué la diferencia?" cuando la caja no cuadra.
  * Las tres en true: el cierre sigue saliendo como antes (más la explicación). Sin la columna, también se muestran.
+ * v1.124.1: la explicación pasa a venir apagada (migración 20261228110000).
  *
  * Columnas nuevas con "_web": el POS de escritorio no las usa. Idempotente (IF NOT EXISTS). Una sentencia por llamada
  * (Regla 9). PostgreSQL 10+.

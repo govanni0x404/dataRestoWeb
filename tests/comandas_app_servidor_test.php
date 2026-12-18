@@ -55,14 +55,15 @@ $lineaApp = function () use ($cot, $p1) {
 $agente = (int)sql("INSERT INTO agente_impresion (nombre, token_hash, impresoras, ultimo_contacto) VALUES ('AGENTE PRUEBA', 'x', '[]', now() + interval '1 day') RETURNING id_agente");
 $antes = sql("SELECT coalesce(imprimir_comandas_app::text, 'NULL') || '|' || coalesce(imprimir_comandas_app_forzar::text, 'NULL') FROM configuracion LIMIT 1");
 
-// 1. Opción apagada: nada
-sql("UPDATE configuracion SET imprimir_comandas_app = NULL");
+// 1. v1.124.2 (pedido del usuario): la opción ya no se puede apagar: aunque la columna esté apagada, se imprime
+sql("UPDATE configuracion SET imprimir_comandas_app = NULL, imprimir_comandas_app_forzar = NULL");
 $lineaApp();
 list($c, $r) = servidor();
-revisar('opción apagada: el servidor no toma nada', $c === 200 && !empty($r['apagada']) && pendientes($cot) === 1, json_encode($r));
+revisar('siempre encendida: aunque la columna esté apagada, el servidor la toma', $c === 200 && empty($r['apagada']) && pendientes($cot) === 0
+	&& count($r['comandas'] ?? array()) === 1, json_encode($r));
 
 // 2. Desde otra pantalla (como el Dashboard): imprime el servidor
-sql("UPDATE configuracion SET imprimir_comandas_app = true");
+$lineaApp();
 sql("SELECT add_precuenta_api($cot, 1, 0)");
 $c0 = (int)sql('SELECT coalesce(max(id_cola), 0) FROM cola_impresion');
 list($c, $r) = servidor();
@@ -85,6 +86,9 @@ sql("UPDATE caja SET cerrada = false WHERE id_caja = $caja");
 
 // 3b. v1.81.4: sin agente en la cola (como el local del usuario: imprime con el programa del equipo, localhost:5050)
 sql("UPDATE agente_impresion SET ultimo_contacto = now() - interval '1 day' WHERE id_agente = $agente");
+// v1.124.2: la batería tiene su propio agente conectado (AGENTE BATERIA): se pausan los otros durante este paso
+$otros = sql("SELECT coalesce(string_agg(id_agente::text, ','), '') FROM agente_impresion WHERE id_agente <> $agente AND activo IS TRUE");
+if ($otros !== '') sql("UPDATE agente_impresion SET activo = false WHERE id_agente IN ($otros)");
 list($c, $r) = servidor(false);
 revisar('sin agente y sin programa en el equipo: no toma nada', $c === 200 && !empty($r['sin_agente']) && pendientes($cot) === 1, json_encode($r));
 sql("SELECT add_precuenta_api($cot, 1, 0)");
@@ -101,6 +105,7 @@ $raizP = escapeshellarg(dirname(__DIR__));
 $out = (string)shell_exec("cd $raizP && php index.php Caja trabajarApp 3 1 " . escapeshellarg($srv) . ' ' . escapeshellarg($bd) . ' 2>&1');
 revisar('la consola sin agente no la toma: queda para la web', pendientes($cot) === 1 && strpos($out, 'sin agente') !== false, trim($out));
 sql("UPDATE agente_impresion SET ultimo_contacto = now() + interval '1 day' WHERE id_agente = $agente");
+if ($otros !== '') sql("UPDATE agente_impresion SET activo = true WHERE id_agente IN ($otros)");
 
 // 4. Sin nadie conectado: la consola (cron) la imprime
 salir();

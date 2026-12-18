@@ -21,7 +21,23 @@ entrar();
 pedir(BASE . '/Login/postLoginWarmup', array());
 
 echo "Migración:\n";
-foreach ($cols as $c) revisar("existe configuracion.$c y viene encendida", uno("SELECT (COALESCE($c, false))::text FROM configuracion LIMIT 1") === 'true');
+// Las de ventas vienen encendidas en una base recién migrada; en una copia quedan como las dejó el usuario: solo se revisa que existan
+foreach (array_slice($cols, 0, 2) as $c) revisar("existe configuracion.$c", uno("SELECT count(*) FROM information_schema.columns WHERE table_name = 'configuracion' AND column_name = '$c'") === '1');
+revisar('las de ventas vienen marcadas en una base nueva (valor por defecto true)', uno("SELECT string_agg(column_default, ',') FROM information_schema.columns WHERE table_name = 'configuracion' AND column_name IN ('ver_ventas_documento_cierre_web', 'ver_ventas_familia_cierre_web')") === 'true,true');
+// v1.124.1 (pedido del usuario): "Explicar la diferencia" viene desmarcada (migración 20261228110000)
+revisar('"Explicar la diferencia" viene desmarcada', uno("SELECT (ver_explicacion_diferencia_cierre_web IS FALSE)::text FROM configuracion LIMIT 1") === 'true');
+revisar('y su valor por defecto es false', uno("SELECT column_default FROM information_schema.columns WHERE table_name = 'configuracion' AND column_name = 'ver_explicacion_diferencia_cierre_web'") === 'false');
+list(, $html) = pedir(BASE . '/Configuraciones', null, false);
+revisar('Configuraciones la muestra desmarcada', (bool)preg_match('/name="ver_explicacion_diferencia_cierre_web" value="1"\s*>/', $html));
+$id0 = (int)uno("SELECT c.id_caja FROM caja c WHERE c.cerrada IS TRUE AND c.nombre_computador = 'CAJA WEB' AND COALESCE(c.diferencia, 0) <> 0 ORDER BY c.id_caja DESC LIMIT 1");
+if ($id0) {
+	list(, $html) = pedir(BASE . '/CierresDeCaja/cierreTicket/' . $id0, null, false);
+	revisar('desmarcada: el cierre con diferencia no trae la explicación', strpos(strip_tags($html), '¿Por qué la diferencia?') === false);
+}
+// Para revisar los tres formatos con todo encendido, se marcan las tres (como lo haría el usuario)
+$todas = array('_casillas' => implode(',', $cols));
+foreach ($cols as $x) $todas[$x] = '1';
+pedir(BASE . '/Configuraciones/guardar', $todas);
 
 // Una caja web cerrada con ventas y con diferencia (en la copia de DataRestoWeb, la N° 20)
 $id = (int)uno("SELECT c.id_caja FROM caja c WHERE c.cerrada IS TRUE AND c.nombre_computador = 'CAJA WEB' AND COALESCE(c.diferencia, 0) <> 0

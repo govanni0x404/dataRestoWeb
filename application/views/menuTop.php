@@ -199,7 +199,7 @@
             $__appImprimir = false;
             if ($this->session->userdata('is_logued_in') && !$this->session->userdata('modo_garzon') && strtolower((string)$this->router->fetch_class()) !== 'caja') {
                 $this->load->helper('permisos_web');
-                $__appImprimir = permiso_web($this, 'Caja') && opcion_config_activa($this, 'imprimir_comandas_app');
+                $__appImprimir = permiso_web($this, 'Caja');   // v1.124.2: imprimir las comandas de la app ya no se puede apagar
             }
             if ($__appImprimir) :
                 // v1.81.4: sin agente en la cola del servidor, las imprime el agente de este equipo (localhost:5050), como la Caja

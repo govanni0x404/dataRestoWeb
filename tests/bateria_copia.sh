@@ -73,6 +73,7 @@ bateria_general() {
 	else
 		echo "1. Copia de $ORIGEN en el PostgreSQL local"
 		PSQL="psql -h localhost -U postgres"
+		SRV_APP=localhost   # v1.124.2: para comandas_app_servidor_test (la consola trabajarApp entra a la copia por servidor y base)
 		createdb -h localhost -U postgres "$COPIA" || return 1
 		pg_dump -h localhost -U postgres -Fc "$ORIGEN" | pg_restore -h localhost -U postgres -d "$COPIA" --no-owner > "$TMP/restaurar.log" 2>&1
 		BD_ENV=""
@@ -98,7 +99,7 @@ bateria_general() {
 
 	echo "3. Batería completa"
 	cd "$RAIZ"
-	PRUEBA_SOLO="$SOLO" PRUEBA_PSQL="$PSQL -d $COPIA" PRUEBA_CLAVE_ADMIN=clave-bateria php tests/todas.php "$URL" COPIA
+	env PRUEBA_SOLO="$SOLO" PRUEBA_PSQL="$PSQL -d $COPIA" PRUEBA_CLAVE_ADMIN=clave-bateria ${SRV_APP:+PRUEBA_SRV=$SRV_APP} ${SRV_APP:+PRUEBA_BD=$COPIA} php tests/todas.php "$URL" COPIA
 		return $?
 }
 

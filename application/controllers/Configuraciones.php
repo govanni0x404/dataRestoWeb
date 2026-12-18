@@ -132,6 +132,7 @@ class Configuraciones extends CI_Controller {
         // precios por sector, comisión, anfitriona, comensales, hora en productos, preguntar propina en pago,
         // cambio del costo de insumo, ordenar carta)
         // ya no están en la pantalla ni aquí, para que al grabar no se apaguen: quedan como estén en la base.
+        // v1.124.2: imprimir_comandas_app e imprimir_comandas_app_forzar ya no están: siempre encendidas (Mcaja::configuracion)
         $boolean_fields = [
             'calcular_valor_propina',
             'propina_en_venta_directa',
@@ -166,8 +167,6 @@ class Configuraciones extends CI_Controller {
             'imprimir_pdf_dte',
             'imprimir_copia_cedible',
             'enviar_dte_sii',
-            'imprimir_comandas_app_forzar',  // 16-11-2026: también los que el celular manda sin pedir impresión
-            'imprimir_comandas_app',  // 14-11-2026: la Caja web imprime las comandas de la app de garzones (solo si la columna existe)
             'impresion_texto_web',    // v1.40.0: imprimir en modo texto, más rápido (migración 20261126110000)
             'imprimir_numero_atencion_web',
             'comanda_dibujada_web',   // v1.60.0: comandas en texto con letra dibujada (servicio 3.0, migración 20261202120000)

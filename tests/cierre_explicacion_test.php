@@ -18,7 +18,7 @@ function revisar($nombre, $ok, $detalle = '') {
 	echo ($ok ? '  ok    ' : '  FALLA ') . $nombre . ($ok || $detalle === '' ? '' : "\n         -> " . $detalle) . "\n";
 }
 // Un cierre de mentira: efectivo (esperado / rendido) y otras formas de pago
-function cierre($efE, $efR, $otras = array(), $res = array(), $config = array()) {
+function cierre($efE, $efR, $otras = array(), $res = array(), $config = array('cierre_explicacion' => true)) {
 	$formas = array(1 => array('nombre' => 'EFECTIVO', 'efectivo' => true, 'esperado' => $efE, 'rendido' => $efR));
 	$i = 2;
 	foreach ($otras as $o) $formas[$i++] = array('nombre' => $o[0], 'efectivo' => false, 'esperado' => $o[1], 'rendido' => $o[2]);
@@ -31,6 +31,7 @@ echo "Sin diferencia o sin explicación:\n";
 revisar('caja cuadrada: no explica nada', Mcaja::explicacionDiferencia(cierre(10000, 10000, array(array('TARJETA', 5000, 5000)))) === array());
 $d = cierre(10000, 9000); $d['cerrada'] = false;
 revisar('caja abierta (informe X): no explica nada', Mcaja::explicacionDiferencia($d) === array());
+revisar('sin la opción (viene desmarcada desde v1.124.1): no explica nada', Mcaja::explicacionDiferencia(cierre(10000, 9000, array(), array(), array())) === array());
 revisar('con "Explicar la diferencia" apagada: no explica nada', Mcaja::explicacionDiferencia(cierre(10000, 9000, array(), array(), array('cierre_explicacion' => false))) === array());
 
 echo "Efectivo:\n";
