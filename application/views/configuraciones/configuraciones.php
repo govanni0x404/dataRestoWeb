@@ -1509,6 +1509,9 @@ Vacío = la bodega de venta de la sucursal (tabla de arriba)."); ?></h3></div>
     .t-config .mig-errores:not(.hay) .mig-errores-cabecera h4 i { color: var(--t-primario); }
     .t-config .mig-error { border-top: 1px solid var(--t-borde-suave, #eee); padding: 10px 0; }
     .t-config .mig-error:first-child { border-top: 0; }
+    .t-config .mig-error.ajena .mig-archivo { color: var(--t-texto-tenue); }
+    .t-config .mig-error.ajena .emp-nota { margin-top: 6px; }
+    .t-config .mig-error.ajena pre.mig-error-msg { border-color: var(--t-borde); background: #F8FAFC; color: var(--t-texto-tenue); }
     .t-config .mig-error-fila { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .t-config .mig-error-fila .mig-archivo { font-weight: 700; font-family: monospace; font-size: 12.5px; flex: 1 1 260px; word-break: break-all; }
     .t-config .mig-error-fila small { color: var(--t-texto-tenue); }

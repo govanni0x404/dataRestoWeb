@@ -816,12 +816,21 @@
             if (!filas.length) {
                 $t.append('<tr><td colspan="7" class="emp-vacio">Todavía no hay migraciones anotadas para esta base.</td></tr>');
             }
+            // v1.118.1: un intento fallido que después se aplicó bien (filas: lo más nuevo primero) se marca como resuelto
+            var aplicadaDespues = {};
+            $.each(filas, function (i, f) {
+                if (f.resultado !== 'ok' && f.archivo && aplicadaDespues[f.archivo] === undefined) aplicadaDespues[f.archivo] = false;
+                if (f.resultado === 'ok' && f.archivo && aplicadaDespues[f.archivo] === undefined) aplicadaDespues[f.archivo] = f;
+                f.resuelta = f.resultado !== 'ok' && f.archivo ? aplicadaDespues[f.archivo] || null : null;
+            });
             $.each(filas, function (i, f) {
                 var ok = f.resultado === 'ok';
                 var $tr = $('<tr>');
                 $tr.append($('<td>').text(fecha(f.fecha)));
                 $tr.append($('<td class="mig-archivo">').text(f.archivo || '—'));
-                $tr.append($('<td>').html(ok ? '<span class="emp-chip ok">aplicada</span>' : '<span class="emp-chip error">falló</span>'));
+                $tr.append($('<td>').html(ok ? '<span class="emp-chip ok">aplicada</span>'
+                    : f.resuelta ? '<span class="emp-chip" title="Un intento posterior la aplicó bien">falló, luego se aplicó</span>'
+                    : '<span class="emp-chip error">falló</span>'));
                 $tr.append($('<td>').text(ORIGEN[f.origen] || f.origen || ''));
                 $tr.append($('<td class="text-right">').text(duracion(f.ms)));
                 $tr.append($('<td>').text(f.usuario || ''));
@@ -836,6 +845,8 @@
                         '<dt>Fuente</dt><dd>' + (f.fuente === 'base' ? 'bitácora de la base' : 'registro del servidor (logs/migraciones_*.log)') + '</dd>' +
                         '</dl>';
                     var msg = f.mensaje ? '<pre>' + esc(f.mensaje) + '</pre>' : '<div class="emp-nota">Sin mensaje.</div>';
+                    if (f.resuelta) msg += '<div class="emp-nota"><i class="fa fa-check"></i> Este intento falló, pero se volvió a aplicar bien el ' + esc(fecha(f.resuelta.fecha))
+                        + ' (' + esc(ORIGEN[f.resuelta.origen] || f.resuelta.origen || '') + '). No hay nada pendiente: esta fila queda solo como historial.</div>';
                     $tr.after($('<tr class="mig-detalle">').append($('<td colspan="7">').html(dl + msg)));
                 })));
                 $t.append($tr);
@@ -847,16 +858,29 @@
         // ---- v1.118.0 (pedido del usuario): migraciones con error y su SQL para copiar ----
         function pintarErrores(lista) {
             var $c = $('#cuerpoMigErrores').empty();
+            // v1.118.1: si el archivo no está en este sistema (otra rama o versión) no hay SQL que armar: se explica aparte y no cuenta como error
+            var ajenas = $.grep(lista, function (m) { return !m.existe; });
+            lista = $.grep(lista, function (m) { return m.existe; });
             $('#migErrores').toggleClass('hay', lista.length > 0);
             $('#migErroresCuenta').text(lista.length).toggleClass('error', lista.length > 0).toggleClass('ok', !lista.length);
-            if (!lista.length) { $c.append('<div class="emp-nota"><i class="fa fa-check"></i> Ninguna migración tiene error en esta base.</div>'); return; }
+            if (!lista.length) $c.append('<div class="emp-nota"><i class="fa fa-check"></i> Ninguna migración de este sistema tiene error en esta base.</div>');
+            $.each(ajenas, function (i, m) {
+                $c.append($('<div class="mig-error ajena">')
+                    .append($('<div class="mig-error-fila">')
+                        .append($('<span class="mig-archivo">').text(m.archivo))
+                        .append($('<small>').text(fecha(m.fecha) + (ORIGEN[m.origen] ? ' · ' + ORIGEN[m.origen] : '')))
+                        .append('<span class="emp-chip">no es de esta versión</span>'))
+                    .append($('<div class="emp-nota">').html('<i class="fa fa-info-circle"></i> Falló en esta base, pero el archivo no está en la carpeta de migraciones de este sistema '
+                        + '(viene de otra rama o de una versión que ya no la trae). Por eso no hay SQL para ver: no hace falta ejecutar nada. '
+                        + 'Si más adelante llega en una actualización, se aplicará sola al entrar.'))
+                    .append(m.mensaje ? $('<pre class="mig-error-msg">').text(m.mensaje) : null));
+            });
             $.each(lista, function (i, m) {
                 var $b = $('<div class="mig-error">');
                 var $fila = $('<div class="mig-error-fila">')
                     .append($('<span class="mig-archivo">').text(m.archivo))
                     .append($('<small>').text(fecha(m.fecha) + (ORIGEN[m.origen] ? ' · ' + ORIGEN[m.origen] : '')));
                 var $ver = $('<button type="button" class="btn btn-default btn-sm"><i class="fa fa-code"></i> Ver SQL</button>');
-                if (!m.existe) $ver.prop('disabled', true).attr('title', 'Este archivo ya no está en la carpeta de migraciones del sistema');
                 $fila.append($ver);
                 $b.append($fila);
                 if (m.mensaje) $b.append($('<pre class="mig-error-msg">').text(m.mensaje));
