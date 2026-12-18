@@ -85,6 +85,21 @@ try {
 	revisar('Ticket abre el ticket del cierre', t && t.s === 200 && t.b.includes('CIERRE DE CAJA') && t.b.includes('window.print()'), t ? t.s + ' ' + t.b.slice(0, 200) : '');
 	const abierta = await ajax(`fetch(location.href.replace(/\\/CierresDeCaja.*$/, '/CierresDeCaja/cierreTicket/999999')).then(r => r.status)`);
 	revisar('una caja que no existe da 404', abierta === 404, String(abierta));
+	// v1.122.1: Ticket sale directo a la impresora (agente de este equipo); sin agente, se abre el cuadro de impresión
+	const imp = await ajax(`new Promise(ok => jQuery.post(location.href.replace(/\\/CierresDeCaja.*$/, '/CierresDeCaja/imprimirCierre'), { id_caja: ${idCaja} })
+		.always((r, e, x) => ok(typeof r === 'object' ? r : { s: x && x.status })))`);
+	const textoImp = JSON.stringify(imp || {});
+	revisar('imprimirCierre entrega el cierre para la impresora (o pide el navegador si no hay impresora)',
+		imp && ((imp.local && imp.destino && /CIERRE DE CAJA/.test(textoImp)) || imp.navegador === true), textoImp.slice(0, 300));
+	const imp404 = await ajax(`new Promise(ok => jQuery.post(location.href.replace(/\\/CierresDeCaja.*$/, '/CierresDeCaja/imprimirCierre'), { id_caja: 999999 }).always((r, e, x) => ok(x && x.status !== undefined ? x.status : (r && r.status))))`);
+	revisar('imprimirCierre de una caja que no existe da 404', imp404 === 404, String(imp404));
+	revisar('la página trae el cliente del agente de impresión', await nav.evaluar(`!!window.ImpresionLocal && !!window.LOCAL_PRINT_CONFIG`));
+	await nav.evaluar(`jQuery('.cc-acciones button[onclick="cierreCajaTicket(${idCaja})"]').click()`);
+	// Aquí no hay agente de impresión: avisa y abre el cuadro de impresión del navegador (marco escondido con el ticket)
+	const respaldo = await hasta(`jQuery('iframe[src*="CierresDeCaja/cierreTicket/${idCaja}?imprimir=1"]').length === 1`, 20000);
+	revisar('Ticket intenta la impresora y, sin agente, abre el cuadro de impresión', respaldo,
+		await nav.evaluar(`'aviso: ' + jQuery('#toast-container').text().slice(0, 200)`));
+	await capturar('cierres-ticket-sin-agente');
 	const errores = nav.errores();
 	revisar('sin errores de JavaScript', errores.length === 0, errores.join(' | '));
 } finally {

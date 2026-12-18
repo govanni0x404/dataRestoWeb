@@ -506,11 +506,63 @@
         });
     }
 
-    // v1.121.0 (pedido del usuario: "no me sale para reimprimir el cierre"): el ticket del cierre, igual al de la Caja, en una
-    // pestaña nueva con el cuadro de impresión abierto (se elige la impresora del ticket)
+    // v1.121.0 (pedido del usuario: "no me sale para reimprimir el cierre"): botón Ticket con el ticket del cierre de la Caja.
+    // v1.122.1 (pedido del usuario: "al presionar Ticket no la arroja automáticamente"): sale DIRECTO a la impresora del
+    // cierre por el agente de impresión de este equipo, igual que al cerrar en la Caja: con el diseño de la página (imagen
+    // del ticket) y, si la imagen no se puede hacer, en texto. Si no hay impresora configurada o el agente no responde, se
+    // abre el cuadro de impresión del navegador para que no quede sin imprimir.
+    var CIERRE_CON_IMAGEN = <?php echo !empty($cierre_con_imagen) ? 'true' : 'false'; ?>;
+    var cierreImprimiendo = {};
+    function cierreTicketNavegador(id_caja) {
+        // En un marco escondido (sin ventana emergente que el navegador pueda bloquear)
+        var $f = $('<iframe aria-hidden="true" style="position:fixed;width:0;height:0;border:0;left:-9999px">')
+            .attr('src', base_url + 'index.php/CierresDeCaja/cierreTicket/' + id_caja + '?imprimir=1').appendTo('body');
+        setTimeout(function () { $f.remove(); }, 60000);
+    }
+    function cierreTextoPlano(html) { return $('<div>').html(html).text(); }
     function cierreCajaTicket(id_caja) {
-        var w = window.open(base_url + 'index.php/CierresDeCaja/cierreTicket/' + parseInt(id_caja, 10) + '?imprimir=1', '_blank');
-        if (!w) toastr.warning('El navegador bloqueó la ventana del ticket: permite las ventanas emergentes de este sitio y vuelve a intentarlo.');
+        id_caja = parseInt(id_caja, 10);
+        if (cierreImprimiendo[id_caja]) return;   // doble clic: una sola impresión
+        cierreImprimiendo[id_caja] = true;
+        var listo = function () { delete cierreImprimiendo[id_caja]; };
+        var $btn = $('.cc-acciones button[onclick="cierreCajaTicket(' + id_caja + ')"]').prop('disabled', true);
+        var fin = function () { listo(); $btn.prop('disabled', false); };
+        var urlTicket = base_url + 'index.php/CierresDeCaja/cierreTicket/' + id_caja;
+        $.ajax({ url: base_url + 'index.php/CierresDeCaja/imprimirCierre', type: 'POST', dataType: 'json', data: { id_caja: id_caja } })
+            .done(function (r) {
+                if (!r || !r.local || !r.destino || !window.ImpresionLocal) {
+                    if (r && r.detalle) toastr.info(r.detalle + ': se abre el cuadro de impresión.', 'Ticket del cierre');
+                    cierreTicketNavegador(id_caja);
+                    fin();
+                    return;
+                }
+                var porAgente = function () { return ImpresionLocal.imprimir(r.destino, r.operaciones || []); };
+                var envio;
+                if (ImpresionLocal.sinImpresion && ImpresionLocal.sinImpresion(r.destino)) envio = porAgente();
+                else if (CIERRE_CON_IMAGEN && window.ImagenDocumento) {
+                    var enviando = false;
+                    envio = ImagenDocumento.preparar(urlTicket, { subir: base_url + 'index.php/Caja/subirImagenImpresion',
+                        subirLibre: base_url + 'index.php/ImagenImpresion/subir', firma: window.IMAGEN_IMPRESION_FIRMA || null })
+                        .then(function (urls) { enviando = true; return ImagenDocumento.enviar(urls, r.destino, 1); })
+                        .catch(function (e) {
+                            // Igual que la Caja: si falló el agente o la impresora no se repite (fallaría igual); si falló la
+                            // imagen, sale en texto
+                            if (enviando || (e && /^(tiempo|conexion|clave|impresora)$/.test(e.tipo || ''))) throw e;
+                            return porAgente();
+                        });
+                } else envio = porAgente();
+                envio.then(function (res) {
+                    toastr.success('Ticket del cierre N° ' + id_caja + ' enviado a la impresora' + (res && res.impresora ? ' (' + res.impresora + ')' : ''), '', { timeOut: 3000 });
+                }, function (e) {
+                    toastr.error(cierreTextoPlano(ImpresionLocal.mensaje(e)) + ' Se abre el cuadro de impresión del navegador.', 'Ticket sin imprimir en la impresora', { timeOut: 12000, closeButton: true });
+                    cierreTicketNavegador(id_caja);
+                }).then(fin, fin);
+            })
+            .fail(function (x) {
+                var msg = (x && x.responseJSON && x.responseJSON.error) || 'No se pudo preparar el ticket del cierre';
+                toastr.error(msg, 'Ticket del cierre');
+                fin();
+            });
     }
 
     function cierreCajaPDF(id_caja) {

@@ -20,7 +20,62 @@ class CierresDeCaja extends CI_Controller
         $this->load->view('menuTop.php', $data);
         $this->load->view('cierresdecaja/cierresdecaja.php');
         $this->load->view('menuFooter.php');
-        $this->load->view('cierresdecaja/js.php');
+        // v1.122.1 (pedido del usuario: "al presionar Ticket no la arroja automáticamente"): el cliente del agente de
+        // impresión del equipo, como en la Caja, para que el ticket del cierre salga directo a la impresora
+        $this->load->model('Mcaja');
+        $this->load->view('caja/impresionLocal.php', array('impresion_local' => $this->impresionLocalVista()));
+        $opc = array();
+        try { $opc = $this->Mcaja->opciones(); } catch (Exception $e) {}
+        $this->load->view('cierresdecaja/js.php', array('cierre_con_imagen' => !empty($opc['documentos_navegador'])));
+    }
+
+    /** Dirección, clave y firma del agente de impresión del equipo (igual que Caja::impresionLocalVista). */
+    private function impresionLocalVista()
+    {
+        $this->config->load('impresion_local', true);
+        $this->load->library('Imagen_impresion');
+        return array(
+            'url' => (string)$this->config->item('impresion_local_url', 'impresion_local'),
+            'clave' => (string)$this->config->item('impresion_local_clave', 'impresion_local'),
+            'firma_imagen' => $this->imagen_impresion->firma(),
+        );
+    }
+
+    /** Papel de este equipo (el que eligió en la Caja) o el de Configuraciones > Impresión de documentos (58 u 80). */
+    private function papelCierre()
+    {
+        $papel = $this->input->get('papel') ?: $this->input->cookie('caja_papel');
+        if (!$papel) $papel = $this->Mcaja->opciones()['formato_papel'];
+        return (int)$papel === 58 ? 58 : 80;
+    }
+
+    /**
+     * v1.122.1: Ticket del cierre directo a la impresora del cierre (la de la caja), como al cerrar en la Caja.
+     * POST id_caja. Devuelve {local, destino, operaciones} para el agente de este equipo; sin impresora configurada,
+     * {navegador: true} (la pantalla abre el ticket con el cuadro de impresión). Solo cajas cerradas que el usuario puede ver.
+     */
+    public function imprimirCierre()
+    {
+        $this->output->set_content_type('application/json', 'utf-8');
+        $responder = function ($codigo, $datos) { $this->output->set_status_header($codigo)->set_output(json_encode($datos)); };
+        if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) return $responder(401, array('error' => 'Sesión expirada, vuelve a ingresar'));
+        if ($this->input->method() !== 'post') return $responder(405, array('error' => 'Método no permitido'));
+        $idCaja = (int)$this->input->post('id_caja');
+        $ids = $idCaja > 0 ? $this->cajasPermitidas(array($idCaja)) : array();
+        if ($ids === null) return $responder(403, array('error' => 'Solo puedes ver el cierre de tus propias cajas ya cerradas.'));
+        $this->load->model('Mcaja');
+        $datos = $ids ? $this->Mcaja->datosCierre($idCaja, true) : null;
+        if (!$datos) return $responder(404, array('error' => 'La caja ' . $idCaja . ' no existe'));
+        if (empty($datos['cerrada'])) return $responder(409, array('error' => 'La caja ' . $idCaja . ' sigue abierta: el ticket del cierre sale cuando se cierre.'));
+        $destino = $this->Mcaja->destinoCierre();
+        if (!$destino) return $responder(200, array('ok' => false, 'navegador' => true, 'detalle' => 'No hay impresora de la caja en Configuraciones'));
+        $papel = $this->papelCierre();
+        $ancho = $papel == 58 ? 28 : 40;   // como lo convierte Escpos_operaciones (igual que Caja::imprimirCierre con local=1)
+        $this->load->library(array('Ticket_impresion', 'Escpos_operaciones'));
+        return $responder(200, array('ok' => false, 'local' => true, 'navegador' => false,
+            'destino' => array('nombre' => $destino['nombre'], 'ip' => $destino['ip'], 'puerto' => $destino['puerto'],
+                'ruta_windows' => $destino['ruta_windows'], 'sin_impresion' => !empty($destino['sin_impresion'])),
+            'operaciones' => Escpos_operaciones::convertir($this->ticket_impresion->cierre($datos, $papel, $ancho), $ancho)));
     }
 
     public function tableCierresDeCaja()
