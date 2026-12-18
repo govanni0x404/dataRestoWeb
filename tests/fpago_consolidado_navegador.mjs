@@ -36,6 +36,7 @@ try {
 	if (tarjetas.length < 2) throw new Error('faltan tarjetas');
 	const [sinCons, conCons] = tarjetas;
 	sql(`UPDATE fpago SET es_consolidado_caja_web = (id_fpago = ${conCons}) WHERE id_fpago IN (${sinCons}, ${conCons})`);
+	sql(`UPDATE fpago SET es_consolidado_caja_web = false WHERE nombre_fpago ILIKE '%EFECTIVO%'`);   // empieza en cierre ciego (al final queda como estaba)
 	await nav.cmd('Page.enable');
 	await nav.cmd('Emulation.setDeviceMetricsOverride', { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false });
 	await nav.cmd('Page.navigate', { url: BASE + '/Caja' });

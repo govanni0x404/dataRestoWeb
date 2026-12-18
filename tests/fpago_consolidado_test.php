@@ -38,7 +38,10 @@ $efe = (int)uno("SELECT COALESCE(vueltofpago, 0) FROM configuracion LIMIT 1");
 $esEfe = $efe > 0 ? "id_fpago = $efe" : "nombre_fpago ILIKE '%EFECTIVO%'";
 // (No se compara cada forma con la configuración vieja: en una copia de una base en uso el usuario ya pudo cambiarlas)
 // v1.125.1: migración 20261229110000
-revisar('el efectivo viene desmarcado (sigue el cierre ciego)', uno("SELECT count(*) FROM fpago WHERE ($esEfe) AND es_consolidado_caja_web IS NOT FALSE") === '0');
+// v1.125.2: migración 20261229120000 (todas consolidadas menos el efectivo)
+revisar('las demás formas de pago vienen marcadas', uno("SELECT count(*) FROM fpago WHERE NOT ($esEfe) AND es_consolidado_caja_web IS FALSE") === '0',
+	uno("SELECT string_agg(nombre_fpago, ', ') FROM fpago WHERE NOT ($esEfe) AND es_consolidado_caja_web IS FALSE"));
+// (El efectivo puede venir marcado: el usuario lo elige en Formas de pago; abajo la prueba lo desmarca y lo deja como estaba)
 
 echo "Formas de pago:\n";
 // Una tarjeta (no efectivo, no cortesía, no crédito) para vender y probar
@@ -87,9 +90,10 @@ $grabar(1);
 $x = enCaja($tarjeta);
 revisar('marcada: consolidado = true (el cierre trae escrito el monto)', $x && $x['consolidado'] === true, json_encode($x));
 
+$efeAntes = uno("SELECT string_agg(id_fpago || ':' || (es_consolidado_caja_web IS NOT FALSE), ',') FROM fpago WHERE $esEfe");
+uno("UPDATE fpago SET es_consolidado_caja_web = false WHERE $esEfe");
 list(, $b) = pedir(BASE . '/Caja/estado');
 revisar('con el efectivo desmarcado: efectivo_consolidado = false', (json($b)['caja']['efectivo_consolidado'] ?? null) === false);
-$efeAntes = uno("SELECT string_agg(id_fpago || ':' || (es_consolidado_caja_web IS NOT FALSE), ',') FROM fpago WHERE $esEfe");
 uno("UPDATE fpago SET es_consolidado_caja_web = true WHERE $esEfe");
 list(, $b) = pedir(BASE . '/Caja/estado');
 $cj = json($b)['caja'] ?? array();
