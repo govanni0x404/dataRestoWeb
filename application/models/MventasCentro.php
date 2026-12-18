@@ -60,12 +60,13 @@ class MventasCentro extends CI_Model
 		$f = array(
 			'desde' => $fecha($in['desde'] ?? '', $hoy),
 			'hasta' => $fecha($in['hasta'] ?? '', $hoy),
-			'id_caja' => max(0, (int)($in['id_caja'] ?? 0)),
-			'id_usuario' => max(0, (int)($in['id_usuario'] ?? 0)),
-			'id_garzon' => max(0, (int)($in['id_garzon'] ?? 0)),
-			'id_fpago' => max(0, (int)($in['id_fpago'] ?? 0)),
-			'id_tdocumento' => max(0, (int)($in['id_tdocumento'] ?? 0)),
-			'id_familia' => max(0, (int)($in['id_familia'] ?? 0)),
+			// v1.127.0: cada filtro es una lista ("3,5,8" o arreglo); vacía = todas (no filtra). En garzón el 0 es "sin garzón".
+			'id_caja' => self::ids($in['id_caja'] ?? ''),
+			'id_usuario' => self::ids($in['id_usuario'] ?? ''),
+			'id_garzon' => self::ids($in['id_garzon'] ?? '', true),
+			'id_fpago' => self::ids($in['id_fpago'] ?? ''),
+			'id_tdocumento' => self::ids($in['id_tdocumento'] ?? ''),
+			'id_familia' => self::ids($in['id_familia'] ?? ''),
 			'cortesias' => !empty($in['cortesias']) && $in['cortesias'] !== '0' && $in['cortesias'] !== 'false',
 			'nc' => !empty($in['nc']) && $in['nc'] !== '0' && $in['nc'] !== 'false',
 			'internas' => !empty($in['internas']) && $in['internas'] !== '0' && $in['internas'] !== 'false',
@@ -85,6 +86,20 @@ class MventasCentro extends CI_Model
 			if (!in_array((int)$t->cod, self::COD_SII_ELECTRONICOS, true)) $internos[] = $id;
 		}
 		return array($nc, $internos);
+	}
+
+	/** "3,5,8" o [3,5,8] → [3,5,8] (sin repetidos; a lo más 2000). */
+	private static function ids($v, $conCero = false)
+	{
+		if (is_string($v) || is_numeric($v)) $v = explode(',', (string)$v);
+		if (!is_array($v)) return array();
+		$r = array();
+		foreach ($v as $x) {
+			if (!is_scalar($x) || !preg_match('/^\s*\d+\s*$/', (string)$x)) continue;
+			$x = (int)$x;
+			if ($x > 0 || ($conCero && $x === 0)) $r[$x] = $x;
+		}
+		return array_slice(array_values($r), 0, 2000);
 	}
 
 	private static function lista($ids)
@@ -114,13 +129,16 @@ class MventasCentro extends CI_Model
 		// Sucursal de los reportes: las cajas permitidas se calculan una vez (no una subconsulta por venta)
 		$suc = reporte_caja_filtro_sql($db, 'cjf.id_caja');
 		if ($suc !== '') $w .= " AND v.id_caja IN (SELECT cjf.id_caja FROM caja cjf WHERE 1 = 1$suc)";
-		foreach (array('id_caja' => 'v.id_caja', 'id_usuario' => 'v.id_usuario', 'id_garzon' => 'v.id_usuario_garzon', 'id_tdocumento' => 'v.id_tdocumento') as $k => $col) {
-			if ($f[$k] > 0) { $w .= " AND $col = ?"; $p[] = $f[$k]; }
+		foreach (array('id_caja' => 'v.id_caja', 'id_usuario' => 'v.id_usuario', 'id_tdocumento' => 'v.id_tdocumento') as $k => $col) {
+			if ($f[$k]) $w .= " AND $col IN (" . self::lista($f[$k]) . ')';
 		}
-		if ($f['id_fpago'] > 0) { $w .= ' AND EXISTS (SELECT 1 FROM pago_venta pvf WHERE pvf.id_venta = v.id_venta AND pvf.id_fpago = ?)'; $p[] = $f['id_fpago']; }
-		if ($f['id_familia'] > 0 && !$sinFamilia) {
-			$w .= ' AND EXISTS (SELECT 1 FROM detalle_venta dvf JOIN producto pf ON pf.id_producto = dvf.id_producto WHERE dvf.id_venta = v.id_venta AND pf.id_familia = ?)';
-			$p[] = $f['id_familia'];
+		if ($f['id_garzon']) {
+			$sinGarzon = in_array(0, $f['id_garzon'], true) ? ' OR COALESCE(v.id_usuario_garzon, 0) = 0' : '';
+			$w .= ' AND (v.id_usuario_garzon IN (' . self::lista($f['id_garzon']) . ")$sinGarzon)";
+		}
+		if ($f['id_fpago']) $w .= ' AND EXISTS (SELECT 1 FROM pago_venta pvf WHERE pvf.id_venta = v.id_venta AND pvf.id_fpago IN (' . self::lista($f['id_fpago']) . '))';
+		if ($f['id_familia'] && !$sinFamilia) {
+			$w .= ' AND EXISTS (SELECT 1 FROM detalle_venta dvf JOIN producto pf ON pf.id_producto = dvf.id_producto WHERE dvf.id_venta = v.id_venta AND pf.id_familia IN (' . self::lista($f['id_familia']) . '))';
 		}
 		return array($w, $p);
 	}
@@ -180,7 +198,7 @@ class MventasCentro extends CI_Model
 		}
 		if ($nivel === 'linea') {
 			$famLinea = '';
-			if ($f['id_familia'] > 0) { $famLinea = ' AND p.id_familia = ?'; $p[] = $f['id_familia']; }
+			if ($f['id_familia']) $famLinea = ' AND p.id_familia IN (' . self::lista($f['id_familia']) . ')';
 			$sql = "SELECT $clave AS clave, min($nombre) AS nombre, count(DISTINCT v.id_venta) AS ventas,
 					COALESCE(sum(dv.cantidad), 0) AS cantidad, COALESCE(round(sum(dv.subtotal_neto_con_descuento)), 0) AS neto,
 					COALESCE(round(sum(dv.monto_iva)), 0) AS iva, COALESCE(round(sum(dv.total_bruto_con_descuento)), 0) AS total
@@ -190,7 +208,7 @@ class MventasCentro extends CI_Model
 			$orden = $agrupar === 'producto_mes' ? 'clave' : 'total DESC';
 		} elseif ($nivel === 'pago') {
 			$sinCortesia = $f['cortesias'] ? '' : ' AND fp.escortesia IS NOT TRUE';
-			if ($f['id_fpago'] > 0) { $sinCortesia .= ' AND pv.id_fpago = ?'; $p[] = $f['id_fpago']; }
+			if ($f['id_fpago']) $sinCortesia .= ' AND pv.id_fpago IN (' . self::lista($f['id_fpago']) . ')';
 			$sql = "SELECT $clave AS clave, min($nombre) AS nombre, count(DISTINCT v.id_venta) AS ventas,
 					COALESCE(sum(pv.monto_pagado - COALESCE(pv.propina, 0)), 0) AS monto, COALESCE(sum(pv.propina), 0) AS propina
 				FROM venta v JOIN pago_venta pv ON pv.id_venta = v.id_venta JOIN fpago fp ON fp.id_fpago = pv.id_fpago

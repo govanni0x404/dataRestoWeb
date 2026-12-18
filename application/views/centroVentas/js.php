@@ -18,26 +18,56 @@
 	function ddmm(s) { var p = String(s).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : s; }
 
 	// ---------- filtros ----------
-	var campos = { desde: '#cvDesde', hasta: '#cvHasta', agrupar: '#cvAgrupar', id_tdocumento: '#cvDocumento', id_fpago: '#cvFpago',
-		id_caja: '#cvCaja', id_usuario: '#cvCajero', id_garzon: '#cvGarzon', id_familia: '#cvFamilia' };
+	// v1.127.0: arriba Desde, Hasta, Consultar y Filtros; el resto en un panel que se aplica con "Aplicar".
+	// Las listas vienen todas marcadas: todas marcadas = no se filtra (se manda vacío; incluye las cajas antiguas y lo nuevo).
+	var campos = { desde: '#cvDesde', hasta: '#cvHasta', agrupar: '#cvAgrupar' };
+	var multis = { id_tdocumento: '#cvDocumento', id_fpago: '#cvFpago', id_caja: '#cvCaja', id_usuario: '#cvCajero', id_garzon: '#cvGarzon', id_familia: '#cvFamilia' };
 	var casillas = { cortesias: '#cvCortesias', nc: '#cvNc', internas: '#cvInternas' };
+	function cajitas(sel) { return $(sel).find('.cv-multi-items input[type=checkbox]'); }
+	function multiValor(sel) {
+		var $c = cajitas(sel), $m = $c.filter(':checked');
+		return $m.length === $c.length ? '' : $m.map(function () { return this.value; }).get().join(',');
+	}
+	function multiNombres(sel) { return cajitas(sel).filter(':checked').map(function () { return $(this).next('span').text(); }).get(); }
+	function multiTexto(sel) {
+		var $c = cajitas(sel), n = $c.filter(':checked').length;
+		if (n === $c.length) return $(sel).data('todas');
+		if (!n) return 'Ninguna marcada';
+		return n === 1 ? multiNombres(sel)[0] : n + ' de ' + $c.length;
+	}
+	function pintarMulti(sel) {
+		var $c = cajitas(sel), n = $c.filter(':checked').length;
+		$(sel).toggleClass('parcial', n > 0 && n < $c.length).toggleClass('vacio', $c.length > 0 && n === 0)
+			.find('.cv-multi-boton span').text(multiTexto(sel));
+	}
 	function filtros() {
 		var f = {};
 		$.each(campos, function (k, sel) { if ($(sel).length) f[k] = $(sel).val() || ''; });
+		$.each(multis, function (k, sel) { f[k] = multiValor(sel); });
 		$.each(casillas, function (k, sel) { f[k] = $(sel).is(':checked') ? 1 : 0; });
 		return f;
 	}
-	function guardar() { try { sessionStorage.setItem(CLAVE, JSON.stringify(filtros())); } catch (e) {} }
-	function recuperar() {
-		var f = null;
-		try { f = JSON.parse(sessionStorage.getItem(CLAVE) || 'null'); } catch (e) {}
-		if (!f) return;
+	function ponerFiltros(f) {
 		$.each(campos, function (k, sel) {
 			if (f[k] === undefined || !$(sel).length) return;
 			if ($(sel).is('select') && !$(sel).find('option[value="' + f[k] + '"]').length) return;
 			$(sel).val(f[k]);
 		});
+		$.each(multis, function (k, sel) {
+			var ids = String(f[k] == null ? '' : f[k]).split(',').filter(function (x) { return x !== ''; });
+			var $c = cajitas(sel);
+			// vacío, o ninguno de los guardados existe ya: todas marcadas
+			if (!ids.length || !$c.filter(function () { return ids.indexOf(this.value) >= 0; }).length) $c.prop('checked', true);
+			else $c.each(function () { this.checked = ids.indexOf(this.value) >= 0; });
+			pintarMulti(sel);
+		});
 		$.each(casillas, function (k, sel) { $(sel).prop('checked', !!Number(f[k])); });
+	}
+	function guardar() { try { sessionStorage.setItem(CLAVE, JSON.stringify(filtros())); } catch (e) {} }
+	function recuperar() {
+		var f = null;
+		try { f = JSON.parse(sessionStorage.getItem(CLAVE) || 'null'); } catch (e) {}
+		if (f) ponerFiltros(f);
 	}
 	function periodo(p) {
 		var h = new Date(), d = new Date(h), a = new Date(h);
@@ -53,18 +83,34 @@
 		var f = filtros();
 		return f.desde === f.hasta ? ddmm(f.desde) : ddmm(f.desde) + ' al ' + ddmm(f.hasta);
 	}
-	/** Título para PDF/Excel: el período y los filtros elegidos. */
-	function tituloExport(base) {
-		var partes = [base, textoPeriodo()];
-		[['#cvDocumento', 'Documento'], ['#cvFpago', 'Pago'], ['#cvCaja', ''], ['#cvCajero', 'Cajero'], ['#cvGarzon', 'Garzón'], ['#cvFamilia', 'Familia']].forEach(function (x) {
-			var $s = $(x[0]);
-			if ($s.length && Number($s.val()) > 0) partes.push((x[1] ? x[1] + ': ' : '') + $s.find('option:selected').text());
+	/** Los filtros que no están en "todas" ([título, texto]) y lo que se incluye. */
+	function filtrosActivos() {
+		var r = [];
+		$.each(multis, function (k, sel) {
+			if (multiValor(sel) === '') return;
+			var nombres = multiNombres(sel);
+			r.push([$(sel).data('titulo'), nombres.length <= 3 ? nombres.join(', ') : nombres.length + ' de ' + cajitas(sel).length]);
 		});
 		var inc = [];
 		if ($('#cvCortesias').is(':checked')) inc.push('cortesías');
 		if ($('#cvNc').is(':checked')) inc.push('notas de crédito');
-		if ($('#cvInternas').is(':checked')) inc.push('internos');
-		if (inc.length) partes.push('Incluye ' + inc.join(', '));
+		if ($('#cvInternas').is(':checked')) inc.push('documentos internos');
+		if (inc.length) r.push(['Incluye', inc.join(', ')]);
+		return r;
+	}
+	/** Línea bajo la barra con lo que se está mirando, y el número en el botón Filtros. */
+	function pintarResumen() {
+		var act = filtrosActivos(), partes = [];
+		if ($('#cvAgrupar').length) partes.push('Agrupado por <b>' + esc($('#cvAgrupar option:selected').text()) + '</b>');
+		act.forEach(function (x) { partes.push(esc(x[0]) + ': <b>' + esc(x[1]) + '</b>'); });
+		if (!act.length) partes.push('Todos los documentos, formas de pago, cajas, cajeros, garzones y familias');
+		$('#cvResumenFiltros').html(partes.join(' · '));
+		$('#cvNumFiltros').text(act.length || '');
+	}
+	/** Título para PDF/Excel: el período y los filtros elegidos. */
+	function tituloExport(base) {
+		var partes = [base, textoPeriodo()];
+		filtrosActivos().forEach(function (x) { partes.push(x[0] + ': ' + x[1]); });
 		return partes.join(' · ');
 	}
 	function errorAjax(x) {
@@ -72,19 +118,70 @@
 		swal('Atención', m, 'warning');
 	}
 
-	$('#cvMasFiltros').on('click', function () {
-		var abierto = $('#cvFiltros').toggleClass('abierto').hasClass('abierto');
-		$(this).attr('aria-expanded', abierto ? 'true' : 'false');
+	// Panel de filtros
+	var antesDeAbrir = null;
+	function cerrarListas() { $('.cv-multi-lista').prop('hidden', true); $('.cv-multi-boton').attr('aria-expanded', 'false'); }
+	function abrirPanel(abrir) {
+		cerrarListas();
+		if (abrir) antesDeAbrir = filtros();
+		$('#cvPanel').prop('hidden', !abrir);
+		$('#cvBotonFiltros').attr('aria-expanded', abrir ? 'true' : 'false').toggleClass('active', abrir);
+		$('#cvAvisoFiltros').text('');
+	}
+	$('#cvBotonFiltros').on('click', function () {
+		if ($('#cvPanel').prop('hidden')) abrirPanel(true);
+		else { ponerFiltros(antesDeAbrir || filtros()); abrirPanel(false); }
 	});
+	$('#cvCancelar').on('click', function () { ponerFiltros(antesDeAbrir || filtros()); abrirPanel(false); });
+	$('#cvRestablecer').on('click', function () {
+		$.each(multis, function (k, sel) { cajitas(sel).prop('checked', true); pintarMulti(sel); });
+		$.each(casillas, function (k, sel) { $(sel).prop('checked', false); });
+		$('#cvAvisoFiltros').text('');
+	});
+	/** Consulta con lo elegido y cierra el panel (Aplicar y Consultar hacen lo mismo). */
+	function aplicar() {
+		var vacios = [];
+		$.each(multis, function (k, sel) { if (cajitas(sel).length && !cajitas(sel).filter(':checked').length) vacios.push($(sel).data('titulo')); });
+		if (vacios.length) {
+			if ($('#cvPanel').prop('hidden')) abrirPanel(true);
+			$('#cvAvisoFiltros').text('Marca al menos una opción en: ' + vacios.join(', ') + '.');
+			return;
+		}
+		abrirPanel(false);
+		pintarResumen();
+		guardar();
+		consultar();
+	}
+	$('#cvAplicar, #cvConsultar').on('click', aplicar);
+	$('#cvDesde, #cvHasta').on('keydown', function (e) { if (e.key === 'Enter') aplicar(); });
+	// Listas con casillas
+	$('.cv-multi').on('click', '.cv-multi-boton', function (e) {
+		e.stopPropagation();
+		var $l = $(this).siblings('.cv-multi-lista'), abrir = $l.prop('hidden');
+		cerrarListas();
+		$l.prop('hidden', !abrir);
+		$(this).attr('aria-expanded', abrir ? 'true' : 'false');
+		if (abrir) $l.find('.cv-multi-buscar').val('').trigger('input').trigger('focus');
+	});
+	$('.cv-multi').on('click', '.cv-multi-lista', function (e) { e.stopPropagation(); });
+	$('.cv-multi').on('change', 'input[type=checkbox]', function () { pintarMulti('#' + $(this).closest('.cv-multi').attr('id')); $('#cvAvisoFiltros').text(''); });
+	$('.cv-multi').on('click', '[data-marcar]', function () {
+		var $m = $(this).closest('.cv-multi');
+		// con búsqueda escrita, solo las que se ven
+		$m.find('.cv-multi-items label:not([hidden]) input').prop('checked', $(this).data('marcar') === 1);
+		pintarMulti('#' + $m.attr('id'));
+	});
+	$('.cv-multi').on('input', '.cv-multi-buscar', function () {
+		var t = $(this).val().toLowerCase();
+		$(this).closest('.cv-multi').find('.cv-multi-items label').each(function () { this.hidden = t !== '' && $(this).text().toLowerCase().indexOf(t) < 0; });
+	});
+	$(document).on('click', cerrarListas);
+	$(document).on('keydown', function (e) { if (e.key === 'Escape') cerrarListas(); });
 	$('.cv-rapidos').on('click', 'button', function () {
 		periodo($(this).data('periodo'));
 		$('.cv-rapidos button').removeClass('activo'); $(this).addClass('activo');
-		consultar();
 	});
 	$('#cvDesde, #cvHasta').on('change', function () { $('.cv-rapidos button').removeClass('activo'); });
-	$('#cvConsultar').on('click', function () { consultar(); });
-	$('#cvAgrupar').on('change', function () { consultar(); });
-	$('#cvFiltros').on('change', 'input[type=checkbox]', function () { consultar(); });
 	// Al pasar de pestaña se llevan los filtros
 	$('#centroPestanas').on('click', 'a', guardar);
 
@@ -263,6 +360,8 @@
 	function consultar() { if (ACTIVA === 'agrupado') consultarAgrupado(); else consultarListado(); }
 
 	recuperar();
+	$.each(multis, function (k, sel) { pintarMulti(sel); });
+	pintarResumen();
 	consultar();
 })();
 </script>

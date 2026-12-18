@@ -43,16 +43,44 @@ try {
 	console.log('Ventas > Agrupado:');
 	await abrir('CentroVentas');
 	revisar('abre con las pestañas Agrupado y Venta por venta', await nav.evaluar(`jQuery('#centroPestanas a').map((i, a) => a.textContent.trim()).get().join('|') === 'Agrupado|Venta por venta'`));
-	await nav.evaluar(`(() => { jQuery('#cvDesde').val('${desde}'); jQuery('#cvHasta').val('${ultima}'); jQuery('#cvAgrupar').val('documento'); jQuery('#cvConsultar').click(); })()`);
+	// v1.127.0: arriba solo Desde, Hasta, Consultar y Filtros; el resto en el panel (cerrado), todo marcado
+	revisar('arriba solo Desde, Hasta, Consultar y Filtros; el panel parte cerrado', await nav.evaluar(`jQuery('#cvPanel').prop('hidden') && jQuery('.cv-barra').find('input, select, button').map((i, e) => e.id).get().join('|') === 'cvDesde|cvHasta|cvConsultar|cvBotonFiltros'`));
+	await nav.evaluar(`(() => { jQuery('#cvDesde').val('${desde}'); jQuery('#cvHasta').val('${ultima}'); jQuery('#cvBotonFiltros').click(); })()`);
+	revisar('Filtros abre el panel con todas las listas marcadas', await nav.evaluar(`!jQuery('#cvPanel').prop('hidden') && jQuery('.cv-multi').length === 6 && jQuery('.cv-multi-items input').length > 0 && jQuery('.cv-multi-items input:not(:checked)').length === 0 && jQuery('#cvFpago .cv-multi-boton').text().trim() === 'Todas'`));
+	await capturar('ventas-panel');
+	await nav.evaluar(`(() => { jQuery('#cvAgrupar').val('documento'); jQuery('#cvAplicar').click(); })()`);
+	revisar('Aplicar consulta y esconde el panel', await nav.evaluar(`jQuery('#cvPanel').prop('hidden') && /Agrupado por <b>Tipo de documento/.test(jQuery('#cvResumenFiltros').html())`));
 	await hasta(`/consultado en/.test(jQuery('#cvEstado').text())`);
 	const sinInternas = await nav.evaluar(`jQuery('#cvKpis .principal b').text()`);
-	await nav.evaluar(`jQuery('#cvInternas').prop('checked', true).trigger('change')`);
+	await nav.evaluar(`(() => { jQuery('#cvBotonFiltros').click(); jQuery('#cvInternas').prop('checked', true); jQuery('#cvAplicar').click(); })()`);
 	await hasta(`jQuery('#cvKpis .principal b').text() !== ${JSON.stringify(sinInternas)} || /consultado en/.test(jQuery('#cvEstado').text())`);
 	await hasta(`/consultado en/.test(jQuery('#cvEstado').text()) && jQuery('#cvTabla tbody tr').length > 0 && !jQuery('#cvTabla .dataTables_empty').length`);
 	const conInternas = await nav.evaluar(`jQuery('#cvKpis .principal b').text()`);
 	revisar('"Incluir documentos internos" suma las ventas internas', conInternas !== sinInternas && conInternas !== '$0', `${sinInternas} -> ${conInternas}`);
 	revisar('la tabla tiene filas, total y botones PDF y Excel', await nav.evaluar(`jQuery('#cvTabla tbody tr').length > 0 && jQuery('#cvTabla tfoot').text().includes('$') && jQuery('.buttons-pdf').length === 1 && jQuery('.buttons-excel').length === 1`));
-	await nav.evaluar(`(() => { jQuery('#cvAgrupar').val('dia').trigger('change'); })()`);
+	// Una lista: dejar marcada solo una forma de pago
+	await nav.evaluar(`(() => { jQuery('#cvBotonFiltros').click(); jQuery('#cvFpago .cv-multi-boton').click(); })()`);
+	revisar('la lista de formas de pago se despliega con casillas', await nav.evaluar(`!jQuery('#cvFpago .cv-multi-lista').prop('hidden') && jQuery('#cvFpago .cv-multi-items input').length > 0`));
+	await nav.evaluar(`(() => { jQuery('#cvFpago [data-marcar=0]').click(); })()`);
+	revisar('"Quitar todas" la deja en rojo', await nav.evaluar(`jQuery('#cvFpago').hasClass('vacio') && jQuery('#cvFpago .cv-multi-boton').text().trim() === 'Ninguna marcada'`));
+	await nav.evaluar(`jQuery('#cvAplicar').click()`);
+	revisar('sin ninguna marcada no aplica: avisa y el panel sigue abierto', await nav.evaluar(`!jQuery('#cvPanel').prop('hidden') && /Forma de pago/.test(jQuery('#cvAvisoFiltros').text())`));
+	const fpUna = await nav.evaluar(`(() => { const c = jQuery('#cvFpago .cv-multi-items input').first(); c.prop('checked', true).trigger('change'); return c.next('span').text(); })()`);
+	revisar('con una marcada el botón dice cuál', await nav.evaluar(`jQuery('#cvFpago').hasClass('parcial') && jQuery('#cvFpago .cv-multi-boton').text().trim() === ${JSON.stringify(fpUna)}`));
+	await nav.evaluar(`jQuery('#cvAplicar').click()`);
+	revisar('aplicado: panel cerrado, Filtros muestra 2 y el resumen dice la forma de pago', await nav.evaluar(`jQuery('#cvPanel').prop('hidden') && jQuery('#cvNumFiltros').text() === '2' && jQuery('#cvResumenFiltros').text().includes('Forma de pago: ' + ${JSON.stringify(fpUna)})`),
+		await nav.evaluar(`jQuery('#cvNumFiltros').text() + ' | ' + jQuery('#cvResumenFiltros').text()`));
+	await hasta(`/consultado en/.test(jQuery('#cvEstado').text())`);
+	// Cancelar deshace lo cambiado sin consultar
+	await nav.evaluar(`(() => { jQuery('#cvBotonFiltros').click(); jQuery('#cvInternas').prop('checked', false); jQuery('#cvCancelar').click(); })()`);
+	revisar('Cancelar cierra y deja los filtros como estaban', await nav.evaluar(`jQuery('#cvPanel').prop('hidden') && jQuery('#cvInternas').is(':checked')`));
+	// Restablecer vuelve a marcar todo (y quita los "incluir")
+	await nav.evaluar(`(() => { jQuery('#cvBotonFiltros').click(); jQuery('#cvRestablecer').click(); })()`);
+	revisar('Restablecer marca todas las listas otra vez', await nav.evaluar(`jQuery('.cv-multi-items input:not(:checked)').length === 0 && !jQuery('#cvInternas').is(':checked')`));
+	await nav.evaluar(`(() => { jQuery('#cvInternas').prop('checked', true); jQuery('#cvAgrupar').val('dia'); jQuery('#cvAplicar').click(); })()`);
+	revisar('aplicado sin filtros: Filtros muestra 1 (internos)', await nav.evaluar(`jQuery('#cvNumFiltros').text() === '1'`));
+	// espera a que termine esta consulta ("Consultando…" → "consultado en")
+	await hasta(`!/Consultando/.test(jQuery('#cvEstado').text()) && /consultado en/.test(jQuery('#cvEstado').text()) && jQuery('#cvTabla tbody tr').length > 0 && !jQuery('#cvTabla .dataTables_empty').length`);
 	await hasta(`!jQuery('#cvPanelGrafico').prop('hidden') || jQuery('#cvTabla tbody tr').length === 1`);
 	revisar('Agrupar por día dibuja el gráfico (si hay más de un día)', await nav.evaluar(`jQuery('#cvTabla tbody tr').length === 1 || (!jQuery('#cvPanelGrafico').prop('hidden') && !!Chart.getChart('cvGrafico'))`));
 	await capturar('ventas-agrupado');

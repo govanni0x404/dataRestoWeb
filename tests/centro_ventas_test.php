@@ -123,6 +123,24 @@ foreach (array(array('internas', array(false, false, true)), array('cortesias', 
 $conNc = $verdad($base(false, true, false));
 revisar('la nota de crédito resta', $conNc['total'] < $v['total']);
 
+echo "Filtros con varias opciones (v1.127.0):\n";
+$todo = array('cortesias' => 1, 'nc' => 1, 'internas' => 1);
+$wTodo = $base(true, true, true);
+$docs = array_map('intval', explode(',', uno("SELECT string_agg(DISTINCT v.id_tdocumento::text, ',') FROM venta v WHERE $wTodo")));
+list($c, $r) = datos('resumen', $todo + array('id_tdocumento' => implode(',', $docs)));
+revisar('marcar todos los documentos usados da lo mismo que sin filtro', $c === 200 && $r['totales']['total'] === $todos0 = $verdad($wTodo)['total'], json_encode($r['totales'] ?? null));
+list($c, $r) = datos('resumen', $todo + array('id_tdocumento' => $boleta . ',' . $nc));
+$esperado = (int)uno("SELECT COALESCE(round(sum(v.total)), 0) FROM venta v WHERE $wTodo AND v.id_tdocumento IN ($boleta, $nc)");
+revisar('dos documentos marcados: suma solo esos dos', $c === 200 && $r['totales']['total'] === $esperado, json_encode(array($r['totales'] ?? null, $esperado)));
+list($c, $r) = datos('resumen', $todo + array('id_fpago' => $efe['id_fpago'] . ',' . $tar['id_fpago']));
+$esperado = (int)uno("SELECT COALESCE(round(sum(v.total)), 0) FROM venta v WHERE $wTodo AND EXISTS (SELECT 1 FROM pago_venta p WHERE p.id_venta = v.id_venta AND p.id_fpago IN ({$efe['id_fpago']}, {$tar['id_fpago']}))");
+revisar('dos formas de pago marcadas: las ventas pagadas con alguna de ellas', $c === 200 && $r['totales']['total'] === $esperado, json_encode(array($r['totales'] ?? null, $esperado)));
+list($c, $r) = datos('resumen', $todo + array('id_garzon' => '0'));
+$esperado = (int)uno("SELECT COALESCE(round(sum(v.total)), 0) FROM venta v WHERE $wTodo AND COALESCE(v.id_usuario_garzon, 0) = 0");
+revisar('garzón "Sin garzón": las ventas sin garzón', $c === 200 && $r['totales']['total'] === $esperado, json_encode(array($r['totales'] ?? null, $esperado)));
+list($c, $r) = datos('resumen', $todo + array('id_fpago' => 'x,-3,'));
+revisar('valores raros en la lista se ignoran (como sin filtro)', $c === 200 && $r['totales']['total'] === $todos0);
+
 echo "Clic en una fila (sus ventas) y listado:\n";
 list($c, $r) = datos('documento', array('internas' => 1));
 $fila = $r['filas'][0] ?? null;
