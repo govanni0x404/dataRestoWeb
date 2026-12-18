@@ -56,7 +56,9 @@ class InsumosPorBodega extends CI_Controller
 		}
 		$id_bodega = $this->input->post('id_bodega');
 		$id_grupo_insumo = $this->input->post('id_grupo_insumo');
-		echo json_encode($this->MinsumosPorBodega->inventarioPorBodega($id_bodega, $id_grupo_insumo));
+		// v1.120.0: filtro Stock: '' = todos, 'con' = mayor a 0, 'negativo' = menor a 0 (otro valor = todos)
+		$filtro = (string)$this->input->post('filtro_stock');
+		echo json_encode($this->MinsumosPorBodega->inventarioPorBodega($id_bodega, $id_grupo_insumo, in_array($filtro, array('con', 'negativo'), true) ? $filtro : ''));
 	}
 
 	public function detalleStockInsumos()

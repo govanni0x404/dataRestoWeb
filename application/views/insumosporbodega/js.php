@@ -54,7 +54,7 @@
         } else {
             id_grupo_insumo = 0;
         }
-        inventarioPorBodega(id_bodega, id_grupo_insumo);
+        inventarioPorBodega(id_bodega, id_grupo_insumo, $('#cboFiltroStock').val() || '');
 
     });
 
@@ -93,9 +93,11 @@
         });
     }
 
-    function inventarioPorBodega(id_bodega, id_grupo_insumo) {
+    // v1.120.0: filtro Stock ('' = todos, 'con' = mayor a 0, 'negativo' = menor a 0)
+    var NOMBRE_FILTRO_STOCK = { con: 'Solo con stock', negativo: 'Solo negativos' };
+    function inventarioPorBodega(id_bodega, id_grupo_insumo, filtroStock) {
         bodegaConsultada = Number(id_bodega) || 0;
-        let tituloExport = "Stock Por Bodega";
+        let tituloExport = "Stock Por Bodega" + (NOMBRE_FILTRO_STOCK[filtroStock] ? ' - ' + NOMBRE_FILTRO_STOCK[filtroStock] : '');
         if ($.fn.dataTable.isDataTable('#tableInventarioPorBodega')) {
             tableInventarioPorBodega = $('#tableInventarioPorBodega').DataTable();
             tableInventarioPorBodega.destroy();
@@ -107,6 +109,7 @@
                 "data": {
                     'id_bodega': id_bodega,
                     'id_grupo_insumo': id_grupo_insumo,
+                    'filtro_stock': filtroStock || '',
                 },
                 beforeSend: function () {
                     showTableLoader("Cargando Stocks por Bodega...");
@@ -173,6 +176,9 @@
                 $(stockGeneral.column(6).footer()).html('<strong>Valor total: ' + stockPesos(valorTotal) + '</strong>');
             },
             'language': {
+                // v1.120.0: que una lista vacía diga por qué
+                emptyTable: filtroStock === 'negativo' ? 'Ningún insumo tiene stock negativo con estos filtros.'
+                    : filtroStock === 'con' ? 'Ningún insumo tiene stock con estos filtros.' : 'No hay stock con estos filtros.',
                 // traduce la linea de abajo que quedaba en ingles
                 select: {
                     rows: {

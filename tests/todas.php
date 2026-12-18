@@ -73,6 +73,7 @@ if ($copia) {
 	if (getenv('PRUEBA_PSQL')) $pruebas['stock_bajo_navegador.mjs'] = array($base, 'COPIA');   // v1.102.0: aviso de stock bajo de la Caja en una línea y con detalle ordenado
 	if (getenv('PRUEBA_PSQL')) $pruebas['caja_quitar_uno_navegador.mjs'] = array($base, 'COPIA');   // v1.106.0: «−» en la tarjeta de Productos para quitar uno
 	if (getenv('PRUEBA_PSQL')) $pruebas['compras_neto_navegador.mjs'] = array($base, 'COPIA');   // v1.119.0: Compras con Netos: etiquetas, grilla y pie (no graba)
+	if (getenv('PRUEBA_PSQL')) $pruebas['stock_filtro_navegador.mjs'] = array($base, 'COPIA');   // v1.120.0: Stock de Insumos: Todos, Solo con stock y Solo negativos
 	if (getenv('PRUEBA_PSQL')) $pruebas['subrecetas_navegador.mjs'] = array($base, 'COPIA');   // v1.104.0: subreceta vinculada en una línea (Subrecetas y Recetas)
 }
 

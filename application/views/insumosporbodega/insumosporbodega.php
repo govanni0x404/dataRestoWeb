@@ -62,6 +62,15 @@ $fechaActual = date('Y-m-d');
                 </select>
 
             </div>
+            <!-- v1.120.0 (pedido del usuario: "ver solo los que tienen stock negativo, solo los que tienen stock, o todos") -->
+            <div class="col-xs-12 col-sm-6 col-md-3">
+                <label for="cboFiltroStock">Stock</label>
+                <select class="form-control" id="cboFiltroStock" title="Con todas las bodegas se mira el stock total del insumo; con una bodega, el de esa bodega">
+                    <option value="" selected>Todos</option>
+                    <option value="con">Solo con stock (mayor a 0)</option>
+                    <option value="negativo">Solo negativos (menor a 0)</option>
+                </select>
+            </div>
             <div class="col-xs-12 col-sm-6 col-md-2">
                 <button id="btnFiltrar" class="btn btn-success btn-rounded w-md m-b-1"><i
                         class="hvr-buzz-out fa fa-search"></i> Consultar</button>
@@ -103,7 +112,8 @@ $fechaActual = date('Y-m-d');
                             </tr>
                         </tfoot>
                     </table>
-                    <p class="stock-nota-valor">Valor neto (sin IVA) = saldo × costo promedio de hoy del insumo (el de sus compras). Un saldo negativo resta.</p>
+                    <p class="stock-nota-valor">Valor neto (sin IVA) = saldo × costo promedio de hoy del insumo (el de sus compras). Un saldo negativo resta.
+                        Filtro Stock: con todas las bodegas se mira el stock total del insumo; los que están en 0 solo salen en «Todos».</p>
                 </div>
             </div>
             <div class="modal fade modal-success" id="modalDetalleInsumos" tabindex="-1" role="dialog">

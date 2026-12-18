@@ -8,7 +8,7 @@ class MinsumosPorBodega extends CI_Model
 		parent::__construct();
 	}
 
-	public function inventarioPorBodega($id_bodega, $id_grupo_insumo)
+	public function inventarioPorBodega($id_bodega, $id_grupo_insumo, $filtroStock = '')
 	{
 		if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
 			redirect(base_url());//redireccionar al login
@@ -44,7 +44,13 @@ class MinsumosPorBodega extends CI_Model
 		if ($id_grupo_insumo > 0) {
 			$q = $q . " and i.id_grupo_insumo=" . (int)$id_grupo_insumo;
 		}
-		$q = $q . " group by i.id_insumo, i.nombre_insumo, gi.nombre_grupo_insumo, u.nombre_umedida, i.costo_neto_ppp order by i.nombre_insumo";
+		$q = $q . " group by i.id_insumo, i.nombre_insumo, gi.nombre_grupo_insumo, u.nombre_umedida, i.costo_neto_ppp";
+		// v1.120.0 (pedido del usuario): solo con stock o solo negativos, según el saldo que se ve (cortado a 3 decimales:
+		// un -0,0001 se ve 0 y no cuenta como negativo). Con todas las bodegas es el total del insumo; con una, el de esa bodega.
+		$saldoVisto = 'trunc(round(sum(si.saldo)::numeric, 9), 3)';
+		if ($filtroStock === 'con') $q .= " having $saldoVisto > 0";
+		elseif ($filtroStock === 'negativo') $q .= " having $saldoVisto < 0";
+		$q .= " order by i.nombre_insumo";
 
 		$consulta = $this->db->query($q);
 		$sampleData = $consulta->result();
