@@ -647,6 +647,9 @@ Entre 1 y 24. Por defecto 1."); ?></label>
                                             </div>
                                             <div class="panel-body cfg-casillas">
                                                 <div class="cfg-fila"><label><input type="checkbox" name="inventario_cierre_caja" value="1" <?php echo ($config['inventario_cierre_caja'] ?? false) ? 'checked' : ''; ?>> Contar insumos al cerrar la caja</label><?php cfg_info("Al cerrar la caja, el cajero cuenta los insumos marcados \"Inventario en cierre de turno\" (en Insumos) y el stock se ajusta a lo contado."); ?></div>
+                                                <?php if (array_key_exists('caja_ingreso_mercaderia_web', $config)) : /* v1.122.0 (migración 20261227100000) */ ?>
+                                                <div class="cfg-fila"><label><input type="checkbox" name="caja_ingreso_mercaderia_web" value="1" <?php echo ($config['caja_ingreso_mercaderia_web'] === null || in_array($config['caja_ingreso_mercaderia_web'], array(true, 't', 1, '1'), true)) ? 'checked' : ''; ?>> Ingreso de mercadería en la Caja</label><?php cfg_info("Marcada: en la Caja, Opciones > Mercadería deja al cajero anotar los insumos que llegan; el stock sube al grabar y puede imprimir un comprobante.\nSe graba como una entrada de bodega: se ve en el Kardex y en el resumen de entradas.\nSin marcar: el cuadro Mercadería no sale en la Caja."); ?></div>
+                                                <?php endif; ?>
                                                 <!-- v1.94.0: "Descontar insumos al enviar la comanda" ya no es opción: en las mesas es siempre así; la venta directa, al pagar -->
                                                 <?php if (array_key_exists('produccion_sin_stock_web', $config)) : ?>
                                                 <!-- v1.37.9 (pedido del usuario): producir aunque no alcance el stock (migración 20261125100000) -->

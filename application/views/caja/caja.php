@@ -1274,6 +1274,36 @@
 	.caja-opcion[data-abrir="documentos"] i { background: var(--t-peligro-fondo, #FBE9E6); color: var(--t-oscuro-peligro, #A63A2B); }
 	.caja-opcion[data-abrir="reimprimir"] i { background: var(--t-info-fondo, #E8EEFB); color: var(--t-oscuro-info, #2F5BB7); }
 	.caja-opcion[data-abrir="anular"] i { background: var(--t-oscuro-fondo-alt, #F3EEE7); color: var(--t-oscuro-peligro, #A63A2B); }
+	/* v1.122.0: Mercadería (ingreso de mercadería que llega) */
+	.caja-opcion[data-abrir="mercaderia"] i { background: var(--t-aviso-fondo, #FFF4DF); color: var(--t-oscuro-aviso, #9A6B12); }
+	.modal-dialog.merc-modal { width: 96%; max-width: 1120px; }
+	.merc-cuerpo { display: flex; gap: 18px; align-items: stretch; }
+	.merc-form { flex: 1 1 auto; min-width: 0; }
+	.merc-lista { flex: 0 0 300px; display: flex; flex-direction: column; }
+	.merc-ayuda { margin: 0 0 12px; padding: 8px 12px; border-radius: 10px; background: var(--t-aviso-fondo, #FFF4DF); border: 1px solid #F1D9A6; color: #5A4436; font-size: 13px; }
+	.merc-fila { display: flex; gap: 12px; align-items: flex-end; margin-bottom: 10px; }
+	.merc-fila .merc-bodega { flex: 0 0 240px; }
+	.merc-fila .merc-buscar { flex: 1 1 auto; position: relative; }
+	.merc-fila label { font-size: 12px; font-weight: 700; margin-bottom: 4px; }
+	.merc-sugerencias { position: absolute; left: 0; right: 0; top: 100%; z-index: 20; margin: 2px 0 0; padding: 4px 0; list-style: none; background: #fff;
+		border: 1px solid var(--t-borde, #EADFD2); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.12); max-height: 280px; overflow: auto; }
+	.merc-sugerencias li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 12px; cursor: pointer; font-size: 13px; }
+	.merc-sugerencias li small { color: var(--t-texto-suave, #7A6A5E); white-space: nowrap; }
+	.merc-sugerencias li.activa, .merc-sugerencias li:hover { background: var(--t-oscuro-primario-suave, #E9F1DF); }
+	.merc-sugerencias li.vacia { cursor: default; color: var(--t-texto-suave, #7A6A5E); background: none; }
+	.merc-tabla { max-height: 44vh; min-height: 180px; overflow: auto; border: 1px solid var(--t-borde, #EADFD2); border-radius: 12px; }
+	.merc-tabla .table { margin: 0; }
+	.merc-tabla thead th { position: sticky; top: 0; z-index: 1; background: #FBF8F3; font-size: 12px; }
+	.merc-tabla td { vertical-align: middle !important; }
+	.merc-tabla .merc-cant { width: 110px; text-align: right; font-weight: 700; }
+	.merc-tabla .merc-cant.malo { border-color: #C0392B; background: #FDF0EE; }
+	.merc-tabla .merc-queda { font-weight: 700; color: #15803D; white-space: nowrap; }
+	.merc-tabla .merc-vacio td { text-align: center; color: var(--t-texto-suave, #7A6A5E); padding: 28px 10px; }
+	.merc-pie { display: flex; gap: 12px; align-items: flex-end; margin-top: 12px; }
+	.merc-pie .merc-nota { flex: 1 1 auto; }
+	.merc-pie .btn { flex: 0 0 auto; min-width: 200px; font-weight: 700; }
+	.merc-ingresos .btn { padding: 2px 8px; }
+	@media (max-width: 900px) { .merc-cuerpo { flex-direction: column; } .merc-lista { flex-basis: auto; } .merc-fila, .merc-pie { flex-wrap: wrap; } .merc-fila .merc-bodega { flex: 1 1 100%; } }
 	/* v1.109.2: en la pregunta de reenvío el botón de confirmar no se usa (sus dos botones van en el texto): sin su espacio, Cancelar queda centrado */
 	.sweet-alert.reenvio-swal .sa-confirm-button-container { display: none; }
 	/* v1.111.1: ventana de devolución: barra de "Devolver todo" y total */
@@ -2103,6 +2133,9 @@
 										<button type="button" class="caja-opcion" data-abrir="documentos"><i class="fa fa-cloud-upload"></i><b>Pendientes SII</b><small>Reenviar o anular el envío de boletas y facturas</small><span class="caja-opcion-badge dte-badge" id="dteBadgeDocumentos" title="Documentos pendientes de envío al SII (de todas las cajas)" hidden></span></button>
 										<button type="button" class="caja-opcion" data-abrir="reimprimir"><i class="fa fa-print"></i><b>Reimprimir</b><small>Documentos de esta caja</small></button>
 										<button type="button" class="caja-opcion" data-abrir="anular"><i class="fa fa-ban"></i><b>Anular</b><small>Documentos con nota de crédito</small></button>
+										<!-- v1.122.0 (pedido del usuario): ingreso de la mercadería que llega; el stock de los insumos sube al tiro.
+										     Se oculta con Configuraciones > Inventario. Lógica en js/19_ingreso_mercaderia.php -->
+										<button type="button" class="caja-opcion" data-abrir="mercaderia" style="display:none"><i class="fa fa-truck"></i><b>Mercadería</b><small>Ingresar lo que llegó al stock</small></button>
 									</div>
 								</div>
 							</div>
@@ -2206,6 +2239,7 @@
 							<button type="button" class="caja-opcion" data-abrir="documentos"><i class="fa fa-cloud-upload"></i><b>Pendientes SII</b><span class="caja-opcion-badge dte-badge" id="dteBadgeMesas" title="Documentos pendientes de envío al SII (de todas las cajas)" hidden></span></button>
 							<button type="button" class="caja-opcion" data-abrir="reimprimir"><i class="fa fa-print"></i><b>Reimprimir</b></button>
 							<button type="button" class="caja-opcion" data-abrir="anular"><i class="fa fa-ban"></i><b>Anular</b></button>
+							<button type="button" class="caja-opcion" data-abrir="mercaderia" style="display:none"><i class="fa fa-truck"></i><b>Mercadería</b></button>
 						</div>
 					</div>
 				</div>
@@ -2491,6 +2525,59 @@
 
 <!-- v1.110.0: Ingreso / Retiro en una ventana (pedido del usuario: "al cerrarlo queda en la misma pestaña de donde lo abrió").
      Mismo formulario e id que la antigua pestaña Ingresos / Retiros. Lógica en js/13_ventas_creditos_devoluciones.php -->
+<!-- v1.122.0 (pedido del usuario): Opciones > Mercadería. El cajero anota lo que llegó y el stock de cada insumo sube en
+     esa cantidad (se graba como una entrada de bodega). Al grabar, ofrece imprimir el comprobante. Lógica en js/19_ingreso_mercaderia.php -->
+<div class="modal fade" id="modalMercaderia" tabindex="-1" role="dialog" aria-labelledby="mercTitulo">
+	<div class="modal-dialog merc-modal" role="document">
+		<div class="modal-content">
+			<div class="modal-header btn-success">
+				<button type="button" class="close" data-dismiss="modal" aria-label="Cerrar">&times;</button>
+				<h4 class="modal-title" id="mercTitulo"><i class="fa fa-truck"></i> Ingreso de mercadería</h4>
+			</div>
+			<div class="modal-body">
+				<div class="merc-cuerpo">
+					<div class="merc-form">
+						<p class="merc-ayuda"><i class="fa fa-info-circle"></i> Anota lo que llegó: el stock de cada insumo <b>sube</b> en esa cantidad al grabar. Escribe la cantidad en la unidad que muestra cada insumo.</p>
+						<div class="merc-fila">
+							<div class="merc-bodega">
+								<label for="mercBodega">Bodega</label>
+								<select class="form-control" id="mercBodega"></select>
+							</div>
+							<div class="merc-buscar">
+								<label for="mercBuscar">Insumo</label>
+								<input type="text" class="form-control" id="mercBuscar" autocomplete="off" placeholder="Busca por nombre o código de barras y presiona Enter">
+								<ul class="merc-sugerencias" id="mercSugerencias" hidden></ul>
+							</div>
+						</div>
+						<div class="merc-tabla">
+							<table class="table table-hover no-alinear" id="tablaMercaderia">
+								<thead><tr><th>Insumo</th><th class="caja-num">Stock actual</th><th class="caja-num">Llegó</th><th class="caja-num">Queda</th><th></th></tr></thead>
+								<tbody></tbody>
+							</table>
+						</div>
+						<div class="merc-pie">
+							<div class="merc-nota">
+								<label for="mercNota">Nota <small class="text-muted">(opcional)</small></label>
+								<input type="text" class="form-control" id="mercNota" maxlength="200" placeholder="Ej: proveedor, N° de factura o guía">
+							</div>
+							<button type="button" class="btn btn-success btn-lg" id="btnMercGrabar"><i class="fa fa-check"></i> Grabar ingreso</button>
+						</div>
+					</div>
+					<div class="merc-lista">
+						<div class="mov-lista-titulo">Ingresos de este turno</div>
+						<div class="mov-tabla">
+							<table class="table table-hover no-alinear merc-ingresos" id="tablaMercIngresos">
+								<thead><tr><th>N°</th><th>Hora</th><th>Insumos</th><th></th></tr></thead>
+								<tbody></tbody>
+							</table>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+
 <div class="modal fade" id="modalMovimiento" tabindex="-1" role="dialog" aria-labelledby="movTitulo">
 	<div class="modal-dialog mov-modal" role="document">
 		<div class="modal-content">

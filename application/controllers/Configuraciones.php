@@ -193,6 +193,7 @@ class Configuraciones extends CI_Controller {
             'usar_garzones_web',         // v1.77.0: módulo de garzones (migración 20261215100000)
             'garzon_volver_pin_web',     // v1.77.0: el equipo de garzones vuelve al PIN después de enviar el pedido
             'rol_intranet_web',          // v1.115.0: permisos según el rol de la intranet (migración 20261225100000)
+            'caja_ingreso_mercaderia_web',  // v1.122.0: cuadro Mercadería en la Caja (migración 20261227100000)
             'acepta',
             'acierto'
         ];

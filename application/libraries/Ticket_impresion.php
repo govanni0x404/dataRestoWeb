@@ -359,6 +359,39 @@ class Ticket_impresion
 	}
 
 	/**
+	 * v1.122.0: comprobante del ingreso de mercadería hecho en la Caja (Mingreso_mercaderia::comprobante). Mismo
+	 * contenido que la vista caja/ingreso_mercaderia_ticket.php. Por cada insumo: lo que llegó y el stock que quedó.
+	 */
+	public function ingresoMercaderia($c, $papel = 80, $ancho = null)
+	{
+		get_instance()->load->helper('decimales');
+		$W = $papel == 58 ? 32 : 42;
+		if ($ancho) $W = (int)$ancho;
+		$centro = "\x1ba\x01"; $izq = "\x1ba\x00"; $normal = "\x1d!\x00\x1bE\x00"; $neg = "\x1bE\x01"; $alto = "\x1d!\x01";
+		$cn = function ($n) { return decimales_max3((float)$n, ',', '.'); };
+		$linea = str_repeat('-', $W) . "\n";
+		$e = $c['empresa'];
+		$b = "\x1b@\x1bt\x13" . $normal;
+		if ($e) $b .= $centro . $neg . $this->lineas($e->nombre_fantasia ?: $e->razon_social, $W) . $normal;
+		$b .= $centro . $linea . $neg . $alto . $this->t('INGRESO DE MERCADERÍA') . $normal . "\n";
+		$b .= $centro . $this->t('N° ' . (int)$c['id']) . "\n";
+		$b .= $linea . $izq;
+		$b .= $this->t('Fecha: ' . $c['fecha']) . "\n";
+		$b .= $this->lineas('Bodega: ' . $c['bodega'], $W);
+		$b .= $this->lineas('Recibe: ' . $c['usuario'] . '  (caja N° ' . (int)$c['id_caja'] . ')', $W);
+		if ($c['nota'] !== '') $b .= $this->lineas('Nota: ' . $c['nota'], $W);
+		$b .= $linea . $neg . $this->fila('Insumo', 'Llegó', $W) . $normal . $linea;
+		foreach ($c['detalle'] as $d) {
+			$um = $d['umedida'] !== '' ? ' ' . $d['umedida'] : '';
+			$b .= $this->lineas($d['nombre'], $W);
+			$b .= $this->fila('  Stock queda: ' . $cn($d['nuevo']) . $um, '+' . $cn($d['cantidad']) . $um, $W);
+		}
+		$b .= $linea . $neg . $this->fila('Insumos ingresados', (string)count($c['detalle']), $W) . $normal;
+		$b .= "\n\n\n" . $centro . $this->t(str_repeat('_', 24)) . "\n" . $this->t('Firma de quien recibe') . "\n";
+		return $b . $izq . "\n\n\n\n\x1dVB\x00";
+	}
+
+	/**
 	 * v1.77.0: precuenta de mesa en ESC/POS, para mandarla por la cola del agente de impresión a la impresora de la caja
 	 * desde el equipo de garzones (que no tiene agente propio). Mismo contenido que Ticket_local::precuenta() y que la
 	 * vista caja/precuenta.php, sin la división en partes (el garzón no divide la cuenta).

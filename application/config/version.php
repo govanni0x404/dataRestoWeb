@@ -7,10 +7,10 @@ defined('BASEPATH') OR exit('No direct script access allowed');
  */
 
 $config['version'] = [
-    'number' => '1.121.0',
-    'commit' => '6d580c8',
+    'number' => '1.122.0',
+    'commit' => 'ebc64a4',
     'branch' => 'main',
-    'date' => '2026-12-18 15:00:00',
-    'build' => 364,
-    'full' => '1.121.0+6d580c8'
+    'date' => '2026-12-18 17:00:00',
+    'build' => 365,
+    'full' => '1.122.0+ebc64a4'
 ];

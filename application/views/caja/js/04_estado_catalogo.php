@@ -235,6 +235,8 @@
 				// v1.25.3: la lista de impresoras del agente se pide al abrir la Caja (la primera impresión no la espera)
 				if (primeraVez && impresionLocalActiva() && window.ImpresionLocal && ImpresionLocal.precargar) ImpresionLocal.precargar();
 				prepararDelivery();   // 18-11-2026: pestaña Delivery, sectores y repartidores
+				// v1.122.0: cuadro Mercadería (Configuraciones > Inventario > Ingreso de mercadería en la Caja)
+				$('.caja-opcion[data-abrir="mercaderia"]').toggle(!!(r.config && r.config.ingreso_mercaderia));
 				if (primeraVez) {
 					var $d = $('#cboDocumento').empty();
 					// Los electrónicos se habilitan si la empresa emite por Cloud Apps (credenciales y terminal)

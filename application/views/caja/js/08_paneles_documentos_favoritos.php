@@ -39,6 +39,7 @@
 			if (destino === 'documentos') { abrirDocumentos(); return; }
 			if (destino === 'reimprimir') { abrirReimprimir(); return; }
 			if (destino === 'anular') { abrirAnularDocs(); return; }
+			if (destino === 'mercaderia') { abrirMercaderia(); return; }   // v1.122.0: ingreso de mercadería (js/19)
 			// Ventas en espera: ventanas encima, el panel Opciones queda como estaba
 			if (destino === 'espera') { abrirPonerEnEspera(); return; }
 			if (destino === 'esperas') { abrirEsperas(); return; }

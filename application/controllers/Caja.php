@@ -1717,6 +1717,80 @@ class Caja extends CI_Controller
 		});
 	}
 
+	/**
+	 * v1.122.0 (pedido del usuario): Opciones > Mercadería. El cajero ingresa la mercadería que llega y el stock sube.
+	 * Se apaga en Configuraciones > Inventario (configuracion.caja_ingreso_mercaderia_web, migración 20261227100000).
+	 */
+	private function ingresoMercaderiaActivo()
+	{
+		if (empty($this->Mcaja->opciones()['ingreso_mercaderia'])) {
+			throw new Exception('El ingreso de mercadería está apagado en Configuraciones > Inventario', 403);
+		}
+	}
+
+	/** Bodegas, insumos con su stock en la bodega elegida e ingresos de este turno. GET id_bodega (0 = la de la caja). */
+	public function ingresoMercaderia()
+	{
+		$this->ejecutar(function () {
+			$caja = $this->cajaRequerida();
+			$this->ingresoMercaderiaActivo();
+			$this->load->model('Mingreso_mercaderia');
+			return $this->Mingreso_mercaderia->datos($caja, (int)$this->input->get('id_bodega'), $this->Mcaja->opciones());
+		});
+	}
+
+	/** Graba el ingreso: POST id_bodega, nota, lineas (JSON [{id_insumo, cantidad}]). Devuelve {ok, id, lineas}. */
+	public function grabarIngresoMercaderia()
+	{
+		$this->ejecutar(function () {
+			$caja = $this->cajaRequerida();
+			$this->ingresoMercaderiaActivo();
+			$this->load->model('Mingreso_mercaderia');
+			$lineas = json_decode((string)$this->input->post('lineas'), true);
+			$r = $this->Mingreso_mercaderia->grabar($caja, $this->idUsuario(), (int)$this->input->post('id_bodega'),
+				(string)$this->input->post('nota'), $lineas);
+			return array('ok' => true) + $r;
+		}, true);
+	}
+
+	/** Caja abierta del cajero para ver un comprobante de ingreso: 0 = gerencia (ve todos). */
+	private function cajaComprobanteIngreso()
+	{
+		if ($this->esGerencia()) return 0;
+		$caja = $this->Mcaja->cajaAbierta($this->idUsuario());
+		if (!$caja) throw new Exception('No tienes una caja abierta', 409);
+		return (int)$caja->id_caja;
+	}
+
+	/** Comprobante del ingreso a la impresora de la caja (por el agente o el servidor). POST id, local. */
+	public function imprimirIngresoMercaderia()
+	{
+		$this->ejecutar(function () {
+			$this->load->model('Mingreso_mercaderia');
+			$c = $this->Mingreso_mercaderia->comprobante((int)$this->input->post('id'), $this->cajaComprobanteIngreso());
+			if (!$c) throw new Exception('El ingreso no existe o es de otra caja', 404);
+			$this->load->library('Ticket_impresion');
+			$ancho = $this->input->post('local') ? ($this->papelTicket() == 58 ? 28 : 40) : null;
+			return $this->enviarAImpresora($this->Mcaja->destinoCaja(), $this->ticket_impresion->ingresoMercaderia($c, $this->papelTicket(), $ancho));
+		}, true);
+	}
+
+	/** Comprobante del ingreso en ticket 80mm o 58mm, para imprimir desde el navegador (?imprimir=1 abre la impresión). */
+	public function ingresoMercaderiaTicket($id = 0)
+	{
+		if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
+			redirect(base_url());
+		}
+		$c = null;
+		$this->accesoVista(function () use ($id, &$c) {
+			$this->load->model('Mingreso_mercaderia');
+			$c = $this->Mingreso_mercaderia->comprobante((int)$id, $this->cajaComprobanteIngreso());
+		});
+		if (!$c) show_404();
+		$c['papel'] = $this->papelTicket();
+		$this->load->view('caja/ingreso_mercaderia_ticket.php', $c);
+	}
+
 	/** Ancho del papel de la impresora de esta caja (POS80 / POS58); lo elige cada computador. */
 	private function papelTicket()
 	{

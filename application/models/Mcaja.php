@@ -7542,6 +7542,8 @@ class Mcaja extends CI_Model
 			'usar_garzones_web' => 'mesas_en_uso',
 			// v1.85.0: propinas con tarjeta pagadas en efectivo desde la caja (migración 20261218100000; sin la columna = sí, como antes)
 			'propinas_tarjeta_desde_caja' => 'propinas_tarjeta_caja',
+			// v1.122.0: cuadro Mercadería en Caja > Opciones (migración 20261227100000; sin la columna = a la vista)
+			'caja_ingreso_mercaderia_web' => 'ingreso_mercaderia',
 		);
 		// Opciones de texto (impresora del cierre, impresora de documentos, papel 58/80)
 		$textos = array(
@@ -7552,7 +7554,7 @@ class Mcaja extends CI_Model
 		// Si la base no tiene la columna, se mantiene lo que la caja hacía antes de existir la opción
 		$siFalta = array('inventario_cierre', 'llenar_no_efectivo', 'cierre_detallado', 'cierre_ingresos', 'cierre_creditos',
 			'cierre_cortesias', 'cierre_anulaciones', 'retiro_fondo', 'imprimir_documento', 'usar_propina', 'propina_mesas', 'agrupar_productos',
-			'propinas_tarjeta_caja');
+			'propinas_tarjeta_caja', 'ingreso_mercaderia');
 		$config = array_fill_keys(array_values($mapa), 0) + array_fill_keys(array_values($flags), false)
 			+ array_fill_keys(array_values($textos), '');
 		// Compatibilidad con pestañas de Caja anteriores. v1.86.0 (pedido del usuario): ya no hay bloqueo por mesas abiertas.
