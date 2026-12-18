@@ -170,7 +170,8 @@
             {
                 mData: "id_caja",
                 "width": "1%",
-                className: "text-center"
+                className: "text-center",
+                responsivePriority: 1
             },
             {
                 mData: "fecha_apertura",
@@ -273,7 +274,10 @@
             {
                 mData: "btn_cierre",
                 "width": "1%",
-                className: "text-center"
+                className: "text-center",
+                orderable: false,
+                // v1.121.0: siempre a la vista (antes, en pantallas angostas, quedaba escondida en el "+" de la fila)
+                responsivePriority: 1
             },
             {
                 mData: "test",
@@ -500,6 +504,13 @@
                 }
             }]
         });
+    }
+
+    // v1.121.0 (pedido del usuario: "no me sale para reimprimir el cierre"): el ticket del cierre, igual al de la Caja, en una
+    // pestaña nueva con el cuadro de impresión abierto (se elige la impresora del ticket)
+    function cierreCajaTicket(id_caja) {
+        var w = window.open(base_url + 'index.php/CierresDeCaja/cierreTicket/' + parseInt(id_caja, 10) + '?imprimir=1', '_blank');
+        if (!w) toastr.warning('El navegador bloqueó la ventana del ticket: permite las ventanas emergentes de este sitio y vuelve a intentarlo.');
     }
 
     function cierreCajaPDF(id_caja) {

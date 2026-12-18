@@ -76,6 +76,27 @@ class CierresDeCaja extends CI_Controller
     }
 
     /**
+     * v1.121.0 (pedido del usuario: "no me sale para reimprimir el cierre"): el ticket del cierre, el mismo de la Caja
+     * (views/caja/cierre_ticket.php), para reimprimirlo desde Consultas > Cierres de caja. Con ?imprimir=1 abre el cuadro
+     * de impresión del navegador. Solo cajas cerradas que el usuario puede ver (las mismas que el PDF).
+     */
+    public function cierreTicket($idCaja = 0)
+    {
+        $idCaja = (int)$idCaja;
+        $ids = $idCaja > 0 ? $this->cajasPermitidas(array($idCaja)) : array();
+        if ($ids === null) show_error('Solo puedes ver el cierre de tus propias cajas ya cerradas.', 403);
+        $this->load->model('Mcaja');
+        $datos = $ids ? $this->Mcaja->datosCierre($idCaja, true) : null;
+        if (!$datos) show_404();
+        if (empty($datos['cerrada'])) show_error('La caja ' . $idCaja . ' sigue abierta: el ticket del cierre sale cuando se cierre.', 409);
+        // El papel de este equipo (el que eligió en la Caja) o el de Configuraciones > Impresión de documentos (58 u 80)
+        $papel = $this->input->get('papel') ?: $this->input->cookie('caja_papel');
+        if (!$papel) $papel = $this->Mcaja->opciones()['formato_papel'];
+        $datos['papel'] = (int)$papel === 58 ? 58 : 80;
+        $this->load->view('caja/cierre_ticket.php', $datos);
+    }
+
+    /**
      * v1.64.0: qué cajas puede ver quien pide el PDF. El PDF también se abre desde la Caja (permiso compartido):
      * - con el reporte Cierres de caja: las cajas de la sucursal de los reportes (multisucursal), abiertas o cerradas;
      * - solo con la Caja: una sola caja, suya y ya cerrada (antes veía cualquier caja, incluso lo esperado de su caja

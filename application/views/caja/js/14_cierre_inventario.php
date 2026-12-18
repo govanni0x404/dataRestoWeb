@@ -61,6 +61,9 @@
 				});
 				$('#pasoComprobantes').prop('hidden', !$d.children().length);
 				$('#efectivoContado').val('');   // lo escribe el cajero (cierre ciego)
+				// v1.121.0: el aviso de qué contar dice el fondo y los retiros del turno (ya descontados: no se vuelven a restar)
+				$('#cierreAvisoFondo').text(fmt(r.fondo));
+				$('#cierreAvisoRetiros').prop('hidden', !(Number(r.egresos) > 0)).find('b').text(fmt(r.egresos || 0));
 				calcularDiferencia();
 				setTimeout(function () { $('#efectivoContado').focus(); }, 200);
 			});
@@ -274,7 +277,10 @@
 			var conInventario = !$.isEmptyObject(inventario);
 			swal({
 				title: '¿Cerrar la caja?',
-				text: 'Después de cerrar no podrás registrar más ventas en esta caja.'
+				// v1.121.0: se repite qué es el efectivo contado, para revisar antes de cerrar (cierre 1656: retiros restados dos veces)
+				text: 'Efectivo contado: ' + fmt(datos.efectivo_contado) + '. Debe ser todo lo que hay en la gaveta, con el fondo'
+					+ (resumen && Number(resumen.egresos) > 0 ? ' y sin restar los retiros (' + fmt(resumen.egresos) + '), que el sistema ya descontó.' : '.')
+					+ ' Después de cerrar no podrás registrar más ventas en esta caja.'
 					// v1.86.0: las mesas abiertas no impiden el cierre; se cobran en el turno siguiente
 					+ (mesasAbiertas && mesasAbiertas.length ? (mesasAbiertas.length === 1 ? ' Queda 1 mesa abierta (' : ' Quedan ' + mesasAbiertas.length + ' mesas abiertas (')
 						+ mesasAbiertas.slice(0, 8).join(', ') + (mesasAbiertas.length > 8 ? '…' : '')

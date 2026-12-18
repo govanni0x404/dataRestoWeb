@@ -77,7 +77,7 @@ $date->modify('last day of this month');
 										<th class="text text-center">Propina</th>
 										<th class="text text-center">Estado Caja</th>
 										<th class="text text-center">Cajero</th>
-										<th class="text text-center">PDF CIERRE</th>
+										<th class="text text-center">Cierre</th>
 										<th class="text text-center"></th>
 									</tr>
 								</thead>
@@ -116,4 +116,9 @@ $date->modify('last day of this month');
 		<!---------------------------------------------FIN TAB DETALLE ATENCION DE GARZONES  ------------------------------------------------------------>
 	</div>
 </div>
-</div>
+</div><style>
+	/* v1.121.0: botones PDF y Ticket del cierre, uno al lado del otro */
+	#tableCierresDeCaja .cc-acciones { display: inline-flex; gap: 4px; white-space: nowrap; }
+	#tableCierresDeCaja .cc-acciones .btn { padding: 2px 7px; font-size: 11px; font-weight: 700; }
+	#tableCierresDeCaja .cc-abierta { font-size: 11px; font-weight: 700; color: var(--t-texto-tenue, #6b7280); }
+</style>

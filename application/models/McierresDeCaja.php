@@ -36,7 +36,11 @@ class McierresDeCaja extends CI_Model
         foreach ($sampleData as $key) {
             array_push($data, array(
                 "id_caja" => $key->id_caja,
-                "btn_cierre" => $key->cerrada == 't' ? '<button onclick="cierreCajaPDF(' . $key->id_caja . ')" type="submit" class="btn btn-danger"><i class="fa fa-file-text-o"></i></button>' : '<button disabled onclick="cierreCajaPDF(' . $key->id_caja . ')" type="submit" class="btn btn-danger"><i class="fa fa-file-text-o"></i></button>',
+                // v1.121.0 (pedido del usuario: "no me sale para reimprimir el cierre"): PDF y Ticket (para reimprimir), con nombre
+                "btn_cierre" => $key->cerrada == 't'
+                    ? '<div class="cc-acciones"><button type="button" onclick="cierreCajaPDF(' . (int)$key->id_caja . ')" class="btn btn-danger btn-xs" title="Ver el cierre en PDF"><i class="fa fa-file-pdf-o"></i> PDF</button>'
+                        . '<button type="button" onclick="cierreCajaTicket(' . (int)$key->id_caja . ')" class="btn btn-default btn-xs" title="Reimprimir el ticket del cierre"><i class="fa fa-print"></i> Ticket</button></div>'
+                    : '<span class="cc-abierta" title="El cierre se puede ver cuando la caja se cierre">Abierta</span>',
                 "fecha_apertura" => $key->fecha_apertura,
                 "fecha_rendicion" => $key->fecha_rendicion > 0 ? $key->fecha_rendicion : 'CAJA ABIERTA',
                 'fondo_fijo' => $key->fondo_fijo,

@@ -519,6 +519,9 @@
 	.caja-cierre-form .cierre-paso-cuerpo { flex: 1; min-width: 0; }
 	.caja-cierre-form .cierre-paso-cuerpo > label { display: block; margin: 0; font-size: 15px; text-transform: none; letter-spacing: 0; color: var(--t-texto-fuerte, #2A1D17); }
 	.caja-cierre-form .cierre-nota { margin: 2px 0 10px; font-size: 12px; color: var(--t-texto-suave, #7A6A5E); }
+	/* v1.121.0: aviso de qué contar en el cierre (no restar los retiros) */
+	.caja-cierre-form .cierre-aviso-contar { display: flex; gap: 8px; margin: 0 0 10px; padding: 8px 10px; border-radius: 8px; border: 1px solid #FCD34D; background: #FFFBEB; color: #78350F; font-size: 12.5px; line-height: 1.45; }
+	.caja-cierre-form .cierre-aviso-contar > i { color: #D97706; margin-top: 2px; }
 	.caja-cierre-form #efectivoContado { text-align: right; font-size: 24px; font-weight: 800; }
 	.caja-cierre-form .cierre-comprobante { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 	.caja-cierre-form .cierre-comprobante + .cierre-comprobante { margin-top: 8px; }
@@ -2355,6 +2358,13 @@
 										<div class="cierre-paso-cuerpo">
 											<label for="efectivoContado">Efectivo contado <span class="text-danger" title="Obligatorio">*</span></label>
 											<p class="cierre-nota">Todo el efectivo de la gaveta, con el fondo inicial y después de pagar las propinas<span id="cierrePropinasEfectivo" style="display:none"> en efectivo (las de tarjeta se pagan aparte)</span>.</p>
+											<!-- v1.121.0 (cierre 1656 de un cliente: se restaron los retiros dos veces y salió "falta dinero"): qué contar y qué no restar.
+											     No muestra lo esperado (cierre ciego): solo los retiros que el mismo cajero registró. -->
+											<div class="cierre-aviso-contar" id="cierreAvisoContar">
+												<i class="fa fa-info-circle" aria-hidden="true"></i>
+												<div>Cuenta los billetes y monedas que hay <b>ahora</b> en la gaveta y escribe ese total, con el fondo de <b id="cierreAvisoFondo">$0</b>.
+													<b>No restes los retiros</b> (sueldos, compras, etc.): el sistema ya los descontó.<span id="cierreAvisoRetiros" hidden> Retiros de este turno: <b></b>.</span></div>
+											</div>
 											<div class="input-group input-group-lg">
 												<span class="input-group-addon">$</span>
 												<input type="number" min="0" step="1" class="form-control" id="efectivoContado" placeholder="0" inputmode="numeric">
