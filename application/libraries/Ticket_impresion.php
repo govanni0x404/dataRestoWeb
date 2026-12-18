@@ -231,6 +231,11 @@ class Ticket_impresion
 			$b .= $centro . $neg . $alto . $this->t($dif > 0 ? 'SOBRA ' . $m($dif) : ($dif < 0 ? 'FALTA ' . $m(-$dif) : 'CAJA CUADRADA')) . $normal . "\n" . $izq;
 			// v1.66.16: el cierre ya no pide el fondo del próximo turno (queda en $0): la línea sale solo en cierres antiguos que lo tienen
 			if ((int)$c->fondo_fijo > 0) $b .= $linea . $dato('Fondo próximo turno', $m($c->fondo_fijo));
+			// v1.124.0 (pedido del usuario): por qué no cuadra, en palabras simples (Mcaja::explicacionDiferencia)
+			if (!empty($d['explicacion'])) {
+				$b .= $seccion('¿POR QUÉ LA DIFERENCIA?');
+				foreach ($d['explicacion'] as $x) $b .= $this->lineas($x, $W);
+			}
 		} else {
 			$b .= $total('EFECTIVO EN CAJA', $m($r['efectivo_esperado']), true);
 		}
@@ -249,11 +254,11 @@ class Ticket_impresion
 
 		// ---- v1.62.0 (pedido del usuario: "que salga detallado"): detalle de la caja ----
 		$det = isset($d['detalle']) ? $d['detalle'] : array();
-		if (!empty($det['documentos'])) {
+		if ($ver('cierre_documentos') && !empty($det['documentos'])) {   // v1.124.0: opcional en Configuraciones
 			$b .= $seccion('VENTAS POR DOCUMENTO');
 			foreach ($det['documentos'] as $x) $b .= $dato($x['nombre'] . ' (' . $x['cantidad'] . ')', $m($x['total']));
 		}
-		if (!empty($det['familias'])) {
+		if ($ver('cierre_familias') && !empty($det['familias'])) {
 			$b .= $seccion('VENTAS POR FAMILIA');
 			foreach ($det['familias'] as $x) $b .= $dato($x['nombre'] . ' (' . $cn($x['cantidad']) . ')', $m($x['total']));
 		}

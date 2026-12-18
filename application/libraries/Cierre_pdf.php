@@ -141,6 +141,8 @@ class Cierre_pdf
 		if ($cerrada) {
 			$dif = $varias ? (int)$d['diferencia'] : (int)$c->diferencia;
 			$this->resultado($dif, (int)$r['efectivo_esperado'], $efContado);
+			// v1.124.0 (pedido del usuario): por qué no cuadra, en palabras simples, justo debajo del resultado
+			if (!empty($d['explicacion'])) $this->porQue($d['explicacion']);
 		}
 
 		// ---- Resumen de ventas ----
@@ -201,7 +203,7 @@ class Cierre_pdf
 		if (!empty($r['propinas_aparte'])) $this->nota('Las propinas pagadas con tarjeta (' . self::plata($r['propinas_aparte']) . ') no salen de la caja: el local las paga aparte.');
 
 		// ---- Ventas por documento ----
-		if (!empty($det['documentos'])) {
+		if ($this->ver('cierre_documentos') && !empty($det['documentos'])) {   // v1.124.0: opcional en Configuraciones
 			$this->seccion('VENTAS POR DOCUMENTO');
 			$w = array($this->ancho - 30 - 45, 30, 45);
 			$this->filaTabla($w, array('Documento', 'Cantidad', 'Total'), array('L', 'C', 'R'), 'cab');
@@ -214,7 +216,7 @@ class Cierre_pdf
 		}
 
 		// ---- Productos por familia, con costo y ganancia ----
-		if (!empty($det['familias'])) {
+		if ($this->ver('cierre_familias') && !empty($det['familias'])) {
 			$this->seccion('VENTAS POR FAMILIA Y PRODUCTO');
 			$w = array($this->ancho - 20 - 4 * 30, 20, 30, 30, 30, 30);
 			$al = array('L', 'C', 'R', 'R', 'R', 'R');
@@ -397,6 +399,30 @@ class Cierre_pdf
 		$pdf->Cell($this->ancho - $izq - 4, 4.5, self::t($estado), 0, 2, 'R');
 		$pdf->SetTextColor(0, 0, 0);
 		$pdf->SetXY(12, $y + $h + 2);
+	}
+
+	/** v1.124.0: recuadro "¿Por qué la diferencia?" con una frase por línea (Mcaja::explicacionDiferencia). */
+	private function porQue($frases)
+	{
+		$pdf = $this->pdf;
+		if ($pdf->GetY() > $pdf->GetPageHeight() - 50) $pdf->AddPage();
+		$y0 = $pdf->GetY();
+		$pdf->SetFillColor(250, 246, 236);
+		$pdf->SetX(16);
+		$pdf->SetFont('Arial', 'B', 9.5);
+		$pdf->Cell($this->ancho - 8, 6, self::t('¿Por qué la diferencia?'), 0, 1);
+		$pdf->SetFont('Arial', '', 9);
+		foreach ($frases as $f) {
+			$pdf->SetX(16);
+			$pdf->MultiCell($this->ancho - 8, 4.4, chr(149) . ' ' . self::t($f));
+			$pdf->Ln(0.6);
+		}
+		$y1 = $pdf->GetY() + 1.5;
+		$pdf->SetDrawColor(self::NARANJO[0], self::NARANJO[1], self::NARANJO[2]);
+		$pdf->SetLineWidth(0.3);
+		$pdf->Rect(12, $y0 - 1, $this->ancho, $y1 - $y0 + 1);
+		$pdf->SetLineWidth(0.2);
+		$pdf->SetY($y1 + 1);
 	}
 
 	private function seccion($titulo)

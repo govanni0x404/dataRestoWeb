@@ -12,6 +12,7 @@ $base = $argv[1] ?? 'http://localhost:8001/index.php';
 $copia = ($argv[2] ?? '') === 'COPIA';
 $pruebas = array(
 	'totales_test.php' => array(),                       // cálculo de totales (no necesita la web)
+	'cierre_explicacion_test.php' => array(),            // v1.124.0: "¿Por qué la diferencia?" del cierre (no necesita la web)
 	'registros_limpieza_test.php' => array(),            // v1.80.1: el registro se borra a los 30 días y tiene tope por día (no necesita la web)
 	'conexion_sucursal_test.php' => array(),             // v1.96.0: mismo RUT con una base por sucursal: nombre en el diccionario y Cambiar empresa (no necesita la web)
 	'humo_test.php' => array($base),                     // todas las pantallas y consultas sin errores
@@ -75,6 +76,7 @@ if ($copia) {
 	if (getenv('PRUEBA_PSQL')) $pruebas['compras_neto_navegador.mjs'] = array($base, 'COPIA');   // v1.119.0: Compras con Netos: etiquetas, grilla y pie (no graba)
 	if (getenv('PRUEBA_PSQL')) $pruebas['stock_filtro_navegador.mjs'] = array($base, 'COPIA');   // v1.120.0: Stock de Insumos: Todos, Solo con stock y Solo negativos
 	if (getenv('PRUEBA_PSQL')) $pruebas['ingreso_mercaderia_test.php'] = array($base, 'COPIA');   // v1.122.0: Caja > Mercadería: graba, sube stock, comprobante y Configuraciones (sube stock)
+	if (getenv('PRUEBA_PSQL')) $pruebas['cierre_secciones_test.php'] = array($base, 'COPIA');   // v1.124.0: ventas por documento / familia y explicación de la diferencia, opcionales (cambia Configuraciones)
 	if (getenv('PRUEBA_PSQL')) $pruebas['ingreso_mercaderia_navegador.mjs'] = array($base, 'COPIA');   // v1.122.0: Caja > Mercadería como el cajero (buscar, Enter, 1.500 / 1,5, grabar, comprobante)
 	if (getenv('PRUEBA_PSQL')) $pruebas['cierre_reimprimir_navegador.mjs'] = array($base, 'COPIA');   // v1.121.0: aviso de qué contar al cerrar y PDF/Ticket en Cierres de caja (abre y cierra una caja)
 	if (getenv('PRUEBA_PSQL')) $pruebas['subrecetas_navegador.mjs'] = array($base, 'COPIA');   // v1.104.0: subreceta vinculada en una línea (Subrecetas y Recetas)

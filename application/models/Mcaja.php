@@ -1418,6 +1418,72 @@ class Mcaja extends CI_Model
 	}
 
 	/**
+	 * v1.124.0 (pedido del usuario: "cuando haya diferencia, el sistema explique de forma sencilla por qué"): frases cortas
+	 * para el cierre (ticket con diseño, ticket de texto y PDF), a partir de lo que ya trae datosCierre (formas de pago con
+	 * sistema / rendido y el resumen del efectivo). Lista vacía = caja abierta, sin diferencias o la opción apagada.
+	 * Compara contra los montos: no adivina, solo nombra lo que calza (ej. falta justo el fondo o justo los retiros, o en
+	 * otra forma de pago sobra lo mismo que falta en efectivo) y, si nada calza, las causas habituales.
+	 */
+	public static function explicacionDiferencia($d)
+	{
+		if (empty($d['cerrada']) || empty($d['formas'])) return array();
+		if (isset($d['config']['cierre_explicacion']) && !$d['config']['cierre_explicacion']) return array();
+		$m = function ($n) { return '$' . number_format(abs((int)$n), 0, ',', '.'); };
+		$r = $d['resumen'];
+		$efectivo = null; $otras = array(); $total = 0;
+		foreach ($d['formas'] as $f) {
+			$dif = (int)$f['rendido'] - (int)$f['esperado'];
+			$total += $dif;
+			if ($f['efectivo'] && $efectivo === null) $efectivo = $f + array('dif' => $dif);
+			elseif ($dif !== 0) $otras[] = $f + array('dif' => $dif);
+		}
+		$difEf = $efectivo ? $efectivo['dif'] : 0;
+		if ($difEf === 0 && !$otras) return array();
+		$frases = array();
+		if ($total === 0) $frases[] = 'En total la caja cuadra: el dinero está, pero en otra forma de pago.';
+		$explicadas = array();
+		if ($difEf !== 0) {
+			$frases[] = ($difEf > 0 ? 'Sobra ' : 'Falta ') . $m($difEf) . ' en efectivo: se contaron ' . $m($efectivo['rendido'])
+				. ' y el sistema esperaba ' . $m($efectivo['esperado']) . '.';
+			// De qué se compone lo esperado (solo lo que no es cero, menos el fondo, que siempre va)
+			$partes = array('fondo ' . $m($r['fondo']), 'ventas en efectivo ' . $m($r['efectivo_ventas']));
+			if (!empty($r['propinas_efectivo'])) $partes[] = 'propinas en efectivo ' . $m($r['propinas_efectivo']);
+			$txt = 'El sistema espera: ' . implode(' + ', $partes);
+			$pagadas = isset($r['propinas_desde_caja']) ? (int)$r['propinas_desde_caja'] : 0;
+			if ($pagadas) $txt .= ' - propinas a garzones ' . $m($pagadas);
+			if (!empty($r['ingresos'])) $txt .= ' + ingresos ' . $m($r['ingresos']);
+			if (!empty($r['egresos'])) $txt .= ' - retiros ' . $m($r['egresos']);
+			$frases[] = $txt . ' = ' . $m($efectivo['esperado']) . '.';
+			$espejo = null;
+			foreach ($otras as $k => $o) if ($o['dif'] === -$difEf) { $espejo = $k; break; }
+			if ($difEf < 0 && (int)$r['fondo'] > 0 && -$difEf === (int)$r['fondo']) {
+				$frases[] = 'Falta justo el fondo inicial: revisa si se contó la caja sin el fondo. El fondo se cuenta junto con todo lo demás.';
+			} elseif ($difEf < 0 && !empty($r['egresos']) && -$difEf === (int)$r['egresos']) {
+				$frases[] = 'Falta justo lo de los retiros: revisa si al contar se restaron los retiros. No hay que restarlos: el sistema ya los descontó.';
+			} elseif ($espejo !== null) {
+				$o = $otras[$espejo];
+				$explicadas[$espejo] = true;
+				$frases[] = 'En ' . $o['nombre'] . ($o['dif'] > 0 ? ' sobra' : ' falta') . ' lo mismo (' . $m($o['dif']) . '): lo más probable es que una venta se registró '
+					. ($difEf > 0 ? 'con ' . $o['nombre'] . ' y se pagó en efectivo.' : 'en efectivo y se pagó con ' . $o['nombre'] . '.');
+			} elseif ($difEf > 0 && !empty($r['egresos']) && $difEf === (int)$r['egresos']) {
+				$frases[] = 'Sobra justo lo de los retiros: revisa si un retiro se registró pero el dinero no salió de la caja.';
+			} elseif ($difEf > 0) {
+				$frases[] = 'Causas habituales: un vuelto de menos, dinero que entró sin registrarse como Ingreso, o una venta pagada en efectivo que se registró con otra forma de pago.';
+			} else {
+				$frases[] = 'Causas habituales: un vuelto de más, un pago o retiro que no se registró en Retiros, o una venta registrada en efectivo que se pagó de otra forma.';
+			}
+		}
+		foreach ($otras as $k => $o) {
+			if (isset($explicadas[$k])) continue;
+			$frases[] = ($o['dif'] > 0 ? 'Sobra ' : 'Falta ') . $m($o['dif']) . ' en ' . $o['nombre'] . ': el sistema registra ' . $m($o['esperado'])
+				. ' y se declararon ' . $m($o['rendido']) . '. '
+				. ($o['dif'] < 0 ? 'Revisa los comprobantes (vouchers o transferencias) o si una venta quedó con esta forma de pago por error.'
+					: 'Revisa si un pago de otra forma se declaró aquí o si falta registrar una venta.');
+		}
+		return $frases;
+	}
+
+	/**
 	 * Datos del ticket de cierre (caja cerrada) o informe X (caja abierta, sin rendición).
 	 * Solo cajas de la caja web.
 	 */
@@ -1489,7 +1555,7 @@ class Mcaja extends CI_Model
 			unset($f);
 		}
 
-		return array(
+		$res = array(
 			'caja' => $caja,
 			'cerrada' => $cerrada,
 			'resumen' => $resumen,
@@ -1499,6 +1565,8 @@ class Mcaja extends CI_Model
 			'config' => $config,
 			'detalle' => $this->detalleCierre($db, array((int)$idCaja), $config),   // v1.62.0
 		);
+		$res['explicacion'] = self::explicacionDiferencia($res);   // v1.124.0: "¿Por qué la diferencia?" (vacía si cuadra)
+		return $res;
 	}
 
 	/**
@@ -1538,6 +1606,7 @@ class Mcaja extends CI_Model
 		$res['diferencia'] = array_sum(array_map(function ($c) { return (int)$c->diferencia; }, $cajas));
 		$res['efectivo_entregado'] = array_sum(array_map(function ($c) { return (int)$c->efectivo_entregado; }, $cajas));
 		$res['fondo_fijo'] = array_sum(array_map(function ($c) { return (int)$c->fondo_fijo; }, $cajas));
+		$res['explicacion'] = self::explicacionDiferencia($res);   // v1.124.0: con los montos sumados (no la de la primera caja)
 		return $res;
 	}
 
@@ -7518,6 +7587,10 @@ class Mcaja extends CI_Model
 			'ver_creditos_a_clientes_cierre_caja' => 'cierre_creditos',
 			'ver_cortesias_cierre_caja' => 'cierre_cortesias',
 			'ver_anulaciones_eliminaciones_cierre_caja' => 'cierre_anulaciones',
+			// v1.124.0: secciones opcionales del cierre (migración 20261228100000; sin la columna = salen, como antes)
+			'ver_ventas_documento_cierre_web' => 'cierre_documentos',
+			'ver_ventas_familia_cierre_web' => 'cierre_familias',
+			'ver_explicacion_diferencia_cierre_web' => 'cierre_explicacion',
 			'imprimir_comprobante_anulacion' => 'imprimir_anulacion',
 			'permitir_retiro_fondo_fijo' => 'retiro_fondo',
 			'boton_apertura_caja_solo_admin' => 'admin_gaveta',
@@ -7554,7 +7627,7 @@ class Mcaja extends CI_Model
 		// Si la base no tiene la columna, se mantiene lo que la caja hacía antes de existir la opción
 		$siFalta = array('inventario_cierre', 'llenar_no_efectivo', 'cierre_detallado', 'cierre_ingresos', 'cierre_creditos',
 			'cierre_cortesias', 'cierre_anulaciones', 'retiro_fondo', 'imprimir_documento', 'usar_propina', 'propina_mesas', 'agrupar_productos',
-			'propinas_tarjeta_caja', 'ingreso_mercaderia');
+			'propinas_tarjeta_caja', 'ingreso_mercaderia', 'cierre_documentos', 'cierre_familias', 'cierre_explicacion');
 		$config = array_fill_keys(array_values($mapa), 0) + array_fill_keys(array_values($flags), false)
 			+ array_fill_keys(array_values($textos), '');
 		// Compatibilidad con pestañas de Caja anteriores. v1.86.0 (pedido del usuario): ya no hay bloqueo por mesas abiertas.

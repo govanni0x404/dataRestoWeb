@@ -42,6 +42,11 @@ $papel = isset($papel) ? (int)$papel : 80;
 		.sum td { border-top: 1px dashed #000; padding-top: 3px; }
 		.sub { font-size: 11px; padding-left: 8px; }
 		.estado { text-align: center; font-weight: bold; font-size: 14px; padding: 2px 0 4px; }
+		/* v1.124.0: recuadro con la explicación de la diferencia (frases de Mcaja::explicacionDiferencia) */
+		.porque { margin: 8px 0 0; padding: 6px 7px; border: 1px solid #000; border-radius: 4px; }
+		.porque .pt { font-weight: bold; margin-bottom: 3px; }
+		.porque p { margin: 0 0 4px; font-size: 11px; line-height: 1.3; }
+		.porque p:last-child { margin-bottom: 0; }
 		/* v1.69.1: formas de pago en bloques (nombre en negrita y Sistema / Rendido / Diferencia debajo) */
 		.fp-nom td { font-weight: bold; padding-top: 5px; }
 		.fp td:first-child { padding-left: 10px; }
@@ -132,6 +137,12 @@ $papel = isset($papel) ? (int)$papel : 80;
 				<tr class="total sum"><td>EFECTIVO EN CAJA</td><td class="r"><?php echo $m($r['efectivo_esperado']); ?></td></tr>
 			<?php endif; ?>
 		</table>
+		<?php if (!empty($explicacion)) : /* v1.124.0 (pedido del usuario): por qué no cuadra, en palabras simples */ ?>
+			<div class="porque">
+				<div class="pt">¿Por qué la diferencia?</div>
+				<?php foreach ($explicacion as $x) : ?><p><?php echo $h($x); ?></p><?php endforeach; ?>
+			</div>
+		<?php endif; ?>
 		<?php
 		$extras = array();
 		if ($r['descuentos']) $extras[] = array('Descuentos otorgados', $m($r['descuentos']));
@@ -151,11 +162,11 @@ $papel = isset($papel) ? (int)$papel : 80;
 		<?php /* v1.62.0 (pedido del usuario: "que salga detallado"): igual que Ticket_impresion::cierre */
 		$det = isset($detalle) ? $detalle : array();
 		$cn0 = function ($n) { return decimales_max3((float)$n, ',', '.'); }; ?>
-		<?php if (!empty($det['documentos'])) : ?>
+		<?php if ($ver('cierre_documentos') && !empty($det['documentos'])) : /* v1.124.0: opcional en Configuraciones */ ?>
 			<div class="sec">VENTAS POR DOCUMENTO</div>
 			<table><?php foreach ($det['documentos'] as $x) : ?><tr><td><?php echo $h($x['nombre']); ?> (<?php echo (int)$x['cantidad']; ?>)</td><td class="r"><?php echo $m($x['total']); ?></td></tr><?php endforeach; ?></table>
 		<?php endif; ?>
-		<?php if (!empty($det['familias'])) : ?>
+		<?php if ($ver('cierre_familias') && !empty($det['familias'])) : ?>
 			<div class="sec">VENTAS POR FAMILIA</div>
 			<table><?php foreach ($det['familias'] as $x) : ?><tr><td><?php echo $h($x['nombre']); ?> (<?php echo $cn0($x['cantidad']); ?>)</td><td class="r"><?php echo $m($x['total']); ?></td></tr><?php endforeach; ?></table>
 		<?php endif; ?>
