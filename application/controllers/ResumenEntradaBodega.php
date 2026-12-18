@@ -17,8 +17,10 @@ class ResumenEntradaBodega extends CI_Controller
 		$data = array(
 			'nombreUsuario' => $this->session->userdata('nombre_usuario'),
 		);
+		$data['tipos'] = $this->tiposPermitidos();
 		$this->load->view('menuTop.php', $data);
-		$this->load->view('resumenEntradaBodega/resumenEntradaBodega.php');
+		$this->load->view('centros/pestanas', array('centro' => 'inventario', 'activa' => 'movimientos'));   // v1.126.0
+		$this->load->view('resumenEntradaBodega/resumenEntradaBodega.php', $data);
 		$this->load->view('menuFooter.php');
 		$this->load->view('resumenEntradaBodega/js.php');
 	}
@@ -32,7 +34,23 @@ class ResumenEntradaBodega extends CI_Controller
 		$hasta = $this->input->post('hasta');
 		$id_usuario = $this->input->post('id_usuario');
 		$id_bodega = $this->input->post('id_bodega');
-		echo json_encode($this->MresumenEntradaBodega->resumenEntradaBodega($desde, $hasta, $id_usuario, $id_bodega));
+		// v1.126.0: Entradas, Salidas o Todos, según lo que el rol tenga en Privilegios
+		$permitidos = $this->tiposPermitidos();
+		$tipo = (string)$this->input->post('tipo');
+		if (!in_array($tipo, $permitidos, true)) $tipo = count($permitidos) === 2 ? 'todos' : (string)reset($permitidos);
+		if ($tipo === 'todos' && count($permitidos) < 2) $tipo = (string)reset($permitidos);
+		echo json_encode($this->MresumenEntradaBodega->resumenEntradaBodega($desde, $hasta, $id_usuario, $id_bodega, $tipo));
+	}
+
+	/** v1.126.0: tipos de movimiento que el rol puede ver ('todos' si tiene los dos). */
+	private function tiposPermitidos()
+	{
+		$this->load->helper('permisos_web');
+		$t = array();
+		if (permiso_web($this, 'ResumenEntradaBodega')) $t[] = 'entrada';
+		if (permiso_web($this, 'ResumenSalidaBodega')) $t[] = 'salida';
+		if (count($t) === 2) array_unshift($t, 'todos');
+		return $t;
 	}
 
 	public function detalleResumenEntradaBodega()

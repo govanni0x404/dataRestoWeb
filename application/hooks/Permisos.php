@@ -57,7 +57,15 @@ class Permisos
 		'documentostributarios', 'insumosporbodega', 'listadodeclientes', 'propinasporgarzon', 'resumenanulaciones',
 		'resumendecompras', 'resumenentradabodega', 'resumensalidabodega', 'resumenventasproductosmes',
 		'ventasmensualestotalizadas', 'ventasporproducto', 'auditoriacaja', 'anulacionventas', 'auditoriatotem',
-		'facturaciondocumentos');   // v1.108.0: Consultas > Facturación (sus listados también piden el permiso)
+		'facturaciondocumentos',   // v1.108.0: Consultas > Facturación (sus listados también piden el permiso)
+		'centroventas');   // v1.126.0: Consultas > Ventas (centro con pestañas)
+
+	/**
+	 * v1.126.0: centros de Consultas (helpers/centros_helper.php). No están en el catálogo de Privilegios: se entra si el
+	 * rol tiene alguna de sus pestañas, y el controlador revisa cada pestaña. Sin esto, un controlador fuera del catálogo
+	 * quedaría abierto para todos (permiso_web lo permite).
+	 */
+	private static $centros = array('centroventas' => 'ventas');
 
 	/** Controladores sin menú propio: se rigen por el módulo de la pantalla que los usa. */
 	private static $modulo = array('imagenproducto' => 'Productos', 'produccion' => 'Insumos', 'recetaproduccion' => 'Insumos', 'insumosproduccion' => 'Insumos',
@@ -72,6 +80,11 @@ class Permisos
 		'dashboard/empresa' => '*',
 		'detalleoperaciones/listarusuarios' => '*',
 		'cierresdecaja/cierrecajapdf' => array('CierresDeCaja', 'Caja'),
+		// v1.126.0: Inventario > Movimientos junta Entrada y Salida de stock: basta tener una de las dos (el controlador
+		// muestra solo el tipo permitido)
+		'resumenentradabodega/index' => array('ResumenEntradaBodega', 'ResumenSalidaBodega'),
+		'resumenentradabodega/resumenentradabodega' => array('ResumenEntradaBodega', 'ResumenSalidaBodega'),
+		'resumenentradabodega/detalleresumenentradabodega' => array('ResumenEntradaBodega', 'ResumenSalidaBodega'),
 		'insumos/grabarinsumo' => array('Insumos', 'Productos'),
 		'recetas/grabarreceta' => array('Recetas', 'Productos'),
 		'subrecetas/catalogo' => array('Recetas', 'Productos'),
@@ -134,6 +147,12 @@ class Permisos
 
 		$idRol = (int)$CI->session->userdata('id_rol');
 		if ($idRol === 1) return;
+
+		if (isset(self::$centros[$clase])) {
+			$CI->load->helper('centros');
+			if (!centros_pestanas($CI, self::$centros[$clase])) $this->negar($CI, 403);
+			return;
+		}
 
 		$clave = $clase . '/' . $metodo;
 		if (isset(self::$compartidos[$clave])) {

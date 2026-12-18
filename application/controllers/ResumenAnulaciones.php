@@ -18,6 +18,7 @@ class ResumenAnulaciones extends CI_Controller
 			'nombreUsuario' => $this->session->userdata('nombre_usuario'),
 		);
 		$this->load->view('menuTop.php', $data);
+		$this->load->view('centros/pestanas', array('centro' => 'auditoria', 'activa' => 'mesas'));   // v1.126.0
 		$this->load->view('resumenAnulaciones/resumenAnulaciones.php');
 		$this->load->view('menuFooter.php');
 		$this->load->view('resumenAnulaciones/js.php');

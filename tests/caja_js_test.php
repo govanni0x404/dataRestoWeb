@@ -36,12 +36,14 @@ foreach (glob($raiz . '/application/controllers/*.php') as $archivo) {
 	if (in_array($ctrl, array('Login', 'Garzon', 'Welcome', 'Despliegue', 'Respaldo', 'DteCli', 'ApiMovil', 'AgenteImpresion', 'ImagenImpresion'), true)) continue;   // Despliegue, Respaldo y DteCli: solo consola; Garzon: entrada con PIN
 	if (preg_match('/public function index\s*\(/', file_get_contents($archivo))) $pantallas[] = $ctrl;
 }
+$pantallas[] = 'CentroVentas/listado';   // v1.126.0: la otra pestaña del centro de ventas
 $tmp = tempnam(sys_get_temp_dir(), 'js');
 echo "JavaScript de cada pantalla (node --check):\n";
 foreach ($pantallas as $p) {
 	list($c, $html) = pedir(BASE . '/' . $p, null, false);
 	// v1.65.0: tótem y monitor de cocina apagados en Configuraciones responden 409 a propósito: no hay pantalla que revisar
 	if ($c === 409 && stripos($html, 'desactivado') !== false) { echo "  --   $p: apagado en Configuraciones, se omite\n"; continue; }
+	if ($c >= 300 && $c < 400) { echo "  --   $p: redirige a otra pantalla, se omite\n"; continue; }   // v1.126.0: DetalleOperaciones → Ventas
 	if ($c !== 200) { revisar("$p abre", false, "código $c"); continue; }
 	if (stripos($html, '<html') === false) continue;   // no es una pantalla (responde datos o redirige)
 	// Solo los <script> con código (sin src y sin type de plantilla)

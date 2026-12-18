@@ -61,6 +61,16 @@ $fechaActual = date('d-m-Y');
                     </option>
                 </select>
             </div>
+            <?php /* v1.126.0 (Inventario > Movimientos): entradas y salidas en una sola tabla */
+            $__nombresTipo = array('todos' => 'Entradas y salidas', 'entrada' => 'Solo entradas', 'salida' => 'Solo salidas'); ?>
+            <div class="col-xs-12 col-sm-6 col-md-3">
+                <label for="cboTipoMovimiento">Tipo de movimiento</label>
+                <select class="form-control" id="cboTipoMovimiento"<?= count($tipos ?? array()) < 2 ? ' disabled' : '' ?>>
+                    <?php foreach (($tipos ?? array('entrada')) as $__t) : ?>
+                        <option value="<?= $__t ?>"><?= $__nombresTipo[$__t] ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
             <div class="col-xs-12 col-sm-6 col-md-2">
                 <button id="btnFiltrar" class="btn btn-success btn-rounded w-md m-b-1"><i
                         class="hvr-buzz-out fa fa-search"></i> Consultar</button>
@@ -72,7 +82,7 @@ $fechaActual = date('d-m-Y');
                 <div class="panel-heading">
                     <div class="panel-title">
                         <i class="pe-7s-download"></i>
-                        <h4>Resumen De Entradas</h4>
+                        <h4>Movimientos de bodega</h4>
                     </div>
                 </div>
                 <div class="table-responsive t-lista-tabla" style="margin-top:10px; padding:5px;">
@@ -80,6 +90,7 @@ $fechaActual = date('d-m-Y');
                         <thead>
                             <tr>
                                 <th class="text text-center">N° Movimiento</th>
+                                <th class="text text-center">Tipo</th>
                                 <th class="text text-center">Bodega</th>
                                 <th class="text text-center">Fecha</th>
                                 <th class="text text-center">Usuario</th>
@@ -90,6 +101,7 @@ $fechaActual = date('d-m-Y');
                         </thead>
                         <tfoot>
                             <tr>
+                                <th></th>
                                 <th></th>
                                 <th></th>
                                 <th></th>
@@ -111,7 +123,7 @@ $fechaActual = date('d-m-Y');
                         <div id="tituloModal" class="modal-header btn-success">
                             <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span
                                     aria-hidden="true">&times;</span></button>
-                            <h4 id="tituloDetalle" class="modal-title text text-center">Detalle Entrada Bodega</h4>
+                            <h4 id="tituloDetalle" class="modal-title text text-center">Detalle del movimiento</h4>
                             <input type="number" class="form-control" style="display: none;" name="id_del_vale"
                                 id="id_del_vale" value="0" min="0" oninput="validity.valid||(value='');">
                         </div>
@@ -131,7 +143,7 @@ $fechaActual = date('d-m-Y');
                                                     <tr>
                                                         <th style="width:20%" class="text-center">PRODUCTO</th>
                                                         <th style="width:20%" class="text-center">U. MEDIDA</th>
-                                                        <th style="width:20%" class="text-center">CANTIDAD INGRESADA
+                                                        <th style="width:20%" class="text-center">CANTIDAD
                                                         </th>
                                                         <th style="width:20%" class="text-center">STOCK ANTERIOR</th>
                                                         <th style="width:10%" class="text-center">NUEVO STOCK</th>

@@ -194,10 +194,16 @@ foreach (['x@localhost'=>901,'y@localhost'=>902] as $email=>$sid) {
     revisar('detalle de inventario propio sigue accesible',$c===200&&count($r)>0,$b);
     sinDatos('detalle de entrada ajena oculto','/ResumenEntradaBodega/detalleResumenEntradaBodega',['id_esbodega'=>$movimientos[$otro]],'aaData');
     $salidaAjena=(int)uno('SELECT max(id_esbodega) FROM esbodega WHERE entrada_a_bodega IS FALSE AND id_bodega='.(3-$bodega));
-    sinDatos('detalle de salida ajena oculto','/ResumenSalidaBodega/detalleResumenSalidaBodega',['id_esbodega'=>$salidaAjena],'aaData');
+    sinDatos('detalle de salida ajena oculto','/ResumenEntradaBodega/detalleResumenEntradaBodega',['id_esbodega'=>$salidaAjena],'aaData');
     sinDatos('detalle de operación ajena oculto','/DetalleOperaciones/ResumenDetalleOperaciones',['id_venta'=>$ventas[$otro]],'aaData');
     sinDatos('pagos de venta ajena ocultos','/DetalleOperaciones/DetalleFormaDePagoVenta',['id_venta'=>$ventas[$otro]]);
     bloqueado('cambiar forma de pago de venta ajena','/DetalleOperaciones/actualizarFormaDePagoVenta',['prod'=>['id_venta'=>$ventas[$otro],'id_fpago'=>2]]);
+    // v1.126.0: lo mismo desde Consultas > Ventas
+    sinDatos('detalle de venta ajena oculto en el centro de ventas','/CentroVentas/venta',['id_venta'=>$ventas[$otro]],'lineas');
+    bloqueado('cambiar pago de venta ajena en el centro de ventas','/CentroVentas/cambiarPago',['id_venta'=>$ventas[$otro],'id_fpago'=>2]);
+    list($c,$r,$b)=api('/CentroVentas/ventas',['desde'=>date('Y-m-d'),'hasta'=>date('Y-m-d'),'agrupar'=>'','internas'=>1,'cortesias'=>1,'nc'=>1,'cantidad'=>1000]);
+    $idsLista=array_map('intval',array_column($r['filas']??[],'id_venta'));
+    revisar('venta por venta: la propia sí, la ajena no',$c===200&&in_array($ventas[$sid],$idsLista,true)&&!in_array($ventas[$otro],$idsLista,true),"$c ".substr($b,0,200));
     list($c,$r,$b)=api('/DetalleOperaciones/ResumenDetalleOperaciones',['id_venta'=>$ventas[$sid]]);
     revisar('detalle de venta propia sigue accesible',$c===200&&count($r['aaData']??[])>0,$b);
     foreach ([2,1] as $fp) {
@@ -211,9 +217,10 @@ foreach (['x@localhost'=>901,'y@localhost'=>902] as $email=>$sid) {
     // La limpieza tampoco debe borrar una cabecera ajena al enviar una línea inválida con una bodega propia.
     bloqueado('limpieza de cabecera ajena','/EntradaBodega/grabarDetalleEntradaBodega',['id'=>$cab,'id_bodega_stock'=>$bodega,'detalle'=>[['id_insumo'=>999999,'cantidad'=>1]]]);
     // Reporte resumido: coincide con las ventas de cajas de la sucursal, sin sumar las de la otra.
-    $hoy=date('Y-m-d');list($c,$r,$b)=api('/ConsolidadoVentas/MontoTotalventas',['desde'=>$hoy,'hasta'=>$hoy]);
+    // v1.126.0: Consultas > Ventas (CentroVentas) reemplaza a Consolidado de ventas; con todo incluido es la suma simple
+    $hoy=date('Y-m-d');list($c,$r,$b)=api('/CentroVentas/datos',['desde'=>$hoy,'hasta'=>$hoy,'agrupar'=>'resumen','cortesias'=>1,'nc'=>1,'internas'=>1]);
     $esperado=(int)uno("SELECT COALESCE(sum(v.total),0) FROM venta v JOIN caja c USING(id_caja) JOIN control_caja cc USING(id_control_caja) WHERE cc.id_sucursal_intranet=$sid AND v.fecha::date='$hoy' AND COALESCE(v.mensaje_pedido,'') NOT LIKE 'ANULADA%'");
-    revisar('consolidado corresponde a su sucursal',$c===200&&(int)round((float)($r[0]['monto_total_ventas']??-1))===$esperado,"esperado $esperado, $c $b");
+    revisar('consolidado corresponde a su sucursal',$c===200&&(int)($r['totales']['total']??-1)===$esperado,"esperado $esperado, $c $b");
 }
 // Equivalente de bodega: al pedir manda la sucursal; al cobrar no vuelve a salir de la bodega de caja.
 q("INSERT INTO bodega(nombre_bodega,id_sucursal_intranet_web) SELECT 'BAR Y PRUEBA',902 WHERE NOT EXISTS(SELECT 1 FROM bodega WHERE nombre_bodega='BAR Y PRUEBA')");

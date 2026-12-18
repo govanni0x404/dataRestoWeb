@@ -184,7 +184,8 @@
     }
 
     function resumenEntradaBodega(desde, hasta, id_usuario, id_bodega) {
-        let tituloExport = "Resumen Entradas a Bodega";
+        // v1.126.0: el título del PDF/Excel dice el tipo elegido
+        let tituloExport = "Movimientos de bodega - " + $('#cboTipoMovimiento option:selected').text();
         if ($.fn.dataTable.isDataTable('#tableResumenEntradasBodega')) {
             tablaDetalleEntradasBodega = $('#tableResumenEntradasBodega').DataTable();
             tablaDetalleEntradasBodega.destroy();
@@ -203,10 +204,11 @@
                     'desde': desde,
                     'hasta': hasta,
                     'id_usuario': id_usuario,
-                    'id_bodega': id_bodega
+                    'id_bodega': id_bodega,
+                    'tipo': $('#cboTipoMovimiento').val() || ''   // v1.126.0: entrada, salida o todos
                 },
                 beforeSend: function () {
-                    showTableLoader("Cargando Resumen de Entradas a Bodegas...");
+                    showTableLoader("Cargando movimientos de bodega...");
                 },
                 complete: function () {
                     hideTableLoader();
@@ -234,6 +236,13 @@
                 mData: "id_esbodega",
                 "width": "1%",
                 className: "text-center"
+            },
+            {
+                // v1.126.0: Entrada o Salida
+                mData: "tipo",
+                "width": "1%",
+                className: "text-center",
+                render: function (d, type) { return type === 'display' ? '<span class="label ' + (d === 'Entrada' ? 'label-success' : 'label-warning') + '">' + d + '</span>' : d; }
             },
             {
                 mData: "nombre_bodega",
@@ -269,9 +278,14 @@
             ],
             // v1.91.0: suma de lo que se ve (según el filtro)
             "footerCallback": function () {
-                var api = this.api(), total = 0;
-                api.rows({ search: 'applied' }).data().each(function (r) { var n = parseFloat(r.valor_total_num); if (n > 0) total += n; });
-                $(api.column(5).footer()).html('<strong>Total del período: ' + '$' + total.toLocaleString('es-CL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</strong>');
+                // v1.126.0: entradas y salidas por separado (sumarlas juntas daría una cifra sin sentido)
+                var api = this.api(), t = { Entrada: 0, Salida: 0 }, hay = { Entrada: false, Salida: false };
+                api.rows({ search: 'applied' }).data().each(function (r) { var n = parseFloat(r.valor_total_num); hay[r.tipo] = true; if (n > 0) t[r.tipo] += n; });
+                var f = function (n) { return '$' + n.toLocaleString('es-CL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+                var partes = [];
+                if (hay.Entrada || !hay.Salida) partes.push('Entradas: ' + f(t.Entrada));
+                if (hay.Salida) partes.push('Salidas: ' + f(t.Salida));
+                $(api.column(6).footer()).html('<strong>' + partes.join(' · ') + '</strong>');
             },
             'language': {
                 // traduce la linea de abajo que quedaba en ingles
@@ -312,7 +326,7 @@
     }
 
     function resumenVerDetalleEntradaBodega(id_esbodega) {
-        let tituloExport = "Detalle Entrada Bodega";
+        let tituloExport = "Detalle del movimiento N° " + id_esbodega;
         if ($.fn.dataTable.isDataTable('#tablaModalVerDetalleEntradaBodega')) {
             tableModalVerDetalleEntradaBodega = $('#tablaModalVerDetalleEntradaBodega').DataTable();
             tableModalVerDetalleEntradaBodega.destroy();

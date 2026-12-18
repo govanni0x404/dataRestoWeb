@@ -18,7 +18,11 @@ class MresumenEntradaBodega extends CI_Model
         return date('Y-m-d', $ts !== false ? $ts : time());
     }
 
-	public function resumenEntradaBodega($desde, $hasta, $id_usuario, $id_bodega)
+	/**
+	 * v1.126.0 (Inventario > Movimientos): entradas y salidas de bodega en una sola consulta. $tipo: 'entrada', 'salida'
+	 * o 'todos' (antes Salida de stock era una copia de esta pantalla con entrada_a_bodega = false).
+	 */
+	public function resumenEntradaBodega($desde, $hasta, $id_usuario, $id_bodega, $tipo = 'entrada')
     {
         if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
             redirect(base_url()); //redireccionar al login
@@ -32,11 +36,14 @@ class MresumenEntradaBodega extends CI_Model
         $valor = $this->db->field_exists('costo_total_web', 'detalle_esbodega')
             ? '(SELECT sum(d.costo_total_web) FROM detalle_esbodega d WHERE d.id_esbodega = eb.id_esbodega)' : 'NULL::numeric';
         $q = "SELECT eb.id_esbodega, b.nombre_bodega, eb.fecha, u.nombre_usuario, to_char(eb.fecha_transaccion, 'HH24:MI:SS') AS hora, eb.observaciones,
+        (eb.entrada_a_bodega IS TRUE) AS es_entrada,
         $valor AS valor_total
         from esbodega eb 
         join bodega b on eb.id_bodega=b.id_bodega
         join usuario u on eb.id_usuario=u.id_usuario
-        where eb.entrada_a_bodega=true and eb.fecha_transaccion between ? and ?";
+        where eb.fecha_transaccion between ? and ?";
+        if ($tipo === 'entrada') $q .= ' AND eb.entrada_a_bodega IS TRUE';
+        elseif ($tipo === 'salida') $q .= ' AND eb.entrada_a_bodega IS NOT TRUE';
         // 05-12-2026 (multisucursal): movimientos de bodegas de la sucursal de los reportes y centrales ('' = todas)
         $this->load->helper('sucursal_empresa');
         $q .= reporte_bodega_filtro_sql($this->db, 'eb.id_bodega');
@@ -55,12 +62,13 @@ class MresumenEntradaBodega extends CI_Model
             array_push($data, array(
                 "id_esbodega" => $key->id_esbodega,
                 "nombre_bodega" => $key->nombre_bodega,
+                "tipo" => ($key->es_entrada === 't' || $key->es_entrada === true) ? 'Entrada' : 'Salida',
                 'fecha' => $key->fecha. ' / ' . $key->hora,
                 'nombre_usuario' => $key->nombre_usuario,
                 'observaciones' => $key->observaciones,
                 'valor_total' => $this->pesos($key->valor_total),
                 'valor_total_num' => $key->valor_total === null ? -1 : (float)$key->valor_total,
-                'btn_ver_detalle' => ('<button onclick="VerModalDetalleEntradaBodega(' . $key->id_esbodega . ')" type="submit" class="btn btn-success btn-md"><i class="fa fa-file-text"></i>VER DETALLE</button>'),
+                'btn_ver_detalle' => ('<button onclick="VerModalDetalleEntradaBodega(' . (int)$key->id_esbodega . ')" type="button" class="btn btn-success btn-md"><i class="fa fa-file-text"></i>VER DETALLE</button>'),
             ));
         }
         $results = array(
@@ -83,8 +91,8 @@ class MresumenEntradaBodega extends CI_Model
         $valor = $this->db->field_exists('costo_total_web', 'detalle_esbodega')   // v1.91.0
             ? 'deb.costo_unitario_web, deb.costo_total_web' : 'NULL::numeric AS costo_unitario_web, NULL::numeric AS costo_total_web';
         $q = "SELECT deb.id_esbodega, i.nombre_insumo, u.nombre_umedida, deb.cantidad, deb.stock_anterior, deb.nuevo_stock, $valor from detalle_esbodega deb
-		join insumo i on deb.id_insumo=i.id_insumo
-        join umedida u on i.id_umedida_inventario=u.id_umedida
+		left join insumo i on deb.id_insumo=i.id_insumo
+        left join umedida u on i.id_umedida_inventario=u.id_umedida
 		where deb.id_esbodega=" . (int)$id_esbodega;
         $this->load->helper('sucursal_empresa');
         $q .= ' AND deb.id_esbodega IN (SELECT eb.id_esbodega FROM esbodega eb WHERE 1 = 1'

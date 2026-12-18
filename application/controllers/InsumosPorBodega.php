@@ -18,6 +18,7 @@ class InsumosPorBodega extends CI_Controller
 			'nombreUsuario' => $this->session->userdata('nombre_usuario'),
 		);
 		$this->load->view('menuTop.php', $data);
+		$this->load->view('centros/pestanas', array('centro' => 'inventario', 'activa' => 'stock'));   // v1.126.0
 		$this->load->view('insumosporbodega/insumosporbodega.php');
 		$this->load->view('menuFooter.php');
 		$this->load->view('insumosporbodega/js.php');
@@ -37,6 +38,7 @@ class InsumosPorBodega extends CI_Controller
 			? 'La fecha Desde debe ser anterior o igual a Hasta.' : '';
 		$data = $this->Mkardex->consultar($filtros) + compact('filtros', 'error');
 		$this->load->view('menuTop.php');
+		$this->load->view('centros/pestanas', array('centro' => 'inventario', 'activa' => 'kardex'));   // v1.126.0
 		$this->load->view('insumosporbodega/kardex', $data);
 		$this->load->view('menuFooter.php');
 		$this->load->view('recetas/buscadorInsumos', array('mostrarCostoBuscador' => false));

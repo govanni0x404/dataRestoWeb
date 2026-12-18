@@ -15,6 +15,7 @@ class AuditoriaTotem extends CI_Controller
 		}
 		$data = array('nombreUsuario' => $this->session->userdata('nombre_usuario'));
 		$this->load->view('menuTop.php', $data);
+		$this->load->view('centros/pestanas', array('centro' => 'auditoria', 'activa' => 'totem'));   // v1.126.0
 		$this->load->view('auditoriaTotem/auditoriaTotem.php');
 		$this->load->view('menuFooter.php');
 		$this->load->view('auditoriaTotem/js.php');

@@ -15,6 +15,7 @@ class AuditoriaCaja extends CI_Controller
 		}
 		$data = array('nombreUsuario' => $this->session->userdata('nombre_usuario'));
 		$this->load->view('menuTop.php', $data);
+		$this->load->view('centros/pestanas', array('centro' => 'auditoria', 'activa' => 'caja'));   // v1.126.0
 		$this->load->view('auditoriaCaja/auditoriaCaja.php');
 		$this->load->view('menuFooter.php');
 		$this->load->view('auditoriaCaja/js.php');

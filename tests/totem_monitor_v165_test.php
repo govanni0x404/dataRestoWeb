@@ -46,7 +46,7 @@ revisar('la pantalla muestra "Usar tótem de autoatención" y "Usar monitor de c
 revisar('apagado el monitor, no está la pestaña "Comandas a cocina"', strpos($html, "openTab(event, 'comandas')") === false);
 revisar('apagadas, el menú no trae Integraciones ni Monitor de cocina',
 	strpos($html, '</i>Integraciones</a>') === false && strpos($html, '</i>Monitor de cocina</a>') === false);
-revisar('apagado el tótem, el menú tampoco trae su auditoría', strpos($html, 'index.php/AuditoriaTotem"') === false);
+revisar('apagado el tótem, el menú tampoco trae su auditoría', strpos($html, 'index.php/AuditoriaTotem"') === false && strpos(pedir(BASE . '/AuditoriaCaja', null, false)[1], 'index.php/AuditoriaTotem"') === false);
 foreach (array('/AuditoriaTotem' => null, '/AuditoriaTotem/pedidos' => array()) as $ruta => $datos) {
 	list($c, ) = pedir(BASE . $ruta, $datos);
 	revisar("$ruta responde 409 con el tótem apagado", $c === 409, "código $c");
@@ -74,7 +74,7 @@ revisar('se encienden las dos', $c === 200 && (json($b)['status'] ?? '') === 'su
 list($c, $html) = pedir(BASE . '/Configuraciones', null, false);
 revisar('encendidas, el menú trae Integraciones y Monitor de cocina y vuelve la pestaña',
 	strpos($html, '</i>Integraciones</a>') !== false && strpos($html, '</i>Monitor de cocina</a>') !== false
-	&& strpos($html, "openTab(event, 'comandas')") !== false && strpos($html, 'index.php/AuditoriaTotem"') !== false);
+	&& strpos($html, "openTab(event, 'comandas')") !== false && strpos(pedir(BASE . '/AuditoriaCaja', null, false)[1], 'index.php/AuditoriaTotem"') !== false);   // v1.126.0: pestaña de Auditoría
 list($c, ) = pedir(BASE . '/AuditoriaTotem', null, false);
 revisar('Auditoría del Tótem vuelve a abrir (200)', $c === 200, "código $c");
 list($c, ) = pedir(BASE . '/Integraciones', null, false);
@@ -96,7 +96,7 @@ sql("UPDATE dimpresion_sucursal_web SET sale_en = 'papel' WHERE id_dimpresion = 
 list($c, $b) = pedir(BASE . '/Configuraciones/guardar', array('_casillas' => 'usar_monitor_cocina_web'));
 list(, $html) = pedir(BASE . '/Configuraciones', null, false);
 revisar('apagar solo el monitor mantiene visible Auditoría del Tótem', (json($b)['status'] ?? '') === 'success'
-	&& strpos($html, 'index.php/AuditoriaTotem"') !== false && strpos($html, '</i>Monitor de cocina</a>') === false);
+	&& strpos(pedir(BASE . '/AuditoriaCaja', null, false)[1], 'index.php/AuditoriaTotem"') !== false && strpos($html, '</i>Monitor de cocina</a>') === false);
 
 // v1.65.3: "Tótem: venta y carta" (usar_totem_web, de Integraciones) es otra cosa: apagarla no esconde Integraciones
 sql('UPDATE configuracion SET usar_totem_web = false');

@@ -1082,7 +1082,12 @@
                         $__showResumenSalidaBodega = menu_visible('ResumenSalidaBodega');
                         $__showMovimientosBodega = $__showResumenEntradaBodega || $__showResumenSalidaBodega;
 
-                        $__showConsultas = $__showInsumosPorBodega || $__showDetalleOperaciones || $__showCierresDeCaja || $__showResumenDeCompras || $__showConsolidadoVentas || $__showVentasPorProducto || $__showPropinasPorGarzon || $__showResumenAnulaciones || $__showAuditoriaCaja || $__showAnulacionVentas || $__showFacturacionDocumentos || $__showAuditoriaTotem || $__showListadoDeClientes || $__showVentasMensualesTotalizadas || $__showResumenVentasProductosMes || $__showMovimientosBodega;
+                        // v1.126.0: Consultas > Ventas, Inventario y Auditoría (cada uno se ve si el rol tiene alguna de sus pestañas)
+                        get_instance()->load->helper('centros');
+                        $__urlCentroVentas = centros_url(get_instance(), 'ventas');
+                        $__urlCentroInventario = centros_url(get_instance(), 'inventario');
+                        $__urlCentroAuditoria = centros_url(get_instance(), 'auditoria');
+                        $__showConsultas = $__urlCentroVentas !== '' || $__urlCentroInventario !== '' || $__urlCentroAuditoria !== '' || $__showInsumosPorBodega || $__showDetalleOperaciones || $__showCierresDeCaja || $__showResumenDeCompras || $__showConsolidadoVentas || $__showVentasPorProducto || $__showPropinasPorGarzon || $__showResumenAnulaciones || $__showAuditoriaCaja || $__showAnulacionVentas || $__showFacturacionDocumentos || $__showAuditoriaTotem || $__showListadoDeClientes || $__showVentasMensualesTotalizadas || $__showResumenVentasProductosMes || $__showMovimientosBodega;
 
                         $__isAdmin = ((int)$this->session->userdata('id_rol') === 1);
                         $__showPrivilegiosUsuario = $__isAdmin;   // solo gerencia administra los permisos
@@ -1402,78 +1407,33 @@
 
                             <?php if ($__showConsultas) : ?>
                                 <li class="dropdown">
-
                                     <a href="#" class="dropdown-toggle" data-toggle="dropdown"><i class="fa fa-bar-chart"></i> Consultas</a>
                                     <ul class="dropdown-menu">
-                                        <?php if ($__showInsumosPorBodega) : ?>
-                                            <li><a href="<?php echo base_url() ?>index.php/InsumosPorBodega"><i class="fa fa-cubes"></i>Stock de Insumos</a></li>
-                                            <li><a href="<?php echo base_url() ?>index.php/InsumosPorBodega/kardex"><i class="fa fa-history"></i>Kardex de insumos</a></li>
-                                        <?php endif; ?>
-                                        <?php if ($__showDetalleOperaciones) : ?>
-                                            <li><a href="<?php echo base_url() ?>index.php/DetalleOperaciones"><i class="fa fa-list"></i>Detalle De Ventas</a></li>
+                                        <?php /* v1.126.0 (pedido del usuario): las consultas se juntan en centros con pestañas (helpers/centros_helper.php) */ ?>
+                                        <?php if ($__urlCentroVentas !== '') : ?>
+                                            <li><a href="<?= html_escape($__urlCentroVentas) ?>"><i class="fa fa-line-chart"></i>Ventas</a></li>
                                         <?php endif; ?>
                                         <?php if ($__showCierresDeCaja) : ?>
                                             <li><a href="<?php echo base_url() ?>index.php/CierresDeCaja"><i class="fa fa-lock"></i>Cierres de Caja</a></li>
                                         <?php endif; ?>
-                                        <?php if ($__showResumenDeCompras) : ?>
-                                            <li><a href="<?php echo base_url() ?>index.php/ResumenDeCompras"><i class="fa fa-shopping-basket"></i>Resumen De Compras</a></li>
-                                        <?php endif; ?>
-                                        <?php if ($__showConsolidadoVentas) : ?>
-                                            <li><a href="<?php echo base_url() ?>index.php/ConsolidadoVentas"><i class="fa fa-line-chart"></i>Consolidado De Ventas</a></li>
-                                            <li><a href="<?= site_url('ConsolidadoVentas/documento') ?>"><i class="fa fa-file-text-o"></i>Ventas por tipo de documento</a></li>
-                                            <li><a href="<?= site_url('ConsolidadoVentas/horario') ?>"><i class="fa fa-clock-o"></i>Ventas por horario</a></li>
-                                            <li><a href="<?= site_url('ConsolidadoVentas/familia') ?>"><i class="fa fa-th-large"></i>Ventas por familia</a></li>
-                                        <?php endif; ?>
-                                        <?php if ($__showVentasPorProducto) : ?>
-                                            <li><a href="<?php echo base_url() ?>index.php/VentasPorProducto"><i class="fa fa-bar-chart"></i>Ventas Por Producto</a></li>
-                                        <?php endif; ?>
-                                        <?php if ($__showPropinasPorGarzon) : ?>
-                                            <li><a href="<?php echo base_url() ?>index.php/PropinasPorGarzon"><i class="fa fa-gift"></i>Propinas Por Garzon</a></li>
-                                        <?php endif; ?>
-                                        <?php if ($__showResumenAnulaciones) : ?>
-                                            <li><a href="<?php echo base_url() ?>index.php/ResumenAnulaciones"><i class="fa fa-ban"></i>Resumen De Anulaciones/Eliminaciones</a></li>
-                                        <?php endif; ?>
-                                        <?php if ($__showAnulacionVentas) : ?>
-                                            <li><a href="<?php echo base_url() ?>index.php/AnulacionVentas"><i class="fa fa-times-circle"></i>Anulación de Ventas</a></li>
-                                        <?php endif; ?>
                                         <?php if ($__showFacturacionDocumentos) : ?>
                                             <li><a href="<?php echo base_url() ?>index.php/FacturacionDocumentos"><i class="fa fa-file-text-o"></i>Facturación</a></li>
                                         <?php endif; ?>
-                                        <?php if ($__showAuditoriaCaja) : ?>
-                                            <li><a href="<?php echo base_url() ?>index.php/AuditoriaCaja"><i class="fa fa-search"></i>Auditoría de Caja</a></li>
+                                        <?php if ($__urlCentroInventario !== '') : ?>
+                                            <li><a href="<?= html_escape($__urlCentroInventario) ?>"><i class="fa fa-cubes"></i>Inventario</a></li>
                                         <?php endif; ?>
-                                        <?php if ($__showAuditoriaTotem) : ?>
-                                            <li><a href="<?php echo base_url() ?>index.php/AuditoriaTotem"><i class="fa fa-tablet"></i>Auditoría del Tótem</a></li>
+                                        <?php if ($__showResumenDeCompras) : ?>
+                                            <li><a href="<?php echo base_url() ?>index.php/ResumenDeCompras"><i class="fa fa-shopping-basket"></i>Resumen De Compras</a></li>
+                                        <?php endif; ?>
+                                        <?php if ($__urlCentroAuditoria !== '') : ?>
+                                            <li><a href="<?= html_escape($__urlCentroAuditoria) ?>"><i class="fa fa-search"></i>Auditoría</a></li>
                                         <?php endif; ?>
                                         <?php if ($__showListadoDeClientes) : ?>
                                             <li><a href="<?php echo base_url() ?>index.php/ListadoDeClientes"><i class="fa fa-address-book-o"></i>Listado De Clientes</a></li>
                                         <?php endif; ?>
-                                        <?php if ($__showVentasMensualesTotalizadas) : ?>
-                                            <li><a href="<?php echo base_url() ?>index.php/VentasMensualesTotalizadas"><i class="fa fa-calendar-check-o"></i>Resumen Ventas Mensuales</a></li>
-                                        <?php endif; ?>
-                                        <?php if ($__showResumenVentasProductosMes) : ?>
-                                            <li><a href="<?php echo base_url() ?>index.php/ResumenVentasProductosMes"><i class="fa fa-calendar"></i>Resumen De Venta de Productos Mensuales</a></li>
-                                        <?php endif; ?>
-                                        <?php if ($__showMovimientosBodega) : ?>
-                                            <li class="dropdown">
-                                                <a href="#" class="dropdown-toggle" data-toggle="dropdown"><i class="fa fa-exchange"></i> Movimientos De Bodega</a>
-                                                <ul class="dropdown-menu">
-                                                    <?php if ($__showResumenEntradaBodega) : ?>
-                                                        <li class="active"><a href="<?php echo base_url() ?>index.php/ResumenEntradaBodega"><i class="fa fa-sign-in"></i>Entrada De Stock</a></li>
-                                                    <?php endif; ?>
-                                                    <?php if ($__showResumenSalidaBodega) : ?>
-                                                        <li class="active"><a href="<?php echo base_url() ?>index.php/ResumenSalidaBodega"><i class="fa fa-sign-out"></i>Salida De Stock</a></li>
-                                                    <?php endif; ?>
-                                                </ul>
-                                            </li>
-                                        <?php endif; ?>
                                     </ul>
-
-                            
-                            
                                 </li>
                             <?php endif; ?>
-
                             <!--<li class="active"><a href="<?php echo base_url() ?>index.php/Usuarios"><i class="ti-user"></i>Usuarios</a></li>-->
 
                             <?php if ($__showHerramientas) : ?>

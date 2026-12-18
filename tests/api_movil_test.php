@@ -156,8 +156,12 @@ if ($tokAgente !== '') {
 		$impresora = $dest ? basename(str_replace('\\', '/', rtrim((string)$dest['ruta_windows'], '\\/'))) : '';
 		// Lo que quedó en la cola para esa impresora de corridas anteriores tampoco cuenta
 		if ($impresora !== '') {
-			list(, $viejos) = $agente('pendientes', array('impresoras' => json_encode(array($impresora))));
-			foreach ((array)($viejos['trabajos'] ?? array()) as $t) $agente('resultado', array('id' => $t['id'], 'ok' => '1'));
+			// v1.126.0: el agente recibe de a 10; se vacía hasta el final (otras pruebas dejan comandas de sus ventas)
+			for ($vuelta = 0; $vuelta < 50; $vuelta++) {
+				list(, $viejos) = $agente('pendientes', array('impresoras' => json_encode(array($impresora))));
+				if (empty($viejos['trabajos'])) break;
+				foreach ((array)$viejos['trabajos'] as $t) $agente('resultado', array('id' => $t['id'], 'ok' => '1'));
+			}
 		}
 		list($c, $b) = pedirJson(BASE . '/Caja/imprimirOperaciones', array('operaciones' => $ops, 'modo' => 'cola', 'papel' => 80,
 			'destino' => $dest ? array('nombre' => $dest['nombre'], 'ip' => '10.0.0.99', 'puerto' => 9100) : null));

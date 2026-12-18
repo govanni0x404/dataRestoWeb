@@ -9,18 +9,10 @@ class DetalleOperaciones extends CI_Controller
 		$this->load->model(array('MdetalleOperaciones'));
 	}
 
+	/** v1.126.0: Detalle de ventas pasó a Consultas > Ventas > Venta por venta (aquí quedan sus consultas de apoyo). */
 	public function index()
 	{
-		if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
-			redirect(base_url()); //redireccionar al login
-		}
-		$data = array(
-			'nombreUsuario' => $this->session->userdata('nombre_usuario'),
-		);
-		$this->load->view('menuTop.php', $data);
-		$this->load->view('detalleoperaciones/detalleoperaciones.php');
-		$this->load->view('menuFooter.php');
-		$this->load->view('detalleoperaciones/js.php');
+		redirect(site_url('CentroVentas/listado'));
 	}
 
 	public function resumenDeOperaciones()
