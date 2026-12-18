@@ -61,27 +61,37 @@ try {
 	revisar('Opciones muestra el cuadro "Mercadería"', cuadro);
 	await capturar('mercaderia-opciones');
 	await nav.evaluar(`jQuery('#panelOpciones [data-abrir="mercaderia"]').click()`);
-	const abre = await hasta(`jQuery('#modalMercaderia').hasClass('in') && jQuery('#mercBodega option').length > 0 && !jQuery('#mercBuscar').prop('disabled')`);
+	const abre = await hasta(`jQuery('#modalMercaderia').hasClass('in') && jQuery('#mercBodega option').length > 0 && !jQuery('#mercInsumo').prop('disabled') && jQuery('#mercInsumo option').length > 1`);
 	revisar('abre la ventana con la bodega elegida', abre, await nav.evaluar(`jQuery('#mercBodega option').length + ' bodegas'`));
 	const idBodega = Number(await nav.evaluar(`jQuery('#mercBodega').val()`));
 	const ins = Number(sql("SELECT id_insumo FROM insumo WHERE nombre_insumo = 'INSUMO BATERIA' LIMIT 1"));
 	const stockAntes = Number(sql(`SELECT COALESCE(sum(saldo), 0) FROM stock_insumo WHERE id_insumo = ${ins} AND id_bodega = ${idBodega}`));
 
 	await capturar('mercaderia-vacia');
-	// v1.122.2: el botón ▾ abre la lista con todos los insumos (como un select con buscador) y vuelve a cerrarla
-	await nav.evaluar(`jQuery('#mercBtnLista').click()`);
-	const todos = Number(await nav.evaluar(`jQuery('#mercSugerencias').prop('hidden') ? -1 : jQuery('#mercSugerencias li[data-id]').length`));
+	// v1.122.3: el botón verde abre "Buscar insumo" (tarjetas con buscador, como en Recetas) y al tocar uno queda en la tabla
+	await nav.evaluar(`jQuery('#mercBtnBuscar').click()`);
+	const ventana = await hasta(`jQuery('#ModalBuscarInsumo').hasClass('in') && jQuery('#biLista .bi-ins').length > 0`, 10000);
 	const enBase = Number(sql("SELECT count(*) FROM insumo WHERE vigente IS NOT FALSE"));
-	revisar('▾ muestra la lista con todos los insumos', todos === Math.min(enBase, 300), `lista ${todos}, insumos vigentes ${enBase}`);
-	await capturar('mercaderia-lista-todos');
-	await nav.evaluar(`jQuery('#mercBtnLista').click()`);
-	revisar('▾ otra vez la cierra', await nav.evaluar(`jQuery('#mercSugerencias').prop('hidden') === true`));
-	// Buscar por parte del nombre y agregar con Enter
-	await escribir('#mercBuscar', 'insumo bater');
-	const sug = await hasta(`jQuery('#mercSugerencias li[data-id="${ins}"]').length === 1 && !jQuery('#mercSugerencias').prop('hidden')`, 5000);
-	revisar('la búsqueda sin mayúsculas encuentra INSUMO BATERIA', sug, await nav.evaluar(`jQuery('#mercSugerencias').text()`));
-	// Deja INSUMO BATERIA como la opción marcada (si hay otros parecidos) y Enter
-	await nav.evaluar(`(() => { const lis = jQuery('#mercSugerencias li[data-id]'); const n = lis.index(lis.filter('[data-id="${ins}"]')); for (let i = 0; i < n; i++) jQuery('#mercBuscar').trigger(jQuery.Event('keydown', { key: 'ArrowDown' })); })()`);
+	const tarjetas = Number(await nav.evaluar(`jQuery('#biLista .bi-ins').length`));
+	revisar('el botón verde abre "Buscar insumo" con todos los insumos', ventana && tarjetas === enBase, `tarjetas ${tarjetas}, insumos vigentes ${enBase}`);
+	await hasta(`document.activeElement && document.activeElement.id === 'biBuscar'`, 3000);
+	await escribir('#biBuscar', 'bater');
+	revisar('su buscador filtra las tarjetas', await hasta(`jQuery('#biLista .bi-ins').length >= 1 && jQuery('#biLista .bi-ins[data-id="${ins}"]').length === 1 && jQuery('#biLista .bi-ins').length < ${Math.max(2, tarjetas)}`, 5000)
+		|| tarjetas === 1);
+	await capturar('mercaderia-buscar-insumo');
+	await nav.evaluar(`jQuery('#biLista .bi-ins[data-id="${ins}"]').click()`);
+	const desdeVentana = await hasta(`!jQuery('#ModalBuscarInsumo').hasClass('in') && jQuery('#tablaMercaderia tr[data-id="${ins}"]').length === 1
+		&& document.activeElement && document.activeElement.classList.contains('merc-cant')`, 8000);
+	revisar('al tocarlo queda en la tabla y el cursor en "Llegó"', desdeVentana, await nav.evaluar(`jQuery('#tablaMercaderia tbody tr').length + ' filas; foco en ' + (document.activeElement ? document.activeElement.id || document.activeElement.className : '-')`));
+	revisar('la ventana de Mercadería sigue abierta', await nav.evaluar(`jQuery('#modalMercaderia').hasClass('in') && jQuery('body').hasClass('modal-open')`));
+	// Se quita y se vuelve a agregar con el combo con buscador (como el lector de códigos: escribir y Enter)
+	await nav.evaluar(`jQuery('#tablaMercaderia .merc-quitar[data-id="${ins}"]').click()`);
+	await nav.evaluar(`jQuery('#mercInsumo').select2('open')`);
+	const drop = await hasta(`jQuery('.select2-drop-active .select2-input:visible').length === 1`, 5000);
+	await escribir('.select2-drop-active .select2-input', 'insumo bater');
+	const sug = await hasta(`jQuery('.select2-drop-active .select2-result-label').text().includes('INSUMO BATERIA')`, 5000);
+	revisar('el combo busca sin mayúsculas y encuentra INSUMO BATERIA', drop && sug, await nav.evaluar(`jQuery('.select2-drop-active .select2-results').text().slice(0, 200)`));
+	await capturar('mercaderia-combo');
 	await tecla('Enter');
 	const fila = await hasta(`jQuery('#tablaMercaderia tr[data-id="${ins}"]').length === 1 && document.activeElement && document.activeElement.classList.contains('merc-cant')`, 5000);
 	revisar('Enter lo agrega y deja el cursor en "Llegó"', fila, await nav.evaluar(`jQuery('#tablaMercaderia tbody tr').length + ' filas; foco en ' + (document.activeElement ? document.activeElement.id || document.activeElement.className : '-')`));

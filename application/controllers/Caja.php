@@ -45,6 +45,8 @@ class Caja extends CI_Controller
 		$this->load->view('caja/caja.php');
 		$this->load->view('menuFooter.php');
 		$this->load->view('caja/impresionLocal.php', array('impresion_local' => $this->impresionLocalVista()));
+		// v1.122.3: la ventana "Buscar insumo" (botón verde de Recetas y Traspaso) para Opciones > Mercadería
+		$this->load->view('recetas/buscadorInsumos', array('mostrarCostoBuscador' => false));
 		$this->load->view('pagoElectronico/cliente.php');   // 19-11-2026: cobro en la máquina POS
 		$this->load->view('caja/js.php');
 	}

@@ -1286,26 +1286,28 @@
 	.merc-fila .merc-buscar { flex: 1 1 auto; position: relative; }
 	/* v1.122.2 (pedido del usuario: "el buscador en el select, el diseño y el centrado, que quede ordenado"): buscador con ▾,
 	   columnas con ancho fijo (títulos y valores alineados) y la unidad como etiqueta junto a la cantidad */
-	.merc-fila .merc-bodega .form-control, .merc-combo .form-control { height: 42px; border-radius: 10px; }
-	.merc-combo { position: relative; }
-	.merc-combo .form-control { padding-left: 36px; padding-right: 46px; }
-	.merc-combo-lupa { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--t-texto-suave, #7A6A5E); pointer-events: none; }
-	.merc-combo-btn { position: absolute; right: 5px; top: 5px; bottom: 5px; width: 34px; border: 0; border-radius: 8px; background: var(--t-oscuro-fondo-alt, #F3EEE7);
-		color: var(--t-oscuro-texto, #5A4436); transition: background .15s, transform .15s; }
-	.merc-combo-btn:hover, .merc-combo-btn:focus { background: var(--t-oscuro-primario-suave, #E9F1DF); outline: none; }
-	.merc-combo-btn:disabled { opacity: .5; }
-	.merc-combo.abierto .merc-combo-btn i { transform: rotate(180deg); }
-	.merc-combo.abierto .form-control { border-color: #15803D; box-shadow: 0 0 0 3px rgba(21,128,61,.12); }
-	.merc-fila label { font-size: 12px; font-weight: 700; margin-bottom: 4px; }
-	.merc-sugerencias { position: absolute; left: 0; right: 0; top: 100%; z-index: 20; margin: 4px 0 0; padding: 4px; list-style: none; background: #fff;
-		border: 1px solid var(--t-borde, #EADFD2); border-radius: 10px; box-shadow: 0 10px 28px rgba(0,0,0,.14); max-height: 320px; overflow: auto; }
-	.merc-sugerencias li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 7px; cursor: pointer; font-size: 13px; }
-	.merc-sugerencias li .merc-sug-nom { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-	.merc-sugerencias li .merc-sug-cod { font-weight: 400; color: var(--t-texto-suave, #7A6A5E); margin-left: 4px; }
-	.merc-sugerencias li .merc-sug-stock { color: var(--t-texto-suave, #7A6A5E); white-space: nowrap; flex: 0 0 auto; }
-	.merc-sugerencias li.anotado .merc-sug-nom { color: #15803D; }
-	.merc-sugerencias li.activa, .merc-sugerencias li:hover { background: var(--t-oscuro-primario-suave, #E9F1DF); }
-	.merc-sugerencias li.vacia { cursor: default; justify-content: center; color: var(--t-texto-suave, #7A6A5E); background: none; font-size: 12px; }
+	.merc-fila .merc-bodega .form-control { height: 42px; border-radius: 10px; }
+	.merc-insumo { display: flex; gap: 8px; align-items: stretch; }
+	.merc-insumo .select2-container { flex: 1 1 auto; min-width: 0; }
+	.merc-insumo .select2-container .select2-choice { display: block; height: 42px; line-height: 40px; border-radius: 10px; padding: 0 36px 0 12px; background: #fff;
+		background-image: none; border: 1px solid var(--t-borde, #E6DED6); box-shadow: none; }
+	.merc-insumo .select2-container-active .select2-choice, .merc-insumo .select2-dropdown-open .select2-choice { border-color: #15803D; box-shadow: 0 0 0 3px rgba(21,128,61,.12); }
+	.merc-insumo .select2-container .select2-choice .select2-chosen { margin-right: 0; line-height: 40px; }
+	.merc-insumo .select2-container .select2-choice .select2-arrow { border-left: 0; background: transparent; background-image: none; width: 34px; }
+	.merc-insumo .select2-container .select2-choice .select2-arrow b { background: none !important; text-align: center; line-height: 40px; color: var(--t-texto-suave, #7A6A5E); }
+	.merc-insumo .select2-container .select2-choice .select2-arrow b:after { content: "\f107"; font-family: FontAwesome; font-size: 18px; }
+	.merc-btn-buscar { flex: 0 0 44px; height: 42px; border: 0; border-radius: 10px; background: var(--t-primario, #15803D); color: #fff; font-size: 17px; }
+	.merc-btn-buscar:hover, .merc-btn-buscar:focus { filter: brightness(1.08); outline: none; box-shadow: 0 0 0 3px rgba(21,128,61,.2); }
+	.merc-btn-buscar:disabled { opacity: .5; }
+	.merc-drop .select2-results { max-height: 320px; }
+	.merc-drop .select2-results .select2-result-label { padding: 7px 10px; }
+	.merc-drop .select2-search input { height: 36px; border-radius: 8px; }
+	.merc-op { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+	.merc-op-nom { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+	.merc-op-nom small { font-weight: 400; opacity: .75; margin-left: 4px; }
+	.merc-op-stock { flex: 0 0 auto; white-space: nowrap; font-size: 12px; opacity: .8; }
+	.merc-op .merc-um { font-size: 11px; }
+	#ModalBuscarInsumo { z-index: 1070; }
 	.merc-tabla { max-height: 44vh; min-height: 190px; overflow: auto; border: 1px solid var(--t-borde, #EADFD2); border-radius: 12px; }
 	.merc-tabla .table { margin: 0; table-layout: fixed; width: 100%; }
 	.merc-tabla .merc-w-num { width: 130px; }
@@ -1321,7 +1323,7 @@
 	.merc-tabla .merc-col-cant { text-align: center; }
 	.merc-tabla .merc-col-quitar { text-align: center; padding-left: 0; padding-right: 8px; }
 	.merc-tabla .merc-num { font-weight: 600; }
-	.merc-tabla .merc-um, .merc-sugerencias .merc-um { color: var(--t-texto-suave, #7A6A5E); font-size: 12px; }
+	.merc-tabla .merc-um { color: var(--t-texto-suave, #7A6A5E); font-size: 12px; }
 	.merc-tabla .merc-queda .merc-num { color: #15803D; font-weight: 700; }
 	.merc-tabla .merc-sin { color: #C9BDAE; }
 	/* Cantidad que llegó: campo y unidad en una sola caja */
@@ -2585,14 +2587,14 @@
 								<select class="form-control" id="mercBodega"></select>
 							</div>
 							<div class="merc-buscar">
-								<label for="mercBuscar">Insumo</label>
-								<!-- v1.122.2: lista desplegable con buscador: ▾ muestra todos, al escribir se filtran -->
-								<div class="merc-combo" id="mercCombo">
-									<i class="fa fa-search merc-combo-lupa" aria-hidden="true"></i>
-									<input type="text" class="form-control" id="mercBuscar" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="mercSugerencias" placeholder="Escribe el nombre o código de barras, o ábrela con ▾">
-									<button type="button" class="merc-combo-btn" id="mercBtnLista" title="Ver todos los insumos" aria-label="Ver todos los insumos"><i class="fa fa-chevron-down"></i></button>
+								<label for="mercInsumo">Insumo</label>
+								<!-- v1.122.3 (pedido del usuario: "ese buscador en el select y el botón, para buscar insumos más rápido"):
+								     combo con buscador (select2) y el botón verde que abre la ventana "Buscar insumo" (recetas/buscadorInsumos.php),
+								     como en Recetas y Traspaso de bodega -->
+								<div class="merc-insumo">
+									<select id="mercInsumo" style="width:100%"><option value="0">Cargando insumos…</option></select>
+									<button type="button" class="merc-btn-buscar" id="mercBtnBuscar" title="Buscar insumo (por nombre, código o familia)" aria-label="Buscar insumo"><i class="fa fa-th-large"></i></button>
 								</div>
-								<ul class="merc-sugerencias" id="mercSugerencias" role="listbox" hidden></ul>
 							</div>
 						</div>
 						<div class="merc-tabla">

@@ -66,15 +66,16 @@ class Mingreso_mercaderia extends CI_Model
 	private function insumos($db, $idBodega)
 	{
 		$r = $db->query("SELECT i.id_insumo, trim(i.nombre_insumo) AS nombre, trim(COALESCE(i.cbarra, '')) AS cbarra,
-				COALESCE(u.nombre_umedida, '') AS umedida,
+				COALESCE(u.nombre_umedida, '') AS umedida, trim(COALESCE(g.nombre_grupo_insumo, '')) AS grupo,
 				COALESCE((SELECT trunc(round(sum(s.saldo)::numeric, 9), 3) FROM stock_insumo s WHERE s.id_insumo = i.id_insumo AND s.id_bodega = ?), 0) AS stock
 			FROM insumo i
 			LEFT JOIN umedida u ON u.id_umedida = i.id_umedida_inventario
+			LEFT JOIN grupo_insumo g ON g.id_grupo_insumo = i.id_grupo_insumo
 			WHERE i.vigente IS NOT FALSE
 			ORDER BY i.nombre_insumo, i.id_insumo", array((int)$idBodega));
 		if (!$r) return array();
 		return array_map(function ($i) {
-			return array('id' => (int)$i->id_insumo, 'nombre' => $i->nombre, 'cbarra' => $i->cbarra, 'umedida' => trim($i->umedida), 'stock' => (float)$i->stock);
+			return array('id' => (int)$i->id_insumo, 'nombre' => $i->nombre, 'cbarra' => $i->cbarra, 'umedida' => trim($i->umedida), 'grupo' => $i->grupo, 'stock' => (float)$i->stock);
 		}, $r->result());
 	}
 
