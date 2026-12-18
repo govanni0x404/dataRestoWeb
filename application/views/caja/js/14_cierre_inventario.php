@@ -42,8 +42,8 @@
 					if (f.efectivo) { formas.push(fila(f.nombre, 0, { numero: 1, texto: '<span class="cierre-tenue">Se cuenta en caja</span>' })); return; }
 					// 19-11-2026: lo fiado lo pone el sistema (no hay comprobantes que contar)
 					if (f.credito) { formas.push(fila(f.nombre, f.monto + f.propina, { numero: 1, nota: 'A crédito, lo pone el sistema' })); return; }
-					// Si Configuraciones no rellena las formas no efectivo, tampoco se muestra su monto: el cajero lo declara abajo
-					if (!f.cortesia && catalogo && catalogo.config.llenar_no_efectivo === false) { formas.push(fila(f.nombre, 0, { numero: 1, texto: '<span class="cierre-tenue">Se declara al lado</span>' })); return; }
+					// v1.125.0: forma de pago sin "Es consolidado en caja" (Formas de pago): tampoco se muestra su monto, el cajero lo declara abajo
+					if (!f.cortesia && f.consolidado === false) { formas.push(fila(f.nombre, 0, { numero: 1, texto: '<span class="cierre-tenue">Se declara al lado</span>' })); return; }
 					formas.push(fila(f.nombre, f.monto, { numero: 1, nota: f.cortesia ? 'No se rinde' : '',
 						texto: fmt(f.monto) + (f.propina ? ' <small>+ ' + fmt(f.propina) + ' propina</small>' : '') }));
 				});
@@ -53,8 +53,8 @@
 				var $d = $('#declaradoOtros').empty();
 				$.each(r.por_forma_pago, function (i, f) {
 					if (f.efectivo || f.cortesia || f.credito) return;
-					// Configuraciones > Llenar forma de pago no efectivo: marcada, viene con lo del sistema; si no, el cajero lo escribe
-					var llenar = !catalogo || catalogo.config.llenar_no_efectivo !== false;
+					// v1.125.0: Formas de pago > "Es consolidado en caja": marcada, viene con lo del sistema; desmarcada, en 0 y el cajero lo escribe
+					var llenar = f.consolidado !== false;
 					$d.append('<div class="cierre-comprobante"><span>' + esc(f.nombre) + (f.propina ? '<small>Con propina</small>' : '') + '</span>'
 						+ '<div class="input-group"><span class="input-group-addon">$</span><input type="number" step="1" class="form-control declarado" data-id="' + f.id_fpago
 						+ '" value="' + (llenar ? (f.monto + f.propina) : '') + '" placeholder="0" inputmode="numeric" aria-label="' + esc(f.nombre) + '"></div></div>');
@@ -267,7 +267,9 @@
 			// 19-11-2026 (auditoría): se acepta un total negativo (ej. una devolución con tarjeta mayor que lo vendido con ella)
 			var $sinDeclarar = $('.declarado').filter(function () { return $.trim($(this).val()) === '' || isNaN(Number($(this).val())); }).first();
 			if ($sinDeclarar.length) {
-				swal('Atención', 'Ingresa el total de ' + $.trim($sinDeclarar.closest('.form-group').find('label').text().replace(/\s*\(.*$/, '')) + ' (0 si no hubo)', 'warning');
+				// v1.125.0: el nombre sale del aria-label del recuadro (antes se buscaba un label que no existe y quedaba en blanco)
+				swal('Atención', 'Ingresa el total de ' + ($sinDeclarar.attr('aria-label') || 'cada forma de pago') + ' (0 si no hubo)', 'warning');
+				$sinDeclarar.focus();
 				return;
 			}
 			var datos = { efectivo_contado: Math.round(Number(efectivo)) };

@@ -146,7 +146,7 @@ class Configuraciones extends CI_Controller {
             'ver_ventas_documento_cierre_web',        // v1.124.0: secciones opcionales del cierre (migración 20261228100000)
             'ver_ventas_familia_cierre_web',
             'ver_explicacion_diferencia_cierre_web',
-            'mostrar_recaudacion_cierre_no_efectivo',
+            // v1.125.0: mostrar_recaudacion_cierre_no_efectivo ya no está: es "Es consolidado en caja" de cada forma de pago
             'cierre_caja_manual',
             'imprimir_cierre_caja_impresora_termica',
             'requiere_cliente_descuento',

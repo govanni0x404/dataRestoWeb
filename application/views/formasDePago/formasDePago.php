@@ -72,6 +72,7 @@
                                     <th class="text text-center">VIGENTE</th>
                                     <th class="text text-center">PROPINA</th>
                                     <th class="text text-center">PAGO ELECTRÓNICO</th>
+                                    <th class="text text-center" title="Al cerrar la caja, el monto de esta forma de pago viene escrito">CONSOLIDADO EN CAJA</th>
                                 </tr>
                             </thead>
                         </table>

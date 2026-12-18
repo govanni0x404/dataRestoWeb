@@ -73,14 +73,22 @@
                         </fieldset>
 
                         <fieldset>
-                            <div class="col-sm-12">
+                            <div class="col-md-6">
                                 <div class="checkbox checkbox-success checkbox-circle">
                                     <input id="ckPagoElectronico" type="checkbox" aria-describedby="ayudaPagoElectronico">
                                     <label for="ckPagoElectronico">PAGO ELECTRÓNICO</label>
                                 </div>
-                                <p class="help-block" id="ayudaPagoElectronico">Para tarjetas de débito y crédito. Envía el cobro al terminal POS de la caja.</p>
+                            </div>
+                            <!-- v1.125.0 (pedido del usuario): reemplaza a Configuraciones > "Completar solos los pagos con tarjeta y otros" -->
+                            <div class="col-md-6">
+                                <div class="checkbox checkbox-success checkbox-circle">
+                                    <input id="ckConsolidado" type="checkbox" aria-describedby="ayudaConsolidado">
+                                    <label for="ckConsolidado">ES CONSOLIDADO EN CAJA</label>
+                                </div>
                             </div>
                         </fieldset>
+                        <p class="help-block" id="ayudaPagoElectronico"><b>Pago electrónico:</b> para tarjetas de débito y crédito. Envía el cobro al terminal POS de la caja.</p>
+                        <p class="help-block" id="ayudaConsolidado"><b>Es consolidado en caja:</b> marcada, al cerrar la caja el monto de las ventas con esta forma de pago viene escrito. Desmarcada, viene en 0 y el cajero escribe lo que suman sus comprobantes. No aplica al efectivo (siempre se cuenta).</p>
                         <!-- FIN CAMPOS DE REGISTRO  -->
                     </div>
                 </div>
@@ -105,6 +113,7 @@
         $('#ckVigente').prop('checked', true);
         $('#ckPermitePropina').prop('checked', false);
         $('#ckPagoElectronico').prop('checked', false);
+        $('#ckConsolidado').prop('checked', true);   // v1.125.0: una forma nueva viene consolidada (como el valor por defecto de la base)
         $('#ModalNuevaFormaDePago').modal({
             backdrop: 'static',
             keyboard: false
@@ -147,7 +156,8 @@
                 'boleta_electronica': BoletaElectronica,
                 'vigente': Vigente,
                 'permite_propina': PermitePropina,
-                'pago_electronico': $('#ckPagoElectronico').is(':checked') ? 1 : 0
+                'pago_electronico': $('#ckPagoElectronico').is(':checked') ? 1 : 0,
+                'consolidado': $('#ckConsolidado').is(':checked') ? 1 : 0   // v1.125.0
             };
             $.post(base_url + "index.php/FormasDePago/grabarNuevaFormaDePago", {
                     'prod': miJson

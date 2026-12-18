@@ -64,7 +64,9 @@ class FormasDePago extends CI_Controller
             'permite_propina' => $d['permite_propina'],
         );
         $pagoElectronico = isset($d['pago_electronico']) ? (string)$d['pago_electronico'] === '1' : null;
-        $r = $this->MformasDePago->grabarNuevaFormaDePago($id, $miData, $pagoElectronico);
+        // v1.125.0: "Es consolidado en caja" (null = no vino: no se toca)
+        $consolidado = isset($d['consolidado']) ? (string)$d['consolidado'] === '1' : null;
+        $r = $this->MformasDePago->grabarNuevaFormaDePago($id, $miData, $pagoElectronico, $consolidado);
         echo json_encode($r);
     }
 }

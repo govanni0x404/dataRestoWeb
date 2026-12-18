@@ -101,6 +101,10 @@ function ListadoDeFormasDePago() {
                 mData: "pago_electronico",
                 className: "text-center"
             },
+            {
+                mData: "consolidado",   // v1.125.0: Es consolidado en caja
+                className: "text-center"
+            },
 
         ],
         'language': {
@@ -146,6 +150,7 @@ function ListadoDeFormasDePago() {
                 $('#ckPermitePropina').prop('checked', false);
             }
             $('#ckPagoElectronico').prop('checked', rowData[0].pago_electronico === 'SI');
+            $('#ckConsolidado').prop('checked', rowData[0].consolidado !== 'NO');
             $('#ModalNuevaFormaDePago').modal('show');
         })
 }

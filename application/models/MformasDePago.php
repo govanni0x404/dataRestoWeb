@@ -15,8 +15,10 @@ class MformasDePago extends CI_Model
 		}
 		$this->load->helper('tenant'); $this->db = get_tenant_db($this);
         $pagoElectronico = $this->db->field_exists('pago_electronico_web', 'fpago') ? 'fp.pago_electronico_web IS TRUE' : 'false';
+        // v1.125.0: "Es consolidado en caja" (vacía o sin la columna = SI, como el cierre lo trataba antes)
+        $consolidado = $this->db->field_exists('es_consolidado_caja_web', 'fpago') ? 'fp.es_consolidado_caja_web IS NOT FALSE' : 'true';
         $q = "SELECT fp.id_fpago, fp.nombre_fpago, fp.escortesia, fp.boleta_electronica, fp.vigente, fp.permite_propina,
-        $pagoElectronico AS pago_electronico
+        $pagoElectronico AS pago_electronico, $consolidado AS consolidado
         from fpago fp
         order by fp.id_fpago asc";
 
@@ -33,6 +35,7 @@ class MformasDePago extends CI_Model
                 "vigente" => ($key->vigente == 't' ? 'SI' : 'NO'),
                 "permite_propina" => ($key->permite_propina == 't' ? 'SI' : 'NO'),
                 "pago_electronico" => ($key->pago_electronico == 't' ? 'SI' : 'NO'),
+                "consolidado" => ($key->consolidado == 't' ? 'SI' : 'NO'),
             ));
         }
         $results = array(
@@ -52,7 +55,7 @@ class MformasDePago extends CI_Model
                 || (preg_match('/\btarjeta\b/iu', $nombre) === 1 && preg_match('/\bcr[eé]dito\b/iu', $nombre) === 1));
     }
 
-    public function grabarNuevaFormaDePago($id, $data, $pagoElectronico = null)
+    public function grabarNuevaFormaDePago($id, $data, $pagoElectronico = null, $consolidado = null)
     {
 		if (strlen((string)$this->session->userdata('nombre_usuario')) == 0) {
 			redirect(base_url()); //redireccionar al login
@@ -72,6 +75,9 @@ class MformasDePago extends CI_Model
         } elseif ($pagoElectronico) {
             set_status_header(409);
             return array('error' => 'Falta actualizar la base de datos para habilitar el pago electrónico.');
+        }
+        if ($consolidado !== null && $this->db->field_exists('es_consolidado_caja_web', 'fpago')) {
+            $data['es_consolidado_caja_web'] = $consolidado ? 't' : 'f';
         }
         if ($id) {
             $this->db->where('id_fpago', $id);

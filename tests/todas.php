@@ -77,6 +77,8 @@ if ($copia) {
 	if (getenv('PRUEBA_PSQL')) $pruebas['stock_filtro_navegador.mjs'] = array($base, 'COPIA');   // v1.120.0: Stock de Insumos: Todos, Solo con stock y Solo negativos
 	if (getenv('PRUEBA_PSQL')) $pruebas['ingreso_mercaderia_test.php'] = array($base, 'COPIA');   // v1.122.0: Caja > Mercadería: graba, sube stock, comprobante y Configuraciones (sube stock)
 	if (getenv('PRUEBA_PSQL')) $pruebas['cierre_secciones_test.php'] = array($base, 'COPIA');   // v1.124.0: ventas por documento / familia y explicación de la diferencia, opcionales (cambia Configuraciones)
+	if (getenv('PRUEBA_PSQL')) $pruebas['fpago_consolidado_test.php'] = array($base, 'COPIA');   // v1.125.0: Formas de pago > Es consolidado en caja (vende con tarjeta)
+	if (getenv('PRUEBA_PSQL')) $pruebas['fpago_consolidado_navegador.mjs'] = array($base, 'COPIA');   // v1.125.0: recuadros del Cierre según Es consolidado en caja
 	if (getenv('PRUEBA_PSQL')) $pruebas['ingreso_mercaderia_navegador.mjs'] = array($base, 'COPIA');   // v1.122.0: Caja > Mercadería como el cajero (buscar, Enter, 1.500 / 1,5, grabar, comprobante)
 	if (getenv('PRUEBA_PSQL')) $pruebas['cierre_reimprimir_navegador.mjs'] = array($base, 'COPIA');   // v1.121.0: aviso de qué contar al cerrar y PDF/Ticket en Cierres de caja (abre y cierra una caja)
 	if (getenv('PRUEBA_PSQL')) $pruebas['subrecetas_navegador.mjs'] = array($base, 'COPIA');   // v1.104.0: subreceta vinculada en una línea (Subrecetas y Recetas)

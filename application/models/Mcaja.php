@@ -1311,6 +1311,21 @@ class Mcaja extends CI_Model
 		return !empty($config['propinas_tarjeta_caja']);
 	}
 
+	/**
+	 * v1.125.0 (pedido del usuario: "se toma desde las formas de pago, que se llame Es consolidado en caja"): id_fpago =>
+	 * fpago.es_consolidado_caja_web (vacía = marcada). Sin la columna (migración 20261229100000), array vacío: cada forma
+	 * usa lo que tenía Configuraciones > "Completar solos los pagos con tarjeta y otros" (llenar_no_efectivo).
+	 */
+	private function fpagosConsolidados($db, $config)
+	{
+		if (!isset($this->columnas($db, array('fpago'))['fpago']['es_consolidado_caja_web'])) return array();
+		$res = array();
+		foreach ($this->q($db, 'SELECT id_fpago, (es_consolidado_caja_web IS NOT FALSE) AS ok FROM fpago')->result() as $r) {
+			$res[(int)$r->id_fpago] = $r->ok === 't' || $r->ok === true;
+		}
+		return $res;
+	}
+
 	public function resumenCaja($caja)
 	{
 		$db = $this->conexion();
@@ -1378,6 +1393,14 @@ class Mcaja extends CI_Model
 			if (!$hay) $porFpago[] = array('id_fpago' => $idF, 'nombre' => $pc['nombre'], 'monto' => $pc['monto'], 'propina' => 0,
 				'efectivo' => false, 'cortesia' => false, 'pagos_credito' => $pc['monto']);
 		}
+
+		// v1.125.0: Formas de pago > "Es consolidado en caja": marcada, el cierre trae escrito lo que dice el sistema;
+		// desmarcada, sale en 0 y el cajero escribe lo de sus comprobantes
+		$consolidadas = $this->fpagosConsolidados($db, $config);
+		foreach ($porFpago as &$pf) {
+			$pf['consolidado'] = isset($consolidadas[$pf['id_fpago']]) ? $consolidadas[$pf['id_fpago']] : !empty($config['llenar_no_efectivo']);
+		}
+		unset($pf);
 
 		$fondo = (int)$caja->fondo_fijo_anterior ?: (int)$caja->fondo_fijo;
 		$tarjetaDesdeCaja = $this->propinasTarjetaDesdeCaja($db, $idCaja, $config);
