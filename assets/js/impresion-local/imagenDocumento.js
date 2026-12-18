@@ -96,6 +96,38 @@
 		return c;
 	}
 
+	/**
+	 * v1.123.1 (usuario: "el cierre 20 sale como jeroglíficos, el 21 y 23 salen bien"): el cierre 20, con muchas
+	 * anulaciones, era una sola imagen de 3.957 puntos de alto (los que salían bien, ~1.100). Una imagen tan larga llena la
+	 * memoria de muchas térmicas y se imprime basura. Las hojas más altas que ALTO_PARTIR (las de ~1.100 ya salían bien
+	 * enteras) se mandan en trozos de hasta ALTO_MAX seguidos (sin cortar el papel entre ellos), y cada corte se hace en
+	 * una fila en blanco para no partir una letra.
+	 */
+	var ALTO_PARTIR = 1200, ALTO_MAX = 1000, ALTO_MIN_TROZO = 600;
+	function filaBlanca(ctx, ancho, y) {
+		var d = ctx.getImageData(0, y, ancho, 1).data;
+		for (var i = 0; i < d.length; i += 4) if (d[i] < 128) return false;
+		return true;
+	}
+	function enTrozos(canvas) {
+		if (canvas.height <= ALTO_PARTIR) return [canvas];
+		var ctx = canvas.getContext('2d'), trozos = [], y = 0;
+		while (y < canvas.height) {
+			var fin = canvas.height - y <= ALTO_PARTIR ? canvas.height : y + ALTO_MAX;   // lo que queda, si cabe, va entero
+			if (fin < canvas.height) {
+				// La fila en blanco más baja entre ALTO_MIN_TROZO y ALTO_MAX; si no hay, se corta en ALTO_MAX
+				for (var f = fin; f > y + ALTO_MIN_TROZO; f--) { if (filaBlanca(ctx, canvas.width, f)) { fin = f; break; } }
+			}
+			var c = document.createElement('canvas');
+			c.width = canvas.width;
+			c.height = fin - y;
+			c.getContext('2d').drawImage(canvas, 0, y, canvas.width, fin - y, 0, 0, canvas.width, fin - y);
+			trozos.push(c);
+			y = fin;
+		}
+		return trozos;
+	}
+
 	function aBlob(canvas) {
 		return new Promise(function (ok, mal) {
 			canvas.toBlob(function (b) { b ? ok(b) : mal(new Error('No se pudo crear la imagen')); }, 'image/png');
@@ -137,7 +169,7 @@
 	// 18-11-2026: milisegundos desde t0 (para medir cuánto tarda cada paso; Caja con ?medir=1)
 	function ms(t0) { return Math.round(performance.now() - t0); }
 
-	/** Dibuja las hojas de la página: [canvas, ...]. tiempos (opcional) recibe pagina y dibujo en ms. */
+	/** Dibuja las hojas de la página: [canvas, ...] (v1.123.1: las largas, en trozos; el último de cada hoja con .fin). tiempos (opcional) recibe pagina y dibujo en ms. */
 	async function dibujar(urlPagina, tiempos) {
 		if (!global.html2canvas) throw new Error('No se cargó html2canvas: recarga la página');
 		tiempos = tiempos || {};
@@ -164,7 +196,10 @@
 					scale: ancho / el.offsetWidth, backgroundColor: '#ffffff', logging: false,
 					windowWidth: doc.documentElement.scrollWidth, windowHeight: doc.documentElement.scrollHeight
 				});
-				res.push(blancoYNegro(alAncho(c, ancho)));
+				// v1.123.1: en trozos si es muy larga; el último trozo de cada hoja lleva .fin (ahí se corta el papel)
+				var trozos = enTrozos(blancoYNegro(alAncho(c, ancho)));
+				trozos[trozos.length - 1].fin = true;
+				Array.prototype.push.apply(res, trozos);
 			}
 			tiempos.dibujo = ms(t0);
 			return res;
@@ -187,6 +222,7 @@
 		tiempos.subida = ms(t0);
 		urls.tiempos = tiempos;   // {pagina, dibujo, subida} en ms
 		urls.ancho = hojas.length ? hojas[0].width : 0;   // 04-12-2026: ancho de la imagen, para el agente (raster_max_width)
+		urls.fin = hojas.map(function (h) { return !!h.fin; });   // v1.123.1: después de qué trozo se corta el papel
 		urls.listo = performance.now();
 		return urls;
 	}
@@ -202,7 +238,11 @@
 		var job = new global.PrinterJob({});
 		var n = Math.max(1, Math.min(5, copias || 1));
 		for (var k = 0; k < n; k++) {
-			urls.forEach(function (u) { job.img_url(u).feed(3).cut(); });
+			// v1.123.1: los trozos de una misma hoja van seguidos; el papel se corta al final de la hoja (sin urls.fin, en cada una)
+			urls.forEach(function (u, i) {
+				job.img_url(u);
+				if (!urls.fin || urls.fin[i] !== false) job.feed(3).cut();
+			});
 		}
 		// Imágenes largas: el agente las descarga y las convierte, le damos más tiempo que a un texto
 		// 04-12-2026: el ancho del raster es el de la imagen (sin esto, una impresora "pos80" recibía 384 y la imagen salía en blanco)
@@ -222,5 +262,5 @@
 		return enviar(await preparar(urlPagina, opciones), destino, opciones.copias);
 	}
 
-	global.ImagenDocumento = { imprimir: imprimir, preparar: preparar, enviar: enviar, dibujar: dibujar };
+	global.ImagenDocumento = { imprimir: imprimir, preparar: preparar, enviar: enviar, dibujar: dibujar, enTrozos: enTrozos };   // enTrozos: para las pruebas
 })(window);

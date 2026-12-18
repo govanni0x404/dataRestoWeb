@@ -245,7 +245,7 @@
                 var clienteImagen = function () {
                     if (window.ImagenDocumento) return cliente();
                     if (!cargandoImagen) {
-                        cargandoImagen = cliente().then(function () { return scripts(['vendor/html2canvas.min.js?v=1.4.1', 'impresion-local/imagenDocumento.js?v=8']); });
+                        cargandoImagen = cliente().then(function () { return scripts(['vendor/html2canvas.min.js?v=1.4.1', 'impresion-local/imagenDocumento.js?v=9']); });
                         cargandoImagen.catch(function () { cargandoImagen = null; });
                     }
                     return cargandoImagen;

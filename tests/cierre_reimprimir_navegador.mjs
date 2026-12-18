@@ -100,6 +100,28 @@ try {
 	revisar('Ticket intenta la impresora y, sin agente, abre el cuadro de impresión', respaldo,
 		await nav.evaluar(`'aviso: ' + jQuery('#toast-container').text().slice(0, 200)`));
 	await capturar('cierres-ticket-sin-agente');
+	// v1.123.1 (cierre 20 del usuario: 3.957 puntos de alto salía como jeroglíficos): una imagen larga va en trozos de unos
+	// 1.000 puntos, cortados en una fila en blanco, y el papel se corta una sola vez al final
+	const trozos = await ajax(`(() => {
+		const c = document.createElement('canvas'); c.width = 512; c.height = 3957;
+		const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 512, 3957); x.fillStyle = '#000';
+		for (let y = 10; y < 3950; y += 30) x.fillRect(20, y, 470, 18);   // renglones de 18 puntos con 12 en blanco
+		const t = ImagenDocumento.enTrozos(c);
+		// Cada corte va en una fila en blanco: la primera fila de cada trozo (desde el segundo) es blanca
+		const partido = t.slice(1).some((p) => { const d = p.getContext('2d').getImageData(0, 0, 512, 1).data; for (let i = 0; i < d.length; i += 4) if (d[i] < 128) return true; return false; });
+		return { n: t.length, altos: t.map((p) => p.height), suma: t.reduce((a, p) => a + p.height, 0), partido };
+	})()`);
+	revisar('una imagen de 3.957 puntos sale en trozos de hasta 1.000, sin partir un renglón', trozos && trozos.n >= 4 && trozos.suma === 3957
+		&& trozos.altos.every((h) => h <= 1200) && !trozos.partido, JSON.stringify(trozos));
+	const corta = await ajax(`(() => { const c = document.createElement('canvas'); c.width = 512; c.height = 1138; return ImagenDocumento.enTrozos(c).length; })()`);
+	revisar('una de 1.138 puntos (como los cierres que salían bien) sigue yendo entera', corta === 1, String(corta));
+	const ops = await ajax(`new Promise((ok) => {
+		const antes = ImpresionLocal.imprimir;
+		ImpresionLocal.imprimir = (d, o) => { ImpresionLocal.imprimir = antes; ok(o.map((x) => x.accion)); return Promise.resolve({}); };
+		const u = ['a', 'b', 'c', 'd']; u.fin = [false, false, false, true]; u.ancho = 512;
+		ImagenDocumento.enviar(u, { nombre: 'X' }, 1);
+	})`);
+	revisar('los trozos van seguidos y el papel se corta una vez, al final', JSON.stringify(ops) === JSON.stringify(['img_url', 'img_url', 'img_url', 'img_url', 'feed', 'cut']), JSON.stringify(ops));
 	const errores = nav.errores();
 	revisar('sin errores de JavaScript', errores.length === 0, errores.join(' | '));
 } finally {
