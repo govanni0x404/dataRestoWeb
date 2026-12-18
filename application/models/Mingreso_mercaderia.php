@@ -83,19 +83,23 @@ class Mingreso_mercaderia extends CI_Model
 	private function ingresosCaja($db, $idCaja)
 	{
 		if (!$this->conCaja($db)) return array();
-		$r = $db->query("SELECT e.id_esbodega, to_char(e.fecha_transaccion, 'DD/MM HH24:MI') AS hora, trim(b.nombre_bodega) AS bodega,
-				COALESCE(e.observaciones, '') AS observaciones, count(d.id_detalle_esbodega) AS lineas
+		// v1.123.0: con los nombres de los insumos (para la tarjeta de cada ingreso) y quién lo recibió
+		$r = $db->query("SELECT e.id_esbodega, to_char(e.fecha_transaccion, 'DD/MM HH24:MI') AS hora, to_char(e.fecha_transaccion, 'HH24:MI') AS solo_hora,
+				trim(b.nombre_bodega) AS bodega, COALESCE(e.observaciones, '') AS observaciones, count(d.id_detalle_esbodega) AS lineas,
+				string_agg(trim(i.nombre_insumo), ', ' ORDER BY d.id_detalle_esbodega) AS insumos, trim(COALESCE(u.nombre_usuario, '')) AS usuario
 			FROM esbodega e
 			JOIN bodega b ON b.id_bodega = e.id_bodega
 			LEFT JOIN detalle_esbodega d ON d.id_esbodega = e.id_esbodega
+			LEFT JOIN insumo i ON i.id_insumo = d.id_insumo
+			LEFT JOIN usuario u ON u.id_usuario = e.id_usuario
 			WHERE e.id_caja_web = ? AND e.entrada_a_bodega IS TRUE
-			GROUP BY e.id_esbodega, e.fecha_transaccion, b.nombre_bodega, e.observaciones
+			GROUP BY e.id_esbodega, e.fecha_transaccion, b.nombre_bodega, e.observaciones, u.nombre_usuario
 			HAVING count(d.id_detalle_esbodega) > 0
 			ORDER BY e.id_esbodega DESC LIMIT 50", array((int)$idCaja));
 		if (!$r) return array();
 		return array_map(function ($e) {
-			return array('id' => (int)$e->id_esbodega, 'hora' => $e->hora, 'bodega' => $e->bodega,
-				'nota' => self::notaDe($e->observaciones), 'lineas' => (int)$e->lineas);
+			return array('id' => (int)$e->id_esbodega, 'hora' => $e->hora, 'solo_hora' => $e->solo_hora, 'bodega' => $e->bodega,
+				'nota' => self::notaDe($e->observaciones), 'lineas' => (int)$e->lineas, 'insumos' => (string)$e->insumos, 'usuario' => $e->usuario);
 		}, $r->result());
 	}
 

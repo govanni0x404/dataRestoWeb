@@ -1764,6 +1764,22 @@ class Caja extends CI_Controller
 		return (int)$caja->id_caja;
 	}
 
+	/**
+	 * v1.123.0 (pedido del usuario: "al presionar un ingreso, que se pueda ver el detalle en un modal encima"): el ingreso
+	 * con sus insumos (stock antes, llegó, quedó), los mismos datos del comprobante. GET id. Solo los de la caja abierta
+	 * (gerencia: cualquiera).
+	 */
+	public function detalleIngresoMercaderia()
+	{
+		$this->ejecutar(function () {
+			$this->load->model('Mingreso_mercaderia');
+			$c = $this->Mingreso_mercaderia->comprobante((int)$this->input->get('id'), $this->cajaComprobanteIngreso());
+			if (!$c) throw new Exception('El ingreso no existe o es de otra caja', 404);
+			unset($c['empresa']);
+			return array('ingreso' => $c);
+		});
+	}
+
 	/** Comprobante del ingreso a la impresora de la caja (por el agente o el servidor). POST id, local. */
 	public function imprimirIngresoMercaderia()
 	{

@@ -1345,7 +1345,47 @@
 	.merc-pie label { font-size: 12px; font-weight: 700; margin-bottom: 4px; }
 	.merc-pie .form-control { height: 44px; border-radius: 10px; }
 	.merc-pie .btn { flex: 0 0 auto; min-width: 210px; height: 44px; padding: 0 22px; font-size: 16px; font-weight: 700; border-radius: 10px; }
-	.merc-ingresos .btn { padding: 2px 8px; }
+	/* v1.123.0: ingresos del turno en tarjetas */
+	.merc-lista-titulo { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; font-size: 12px; font-weight: 700;
+		letter-spacing: .04em; text-transform: uppercase; color: var(--t-texto-suave, #7A6A5E); }
+	.merc-lista-total { letter-spacing: 0; text-transform: none; font-weight: 600; }
+	.merc-ingresos { flex: 1; max-height: 52vh; min-height: 220px; overflow: auto; padding: 8px; border: 1px solid var(--t-borde, #EADFD2); border-radius: 12px;
+		background: var(--t-fondo-suave, #FBF8F4); display: flex; flex-direction: column; gap: 8px; }
+	.merc-ing { position: relative; display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 12px; border: 1px solid var(--t-borde, #EADFD2);
+		border-radius: 10px; background: #fff; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+	.merc-ing:hover, .merc-ing:focus { border-color: #15803D; box-shadow: 0 2px 8px rgba(21,128,61,.12); outline: none; }
+	.merc-ing-n { flex: 0 0 auto; min-width: 38px; height: 38px; padding: 0 6px; border-radius: 10px; background: #E8F5EC; color: #15803D; font-weight: 800;
+		display: flex; align-items: center; justify-content: center; font-size: 14px; }
+	.merc-ing-txt { flex: 1 1 auto; min-width: 0; line-height: 1.3; }
+	.merc-ing-arriba { display: flex; gap: 8px; align-items: center; white-space: nowrap; color: var(--t-texto-fuerte, #2A1D17); }
+	.merc-ing-arriba b { font-size: 15px; }
+	.merc-ing-cant { padding: 0 8px; border-radius: 999px; background: #F1ECE5; color: var(--t-oscuro-texto, #5A4436); font-size: 11px; font-weight: 700; line-height: 18px; }
+	.merc-ing-ins { margin-top: 1px; font-size: 12px; font-weight: 600; color: var(--t-oscuro-texto, #5A4436); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.merc-ing-nota { font-size: 11px; color: var(--t-texto-suave, #7A6A5E); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.merc-ing-nota i { margin-right: 3px; opacity: .8; }
+	.merc-ing .merc-reimprimir { flex: 0 0 34px; height: 34px; padding: 0; border-radius: 8px; color: var(--t-texto-suave, #7A6A5E); }
+	.merc-ing .merc-reimprimir:hover { color: #15803D; border-color: #15803D; }
+	.merc-ing-vacio { margin: auto; text-align: center; color: var(--t-texto-suave, #7A6A5E); font-size: 12px; padding: 20px 10px; }
+	.merc-ing-vacio i { display: block; font-size: 24px; margin-bottom: 6px; color: #D8C9B5; }
+	.merc-lista-ayuda { margin-top: 6px; font-size: 11px; color: var(--t-texto-suave, #7A6A5E); text-align: center; }
+	/* Detalle de un ingreso, encima de Mercadería */
+	#modalMercDetalle { z-index: 1065; }
+	.merc-det-modal { width: 640px; max-width: calc(100% - 20px); }
+	#modalMercDetalle .modal-header { border-bottom: 1px solid var(--t-borde, #EADFD2); }
+	#modalMercDetalle .modal-title { font-weight: 700; text-align: center; }
+	.merc-det-datos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+	.merc-det-dato { padding: 8px 12px; border-radius: 10px; background: var(--t-fondo-suave, #FBF8F4); border: 1px solid var(--t-borde, #EADFD2); min-width: 0; }
+	.merc-det-dato small { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--t-texto-suave, #7A6A5E); }
+	.merc-det-dato span { display: block; font-weight: 600; color: var(--t-texto-fuerte, #2A1D17); overflow-wrap: anywhere; }
+	.merc-det-dato.merc-det-ancho { grid-column: 1 / -1; }
+	.merc-det-tabla { border: 1px solid var(--t-borde, #EADFD2); border-radius: 12px; overflow: auto; max-height: 50vh; }
+	.merc-det-tabla .table { margin: 0; table-layout: fixed; }
+	.merc-det-tabla thead th { position: sticky; top: 0; background: var(--t-fondo-suave, #FBF8F4); font-size: 12px; }
+	.merc-det-tabla td { vertical-align: middle !important; }
+	.merc-det-tabla td b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.merc-det-tabla .merc-det-llego { color: #15803D; font-weight: 700; }
+	.merc-det-tabla .merc-um { color: var(--t-texto-suave, #7A6A5E); font-size: 12px; }
+	.merc-det-cargando { text-align: center; padding: 24px; color: var(--t-texto-suave, #7A6A5E); }
 	@media (max-width: 900px) { .merc-cuerpo { flex-direction: column; } .merc-lista { flex-basis: auto; } .merc-fila, .merc-pie { flex-wrap: wrap; } .merc-fila .merc-bodega { flex: 1 1 100%; } }
 	/* v1.109.2: en la pregunta de reenvío el botón de confirmar no se usa (sus dos botones van en el texto): sin su espacio, Cancelar queda centrado */
 	.sweet-alert.reenvio-swal .sa-confirm-button-container { display: none; }
@@ -2612,16 +2652,42 @@
 							<button type="button" class="btn btn-success btn-lg" id="btnMercGrabar"><i class="fa fa-check"></i> Grabar ingreso</button>
 						</div>
 					</div>
+					<!-- v1.123.0 (pedido del usuario): cada ingreso del turno en una tarjeta; al tocarla se abre su detalle encima -->
 					<div class="merc-lista">
-						<div class="mov-lista-titulo">Ingresos de este turno</div>
-						<div class="mov-tabla">
-							<table class="table table-hover no-alinear merc-ingresos" id="tablaMercIngresos">
-								<thead><tr><th>N°</th><th>Hora</th><th>Insumos</th><th></th></tr></thead>
-								<tbody></tbody>
-							</table>
+						<div class="merc-lista-titulo">
+							<span>Ingresos de este turno</span>
+							<span class="merc-lista-total" id="mercIngresosTotal"></span>
 						</div>
+						<div class="merc-ingresos" id="mercIngresos" role="list"></div>
+						<div class="merc-lista-ayuda"><i class="fa fa-hand-pointer-o"></i> Toca un ingreso para ver su detalle</div>
 					</div>
 				</div>
+			</div>
+		</div>
+	</div>
+</div>
+
+<!-- v1.123.0: detalle de un ingreso de mercadería, encima de la ventana de Mercadería -->
+<div class="modal fade" id="modalMercDetalle" tabindex="-1" role="dialog" aria-labelledby="mercDetTitulo">
+	<div class="modal-dialog merc-det-modal" role="document">
+		<div class="modal-content">
+			<div class="modal-header">
+				<button type="button" class="close" data-dismiss="modal" aria-label="Cerrar">&times;</button>
+				<h4 class="modal-title" id="mercDetTitulo"><i class="fa fa-truck"></i> Ingreso N° <span id="mercDetN"></span></h4>
+			</div>
+			<div class="modal-body">
+				<div class="merc-det-datos" id="mercDetDatos"></div>
+				<div class="merc-det-tabla">
+					<table class="table no-alinear">
+						<colgroup><col><col style="width:110px"><col style="width:110px"><col style="width:110px"></colgroup>
+						<thead><tr><th>Insumo</th><th class="text-right">Stock antes</th><th class="text-right">Llegó</th><th class="text-right">Quedó</th></tr></thead>
+						<tbody id="mercDetLineas"></tbody>
+					</table>
+				</div>
+			</div>
+			<div class="modal-footer">
+				<button type="button" class="btn btn-default" data-dismiss="modal">Cerrar</button>
+				<button type="button" class="btn btn-success" id="mercDetImprimir"><i class="fa fa-print"></i> Imprimir comprobante</button>
 			</div>
 		</div>
 	</div>

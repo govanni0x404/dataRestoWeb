@@ -205,15 +205,61 @@
 		});
 
 		// ---- Ingresos de este turno y comprobante ----
+		// v1.123.0 (pedido del usuario): cada ingreso del turno en una tarjeta (N°, hora, bodega, insumos y nota); al tocarla
+		// se abre su detalle encima (modalMercDetalle). El botón de la impresora sigue imprimiendo el comprobante.
 		function pintarMercIngresos(lista) {
-			var $t = $('#tablaMercIngresos tbody').empty();
-			if (!lista.length) $t.append('<tr><td colspan="4" class="text-center text-muted">Todavía no hay ingresos en este turno</td></tr>');
+			var $l = $('#mercIngresos').empty();
+			$('#mercIngresosTotal').text(lista.length ? lista.length + (lista.length === 1 ? ' ingreso' : ' ingresos') : '');
+			$('.merc-lista-ayuda').toggle(lista.length > 0);
+			if (!lista.length) { $l.append('<div class="merc-ing-vacio"><i class="fa fa-inbox"></i>Todavía no hay ingresos en este turno</div>'); return; }
 			$.each(lista, function (n, e) {
-				$t.append('<tr title="' + esc(e.bodega + (e.nota ? ' · ' + e.nota : '')) + '"><td>' + e.id + '</td><td>' + esc(e.hora) + '</td><td>' + e.lineas + '</td>'
-					+ '<td class="text-right"><button type="button" class="btn btn-default btn-sm merc-reimprimir" data-id="' + e.id + '" title="Imprimir comprobante"><i class="fa fa-print"></i></button></td></tr>');
+				$l.append('<div class="merc-ing" role="listitem button" tabindex="0" data-id="' + e.id + '" title="Ver el detalle del ingreso N° ' + e.id + '">'
+					+ '<div class="merc-ing-n">' + e.id + '</div>'
+					+ '<div class="merc-ing-txt"><div class="merc-ing-arriba"><b>' + esc(e.solo_hora || e.hora) + '</b><span class="merc-ing-cant">'
+					+ e.lineas + (e.lineas === 1 ? ' insumo' : ' insumos') + '</span></div>'
+					+ '<div class="merc-ing-ins" title="' + esc(e.insumos || '') + '">' + esc(e.insumos || '') + '</div>'
+					+ '<div class="merc-ing-nota" title="' + esc(e.bodega + (e.nota ? ' · ' + e.nota : '')) + '"><i class="fa fa-archive"></i>' + esc(e.bodega)
+					+ (e.nota ? ' · <i class="fa fa-sticky-note-o"></i>' + esc(e.nota) : '') + '</div></div>'
+					+ '<button type="button" class="btn btn-default merc-reimprimir" data-id="' + e.id + '" title="Imprimir comprobante" aria-label="Imprimir comprobante del ingreso N° ' + e.id + '"><i class="fa fa-print"></i></button>'
+					+ '</div>');
 			});
 		}
-		$('#tablaMercIngresos').on('click', '.merc-reimprimir', function () { imprimirIngresoMerc(Number($(this).data('id'))); });
+		$('#mercIngresos').on('click', '.merc-reimprimir', function (ev) { ev.stopPropagation(); imprimirIngresoMerc(Number($(this).data('id'))); })
+			.on('click', '.merc-ing', function () { verIngresoMerc(Number($(this).data('id'))); })
+			.on('keydown', '.merc-ing', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); verIngresoMerc(Number($(this).data('id'))); } });
+
+		// Detalle de un ingreso, en una ventana encima de Mercadería
+		var mercDetalleId = 0;
+		function verIngresoMerc(id) {
+			mercDetalleId = id;
+			$('#mercDetN').text(id);
+			$('#mercDetDatos').empty();
+			$('#mercDetLineas').html('<tr><td colspan="4" class="merc-det-cargando"><i class="fa fa-spinner fa-spin"></i> Cargando…</td></tr>');
+			$('#modalMercDetalle').modal('show');
+			get('detalleIngresoMercaderia', { id: id }).done(function (r) {
+				if (mercDetalleId !== id) return;
+				var c = r.ingreso, dato = function (t, v, ancho) {
+					return '<div class="merc-det-dato' + (ancho ? ' merc-det-ancho' : '') + '"><small>' + t + '</small><span>' + esc(v) + '</span></div>';
+				};
+				$('#mercDetDatos').html(dato('Fecha', c.fecha) + dato('Bodega', c.bodega) + dato('Recibió', c.usuario || '—') + dato('Caja', 'N° ' + c.id_caja)
+					+ (c.nota ? dato('Nota', c.nota, true) : ''));
+				var um = function (l) { return ' <span class="merc-um">' + esc(l.um_corta || mercUnidadCorta(l.umedida)) + '</span>'; };
+				$('#mercDetLineas').html($.map(c.detalle, function (l) {
+					return '<tr><td><b title="' + esc(l.nombre) + '">' + esc(l.nombre) + '</b></td><td class="text-right">' + fmtCant(l.anterior) + um(l) + '</td>'
+						+ '<td class="text-right merc-det-llego">+' + fmtCant(l.cantidad) + um(l) + '</td><td class="text-right"><b>' + fmtCant(l.nuevo) + um(l) + '</b></td></tr>';
+				}).join(''));
+			}).fail(function (x) {
+				if (mercDetalleId !== id) return;
+				$('#mercDetLineas').html('<tr><td colspan="4" class="merc-det-cargando text-danger">' + esc(error(x, 'No se pudo cargar el ingreso')) + '</td></tr>');
+			});
+		}
+		$('#mercDetImprimir').on('click', function () { if (mercDetalleId) imprimirIngresoMerc(mercDetalleId); });
+		// Encima de Mercadería: su fondo oscuro también va encima, y al cerrar Mercadería sigue pudiendo desplazarse
+		$('#modalMercDetalle').on('show.bs.modal', function () {
+			setTimeout(function () { $('.modal-backdrop').last().css('z-index', 1060); }, 0);
+		}).on('hidden.bs.modal', function () {
+			if ($('#modalMercaderia').hasClass('in')) $('body').addClass('modal-open');
+		});
 
 		// Comprobante a la impresora de la caja (por el agente de este equipo o el servidor); si no se puede, desde el navegador.
 		// v1.122.2: con "diseño de la página" sale como imagen del comprobante (ingresoMercaderiaTicket), igual que el cierre;

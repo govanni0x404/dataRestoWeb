@@ -35,6 +35,7 @@ class Mkardex extends CI_Model
             $movimientos = $this->movimientos($db, $desde, $params, $filtros['pagina']);
             $siguiente = count($movimientos) > self::POR_PAGINA;
             if ($siguiente) array_pop($movimientos);
+            $this->marcarEntradasCaja($db, $movimientos);
             $resumen = $this->resumen($db, $desde, $params, $filtros);
         }
         return compact('insumos', 'insumo', 'bodegas', 'disponible', 'movimientos', 'siguiente', 'resumen');
@@ -54,6 +55,31 @@ class Mkardex extends CI_Model
             $filtros['bodega'] > 0 ? array($filtros['insumo'], $filtros['bodega']) : array($filtros['insumo']))->row();
         return array('stock' => (float)$stock->stock, 'entradas' => (float)$t->entradas, 'salidas' => (float)$t->salidas,
             'movimientos' => (int)$t->movimientos);
+    }
+
+    /**
+     * v1.123.0 (pedido del usuario: "pon que es una entrada a bodega, pero desde la caja, para que se diferencie"): las
+     * entradas que se grabaron en Caja > Opciones > Mercadería (esbodega.id_caja_web) salen como "entrada_caja", con el
+     * número de la caja. Sin la columna (migración 20261227100000) quedan como entrada a bodega.
+     */
+    private function marcarEntradasCaja($db, $movimientos)
+    {
+        $ids = array();
+        foreach ($movimientos as $m) if ($m->origen === 'entrada_bodega' && (int)$m->referencia > 0) $ids[(int)$m->referencia] = true;
+        if (!$ids) return;
+        $col = $db->query("SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema()
+            AND table_name = 'esbodega' AND column_name = 'id_caja_web'");
+        if (!$col || !$col->num_rows()) return;
+        $r = $db->query('SELECT id_esbodega, id_caja_web FROM esbodega WHERE id_caja_web IS NOT NULL AND id_esbodega IN ('
+            . implode(',', array_keys($ids)) . ')');
+        $cajas = array();
+        foreach ($r ? $r->result() : array() as $e) $cajas[(int)$e->id_esbodega] = (int)$e->id_caja_web;
+        foreach ($movimientos as $m) {
+            if ($m->origen === 'entrada_bodega' && isset($cajas[(int)$m->referencia])) {
+                $m->origen = 'entrada_caja';
+                $m->id_caja = $cajas[(int)$m->referencia];
+            }
+        }
     }
 
     private function movimientos($db, $desde, $params, $pagina)

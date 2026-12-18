@@ -115,6 +115,25 @@ if (isset($r['operaciones'])) {
 	revisar('el impreso trae el título y el insumo', strpos($texto, 'INGRESO DE') !== false && stripos($texto, 'MERCADER') !== false && strpos($texto, 'INSUMOS RECIBIDOS') !== false && strpos($texto, 'INSUMO BATERIA') !== false, substr($texto, 0, 300));
 }
 
+echo "Detalle y Kardex (v1.123.0):\n";
+revisar('la tarjeta del ingreso trae el insumo y quién lo recibió', strpos($ing['insumos'] ?? '', 'INSUMO BATERIA') !== false && ($ing['usuario'] ?? '') !== '' && ($ing['solo_hora'] ?? '') !== '', json_encode($ing));
+list($c, $b) = pedir(BASE . '/Caja/detalleIngresoMercaderia?id=' . $id);
+$det = json($b)['ingreso'] ?? array();
+$l0 = $det['detalle'][0] ?? array();
+revisar('el detalle del ingreso trae bodega, nota y lo que llegó', $c === 200 && ($det['id'] ?? 0) === $id && ($det['nota'] ?? '') === 'Proveedor PRUEBA factura 123'
+	&& ($l0['nombre'] ?? '') === 'INSUMO BATERIA' && abs(($l0['cantidad'] ?? 0) - 2.5) < 0.001 && abs(($l0['nuevo'] ?? 0) - $stockDespues) < 0.001 && !isset($det['empresa']), "código $c: " . substr($b, 0, 300));
+list($c) = pedir(BASE . '/Caja/detalleIngresoMercaderia?id=999999');
+revisar('el detalle de un ingreso que no existe da 404', $c === 404, "código $c");
+list($c, $html) = pedir(BASE . '/InsumosPorBodega/kardex?insumo=' . $ins . '&bodega=' . $bodega, null, false);
+$txt = preg_replace('/\s+/', ' ', strip_tags($html));
+revisar('el Kardex dice que es una entrada a bodega desde la caja, con la caja', $c === 200 && strpos($txt, 'Entrada a bodega desde la caja') !== false
+	&& strpos($txt, 'Ingreso N° ' . $id . ' · Caja N° ' . $idCaja) !== false, "código $c");
+if ($deBodega > 0) {
+	$insBodega = (int)uno("SELECT min(id_insumo) FROM detalle_esbodega WHERE id_esbodega = $deBodega");
+	list(, $html) = pedir(BASE . '/InsumosPorBodega/kardex?insumo=' . $insBodega . '&bodega=0', null, false);
+	revisar('una entrada hecha en Bodega sigue diciendo "Entrada a bodega"', strpos($html, 'Movimiento N° ' . $deBodega) !== false || strpos($html, 'Entrada a bodega') !== false);
+}
+
 echo "Configuraciones:\n";
 list($c, $b) = pedir(BASE . '/Configuraciones/guardar', array('_casillas' => 'caja_ingreso_mercaderia_web'));
 revisar('apagar "Ingreso de mercadería en la Caja"', $c === 200 && uno('SELECT (caja_ingreso_mercaderia_web IS TRUE) FROM configuracion LIMIT 1') === 'f', "código $c: " . substr($b, 0, 200));

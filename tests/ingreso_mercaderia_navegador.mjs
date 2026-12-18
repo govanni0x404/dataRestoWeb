@@ -134,14 +134,34 @@ try {
 	await hasta(`jQuery('.sweet-alert.visible .confirm').text() === 'Imprimir comprobante'`, 5000);
 	await nav.evaluar(`(() => { window.__imp = 0; jQuery(document).ajaxSend((e, x, o) => { if (o.url.includes('imprimirIngresoMercaderia')) window.__imp++; }); jQuery('.sweet-alert:visible .confirm').click(); })()`);
 	revisar('"Imprimir comprobante" lo manda a imprimir', await hasta(`window.__imp === 1`, 5000));
-	const lista = await hasta(`jQuery('#tablaMercIngresos tbody tr').first().find('td').first().text() === '${id}'`, 10000);
-	revisar('aparece en "Ingresos de este turno"', lista);
+	const lista = await hasta(`jQuery('#mercIngresos .merc-ing').first().attr('data-id') === '${id}'`, 10000);
+	revisar('aparece en "Ingresos de este turno" como tarjeta con el insumo y la nota', lista
+		&& (await nav.evaluar(`jQuery('#mercIngresos .merc-ing').first().text()`)).includes('INSUMO BATERIA')
+		&& (await nav.evaluar(`jQuery('#mercIngresos .merc-ing').first().find('.merc-ing-nota').text()`)).includes('Proveedor NAVEGADOR'),
+		await nav.evaluar(`jQuery('#mercIngresos').text().slice(0, 200)`));
 	revisar('la ventana queda vacía para el siguiente ingreso', await nav.evaluar(`jQuery('#tablaMercaderia .merc-vacio').length === 1 && jQuery('#mercNota').val() === ''`));
-	await nav.evaluar(`jQuery('#tablaMercIngresos .merc-reimprimir').first().click()`);
-	revisar('el botón de la lista vuelve a imprimirlo', await hasta(`window.__imp === 2`, 5000));
+	await nav.evaluar(`jQuery('#mercIngresos .merc-reimprimir').first().click()`);
+	revisar('el botón de la impresora vuelve a imprimirlo (sin abrir el detalle)', await hasta(`window.__imp === 2`, 5000) && !(await nav.evaluar(`jQuery('#modalMercDetalle').hasClass('in')`)));
 	await esperar(800);
 	await capturar('mercaderia-lista');
+	// v1.123.0: al tocar el ingreso se abre su detalle encima de Mercadería
+	await nav.evaluar(`jQuery('#mercIngresos .merc-ing').first().click()`);
+	const det = await hasta(`jQuery('#modalMercDetalle').hasClass('in') && jQuery('#mercDetLineas tr').length === 1 && jQuery('#mercDetLineas').text().includes('INSUMO BATERIA')`, 10000);
+	revisar('tocar el ingreso abre su detalle con el insumo y lo que llegó', det && (await nav.evaluar(`jQuery('#mercDetLineas .merc-det-llego').text()`)).startsWith('+1,5')
+		&& (await nav.evaluar(`jQuery('#mercDetDatos').text()`)).includes('Proveedor NAVEGADOR'), await nav.evaluar(`jQuery('#modalMercDetalle .modal-body').text().replace(/\\s+/g, ' ').slice(0, 300)`));
+	revisar('el detalle queda encima de Mercadería (también su fondo)', await nav.evaluar(`(() => { const z = (s) => Number(getComputedStyle(document.querySelector(s)).zIndex);
+		const fondos = [...document.querySelectorAll('.modal-backdrop')].map((b) => Number(getComputedStyle(b).zIndex));
+		return z('#modalMercDetalle') > z('#modalMercaderia') && fondos.length === 2 && Math.max(...fondos) > z('#modalMercaderia') && Math.max(...fondos) < z('#modalMercDetalle'); })()`));
+	await capturar('mercaderia-detalle');
+	await nav.evaluar(`jQuery('#mercDetImprimir').click()`);
+	revisar('"Imprimir comprobante" del detalle lo imprime', await hasta(`window.__imp === 3`, 5000));
+	await nav.evaluar(`jQuery('#modalMercDetalle').modal('hide')`);
+	revisar('al cerrar el detalle sigue abierta Mercadería', await hasta(`!jQuery('#modalMercDetalle').hasClass('in') && jQuery('#modalMercaderia').hasClass('in') && jQuery('body').hasClass('modal-open')`, 5000));
 	const errores = nav.errores();
+	// v1.123.0: en el Kardex se distingue la entrada hecha desde la caja
+	await nav.cmd('Page.navigate', { url: BASE + '/InsumosPorBodega/kardex?insumo=' + ins + '&bodega=0' });
+	revisar('el Kardex la muestra como "Entrada a bodega desde la caja"', await hasta(`document.body && document.body.innerText.includes('Entrada a bodega desde la caja') && document.body.innerText.includes('Ingreso N° ${id}')`, 15000));
+	await capturar('mercaderia-kardex');
 	// El comprobante con diseño (la página que el agente imprime como imagen)
 	await nav.cmd('Emulation.setDeviceMetricsOverride', { width: 420, height: 900, deviceScaleFactor: 1, mobile: false });
 	await nav.cmd('Page.navigate', { url: BASE + '/Caja/ingresoMercaderiaTicket/' + id });

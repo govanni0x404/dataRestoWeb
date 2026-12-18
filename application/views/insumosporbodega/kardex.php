@@ -2,6 +2,7 @@
 $ruta = base_url('index.php/InsumosPorBodega/kardex');
 $origenes = array(
     'entrada_bodega' => 'Entrada a bodega',
+    'entrada_caja' => 'Entrada a bodega desde la caja',   // v1.123.0: Caja > Opciones > Mercadería
     'salida_bodega' => 'Salida de bodega',
     'compra' => 'Compra',
     'produccion' => 'Producción',
@@ -17,7 +18,7 @@ $origenes = array(
 );
 // v1.58.5: el número de cada origen con su nombre (antes solo "#46")
 $referencias = array(
-    'entrada_bodega' => 'Movimiento', 'salida_bodega' => 'Movimiento', 'compra' => 'Compra', 'produccion' => 'Producción',
+    'entrada_bodega' => 'Movimiento', 'entrada_caja' => 'Ingreso', 'salida_bodega' => 'Movimiento', 'compra' => 'Compra', 'produccion' => 'Producción',
     'inventario' => 'Inventario', 'cierre' => 'Caja', 'venta' => 'Venta', 'anulacion_venta' => 'Venta', 'devolucion' => 'Venta',
     'comanda' => 'Pedido', 'anulacion_comanda' => 'Pedido', 'traspaso' => 'Traspaso',
 );
@@ -90,6 +91,8 @@ foreach ($movimientos as $m) if (in_array($m->historico, array(true, 't'), true)
     .kardex-fecha { white-space: nowrap; }
     .kardex-fecha small { color: var(--t-texto-suave, #6B7280); }
     .kardex-origen { font-weight: 600; }
+    .kardex-caja { display: inline-block; margin-right: 4px; padding: 1px 7px; border-radius: 999px; background: #E8F5EC; color: #15803D;
+        font-size: 11px; font-weight: 700; vertical-align: 1px; }
     .kardex-origen small { display: block; font-weight: 400; color: var(--t-texto-suave, #6B7280); }
     .kardex-notas { margin: 12px 0 0; padding-left: 18px; color: var(--t-texto-suave, #6B7280); font-size: 12.5px; }
     .kardex-vacio { margin: 0; padding: 22px; text-align: center; color: var(--t-texto-suave, #6B7280); border: 1px dashed var(--t-borde, #E5E7EB); border-radius: 12px; }
@@ -231,12 +234,13 @@ foreach ($movimientos as $m) if (in_array($m->historico, array(true, 't'), true)
                                 $historico = in_array($m->historico, array(true, 't'), true);
                                 $detalle = array();
                                 if ($m->referencia) $detalle[] = ($referencias[$m->origen] ?? 'N°') . ' N° ' . (int)$m->referencia;
+                                if (!empty($m->id_caja)) $detalle[] = 'Caja N° ' . (int)$m->id_caja;
                                 if ($historico) $detalle[] = 'anterior al Kardex';
                                 if ($m->origen === 'cierre' && abs($cantidad) < 0.0005) $detalle[] = 'sin diferencia';
                             ?>
                                 <tr>
                                     <td class="kardex-fecha"><?= html_escape($m->dia ?? 'Sin fecha') ?><?= $m->hora ? ' <small>' . html_escape($m->hora) . '</small>' : '' ?></td>
-                                    <td class="kardex-origen"><?= html_escape($origenes[$m->origen] ?? $origenes['otro']) ?>
+                                    <td class="kardex-origen"><?= $m->origen === 'entrada_caja' ? '<span class="kardex-caja" title="Grabada en Caja > Opciones > Mercadería"><i class="fa fa-truck"></i> Caja</span> ' : '' ?><?= html_escape($origenes[$m->origen] ?? $origenes['otro']) ?>
                                         <?= $detalle ? '<small>' . html_escape(implode(' · ', $detalle)) . '</small>' : '' ?>
                                     </td>
                                     <td><?= html_escape($m->nombre_bodega ?: ($m->id_bodega ? 'Bodega N° ' . (int)$m->id_bodega : 'Sin registro')) ?></td>
